@@ -41,5 +41,6 @@ export interface RenderBackend {
   upload(buffers: GeometryBuffers): void;
   render(frame: RenderFrame): void;
   isAvailable(): boolean;
+  capturePixels(width: number, height: number): Promise<Uint8Array>;
   dispose(): void;
 }

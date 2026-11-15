@@ -30,12 +30,13 @@
 | EVAL-R008 | 0040-evaluator.md | Verified | `test/conformance/evaluator/params.test.ts` |
 | EVAL-R009 | 0040-evaluator.md | Verified | `test/conformance/evaluator/drawables.test.ts` |
 | EVAL-R010 | 0040-evaluator.md | Verified | `test/conformance/evaluator/diagnostics.test.ts` |
-| EXP-R001 | 0090-export.md | Draft | — |
-| EXP-R002 | 0090-export.md | Draft | — |
-| EXP-R003 | 0090-export.md | Draft | — |
-| EXP-R004 | 0090-export.md | Draft | — |
-| EXP-R005 | 0090-export.md | Draft | — |
-| EXP-R006 | 0090-export.md | Draft | — |
+| EXP-R001 | 0090-export.md | Verified | `test/conformance/export/stl-layout.test.ts` |
+| EXP-R002 | 0090-export.md | Verified | `test/conformance/export/stl-normals.test.ts` |
+| EXP-R003 | 0090-export.md | Verified | `test/conformance/export/png.test.ts` |
+| EXP-R004 | 0090-export.md | Verified | `test/conformance/export/non-finite.test.ts` |
+| EXP-R005 | 0090-export.md | Verified | `test/conformance/export/empty.test.ts` |
+| EXP-R006 | 0090-export.md | Verified | `test/conformance/export/png-offscreen.test.ts` |
+| EXP-R007 | 0090-export.md | Verified | `test/conformance/export/errors.test.ts` |
 | EXPR-R001 | 0015-expression-language.md | Verified | `test/conformance/expressions/lexing.test.ts` |
 | EXPR-R002 | 0015-expression-language.md | Verified | `test/conformance/expressions/operators.test.ts` |
 | EXPR-R003 | 0015-expression-language.md | Verified | `test/conformance/expressions/variables.test.ts` |
@@ -102,3 +103,4 @@
 | RND-R007 | 0060-renderer-webgl2.md | Verified | `test/conformance/render/shaders.test.ts` |
 | RND-R008 | 0060-renderer-webgl2.md | Verified | `test/conformance/render/non-indexed.test.ts` |
 | RND-R009 | 0060-renderer-webgl2.md | Verified | `test/conformance/render/webgl2-only.test.ts` |
+| RND-R010 | 0060-renderer-webgl2.md | Verified | `test/conformance/render/capture.test.ts` |

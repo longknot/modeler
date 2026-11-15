@@ -18,6 +18,7 @@ describe('render backend interface', () => {
     expect(typeof backend.upload).toBe('function');
     expect(typeof backend.render).toBe('function');
     expect(typeof backend.isAvailable).toBe('function');
+    expect(typeof backend.capturePixels).toBe('function');
     expect(typeof backend.dispose).toBe('function');
     backend.dispose();
   });
@@ -29,6 +30,10 @@ describe('render backend interface', () => {
       upload: () => calls.push('upload'),
       render: () => calls.push('render'),
       isAvailable: () => true,
+      capturePixels: async () => {
+        calls.push('capturePixels');
+        return new Uint8Array(0);
+      },
       dispose: () => calls.push('dispose'),
     };
     drawWith(backend, geometryBuffers(), frame());

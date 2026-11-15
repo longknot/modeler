@@ -65,6 +65,11 @@ WebGL2 behind a backend interface so a WebGPU backend can be added later.
   buffers only; indexed and instanced rendering are deferred (ADR-0006).
 - **RND-R009** (MUST) The backend MUST target WebGL2 only and MUST NOT fall back
   to WebGL1 (ADR-0006).
+- **RND-R010** (MUST) The backend MUST expose `capturePixels(width, height)`:
+  render the last frame into an offscreen framebuffer at the requested size, read
+  RGBA pixels back, return them in top-down row order, and restore the previous
+  framebuffer binding and viewport. Capture MUST be independent of the visible
+  canvas size (ADR-0006, `spec/0090` `EXP-R006`).
 
 ## Grammar and Interface
 
@@ -112,6 +117,11 @@ export interface RenderBackend {
   render(frame: RenderFrame): void;
   /** False after context loss or disposal, true while rendering is possible. */
   isAvailable(): boolean;
+  /**
+   * Render the last frame offscreen and return top-down RGBA bytes.
+   * Structurally implements `PngCaptureSource` (`spec/0090`).
+   */
+  capturePixels(width: number, height: number): Promise<Uint8Array>;
   dispose(): void;
 }
 
@@ -177,6 +187,19 @@ Fixed shader contract:
 - `dispose()` deletes every GL object owned by the backend, removes context
   listeners, and is idempotent. After disposal `isAvailable()` is false and the
   other methods are no-ops.
+- `render(frame)` stores a deep snapshot of the frame it drew (view-projection,
+  bones, camera, lights), so later caller mutation cannot change a subsequent
+  capture.
+- `capturePixels(width, height)` requires positive integer dimensions; otherwise
+  it rejects with `RND-E005`. It saves the current framebuffer binding and
+  viewport, creates a colour/depth renderbuffer and framebuffer at exactly
+  `width × height`, clears and re-renders the last `render(frame)` frame (if any)
+  with the current uploaded geometry, reads RGBA/UNSIGNED_BYTE pixels, flips the
+  rows into top-down order, and returns them. In a `finally` path it deletes the
+  offscreen resources, rebinds the saved framebuffer, and restores the saved
+  viewport. It rejects with `RND-E005` when the backend
+  is unavailable, an offscreen resource cannot be created, or the framebuffer is
+  incomplete. It never depends on the visible canvas dimensions.
 - The backend targets WebGL2 only; there is no WebGL1 fallback.
 
 ## IR Mapping
@@ -190,6 +213,8 @@ Consumes `GeometryBuffers` and render uniforms; produces pixels. Emits no IR.
 - Missing contract attributes/uniforms, or failure to create a GL program/VAO/
   buffer, → `RND-E003`.
 - Bone index out of range or more than 32 bone matrices → `RND-E004`.
+- Invalid capture dimensions, unavailable backend during capture, offscreen
+  resource-creation failure, or an incomplete framebuffer → `RND-E005`.
 - A lost context never throws from `resize`, `upload`, `render`, or `dispose`.
 - An empty geometry upload yields zero vertices and therefore no draw call.
 
@@ -227,6 +252,11 @@ Then it throws RND-E001 without attempting a WebGL1 fallback
 Given a disposed backend
 When render, upload, or resize is called
 Then isAvailable is false and no GL work occurs
+
+Given a backend sized to a visible canvas and uploaded geometry
+When capturePixels(640, 480) runs
+Then it renders and reads back at 640 by 480, returns top-down RGBA rows,
+and restores the prior framebuffer binding and viewport
 ```
 
 ## Test Plan
@@ -242,6 +272,7 @@ Then isAvailable is false and no GL work occurs
 | RND-R007 | `test/conformance/render/shaders.test.ts` — `[RND-R007] ...` |
 | RND-R008 | `test/conformance/render/non-indexed.test.ts` — `[RND-R008] ...` |
 | RND-R009 | `test/conformance/render/webgl2-only.test.ts` — `[RND-R009] ...` |
+| RND-R010 | `test/conformance/render/capture.test.ts` — `[RND-R010] ...` |
 
 The renderer tests run against a deterministic fake `WebGL2RenderingContext`
 that models the GL call contract (creation/deletion accounting, context-loss
@@ -266,6 +297,13 @@ attribute, and a four-light uniform set (ADR-0006). All are intentional.
 
 ## Changelog
 
+- 2026-11-15 — Clarified `RND-R010`: `render(frame)` stores a deep snapshot
+  (view-projection, bones, camera, lights) so later caller mutation cannot
+  change a capture; added matching deep-snapshot test assertions.
+- 2026-11-15 — Added `RND-R010` / `capturePixels` for `EXP-R006`: the backend
+  owns the offscreen framebuffer, readPixels, row flip, and state restore; added
+  `RND-E005`. This makes `spec/0090` PNG capture fully testable without a browser
+  (UNIT fake GL) while keeping the visible viewport untouched.
 - 2026-11-15 — Verified: independent conformance review returned PASS after the
   hardening fixes. `npm run check` passes with 204 tests / 61 files; RND-R001–
   RND-R009 are covered by 41 tagged render tests with no orphan tags, and the

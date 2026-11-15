@@ -8,93 +8,100 @@
 
 ### Snapshot
 
-- Iteration: 3 (renderer milestone)
+- Iteration: 4 (export milestone)
 - Objective: continue the spec-driven rebuild in `modeler-v2`
 - Status: TASK_PROGRESS
-- Requirements completed this iteration: `RND-R001`–`RND-R009`
-  (`spec/0060-renderer-webgl2.md` now **Verified**).
+- Requirements completed this iteration: `EXP-R001`–`EXP-R007`
+  (`spec/0090-export.md` now **Verified**) and `RND-R010`
+  (`spec/0060-renderer-webgl2.md` remains **Verified**).
 
 ### Completed
 
-- `0060-renderer-webgl2`: **Verified** — `src/render/` provides the WebGL2
-  backend: single `webgl2` context request, coded `RND-E001`–`RND-E004` errors,
-  default shaders + host override with contract location validation, five
-  non-indexed attribute buffers in a VAO, uint16 integer bone attributes,
-  contiguous `mat4[32]` bone uniforms, up to four lights, idempotent
-  device-pixel-ratio resize, context-loss/restore with state + geometry
-  re-upload, and idempotent disposal. 41 tagged tests in
-  `test/conformance/render/`.
-- Spec was reviewed twice by the independent `conformance-reviewer`. The first
-  review found two blocking gaps (partial construction-buffer leak and missing
-  context-restore GL state) plus test-strength gaps; all blocking findings were
-  fixed, tests were strengthened, and the re-review returned **PASS**.
-- Verification: `npm run check` passes — 204 tests / 61 files, spec-lint OK,
-  traceability shows `RND-R001`–`RND-R009` Verified with no orphan tags.
-  Warnings are only pre-existing Draft/Deferred specs.
-- Evidence: previous milestone commit `1ea90d6`; this iteration is committed
-  locally as the handover commit (inspect `git log -1`).
+- `0090-export`: **Verified** — `src/export/` provides binary STL
+  (`src/export/stl.ts`: fixed 80-byte header, LE `uint32` count, 50-byte facets,
+  winding normals, zero normal for degenerate triangles, non-finite rejection in
+  all vec4 components, empty mesh, coded `ExportError`s). `src/export/png.ts`
+  validates dimensions/pixels, prefers OffscreenCanvas then DOM 2D canvas, then
+  a dependency-free stored-deflate PNG encoder; it returns a `Blob`.
+- `src/render/` adds `RND-R010` `capturePixels(width, height)`: deep snapshots the
+  last `render(frame)` frame, renders into a requested-size offscreen
+  framebuffer, reads RGBA, flips rows top-down, restores the prior framebuffer
+  binding/viewport, deletes resources, and reports `RND-E005` on failure.
+- Independent `conformance-reviewer` returned **PASS** after two fix rounds.
+  Fixes: PNG CRC/IHDR validation and forced encoding-failure test; offscreen
+  size/attachment/draw-binding assertions; deep frame snapshot + mutation tests;
+  safe dimension/allocation handling; PNG 31-bit dimension cap; missing
+  edge-case tests; legacy parity divergences documented.
+- Verification: `npm run check` passes — **243 tests / 69 files**, spec-lint OK
+  (13 specs, 100 requirement ids), traceability clean for all Verified areas with
+  no orphan tags. Warnings are only pre-existing Draft/Deferred specs.
+- Evidence: previous milestone `fc30c2f`; this iteration is committed locally as
+  the handover commit (`git log -1`).
 
 ### Next task
 
-- Requirement/spec: review, approve, and implement `spec/0090-export.md`
-  (`EXP-R001`–`EXP-R006`).
-- First step: start with the self-contained STL subset (`EXP-R001`, `EXP-R002`,
-  `EXP-R004`, `EXP-R005`) and decide the PNG encoder strategy before coding
-  `EXP-R003`/`EXP-R006` (OffscreenCanvas/2D-canvas fallback vs. a pure PNG
-  encoder compatible with Node tests). Write tagged `[EXP-RNNN]` tests first.
-- Acceptance evidence: binary STL byte layout/count, winding-derived normalized
-  normals, `EXP-E001` non-finite rejection, empty-mesh validity, and a real
-  valid PNG header at the requested size; `npm run check` green.
-- Known cross-cutting gap: there is still **no AST → `SceneDef` lowering**
-  (`Program` → IR), so `.mdg` end-to-end use is not possible. This needs an
-  approved requirement (candidate `IR-R011` or a new lowering spec) before code.
-  Do not silently implement it outside a spec.
+- Recommended first task: author, review, approve, and implement the missing
+  **AST `Program` → IR `SceneDef` lowering**. Without it, `.mdg` source cannot
+  flow into the evaluator, renderer, or export, so `0100`'s `compile`/export
+  surface would be hollow.
+- First step: use the `language-grammar`, `evaluator-and-ir`, and
+  `legacy-analyst` skills to extract legacy lowering (rules, selectors,
+  transforms, settings, source spans), scaffold a new spec (proposed
+  `spec/0035-scene-lowering.md`, `IR` area), run `spec-reviewer`, then approve
+  under ADR-0009 with a recorded rationale. Add tagged `[IR-R0xx]` tests first.
+- After lowering: review/approve/implement `spec/0100-public-api.md`
+  (`API-R001`–`API-R011`). `0100` is still Draft; only `VERSION` exists.
+- Acceptance evidence: `parseProgram(.mdg)` output lowers to a validated
+  `SceneDef`; lowering is deterministic and preserves source spans; `npm run
+  check` green; no orphan tags.
 
 ### Decisions
 
-- `0060` uses `WebGL2BackendOptions.shaders` at the backend layer; the public
-  API will forward `ModelerOptions.shaders` when `spec/0100` lands.
-- `0060` fixed contract: attributes `aPosition`/`aNormal`/`aWeight`/`aColor`/
-  `aBone`; uniforms `uPMatrix`, `uBoneMatrix[32]`, `uCameraPos`,
-  `uLightPosition[4]`, `uLightColor[4]`, `uLightCount`.
-- `0060` renderer tests use a deterministic fake `WebGL2RenderingContext`
-  (creation/deletion accounting, context-loss events, uniform/draw records).
-  Real-GPU integration is not in CI; this limitation is documented in the spec
-  Test Plan.
-- `0060` zero-vertex renders are fully inert (no clear/bind/uniform/draw).
-  Lights beyond `MAX_LIGHTS = 4` are ignored. `RND-E003` also covers GL
-  resource-creation failures, not just missing contract locations.
-- `0060` reuses `BONE_CAP` from `src/geometry/` to avoid cap drift between
-  geometry and renderer.
+- `0090` STL uses the legacy 80-byte header text for parity, but computes normals
+  from winding (legacy negates stored normals). Legacy PNG uses `RGBA4`, leaks a
+  depth renderbuffer, and returns a data URL; v2 uses `RGBA8`, restores state,
+  deletes both resources, and returns a `Blob`. All divergences are recorded in
+  `0090` Parity Notes.
+- `0090` defines `GeometryBuffers.positions` as vec4, so a triangle is 12 floats
+  (`positions.length / 12`), not 9.
+- PNG dimensions are limited to `[1, 0x7FFFFFFF]` (PNG four-byte unsigned IHDR
+  fields capped at `2^31 − 1`). Encoding falls back to a built-in PNG encoder so
+  Node/worker tests exercise real PNG output.
+- `0060` `capturePixels` deep-snapshots the rendered frame so later caller
+  mutation cannot change a capture. Fake-GL capture tests are the CI evidence;
+  real-GPU/browser integration remains out of CI (documented in `0060`).
+- `0090` tests: 28 tagged export tests plus 11 `RND-R010` capture tests.
 
 ### Open questions / blockers
 
-- **No AST → `SceneDef` lowering.** Blocks `.mdg` end-to-end; needs an approved
-  spec/requirement (not started).
-- `0025` parameters/presets/modules remains `Draft`; grammar additions pending.
-- `0080`, `0090`, `0100` remain `Draft` and unimplemented.
-- No browser/WebGL2 runtime is installed in this environment (`chromium` is
-  absent), so real shader compilation/GPU output cannot be validated here.
+- **No AST → `SceneDef` lowering.** Blocks `.mdg` end-to-end; needs the approved
+  spec above before code. Do not implement it silently.
+- `0025` parameters/presets/modules remains `Draft`; `0080` isosurfaces and
+  `0100` public API remain `Draft`/unimplemented. `0070` animation is `Deferred`.
+- No browser/WebGL2 runtime is installed here (`chromium` absent), so real shader
+  compilation/GPU output and browser PNG encoders cannot be validated.
 - Legacy corpus is not a target; `modeler/` stays read-only.
 
 ### Repo state
 
 - Branch: `main`
-- Last commit: previous milestone `1ea90d6`; this iteration's renderer/handover
-  commit is `HEAD` (`git log -1`).
-- Verification: `npm run check` passes (204 tests, 61 files); traceability
-  regenerated with RND requirements Verified.
-- Files added: `src/render/{index,shaders,types}.ts`,
-  `test/conformance/render/*` (9 test files + helper).
+- Previous milestone: `fc30c2f`; this iteration's export/handover commit is
+  `HEAD` (`git log -1`).
+- Verification: `npm run check` passes (243 tests, 69 files); traceability
+  regenerated with EXP/RND requirements Verified.
+- Files added: `src/export/{index,types,stl,png}.ts`,
+  `test/conformance/export/*` (7 test files + helper),
+  `test/conformance/render/capture.test.ts`; modified `src/render/{index,types}.ts`
+  and `test/conformance/render/{helpers,backend-interface}.test.ts`.
 - Worktree should be clean after committing the handover.
 
 ### Cautions
 
 - Do not reintroduce a text preprocessor or `$param` substitution.
-- Do not bypass the shader contract when adding host overrides; missing
-  attributes/uniforms are `RND-E003`.
-- Do not regress `0010`, `0015`, `0030`, `0040`, `0050`, or `0060`; all are
-  Verified.
+- Do not bypass coded errors: export failures must remain `ExportError`
+  (`EXP-E001`–`EXP-E004`); capture failures are `RND-E005`.
+- Do not regress `0010`, `0015`, `0030`, `0040`, `0050`, `0060`, or `0090`; all
+  are Verified.
 - Do not edit `modeler/`, `PROMPT.md`, `agent-loop.sh`, `opencode.json`, or
   `.agent-loop-logs/**`.
 - Do not weaken tests, traceability, or acceptance criteria. Commit locally;

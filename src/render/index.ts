@@ -71,6 +71,7 @@ class WebGL2Backend implements RenderBackend {
   private locations: ProgramLocations | null = null;
 
   private lastBuffers: GeometryBuffers | null = null;
+  private lastFrame: RenderFrame | null = null;
   private vertexCount = 0;
   private lastBackingWidth = 0;
   private lastBackingHeight = 0;
@@ -163,8 +164,107 @@ class WebGL2Backend implements RenderBackend {
   render(frame: RenderFrame): void {
     if (!this.isAvailable()) return;
     const packedBones = packBones(frame.bones);
+    this.lastFrame = snapshotFrame(frame);
     if (this.lastBuffers === null || this.vertexCount <= 0) return;
+    this.draw(frame, packedBones);
+  }
 
+  async capturePixels(width: number, height: number): Promise<Uint8Array> {
+    if (
+      !Number.isSafeInteger(width) ||
+      !Number.isSafeInteger(height) ||
+      width <= 0 ||
+      height <= 0
+    ) {
+      throw new RenderError('RND-E005', `Invalid capture size ${width}x${height}`);
+    }
+    const rowBytes = width * 4;
+    const byteLength = rowBytes * height;
+    if (!Number.isSafeInteger(byteLength)) {
+      throw new RenderError('RND-E005', `Capture size ${width}x${height} is too large`);
+    }
+    if (!this.isAvailable()) {
+      throw new RenderError('RND-E005', 'Renderer is unavailable for capture');
+    }
+
+    const gl = this.gl;
+    let pixels = new Uint8Array(0);
+    const previousFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const previousViewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
+
+    let framebuffer: WebGLFramebuffer | null = null;
+    let color: WebGLRenderbuffer | null = null;
+    let depth: WebGLRenderbuffer | null = null;
+    try {
+      framebuffer = gl.createFramebuffer();
+      color = gl.createRenderbuffer();
+      depth = gl.createRenderbuffer();
+      if (framebuffer === null || color === null || depth === null) {
+        throw new RenderError('RND-E005', 'Unable to allocate offscreen capture resources');
+      }
+      pixels = new Uint8Array(byteLength);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new RenderError('RND-E005', 'Offscreen capture framebuffer is incomplete');
+      }
+
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (this.lastFrame !== null) {
+        this.draw(this.lastFrame, packBones(this.lastFrame.bones));
+      }
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    } catch (error) {
+      if (error instanceof RenderError) throw error;
+      throw new RenderError(
+        'RND-E005',
+        `Offscreen capture failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, previousFramebuffer);
+      gl.viewport(
+        previousViewport[0] ?? 0,
+        previousViewport[1] ?? 0,
+        previousViewport[2] ?? 0,
+        previousViewport[3] ?? 0,
+      );
+      if (framebuffer !== null) gl.deleteFramebuffer(framebuffer);
+      if (color !== null) gl.deleteRenderbuffer(color);
+      if (depth !== null) gl.deleteRenderbuffer(depth);
+    }
+
+    return flipRows(pixels, rowBytes, height);
+  }
+
+  isAvailable(): boolean {
+    return this.available && !this.disposed;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.available = false;
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost as EventListener);
+    this.canvas.removeEventListener(
+      'webglcontextrestored',
+      this.handleContextRestored as EventListener,
+    );
+    this.releaseResources();
+    this.lastBuffers = null;
+    this.lastFrame = null;
+    this.vertexCount = 0;
+  }
+
+  private draw(frame: RenderFrame, packedBones: Float32Array): void {
     const locations = this.locations;
     if (locations === null || this.program === null || this.vao === null) return;
 
@@ -192,24 +292,6 @@ class WebGL2Backend implements RenderBackend {
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
-  }
-
-  isAvailable(): boolean {
-    return this.available && !this.disposed;
-  }
-
-  dispose(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.available = false;
-    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost as EventListener);
-    this.canvas.removeEventListener(
-      'webglcontextrestored',
-      this.handleContextRestored as EventListener,
-    );
-    this.releaseResources();
-    this.lastBuffers = null;
-    this.vertexCount = 0;
   }
 
   private createResources(): void {
@@ -398,6 +480,35 @@ class WebGL2Backend implements RenderBackend {
     this.vao = null;
     this.locations = null;
   }
+}
+
+function snapshotFrame(frame: RenderFrame): RenderFrame {
+  return {
+    viewProjection: Float32Array.from(frame.viewProjection),
+    ...(frame.bones === undefined
+      ? {}
+      : { bones: frame.bones.map((matrix) => Float32Array.from(matrix)) }),
+    ...(frame.cameraPosition === undefined
+      ? {}
+      : { cameraPosition: [...frame.cameraPosition] as const }),
+    ...(frame.lights === undefined
+      ? {}
+      : {
+          lights: frame.lights.map((light) => ({
+            position: [...light.position] as const,
+            color: [...light.color] as const,
+          })),
+        }),
+  };
+}
+
+function flipRows(pixels: Uint8Array, rowBytes: number, height: number): Uint8Array {
+  const flipped = new Uint8Array(pixels.length);
+  for (let row = 0; row < height; row++) {
+    const source = (height - 1 - row) * rowBytes;
+    flipped.set(pixels.subarray(source, source + rowBytes), row * rowBytes);
+  }
+  return flipped;
 }
 
 function validateBones(bones: Uint16Array): void {

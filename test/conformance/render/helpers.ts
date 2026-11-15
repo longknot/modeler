@@ -28,12 +28,24 @@ export class FakeGL {
   readonly LEQUAL = 0x0203;
   readonly CULL_FACE = 0x0b44;
   readonly BACK = 0x0405;
+  readonly FRAMEBUFFER = 0x8d40;
+  readonly RENDERBUFFER = 0x8d41;
+  readonly RGBA8 = 0x8058;
+  readonly DEPTH_COMPONENT16 = 0x81a5;
+  readonly COLOR_ATTACHMENT0 = 0x8ce0;
+  readonly DEPTH_ATTACHMENT = 0x8d00;
+  readonly FRAMEBUFFER_COMPLETE = 0x8cd5;
+  readonly FRAMEBUFFER_BINDING = 0x8ca6;
+  readonly VIEWPORT = 0x0ba2;
+  readonly RGBA = 0x1908;
+  readonly UNSIGNED_BYTE = 0x1401;
 
   readonly calls: FakeCall[] = [];
   readonly shaderSources: string[] = [];
   readonly programLogs: string[] = [];
   readonly draws: Array<{ readonly mode: number; readonly first: number; readonly count: number }> =
     [];
+  readonly drawFramebufferBindings: Array<object | null> = [];
   readonly uniformMatrices: Float32Array[] = [];
   readonly uniforms: Array<{ readonly name: string; readonly value: unknown }> = [];
   readonly buffers: Array<{ readonly kind: string; readonly id: number }> = [];
@@ -55,9 +67,37 @@ export class FakeGL {
   deletedBuffers = 0;
   createdVaos = 0;
   deletedVaos = 0;
+  createdFramebuffers = 0;
+  deletedFramebuffers = 0;
+  createdRenderbuffers = 0;
+  deletedRenderbuffers = 0;
   drawElementsCalls = 0;
   clearCalls = 0;
   enabled = new Set<number>();
+  boundFramebuffer: object | null = null;
+  viewportValue: [number, number, number, number] = [0, 0, 0, 0];
+  framebufferStatus = this.FRAMEBUFFER_COMPLETE;
+  readPixelsCalls: Array<{
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly format: number;
+    readonly type: number;
+  }> = [];
+  readonly renderbufferStorageCalls: Array<{
+    readonly target: number;
+    readonly format: number;
+    readonly width: number;
+    readonly height: number;
+  }> = [];
+  readonly framebufferRenderbufferCalls: Array<{
+    readonly target: number;
+    readonly attachment: number;
+    readonly renderbufferTarget: number;
+    readonly renderbuffer: object | null;
+  }> = [];
+  readPixelsImpl: ((pixels: Uint8Array, width: number, height: number) => void) | undefined;
 
   record(name: string, ...args: unknown[]): void {
     this.calls.push({ name, args });
@@ -230,6 +270,7 @@ export class FakeGL {
   viewport(x: number, y: number, width: number, height: number): void {
     this.record('viewport', x, y, width, height);
     this.viewports.push([x, y, width, height]);
+    this.viewportValue = [x, y, width, height];
   }
 
   clearColor(r: number, g: number, b: number, a: number): void {
@@ -244,6 +285,7 @@ export class FakeGL {
   drawArrays(mode: number, first: number, count: number): void {
     this.record('drawArrays', mode, first, count);
     this.draws.push({ mode, first, count });
+    this.drawFramebufferBindings.push(this.boundFramebuffer);
   }
 
   drawElements(): void {
@@ -262,6 +304,83 @@ export class FakeGL {
 
   cullFace(mode: number): void {
     this.record('cullFace', mode);
+  }
+
+  createFramebuffer(): object {
+    this.record('createFramebuffer');
+    this.createdFramebuffers++;
+    return object('framebuffer');
+  }
+
+  deleteFramebuffer(framebuffer: object): void {
+    this.record('deleteFramebuffer', framebuffer);
+    this.deletedFramebuffers++;
+  }
+
+  bindFramebuffer(target: number, framebuffer: object | null): void {
+    this.record('bindFramebuffer', target, framebuffer);
+    this.boundFramebuffer = framebuffer;
+  }
+
+  createRenderbuffer(): object {
+    this.record('createRenderbuffer');
+    this.createdRenderbuffers++;
+    return object('renderbuffer');
+  }
+
+  deleteRenderbuffer(renderbuffer: object): void {
+    this.record('deleteRenderbuffer', renderbuffer);
+    this.deletedRenderbuffers++;
+  }
+
+  bindRenderbuffer(target: number, renderbuffer: object | null): void {
+    this.record('bindRenderbuffer', target, renderbuffer);
+  }
+
+  renderbufferStorage(target: number, format: number, width: number, height: number): void {
+    this.record('renderbufferStorage', target, format, width, height);
+    this.renderbufferStorageCalls.push({ target, format, width, height });
+  }
+
+  framebufferRenderbuffer(
+    target: number,
+    attachment: number,
+    renderbufferTarget: number,
+    renderbuffer: object | null,
+  ): void {
+    this.record('framebufferRenderbuffer', target, attachment, renderbufferTarget, renderbuffer);
+    this.framebufferRenderbufferCalls.push({
+      target,
+      attachment,
+      renderbufferTarget,
+      renderbuffer,
+    });
+  }
+
+  checkFramebufferStatus(target: number): number {
+    this.record('checkFramebufferStatus', target);
+    return this.framebufferStatus;
+  }
+
+  getParameter(pname: number): unknown {
+    this.record('getParameter', pname);
+    if (pname === this.FRAMEBUFFER_BINDING) return this.boundFramebuffer;
+    if (pname === this.VIEWPORT) return Int32Array.from(this.viewportValue);
+    return null;
+  }
+
+  readPixels(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    format: number,
+    type: number,
+    pixels: Uint8Array,
+  ): void {
+    this.record('readPixels', x, y, width, height, format, type, pixels);
+    this.readPixelsCalls.push({ x, y, width, height, format, type });
+    this.readPixelsImpl?.(pixels, width, height);
   }
 
   private attributeLocation(name: string): number {
