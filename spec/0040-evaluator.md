@@ -213,8 +213,9 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   any body transforms and leaves the turtle position unchanged.
 - `LINETO`, `SLINETO`, `BLENDTO`, `ALINETO`, and `AMOVETO` emit a `segment` from
   the pre-command frame to the frame after body transforms, then make that
-  post-command frame current. A body-less segment is zero-length; `GEO` decides
-  whether to skip it.
+  post-command frame current. The emitted segment carries `command` set to the
+  uppercase drawable name so `GEO` can distinguish `BLENDTO`. A body-less
+  segment is zero-length; `GEO` decides whether to skip it.
 - `MOVETO` makes the frame after body transforms current without emitting.
 - `FRAME` applies body transforms to the current frame and emits nothing.
 - `NEWLINE` is a no-op for v1 evaluation (segment continuity is a `GEO`
@@ -235,8 +236,9 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
 ## IR Mapping
 
 Produces the `CommandStream` defined by `spec/0030-ir.md`. The evaluator emits
-`{ kind: 'vertex', frame }` and `{ kind: 'segment', from, to }` commands with no
-source spans. It does not emit `isosurface` commands in v1 (see `ISO`).
+`{ kind: 'vertex', frame }` and
+`{ kind: 'segment', from, to, command }` commands with no source spans. It does
+not emit `isosurface` commands in v1 (see `ISO`).
 
 ## Errors and Edge Cases
 
@@ -330,6 +332,9 @@ Then both CommandStreams are identical
 
 ## Changelog
 
+- 2026-11-15 — Segments now carry `command` (the originating drawable) so
+  `SPEC-0050` can distinguish `BLENDTO` from straight segments. This is additive
+  within `irVersion` 1; `EVAL-R009` coverage and `npm run check` remain green.
 - 2026-11-15 — Verified: independent conformance review found no remaining
   high-severity blockers; `npm run check` passes with 119 tests, and all
   `EVAL-R001`–`EVAL-R010` requirements are covered by tagged tests.

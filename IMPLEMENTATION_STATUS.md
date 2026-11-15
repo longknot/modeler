@@ -8,71 +8,96 @@
 
 ### Snapshot
 
-- Iteration: 1 (evaluator milestone)
+- Iteration: 2 (geometry milestone)
 - Objective: continue the spec-driven rebuild in `modeler-v2`
 - Status: TASK_PROGRESS
-- Requirements completed this iteration: `EVAL-R001`–`EVAL-R010`;
-  re-verification fixes for `IR-R001`, `IR-R003`, `IR-R004`, `IR-R007`, `IR-R010`.
+- Requirements completed this iteration: `GEO-R001`–`GEO-R008` (SPEC-0050 now
+  **Verified**); additive enabling changes to `IR`/`EVAL` (`segment.command`,
+  `Frame.bone`).
 
 ### Completed
 
-- `0030-ir`: **Verified** — plain-data enforcement (class instances rejected in
-  known positions, `IR-E002`), finite `paramValues` (`IR-E003`), unknown-kind
-  rejection, integer `hashsize`/uniform `index` documented, and source-span
-  evaluation-neutrality test. Evidence: `test/conformance/ir/`, `npm run check`.
-- `0040-evaluator`: **Verified** — `src/evaluator/` implements rule grouping,
-  `weight`/`sequential`/`depth`/`hash`/`autohash`, DFS (explicit task stack, no
-  host recursion) and BFS ordering, frame/quaternion transforms, drawable
-  commands, depth/stack limits, per-call state reset, and typed diagnostics
-  `EVAL-E001`–`EVAL-E008`. 39 tagged tests in `test/conformance/evaluator/`.
-- Independent conformance review signed off both specs. `npm run check` passes:
-  119 tests, traceability clean (warnings only for Draft specs).
-- Evidence: commit `191623d`; `git show --stat 191623d`.
+- `0050-geometry-drawables`: **Verified** — `src/geometry/` consumes resolved
+  `vertex`/`segment` commands and emits non-indexed `GeometryBuffers`
+  (`positions` 4, `normals` 3, `colors` 4, `weights` 4, `bones` 1 per vertex).
+  Implements straight tapered ribbons, `BLENDTO` via `smoothstep` (8 steps),
+  Hamilton-quaternion normals/winding, deterministic zero-length skips,
+  non-finite/float32-overflow rejection (`GEO-E003`), structural diagnostics
+  (`GEO-E001`), unknown-command diagnostics (`GEO-E002`), and bone cap/validation
+  (`GEO-E004`). 39 tagged tests in `test/conformance/geometry/`.
+- Boundary reconciliation: `spec/0030-ir.md` documents additive
+  `segment.command` and `Frame.bone`; `src/ir/validate.ts` validates them;
+  `src/evaluator/index.ts` now tags segments with the uppercase drawable name.
+  `spec/0040-evaluator.md` records the same; `EVAL-R009` tests cover aliases and
+  lowercase tagging.
+- Independent `conformance-reviewer` review initially found one MUST-level
+  width mismatch plus test gaps; fixes were applied (spec now explicitly
+  tapered, extra tests) and the re-review returned **PASS** with only low
+  follow-ups. Those follow-ups (blended bone selection, geometry-side lowercase,
+  `GEO-E001` boundaries, stale parity note) are also fixed.
+- Verification: `npm run check` passes — 163 tests / 52 files, spec-lint OK,
+  traceability shows GEO-R001–R008 covered with no orphan tags. Warnings are
+  only pre-existing Draft/Deferred specs.
+- Evidence: previous milestone commit `191623d`; this iteration is committed
+  locally as the handover commit (inspect `git log -1`).
 
 ### Next task
 
-- Requirement/spec: review and approve `spec/0050-geometry-drawables.md`, then
-  implement `GEO-R001`–`GEO-R008` (`src/geometry/`).
-- First step: reconcile the evaluator/geometry boundary — `0040` now executes
-  PUSH/POP/RESET/FRAME and emits `vertex`/`segment` frames, so `0050` must
-  specify how `GEO` consumes resolved frames into non-indexed typed buffers,
-  normals/winding, blending easing, and `GEO-E001`–`GEO-E004`.
-- Acceptance evidence: tagged `[GEO-RNNN]` tests for every requirement;
-  `npm run check` and traceability clean.
+- Requirement/spec: review, approve, and implement
+  `spec/0060-renderer-webgl2.md` (`RND-R001`–`RND-R009`).
+- First step: reconcile `GeometryBuffers` (0050) with the fixed shader contract
+  in 0060, decide the headless WebGL2 test strategy (mock GL vs. a real
+  `OffscreenCanvas`/headless backend), then write tagged `[RND-RNNN]` tests
+  before `src/render/`.
+- Acceptance evidence: tagged tests for every `RND-R` requirement, especially
+  resource disposal/context loss, 32-bone cap (`RND-E004`), non-indexed draws,
+  and default-shader override; `npm run check` green.
+- Known cross-cutting gap: there is still **no AST → `SceneDef` lowering**
+  (`Program` → IR), so `.mdg` end-to-end use is not possible. This needs an
+  approved requirement (candidate `IR-R011` or a new lowering spec) before code.
+  Do not silently implement it outside a spec.
 
 ### Decisions
 
-- `0040` `weight` = weighted-random selection by normalized rule weights; the
-  legacy frame-weight-channel selector is deferred (Parity Notes).
-- `0040` selector/hash state and RNG reset per `evaluate` call for determinism;
-  legacy global hash state is an intentional divergence.
-- Rule-group names are case-sensitive; only drawable command names are
-  case-insensitive (`LANG-R011`).
-- Structural input failures return `EVAL-E008`; parsers/evaluator never throw for
-  user-supplied values.
-- `0030` known IR positions require plain objects; options/RNG are structural.
+- `0050` keeps frame-stack execution in `EVAL` (`EVAL-R009`); geometry consumes
+  resolved frames and never re-executes `PUSH`/`POP`/`RESET`/`FRAME`/`MOVETO`.
+- `0050` v1 segment geometry is a tapered ribbon (`SEGMENT_WIDTH = 1`,
+  half-width per endpoint scale). This is an intentional simplification of
+  legacy line-rule extrusion; recorded in Parity Notes.
+- `0050` `BLENDTO` uses `smoothstep(t) = t²(3−2t)` over `BLEND_STEPS = 8`;
+  colour/weight/scale are eased, positions stay on the segment. Blended bones use
+  `A.bone` for `e < 0.5`, otherwise `B.bone` (ties to B).
+- `0050` rejects non-finite frame scalars and float32 overflow (`GEO-E003`), not
+  just positions/normals, to guarantee finite buffers. Case-insensitive
+  `segment.command` is accepted; unknown values are `GEO-E002`.
+- `0030` `segment.command` / `Frame.bone` are additive within `irVersion` 1 (no
+  version bump); omitted means straight segment / bone `0`.
 
 ### Open questions / blockers
 
-- There is still **no AST → `SceneDef` lowering** (`Program` → IR). `0040`
-  consumes `SceneDef` only; lowering is needed before `.mdg` end-to-end use.
-  Candidate: add an `IR-R011` lowering requirement (or a new spec) and tagged
-  tests.
-- `0025` parameters/modules remains `Draft`; grammar additions needed.
-- Legacy corpus is not a target; `modeler/` is read-only.
+- **No AST → `SceneDef` lowering.** Blocks `.mdg` end-to-end; needs an approved
+  spec/requirement (not started).
+- `0025` parameters/presets/modules remains `Draft`; grammar additions pending.
+- `0060`, `0080`, `0090`, `0100` remain `Draft` and unimplemented.
+- Legacy corpus is not a target; `modeler/` stays read-only.
 
 ### Repo state
 
 - Branch: `main`
-- Last commit: `191623d` (evaluator + IR hardening); handover commit follows.
-- Verification: `npm run check` passes; `npm run traceability` clean (Draft
-  warnings only).
-- Worktree: handover update only at write time; no other uncommitted changes.
+- Last commit: previous milestone `191623d`; this iteration's geometry/handover
+  commit is `HEAD` (`git log -1`).
+- Verification: `npm run check` passes (163 tests, 52 files); traceability
+  regenerated; no worktree changes expected after committing.
+- Files added: `src/geometry/{index,math,types}.ts`,
+  `test/conformance/geometry/*`, `test/conformance/ir/additive-fields.test.ts`.
 
 ### Cautions
 
 - Do not reintroduce a text preprocessor or `$param` substitution.
-- Do not edit `modeler/` or the loop control plane.
-- Do not weaken tests, traceability, or acceptance criteria.
-- Do not regress `0010`, `0015`, `0030`, or `0040`; they are Verified.
-- Commit significant verified changes; never push or rewrite history.
+- Do not move frame-stack execution into geometry; `0050`/`0040` fix that
+  boundary.
+- Do not regress `0010`, `0015`, `0030`, `0040`, or `0050`; all are Verified.
+- Do not edit `modeler/`, `PROMPT.md`, `agent-loop.sh`, `opencode.json`, or
+  `.agent-loop-logs/**`.
+- Do not weaken tests, traceability, or acceptance criteria. Commit locally;
+  never push or rewrite history.

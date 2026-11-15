@@ -298,6 +298,7 @@ class EvalState {
           kind: 'segment',
           from: freezeFrame(frame),
           to: freezeFrame(target),
+          command: name,
         });
         replaceFrame(frame, target);
         return;

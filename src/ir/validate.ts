@@ -301,6 +301,9 @@ function validateCommand(value: unknown, path: string): void {
   if (kind === 'segment') {
     validateFrame(command.from, `${path}.from`);
     validateFrame(command.to, `${path}.to`);
+    if (command.command !== undefined) {
+      asString(command.command, `${path}.command`);
+    }
     return;
   }
   asString(command.name, `${path}.name`);
@@ -314,6 +317,9 @@ function validateFrame(value: unknown, path: string): void {
   asFiniteNumber(frame.scale, `${path}.scale`);
   asVec4(frame.color, `${path}.color`);
   asVec4(frame.weight, `${path}.weight`);
+  if (frame.bone !== undefined) {
+    asNonNegativeInteger(frame.bone, `${path}.bone`);
+  }
 }
 
 function validateSourceTable(value: unknown, path: string): Map<number, number> {

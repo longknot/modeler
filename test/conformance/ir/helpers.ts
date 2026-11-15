@@ -15,6 +15,7 @@ const sampleFrame: Frame = {
   scale: 1,
   color: [1, 1, 1, 1],
   weight: [0, 0, 0, 0],
+  bone: 0,
 };
 
 export function sampleDocument(): Document {
@@ -127,7 +128,7 @@ export function sampleStream(): CommandStream {
     irVersion: 1,
     commands: [
       { kind: 'vertex', frame: sampleFrame },
-      { kind: 'segment', from: sampleFrame, to: sampleFrame },
+      { kind: 'segment', from: sampleFrame, to: sampleFrame, command: 'BLENDTO' },
       { kind: 'isosurface', name: 'BLOB', frame: sampleFrame },
     ],
   };

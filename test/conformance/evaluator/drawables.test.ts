@@ -43,7 +43,7 @@ describe('evaluator drawables', () => {
     expect(vertexPositions(stream)).toEqual([[2, 0, 0]]);
   });
 
-  it('[EVAL-R009] all segment aliases emit segments', () => {
+  it('[EVAL-R009] all segment aliases emit segments tagged with their command', () => {
     for (const name of ['LINETO', 'SLINETO', 'BLENDTO', 'ALINETO', 'AMOVETO']) {
       const stream = run(
         command(name, { kind: 'shape', items: [transform('x', 2)] }),
@@ -55,6 +55,8 @@ describe('evaluator drawables', () => {
           [2, 0, 0],
         ],
       ]);
+      const segment = stream.commands.find((entry) => entry.kind === 'segment');
+      expect(segment?.kind === 'segment' ? segment.command : undefined).toBe(name);
     }
   });
 
@@ -118,6 +120,15 @@ describe('evaluator drawables', () => {
       command('DEBUG'),
     );
     expect(stream.commands).toEqual([]);
+  });
+
+  it('[EVAL-R009] lowercase segment aliases tag the uppercase command', () => {
+    const stream = run(
+      command('blendto', { kind: 'shape', items: [transform('x', 2)] }),
+      command('vertex'),
+    );
+    const segment = stream.commands.find((entry) => entry.kind === 'segment');
+    expect(segment?.kind === 'segment' ? segment.command : undefined).toBe('BLENDTO');
   });
 
   it('[EVAL-R009] drawable names are case-insensitive while rule names are not', () => {

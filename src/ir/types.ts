@@ -160,6 +160,7 @@ export interface Frame {
   readonly scale: number;
   readonly color: Vec4;
   readonly weight: Vec4;
+  readonly bone?: number;
 }
 
 export interface CommandStream {
@@ -169,5 +170,10 @@ export interface CommandStream {
 
 export type Command =
   | { readonly kind: 'vertex'; readonly frame: Frame }
-  | { readonly kind: 'segment'; readonly from: Frame; readonly to: Frame }
+  | {
+      readonly kind: 'segment';
+      readonly from: Frame;
+      readonly to: Frame;
+      readonly command?: string;
+    }
   | { readonly kind: 'isosurface'; readonly name: string; readonly frame: Frame };

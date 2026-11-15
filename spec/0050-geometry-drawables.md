@@ -1,7 +1,7 @@
 ---
 id: SPEC-0050
 title: Geometry Drawables
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-15
 updated: 2026-11-15
@@ -11,113 +11,236 @@ updated: 2026-11-15
 
 ## Summary
 
-Defines the turtle-style geometry commands and how they produce vertex buffers:
-frames, movement, lines, vertices, and stack operations.
+Defines how the evaluator's resolved turtle commands become non-indexed typed
+vertex buffers: frames, vertices, segments, normals, winding, blending, and bone
+indices.
 
 ## Motivation
 
 Legacy drawables (`../modeler/src/Isosurfaces.pas`) mix turtle state and GL
-buffers. We keep the command semantics but emit plain typed arrays.
+buffers. We keep the drawable semantics but consume the evaluator's resolved
+`CommandStream` and emit plain typed arrays.
 
 ## Goals and Non-goals
 
 **Goals**
 
-- Deterministic frame-stack semantics for all draw commands.
+- Deterministic geometry for every resolved draw command.
 - Plain vertex buffers consumed by any renderer backend.
 - Documented quaternion convention, normals, and winding.
 
 **Non-goals**
 
+- Frame-stack execution (`PUSH`/`POP`/`RESET`/`FRAME`). The evaluator owns it
+  (`spec/0040-evaluator.md`, `EVAL-R009`).
 - Isosurface generation (`ISO`) and GPU resource management (`RND`).
+- Indexed or instanced buffers (ADR-0006), and line-rule-based extrusion.
 
 ## Terminology
 
 | Term | Meaning |
 | --- | --- |
-| Frame | `{position, quaternion, scale, color, weight}` turtle state. |
-| Segment | A line between two frames. |
+| Frame | `{position, quaternion, scale, color, weight, bone?}` turtle state. |
+| Segment | A line between two resolved frames. |
 | Buffer set | `positions`, `normals`, `colors`, `weights`, `bones`. |
+| Vertex tuple | One non-indexed entry in every buffer: 4+3+4+4+1 values. |
+| Ribbon | A segment expanded into a thin quad made of two triangles. |
 
 ## Requirements
 
-- **GEO-R001** (MUST) `PUSH`/`POP`/`RESET`/`FRAME` MUST follow documented
-  stack semantics, with `POP` on an empty stack raising a typed error.
-- **GEO-R002** (MUST) `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`,
-  `ALINETO`, and `AMOVETO` MUST emit the documented geometry into typed buffers.
+- **GEO-R001** (MUST) The builder MUST consume the evaluator's resolved
+  `vertex` and `segment` commands in stream order. Frame-stack commands
+  (`PUSH`/`POP`/`RESET`/`FRAME`) are executed by `EVAL` (`EVAL-R009`) and MUST
+  NOT be re-executed or re-interpreted by geometry.
+- **GEO-R002** (MUST) `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `ALINETO`, and
+  `AMOVETO` MUST emit the documented geometry into typed buffers: `VERTEX`
+  emits one vertex; `LINETO`/`SLINETO`/`ALINETO`/`AMOVETO` emit one straight
+  ribbon (six vertices); `BLENDTO` emits an eased ribbon (`BLEND_STEPS` quads).
+  `MOVETO` is a pen move executed by `EVAL` and emits no geometry.
 - **GEO-R003** (MUST) Normals and triangle/segment winding MUST be deterministic
-  and follow the documented quaternion convention.
-- **GEO-R004** (MUST) Transforms MUST use quaternions (no Euler accumulation).
-- **GEO-R005** (SHOULD) `BLENDTO` SHOULD use a pure, specified easing function.
+  and follow the documented quaternion convention. Every triangle's geometric
+  normal (`cross(v1-v0, v2-v0)`) MUST point in the same direction as the stored
+  vertex normals.
+- **GEO-R004** (MUST) Frame orientations MUST be treated as Hamilton
+  quaternions `(x, y, z, w)`; side vectors and normals MUST be derived by
+  quaternion rotation, with no Euler accumulation.
+- **GEO-R005** (SHOULD) `BLENDTO` SHOULD use the pure, specified easing function
+  `smoothstep(t) = t²(3 − 2t)` (clamped to `[0, 1]`) to interpolate position,
+  colour, weight, and scale between its endpoints.
 - **GEO-R006** (MUST) In v1, geometry buffers MUST be non-indexed (one vertex per
-  emitted position/normal/colour/weight/bone tuple); indexed buffers are
-  deferred (ADR-0006).
-- **GEO-R007** (MUST) Non-finite coordinates or normals MUST be rejected with
-  `GEO-E003` at build time; implementations MUST NOT clamp or silently skip them.
+  emitted tuple); indexed buffers are deferred (ADR-0006).
+- **GEO-R007** (MUST) Non-finite coordinates, normals, and frame scalars
+  (`position`, `orientation`, `scale`, `color`, `weight`) MUST be rejected with
+  `GEO-E003` at build time, as MUST any finite value that would
+  become non-finite when stored in a `Float32Array`; implementations MUST NOT
+  clamp or silently skip them. Zero-length segments are the only geometry that
+  is skipped, and that skip is deterministic.
 - **GEO-R008** (MUST) Bone indices in `GeometryBuffers` MUST be `Uint16Array`
-  values within `[0, boneCap]`, where the v1 cap is 32 (`spec/0060`); overflow
-  MUST raise `GEO-E004`.
+  values with `0 ≤ index < boneCap`, where the v1 cap is 32 (`spec/0060`);
+  overflow or a non-integer bone index MUST raise `GEO-E004`. An omitted
+  `Frame.bone` defaults to `0`.
 
 ## Grammar and Interface
 
 ```ts
-export interface Frame {
-  position: Vec3;
-  quaternion: Quat;
-  scale: number;
-  color: Vec3;
-  weight: Vec4;
-}
+import type { CommandStream, Vec3, Vec4 } from '../ir/index.js';
+
+export const BONE_CAP = 32;
+export const SEGMENT_WIDTH = 1;
+export const BLEND_STEPS = 8;
+export const ZERO_LENGTH_EPSILON = 1e-12;
+
 export interface GeometryBuffers {
+  /** 4 floats per vertex: x, y, z, 1. */
   positions: Float32Array;
+  /** 3 floats per vertex: nx, ny, nz (unit length). */
   normals: Float32Array;
+  /** 4 floats per vertex: r, g, b, a. */
   colors: Float32Array;
+  /** 4 floats per vertex: u, v, H, L. */
   weights: Float32Array;
+  /** 1 uint16 per vertex in [0, BONE_CAP). */
   bones: Uint16Array;
 }
+
+export interface GeometryDiagnostic {
+  readonly code: string;
+  readonly message: string;
+  readonly commandIndex?: number;
+}
+
+export type GeometryResult =
+  | {
+      readonly ok: true;
+      readonly buffers: GeometryBuffers;
+      readonly diagnostics: readonly [];
+    }
+  | {
+      readonly ok: false;
+      readonly buffers: null;
+      readonly diagnostics: readonly GeometryDiagnostic[];
+    };
+
+export function buildGeometry(stream: CommandStream): GeometryResult;
+
+/** Pure easing function; input is clamped to [0, 1]. */
+export function smoothstep(t: number): number;
 ```
 
 ## Semantics
 
-- `MOVETO` changes position without drawing; `LINETO` draws a segment from the
-  previous position; `FRAME` applies a transform to the current frame.
-- `POP` restores the most recent `PUSH`; `RESET` restores the root frame.
-- Quaternion multiplication order and handedness are fixed and documented.
-- Buffers are non-indexed in v1; each emitted vertex carries its own tuple.
-- Non-finite geometry is rejected (`GEO-E003`), not clamped or skipped.
-- Bone indices are `uint16` and validated against the 32-bone cap (`GEO-E004`).
+### Command consumption
+
+- Commands are consumed in `stream.commands` order. `vertex` and `segment`
+  produce vertices; `isosurface` commands are ignored by this builder and handled
+  by `ISO`.
+- Geometry never restores frames: the evaluator has already resolved
+  `PUSH`/`POP`/`RESET`/`FRAME`/`MOVETO` effects into the frames carried by
+  `vertex`/`segment`.
+- A `segment.command` selects the trajectory: `LINETO`, `SLINETO`, `ALINETO`,
+  and `AMOVETO` are straight; `BLENDTO` is eased. An omitted `command` is a
+  straight segment. Command names are matched case-insensitively (the evaluator
+  emits uppercase); any other present value is `GEO-E002`.
+- `irVersion` is not revalidated here; callers should use
+  `validateCommandStream` (`spec/0030-ir.md`) when loading untrusted JSON.
+
+### Vertex and segment geometry
+
+- `VERTEX` emits one vertex at `frame.position`; its normal is
+  `normalize(rotate(frame.orientation, [0, 0, 1]))`. It carries the frame's
+  colour, weight, and bone.
+- A straight segment from `A` to `B` emits one quad of six vertices (two
+  triangles) with `SEGMENT_WIDTH` world units of width:
+  - `d = normalize(B.position − A.position)`; a segment with
+    `|B.position − A.position| ≤ ZERO_LENGTH_EPSILON` is skipped.
+  - `up = rotate(A.orientation, [0, 0, 1])`; `side = normalize(cross(up, d))`.
+    If `|cross(up, d)|` is below the epsilon, use
+    `up = rotate(A.orientation, [1, 0, 0])` instead.
+  - `normal = normalize(cross(d, side))`.
+  - The ribbon is tapered by endpoint scale:
+    `halfWidthA = 0.5 · SEGMENT_WIDTH · A.scale` and
+    `halfWidthB = 0.5 · SEGMENT_WIDTH · B.scale`.
+  - Corners are `A± = A.position ± side·halfWidthA` and
+    `B± = B.position ± side·halfWidthB`.
+  - Triangles are `[A−, B−, B+]` then `[A−, B+, A+]`, which makes
+    `cross(v1−v0, v2−v0)` point along `normal`.
+  - The `A` vertices carry `A`'s colour/weight and bone; the `B` vertices carry
+    `B`'s colour/weight and bone.
+- A `BLENDTO` segment is subdivided into `BLEND_STEPS` sub-quads. For step `i`,
+  `t0 = i/BLEND_STEPS` and `t1 = (i+1)/BLEND_STEPS`; `e = smoothstep(t)`
+  interpolates position, colour, weight, and scale from `A` to `B`. Each
+  sub-quad uses the same `d`, `side`, and `normal` computed from the original
+  endpoints, with its own interpolated scale and attributes. Bone indices are not
+  interpolated: an interpolated frame uses `A.bone` when `e < 0.5` and `B.bone`
+  otherwise (ties go to `B`).
+- Positions are stored as `(x, y, z, 1)`. Colours and weights are stored in
+  their four declared channels. All buffers have exactly one entry per emitted
+  tuple.
+
+### Normals and winding
+
+- The documented convention is Hamilton quaternions `(x, y, z, w)`, with
+  `rotate(q, v)` as specified by `spec/0040`. Rotating `[0, 0, 1]` gives the
+  vertex normal; segment side vectors come from rotating `[0, 0, 1]` (falling
+  back to `[1, 0, 0]`) and projecting out the segment direction.
+- Stored normals are unit length. Every emitted triangle's winding is chosen so
+  its geometric normal points along the stored normal (GEO-R003).
+
+### Bones
+
+- `Frame.bone` is optional and defaults to `0`. It MUST be a non-negative
+  integer. Values `>= BONE_CAP` (32) are `GEO-E004`.
+- `Uint16Array` storage is used even though the v1 cap is 32, matching the
+  renderer contract (`spec/0060`).
 
 ## IR Mapping
 
-Consumes `segment`/`vertex`/`frame` commands from `spec/0030-ir.md` and produces
-`GeometryBuffers`.
+Consumes `CommandStream` `vertex`/`segment` commands from `spec/0030-ir.md` —
+including the optional `segment.command` and `Frame.bone` additive fields — and
+produces `GeometryBuffers`. Frame-stack resolution belongs to
+`spec/0040-evaluator.md`.
 
 ## Errors and Edge Cases
 
-- `POP` on empty stack → `GEO-E001`.
-- Unknown draw command → `GEO-E002`.
-- Non-finite coordinates or normals → `GEO-E003` (reject).
-- Bone index exceeds the v1 cap of 32 → `GEO-E004`.
-- Zero-length segments are skipped deterministically.
+- Structurally invalid stream (not an object, missing/non-array `commands`,
+  unknown command `kind`, malformed frame/tuple, non-string `segment.command`,
+  or non-number `Frame.bone`) → `GEO-E001`.
+- Unknown `segment.command` → `GEO-E002`.
+- Non-finite coordinate, normal, or frame scalar (including a degenerate
+  quaternion/side basis, or a value that overflows float32) → `GEO-E003`
+  (reject; no clamping/skipping).
+- Bone index out of `[0, 32)` or non-integer → `GEO-E004`.
+- Zero-length segments are skipped deterministically, producing no vertices.
+- An empty stream yields empty buffers, never an error.
+- `buildGeometry` MUST NOT throw for user-supplied streams; it returns a
+  `GeometryResult`.
 
 ## Acceptance Criteria
 
 ```gherkin
-Given PUSH, a transform, then POP
+Given a stream produced by the evaluator with PUSH, a transform, POP, and VERTEX
 When geometry is built
-Then the frame is restored exactly
+Then the vertex uses the restored frame and command order is preserved
 
-Given a rule emitting N LINETO commands
+Given a straight segment from [0,0,0] to [2,0,0]
 When geometry is built
-Then the buffer contains the documented vertices in order
+Then it emits six vertices forming two triangles with normals [0,0,1]
+
+Given a BLENDTO segment
+When geometry is built
+Then it emits BLEND_STEPS eased quads using smoothstep
 
 Given a frame producing a NaN coordinate
 When geometry is built
 Then a GEO-E003 error is raised
 
-Given a bone index of 32 with a cap of 32
+Given a bone index of 32 with the v1 cap of 32
 When geometry is built
 Then a GEO-E004 error is raised
+
+Given a segment with an unknown command name
+When geometry is built
+Then a GEO-E002 error is raised
 ```
 
 ## Test Plan
@@ -135,17 +258,46 @@ Then a GEO-E004 error is raised
 
 ## Parity Notes
 
-Legacy emits GL buffers directly; new code emits plain arrays. Segment ordering
-must be verified against fixtures during parity work.
+Legacy emits GL buffers directly and expands `LINETO`/`SLINETO` through line
+rules; v1 emits plain arrays and a tapered ribbon width. `BLENDTO` keeps the
+legacy intent (eased interpolation) but uses the documented `smoothstep` rather
+than a line-rule cross-section blend. These are intentional v1 simplifications;
+segment ordering stays compatible for parity fixtures. The evaluator, not
+geometry, owns frame-stack behavior, which matches the v2 layering rather than
+legacy's context objects.
 
 ## Open Questions
 
-- Whether to introduce indexed buffers once profiling justifies it.
-- How normals should be generated for blended/extruded lines versus triangles.
-- Final quaternion handedness/order to be fixed during implementation.
+- Whether to reintroduce `settings.linerule`-driven extrusion and wider normal
+  generation for blended/extruded lines beyond the v1 ribbon.
+- When to adopt indexed buffers once profiling justifies it (deferred by
+  ADR-0006).
 
 ## Changelog
 
+- 2026-11-15 — Verified: independent conformance review passed after fixes;
+  `npm run check` passes with 163 tests, GEO-R001–GEO-R008 are covered by tagged
+  tests, and no high/medium findings remain.
+- 2026-11-15 — Second review pass: added tagged tests for blended bone selection,
+  geometry-side case-insensitive commands, and `GEO-E001` diagnostic boundaries;
+  corrected the stale "uniform width" parity note and clarified GEO-R007 frame
+  scalars.
+- 2026-11-15 — Conformance-review fixes: documented tapered per-endpoint ribbon
+  width (matching the implementation), broadened `GEO-E003` to non-finite frame
+  scalars and float32 overflow, clarified case-insensitive command matching,
+  blended bone selection, `irVersion` handling, and `GEO-E001`/`GEO-E004`
+  diagnostic boundaries. Added tagged tests for zero-length skips, empty streams,
+  side-axis fallback, unit normals, blend weight/scale, additive IR fields, and
+  lowercase segment tagging.
+- 2026-11-15 — Implemented: `src/geometry/` builds non-indexed `GeometryBuffers`
+  from resolved `vertex`/`segment` commands, with straight ribbons, smoothstep
+  `BLENDTO`, deterministic normals/winding, non-finite rejection, and bone-cap
+  validation. 28 tagged tests across `test/conformance/geometry/`; `npm run
+  check` passes.
+- 2026-11-15 — Approved (ADR-0009 self-review): reconciled the evaluator/geometry
+  boundary, fixed the bone range to `[0, boneCap)`, and specified exact v1
+  ribbon geometry, smoothstep blending, buffer dimensions, normals, winding, and
+  `GEO-E001`–`GEO-E004`.
 - 2026-11-15 — Encoded ADR-0006: non-indexed buffers, non-finite rejection,
   uint16 bone indices with a 32-bone cap.
 - 2026-11-15 — Created.
