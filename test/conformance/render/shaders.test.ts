@@ -33,6 +33,13 @@ describe('built-in and override shaders', () => {
     expect(DEFAULT_SHADERS.fragment.toLowerCase()).toContain('phong');
   });
 
+  it('[RND-R007] default fragment shader keeps legacy opaque coverage alpha', () => {
+    expect(DEFAULT_SHADERS.fragment).toMatch(
+      /outColor\s*=\s*vec4\(\s*color\s*,\s*clamp\(\s*1\.0\s*\+\s*vColor\.a/,
+    );
+    expect(DEFAULT_SHADERS.fragment).toContain('base * 0.15');
+  });
+
   it('[RND-R007] uses host shader overrides verbatim', () => {
     const gl = new FakeGL();
     const shaders = {

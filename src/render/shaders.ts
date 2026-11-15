@@ -71,7 +71,7 @@ void main() {
     float specular = pow(max(dot(reflectDir, viewDir), 0.0), 24.0);
     color += uLightColor[i] * (base * lambertian + vec3(specular));
   }
-  outColor = vec4(color, vColor.a);
+  outColor = vec4(color, clamp(1.0 + vColor.a, 0.0, 1.0));
 }
 `,
 };

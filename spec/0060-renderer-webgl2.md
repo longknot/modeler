@@ -60,7 +60,10 @@ WebGL2 behind a backend interface so a WebGPU backend can be added later.
   fragment shaders and MUST allow a host GLSL override via
   `WebGL2BackendOptions.shaders` (forwarded from `ModelerOptions.shaders` by the
   public API in `spec/0100`); DSL shader blocks are deferred with `PRE`
-  (ADR-0006).
+  (ADR-0006). The default fragment shader MUST keep legacy alpha behaviour by
+  writing coverage alpha `1.0 + vColor.a` (fixed-point framebuffers clamp it to
+  `[0, 1]`), so ordinary geometry with an unscaled root frame (`color.a = 0`)
+  is opaque and visible rather than fully transparent.
 - **RND-R008** (MUST) In v1, the backend MUST render non-indexed geometry
   buffers only; indexed and instanced rendering are deferred (ADR-0006).
 - **RND-R009** (MUST) The backend MUST target WebGL2 only and MUST NOT fall back
@@ -142,6 +145,9 @@ Fixed shader contract:
   `uLightCount` (`int`). Host overrides MUST declare and use the same
   attributes/uniforms.
 - The default program implements Phong shading plus weight-driven hue rotation.
+  Its fragment alpha is `1.0 + vColor.a`, so geometry is opaque unless the host
+  deliberately subtracts alpha through the `A` transform. The RGB ambient term
+  (`base * 0.15`) keeps unlit geometry visible when no lights are supplied.
 
 ## Semantics
 
@@ -241,6 +247,11 @@ Given a host shader override that declares the fixed contract
 When the backend is created
 Then the override sources are used verbatim instead of the defaults
 
+Given the default fragment shader and geometry whose root frame has color.a 0
+When it renders
+Then covered pixels are opaque (alpha 1.0 + vColor.a clamped) and not
+transparent
+
 Given uploaded non-indexed geometry
 When render runs
 Then exactly one drawArrays(TRIANGLES) call occurs and no drawElements call
@@ -288,7 +299,10 @@ minimums. Legacy is WebGL1; v1 is WebGL2-only. Legacy shaders use
 `aVertexPosition`/`aVertexNormal`/`aVertexWeight`/`aVertexQuat`/`aVertexBone`
 with a floating bone attribute and a single fixed light; v1 intentionally uses
 named `aPosition`/`aNormal`/`aWeight`/`aColor`/`aBone`, a `uint16` integer bone
-attribute, and a four-light uniform set (ADR-0006). All are intentional.
+attribute, and a four-light uniform set (ADR-0006). All are intentional. The
+default fragment shader preserves legacy coverage alpha (`1.0 + color.a`) so an
+unscaled root frame remains visible; this is intentional parity, not a
+divergence.
 
 ## Open Questions
 
@@ -297,6 +311,11 @@ attribute, and a four-light uniform set (ADR-0006). All are intentional.
 
 ## Changelog
 
+- 2026-11-15 — Fixed blank real-WebGL2 output: `RND-R007` now requires the
+  default fragment shader to write legacy coverage alpha `1.0 + vColor.a`
+  (clamped), so an unscaled root frame (`color.a = 0`) renders opaque instead of
+  fully transparent. Added a matching shader-source test and acceptance
+  criterion; verified in headless Chromium/SwiftShader via `exportPNG`.
 - 2026-11-15 — Clarified `RND-R010`: `render(frame)` stores a deep snapshot
   (view-projection, bones, camera, lights) so later caller mutation cannot
   change a capture; added matching deep-snapshot test assertions.
