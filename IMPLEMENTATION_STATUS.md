@@ -8,92 +8,94 @@
 
 ### Snapshot
 
-- Iteration: 11 (`LOOP_ITERATION=11`)
-- Objective: finish and verify P1 `SPEC-0025` (typed parameters/presets and
-  semantic modules), including the uncommitted iteration-10 work and its
-  conformance gaps.
-- Requirement IDs/status: `SPEC-0025` is now `Verified` —
-  `PARAM-R001`–`R006`, `MOD-R001`–`R004`, `LANG-R017`, `API-R007`, and
-  `API-R017`. `SPEC-0080` remains `Implemented` pending the vacuous
-  `ISO-R006` zero-area evidence question. `SPEC-0070` remains `Deferred`.
+- Iteration: 12 (`LOOP_ITERATION=12`)
+- Objective: implement and verify the camera/orbit interaction and close the
+  remaining `0080` verification question.
+- Requirement IDs/status: `SPEC-0110` is new and `Verified` (`CAM-R001`–`R010`);
+  `SPEC-0100` is `Verified` again including `API-R018` and amended
+  `API-R013`/`API-R015`; `SPEC-0080` is `Verified`. All non-deferred
+  requirements are implemented and verified.
 
 ### Completed
 
-- Recovered and verified the iteration-10 worktree (implementation, spec
-  amendments, and tagged tests were uncommitted and the old handover was
-  stale).
-- Independent conformance review (`conformance-reviewer`) ×2: first pass
-  conditional, second pass PASS after fixes.
-- Closed the review gaps:
-  - `0025` grammar clarification: trailing strings after `import` remain
-    `LANG-E009` (directives `LANG-E006`); optional range/items on a following
-    line are a new top-level construct (`LANG-E009`); parse-time state such as
-    `angle` is module-local (`spec/0025` changelog).
-  - Added `[LANG-R017]` next-line range/item tests,
-    `[API-R007]` metadata lifecycle/fresh-copy test, and preset recompile
-    assertions for `getParamValues`/`getPresets` (`test/conformance/params/api.test.ts`).
-  - Marked `SPEC-0025` `Verified` with the review evidence in its Changelog.
-- Verification: `npm run check` green — 109 files / 420 tests, spec-lint
-  14 specs / 127 requirement IDs, traceability 127 requirements / 116 covered
-  (the 11 uncovered are `Deferred`/`Superseded`), build + declarations pass.
-- Commit: `c026b60` (`Implement parameters, presets, and modules for SPEC-0025`).
+- **`0110` camera/orbit implemented end-to-end**:
+  - `src/camera/` adds pure camera math (`createDefaultCamera`, orbit/zoom
+    clamps, `lookAt`/`perspective`/`viewProjection`, `cameraFrame`), a DOM-safe
+    `attachOrbitControls` (Pointer Events, capture, `touch-action`, wheel
+    `preventDefault`), and `CameraError` `CAM-E001`.
+  - `ModelerView` adds `getCamera`/`orbit`/`zoom`/`resetCamera`/`resize`; root
+    exports `CameraView`, `OrbitControlsOptions`, `CameraError`,
+    `attachOrbitControls`, and `Vec3`.
+  - Compile, camera changes, and `exportPNG` now render the camera frame
+    (`viewProjection` + `cameraPosition`) with an identity bone matrix.
+    `exportPNG` uses the requested aspect per call and restores the view aspect;
+    STL remains camera-independent.
+  - 30 tagged camera tests in `test/conformance/camera/`; `API-R018` is tagged
+    in state/controls/lifecycle tests. Updated `API-R013`/`API-R015` tests away
+    from the old identity frame.
+- **`0080` verification closed**: the watertight primitive test now also asserts
+  every emitted triangle has a strictly positive squared cross product, and the
+  spec documents the zero-area clause as defensive/unreachable for the
+  fixed non-degenerate subdivision. No requirement was weakened.
+- **Spec governance**: added the `CAM` area to `SPEC-0000`; `0100` camera
+  defaults reconciled with `0110` (`near = 0.01`, `far = 20000`); independent
+  `spec-reviewer` and `conformance-reviewer` rounds both returned PASS after
+  fixes.
+- Verification: `npm run check` green — 119 files / 450 tests, spec-lint 15
+  specs / 138 requirement IDs, traceability 138 requirements / 127 covered (the
+  11 uncovered are `Deferred`/`Superseded`), build + declarations pass.
+- Code/verification commit: `d3c4c81` (`Implement and verify camera interaction;
+  close isosurface verification`).
 
 ### Next task
 
-P2 #4 — `SPEC-0110` camera/orbit interaction.
-
-1. Read `spec/0110-camera-and-interaction.md` from branch `spec/0110-camera`
-   (commit `117438a`; it is not merged into `main`). It is `In review` and
-   requires a `spec/0100-public-api.md` camera amendment before approval.
-2. Reconcile the camera API surface with `0060`/`0100`, run `/spec-review`,
-   resolve open questions, amend `0100`, then approve under ADR-0009 with a
-   Changelog entry.
-3. Implement TDD with tagged `CAM-*` tests (orbit/zoom/reset and
-   `attachOrbitControls` must remain editor-independent), then run
-   `npm run check`.
-- Acceptance evidence: merged/approved `0110`, amended `0100`, tagged tests,
-  `npm run check` green, and handover updated.
-
-Then: close the `0080` `ISO-R006` zero-area/boundary evidence question, parity
-harness, and the separate editor wrapper app. `0070` stays deferred.
+- No non-deferred specification requirement remains. The only outstanding items
+  are explicitly deferred/out-of-spec P3 work:
+  - legacy parity harness (`scripts/parity.ts` is still a stub);
+  - separate editor wrapper application (ADR-0007; not part of the library);
+  - `0070-animation` stays `Deferred`.
+- If the owner un-parks P3, start with the parity harness: read the
+  `legacy-parity` skill, define the comparison contract in a spec/ADR if needed,
+  then implement `npm run parity` with tagged evidence. Do not implement `0070`
+  without un-deferring it first.
 
 ### Decisions
 
-- `SPEC-0025` approved/verified under ADR-0009 after independent conformance
-  review; edge-case clarifications are recorded in its Changelog rather than
-  weakening requirements.
-- `$name` references are values, never text; no preprocessor is reintroduced
-  (ADR-0008).
-- Error-code precedence for line-terminated declarations follows `0010` for
-  strings (`LANG-E009`) and `LANG-E006` for directives; the declaration
-  line-termination rule owns other trailing tokens (`LANG-E014`).
+- `0110` approved/verified under ADR-0009 after self-review plus independent
+  spec and conformance reviews; the `CAM` area was added to `0000`.
+- `orbit(dx, dy)` takes fractional canvas-extent deltas; `attachOrbitControls`
+  normalizes pointer pixels. `resize` supplies aspect for injected backends;
+  host canvases use their backing size. `exportPNG` uses the requested aspect
+  per call and restores the view frame afterward.
+- Camera defaults: `distance = 10`, `fov = 40°`, `near = 0.01`,
+  `far = 20000`, distance `[0.1, 10000]`, pitch `±(π/2 − 0.01)`.
+- `ISO-R006`'s zero-area clause is defensive; evidence is the positive-area
+  assertion in the watertight test plus the documented geometry argument.
 - Local commits only; never push or rewrite history.
 
 ### Open questions / blockers
 
-- `0110` exists only on branch `spec/0110-camera` and needs the `0100` camera
-  amendment before it can be approved/implemented.
-- `SPEC-0080`: the `ISO-R006` zero-area/boundary clause has no direct emission
-  test; analysis says valid tetrahedra make it vacuous. Decide whether to add a
-  focused unit test or record final spec clarification.
-- `0025` residual non-blocking risks: no dedicated tagged test for module-local
-  `angle` parsing or trailing directives after `import`/`param`; `ParamDef`/
-  `PresetDef` source refs are asserted indirectly.
-- Real WebGL2 was verified with headless Chromium/SwiftShader, not a physical
-  GPU.
+- None blocking spec compliance.
+- Real WebGL2 was previously verified with headless Chromium/SwiftShader, not a
+  physical GPU.
+- P3 parity/editor work has no approved spec yet; do not write library code for
+  it without one.
 
 ### Repo state
 
 - Branch: `main`
-- Last implementation commit: `c026b60`
-- Verification: `npm run check` green (109 files / 420 tests; 127 requirements,
-  116 covered); build passes.
+- Last code/verification commit: `d3c4c81`
+- Verification: `npm run check` green (119 files / 450 tests; 138 requirements,
+  127 covered; 11 deferred/superseded); build passes.
 - Worktree: clean apart from this handover commit.
 
 ### Cautions
 
-- Do not redo the `0025` implementation or its conformance tests.
-- Do not reintroduce a text preprocessor; `@` directives stay `LANG-E006`.
-- Do not re-add duplicate-rule rejection; rule groups require duplicates.
-- Do not weaken `ISO-R006`'s zero-area/boundary clause to force `Verified`.
+- Do not redo the camera or `0080` verification work.
+- Do not reintroduce an identity render frame for `compile`/`exportPNG`; the
+  camera frame and `cameraPosition` are required.
+- Keep `attachOrbitControls` DOM-free until called (duck-typed canvas check);
+  importing the root must stay side-effect free.
+- Do not weaken `ISO-R006` or remove the positive-area assertion.
+- Do not implement `0070` or P3 work without an approved spec/un-deferral.
 - Verify claims before acting; update this Handover before `TASK_PROGRESS`.
