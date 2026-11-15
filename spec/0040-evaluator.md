@@ -74,8 +74,9 @@ limits are explicit and testable without a renderer.
   `EVAL-E004` rather than a silent fallback or `NaN`.
 - **EVAL-R008** (MUST) The evaluator MUST accept a params map of
   `number | boolean | string` but MUST NOT require or apply parameter metadata,
-  defaults, or presets in v1 (deferred with `PRE`, ADR-0005). Params MUST NOT
-  change v1 output.
+  defaults, or presets; lowering binds them into `SceneDef.paramValues`
+  (`SPEC-0025`, `IR-R020`). The evaluator's `params` option MUST NOT itself
+  change output; all binding and `$name` resolution happen during lowering.
 - **EVAL-R009** (MUST) The evaluator MUST execute the v1 drawable commands
   (`VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
   `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`, `FACENORMALS`,
@@ -380,6 +381,9 @@ Then each reference resolves to the exactly matching group
 
 ## Changelog
 
+- 2026-11-15 — Clarified `EVAL-R008`: parameter metadata/defaults/presets are
+  bound during lowering (`SPEC-0025`, `IR-R020`); the evaluator's `params`
+  option itself does not change output. No requirement meaning changed.
 - 2026-11-15 — Verified: `EVAL-R011`/`EVAL-R012` rule-reference scheduling,
   case-sensitive resolution, recursive depth-selector expansion, and
   unknown-reference `EVAL-E006` are covered by

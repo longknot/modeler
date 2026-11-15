@@ -1,5 +1,7 @@
+import type { ModuleResolver } from '../language/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
 
+export type { ModuleResolver } from '../language/index.js';
 export type { ShaderSources } from '../render/index.js';
 
 export type ParamValue = number | boolean | string;
@@ -10,6 +12,7 @@ export interface ModelerOptions {
   readonly params?: Params;
   readonly shaders?: ShaderSources;
   readonly backend?: RenderBackend;
+  readonly resolver?: ModuleResolver;
 }
 
 export interface ParamMetadata {

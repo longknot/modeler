@@ -11,6 +11,25 @@ describe('public api v1 params', () => {
     view.dispose();
   });
 
+  it('[API-R007] exposes metadata from the last successful compile and clears it on failure', () => {
+    const view = createModeler({ backend: fakeBackend() });
+    const source = 'startshape R\nparam int count = 2\npreset big { count = 4 }\nrule R { VERTEX }';
+    expect(view.compile(source).ok).toBe(true);
+    expect(view.getParams()).toEqual([
+      { name: 'count', type: 'int', defaultValue: 2, min: null, max: null, items: null },
+    ]);
+    expect(view.getPresets()).toEqual({ big: { count: 4 } });
+
+    const presets = view.getPresets() as Record<string, Record<string, number>>;
+    presets.big = { count: 99 };
+    expect(view.getPresets()).toEqual({ big: { count: 4 } });
+
+    expect(view.compile('param int broken = 1.5').ok).toBe(false);
+    expect(view.getParams()).toEqual([]);
+    expect(view.getPresets()).toEqual({});
+    view.dispose();
+  });
+
   it('[API-R007] stores a shallow copy of the params map', () => {
     const view = createModeler({ backend: fakeBackend() });
     const input = { a: 1, b: true, c: 'x' };

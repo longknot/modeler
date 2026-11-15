@@ -1,25 +1,25 @@
-import {
-  type Document,
-  IR_VERSION,
-  type IrDiagnostic,
-  type IrExpression,
-  type Rule as IrRule,
-  type Selector as IrSelector,
-  type Shape as IrShape,
-  type ShapeItem as IrShapeItem,
-  type IsoProperty,
-  type IsosurfaceDef,
-  type SceneDef,
-  type Settings,
-  type SourceRef,
-  type UniformDef,
-  type Vec3,
-  type Vec4,
-  validateDocument,
+import type {
+  Document,
+  IrDiagnostic,
+  IrExpression,
+  Rule as IrRule,
+  Selector as IrSelector,
+  Shape as IrShape,
+  ShapeItem as IrShapeItem,
+  IsoProperty,
+  IsosurfaceDef,
+  SceneDef,
+  Settings,
+  SourceRef,
+  UniformDef,
+  Vec3,
+  Vec4,
 } from '../ir/index.js';
+import { IR_VERSION, validateDocument } from '../ir/index.js';
 import type {
   Command as AstCommand,
   IsoProperty as AstIsoProperty,
+  Preset as AstPreset,
   Rule as AstRule,
   Selector as AstSelector,
   Shape as AstShape,
@@ -29,41 +29,107 @@ import type {
   DirectiveValue,
   Isosurface,
   Program,
+  TopLevel,
 } from './ast.js';
 import type { ExprNode } from './expression.js';
+import {
+  type ModuleResolver,
+  type ParamDef,
+  type ParamDiagnostic,
+  type ParamValue,
+  type PresetDef,
+  bindParams,
+  resolveNumericParam,
+  validateParamDeclaration,
+  validatePresets,
+} from './params.js';
+import { parse } from './parser.js';
 import type { Span } from './token.js';
+import { toRadians } from './units.js';
 
 export interface LowerOptions {
   /** Source URI stored in the sources table; defaults to null. */
   readonly uri?: string | null;
   /** Optional content hash stored in the sources table; defaults to null. */
   readonly hash?: string | null;
+  /** Supplied parameter values; declarations and defaults live in the source. */
+  readonly params?: Readonly<Record<string, ParamValue>>;
+  /** Injected module resolver; the core never reads files or the network. */
+  readonly resolver?: ModuleResolver;
+}
+
+export interface LowerDiagnostic {
+  readonly code: string;
+  readonly message: string;
+  readonly path?: string;
+  readonly span?: Span;
+  readonly sourceId?: number;
 }
 
 export type LowerResult =
   | {
       readonly ok: true;
       readonly document: Document;
+      readonly params: readonly ParamDef[];
+      readonly presets: readonly PresetDef[];
       readonly diagnostics: readonly [];
     }
   | {
       readonly ok: false;
       readonly document: null;
-      readonly diagnostics: readonly IrDiagnostic[];
+      readonly diagnostics: readonly LowerDiagnostic[];
     };
 
-class LowerFailure extends Error {
-  readonly diagnostic: IrDiagnostic;
+const ROTATION_KEYS: ReadonlySet<string> = new Set(['rx', 'ry', 'rz']);
 
-  constructor(diagnostic: IrDiagnostic) {
+interface LowerContext {
+  readonly sourceId: number;
+  readonly values: Readonly<Record<string, ParamValue>>;
+}
+
+interface UnitStatement {
+  readonly statement: TopLevel;
+  readonly sourceId: number;
+}
+
+interface BuildResult {
+  readonly document: Document;
+  readonly params: readonly ParamDef[];
+  readonly presets: readonly PresetDef[];
+}
+
+class LowerFailure extends Error {
+  readonly diagnostic: LowerDiagnostic;
+
+  constructor(diagnostic: LowerDiagnostic) {
     super(diagnostic.message);
     this.name = 'LowerFailure';
     this.diagnostic = diagnostic;
   }
 }
 
-function fail(path: string, message: string): never {
+function failIr(path: string, message: string): never {
   throw new LowerFailure({ code: 'IR-E002', path, message });
+}
+
+function failAt(
+  code: string,
+  message: string,
+  span: Span | undefined,
+  sourceId: number | undefined,
+): never {
+  const diagnostic: LowerDiagnostic = { code, message };
+  throw new LowerFailure(
+    span === undefined || sourceId === undefined ? diagnostic : { ...diagnostic, span, sourceId },
+  );
+}
+
+function failParam(diagnostic: ParamDiagnostic, sourceId: number): never {
+  throw new LowerFailure({
+    code: diagnostic.code,
+    message: diagnostic.message,
+    ...(diagnostic.span === undefined ? {} : { span: diagnostic.span, sourceId }),
+  });
 }
 
 export function lowerProgram(
@@ -72,12 +138,22 @@ export function lowerProgram(
   options: LowerOptions = {},
 ): LowerResult {
   try {
-    const document = buildDocument(program, source, options);
-    const validated = validateDocument(document);
+    const built = buildDocument(program, source, options);
+    const validated = validateDocument(built.document);
     if (!validated.ok) {
-      return { ok: false, document: null, diagnostics: validated.diagnostics };
+      return {
+        ok: false,
+        document: null,
+        diagnostics: validated.diagnostics.map(toLowerDiagnostic),
+      };
     }
-    return { ok: true, document: validated.value, diagnostics: [] };
+    return {
+      ok: true,
+      document: validated.value,
+      params: built.params,
+      presets: built.presets,
+      diagnostics: [],
+    };
   } catch (error) {
     if (error instanceof LowerFailure) {
       return { ok: false, document: null, diagnostics: [error.diagnostic] };
@@ -87,7 +163,33 @@ export function lowerProgram(
   }
 }
 
-function buildDocument(program: Program, source: string, options: LowerOptions): Document {
+function toLowerDiagnostic(diagnostic: IrDiagnostic): LowerDiagnostic {
+  return { code: diagnostic.code, message: diagnostic.message, path: diagnostic.path };
+}
+
+function buildDocument(program: Program, source: string, options: LowerOptions): BuildResult {
+  const sources: SceneDef['sources'][number][] = [
+    {
+      id: 0,
+      uri: options.uri ?? null,
+      length: source.length,
+      hash: options.hash ?? null,
+    },
+  ];
+  const statements: UnitStatement[] = [];
+  expandProgram(
+    program,
+    0,
+    options.resolver,
+    sources,
+    statements,
+    new Set<string>(),
+    new Set<string>(),
+  );
+
+  const params = collectParams(statements, options.params);
+  const presets = collectPresets(statements, params.defs);
+
   const rules: IrRule[] = [];
   const selectors: IrSelector[] = [];
   const uniforms: UniformDef[] = [];
@@ -106,17 +208,32 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   let camerarule: string | null = null;
   let evalmode: 'bfs' | 'dfs' | null = null;
   let wrapmode: 'none' | 'repeat' | 'clamp' | null = null;
+  const selectorNames = new Set<string>();
 
-  for (const statement of program.statements) {
+  for (const { statement, sourceId } of statements) {
+    const context: LowerContext = { sourceId, values: params.values };
     switch (statement.kind) {
+      case 'import':
+      case 'param':
+      case 'preset':
+        break;
       case 'rule':
-        rules.push(lowerRule(statement));
+        rules.push(lowerRule(statement, context));
         break;
       case 'selector':
-        selectors.push(lowerSelector(statement));
+        if (selectorNames.has(statement.name)) {
+          failAt(
+            'LANG-E011',
+            `Duplicate selector "${statement.name}"`,
+            statement.span,
+            context.sourceId,
+          );
+        }
+        selectorNames.add(statement.name);
+        selectors.push(lowerSelector(statement, context));
         break;
       case 'isosurface':
-        isosurfaces.push(lowerIsosurface(statement));
+        isosurfaces.push(lowerIsosurface(statement, context));
         break;
       case 'directive':
         switch (statement.name) {
@@ -127,21 +244,42 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
             startshape = directiveIdentifier(statement, 'scene.settings.startshape');
             break;
           case 'minsize':
-            minsize = directiveNumber(statement, 'scene.settings.minsize');
+            minsize = directiveNumber(statement, 'scene.settings.minsize', context);
             break;
           case 'duration':
-            duration = directiveNumber(statement, 'scene.settings.duration');
+            duration = directiveNumber(statement, 'scene.settings.duration', context);
             break;
           case 'background':
-            background = directiveBackground(statement);
+            background = directiveBackground(statement, context);
             break;
-          case 'hashsize':
-            hashsize = directiveNumber(statement, 'scene.settings.hashsize');
+          case 'hashsize': {
+            const value = directiveNumber(statement, 'scene.settings.hashsize', context);
+            if (!Number.isInteger(value)) {
+              if (isParameterReference(statement.values[0])) {
+                failAt(
+                  'LANG-E013',
+                  'Directive "hashsize" expects an integer',
+                  statement.span,
+                  context.sourceId,
+                );
+              }
+              failIr('scene.settings.hashsize', 'Expected an integer');
+            }
+            hashsize = value;
             break;
+          }
           case 'cellsize': {
-            const value = directiveNumber(statement, 'scene.settings.cellsize');
+            const value = directiveNumber(statement, 'scene.settings.cellsize', context);
             if (Number.isFinite(value) && value <= 0) {
-              fail('scene.settings.cellsize', 'cellsize must be positive');
+              if (isParameterReference(statement.values[0])) {
+                failAt(
+                  'LANG-E013',
+                  'Directive "cellsize" expects a positive number',
+                  statement.span,
+                  context.sourceId,
+                );
+              }
+              failIr('scene.settings.cellsize', 'cellsize must be positive');
             }
             cellsize = value;
             break;
@@ -151,7 +289,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
             center = true;
             break;
           case 'normal':
-            normal = directiveNormal(statement);
+            normal = directiveNormal(statement, context);
             break;
           case 'linerule':
             linerule = directiveIdentifier(statement, 'scene.settings.linerule');
@@ -170,10 +308,10 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
             );
             break;
           case 'uniform':
-            uniforms.push(lowerUniform(statement, uniforms.length));
+            uniforms.push(lowerUniform(statement, uniforms.length, context));
             break;
           default:
-            fail('scene.settings', `Unknown directive "${statement.name}"`);
+            failIr('scene.settings', `Unknown directive "${statement.name}"`);
         }
         break;
     }
@@ -201,99 +339,213 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     rules,
     selectors,
     settings,
-    sources: [
-      {
-        id: 0,
-        uri: options.uri ?? null,
-        length: source.length,
-        hash: options.hash ?? null,
-      },
-    ],
+    sources,
+    ...(params.defs.length > 0 ? { paramValues: params.values } : {}),
   };
 
-  return { irVersion: IR_VERSION, scene };
+  return {
+    document: { irVersion: IR_VERSION, scene },
+    params: params.defs,
+    presets,
+  };
 }
 
-function lowerRule(rule: AstRule): IrRule {
+function expandProgram(
+  program: Program,
+  sourceId: number,
+  resolver: ModuleResolver | undefined,
+  sources: SceneDef['sources'][number][],
+  statements: UnitStatement[],
+  active: Set<string>,
+  resolved: Set<string>,
+): void {
+  for (const statement of program.statements) {
+    if (statement.kind !== 'import') {
+      statements.push({ statement, sourceId });
+      continue;
+    }
+    const spec = statement.spec;
+    if (active.has(spec)) {
+      failAt('MOD-E002', `Import cycle through "${spec}"`, statement.span, sourceId);
+    }
+    if (resolved.has(spec)) {
+      failAt('MOD-E003', `Duplicate module "${spec}"`, statement.span, sourceId);
+    }
+    if (resolver === undefined) {
+      failAt('MOD-E001', `No resolver for module "${spec}"`, statement.span, sourceId);
+    }
+    let moduleSource: string | undefined;
+    try {
+      moduleSource = resolver.resolve(spec);
+    } catch {
+      failAt('MOD-E001', `Unable to resolve module "${spec}"`, statement.span, sourceId);
+    }
+    if (typeof moduleSource !== 'string') {
+      failAt('MOD-E001', `Unable to resolve module "${spec}"`, statement.span, sourceId);
+    }
+
+    const importedId = sources.length;
+    sources.push({ id: importedId, uri: spec, length: moduleSource.length, hash: null });
+    const parsed = parse(moduleSource);
+    if (!parsed.ok) {
+      const diagnostic = parsed.diagnostics[0];
+      if (diagnostic === undefined) {
+        failAt('LANG-E014', 'Invalid module source', statement.span, sourceId);
+      }
+      failAt(diagnostic.code, diagnostic.message, diagnostic.span, importedId);
+    }
+
+    active.add(spec);
+    try {
+      expandProgram(parsed.ast, importedId, resolver, sources, statements, active, resolved);
+    } finally {
+      active.delete(spec);
+    }
+    resolved.add(spec);
+  }
+}
+
+function collectParams(
+  statements: readonly UnitStatement[],
+  supplied: Readonly<Record<string, ParamValue>> | undefined,
+): { readonly defs: readonly ParamDef[]; readonly values: Readonly<Record<string, ParamValue>> } {
+  const defs: ParamDef[] = [];
+  const seen = new Set<string>();
+  for (const { statement, sourceId } of statements) {
+    if (statement.kind !== 'param') continue;
+    const checked = validateParamDeclaration(statement);
+    if (!checked.ok) failParam(checked.diagnostic, sourceId);
+    if (seen.has(statement.name)) {
+      failAt('PARAM-E001', `Duplicate parameter "${statement.name}"`, statement.span, sourceId);
+    }
+    seen.add(statement.name);
+    defs.push({ ...checked.value, source: toSourceRef(statement.span, sourceId) });
+  }
+
+  const bound = bindParams(defs, supplied);
+  if (!bound.ok) {
+    const diagnostic = bound.diagnostic;
+    throw new LowerFailure({ code: diagnostic.code, message: diagnostic.message });
+  }
+  return { defs: bound.value.defs, values: bound.value.values };
+}
+
+function collectPresets(
+  statements: readonly UnitStatement[],
+  defs: readonly ParamDef[],
+): readonly PresetDef[] {
+  const declarations: { readonly declaration: AstPreset; readonly sourceId: number }[] = [];
+  for (const { statement, sourceId } of statements) {
+    if (statement.kind === 'preset') declarations.push({ declaration: statement, sourceId });
+  }
+  const checked = validatePresets(
+    declarations.map((entry) => entry.declaration),
+    defs,
+  );
+  if (!checked.ok) {
+    const index = checked.diagnostic.index;
+    const entry = index === undefined ? declarations[0] : declarations[index];
+    failParam(checked.diagnostic, entry?.sourceId ?? 0);
+  }
+  return checked.value.map((preset, index) => {
+    const entry = declarations[index];
+    return entry === undefined
+      ? preset
+      : { ...preset, source: toSourceRef(entry.declaration.span, entry.sourceId) };
+  });
+}
+
+function lowerRule(rule: AstRule, context: LowerContext): IrRule {
+  let weight = rule.weight;
+  if (rule.weightParam !== undefined) {
+    const resolved = resolveNumericParam(rule.weightParam, context.values, rule.span);
+    if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+    weight = resolved.value;
+  }
   return {
     kind: 'rule',
     name: rule.name,
-    weight: rule.weight,
-    body: lowerShape(rule.body),
-    source: toSourceRef(rule.span),
+    weight,
+    body: lowerShape(rule.body, context),
+    source: toSourceRef(rule.span, context.sourceId),
   };
 }
 
-function lowerSelector(selector: AstSelector): IrSelector {
+function lowerSelector(selector: AstSelector, context: LowerContext): IrSelector {
   return {
     kind: 'selector',
     name: selector.name,
     strategy: selector.strategy,
     arg: selector.arg,
-    source: toSourceRef(selector.span),
+    source: toSourceRef(selector.span, context.sourceId),
   };
 }
 
-function lowerShape(shape: AstShape): IrShape {
+function lowerShape(shape: AstShape, context: LowerContext): IrShape {
   return {
     kind: 'shape',
-    items: shape.items.map(lowerShapeItem),
-    source: toSourceRef(shape.span),
+    items: shape.items.map((item) => lowerShapeItem(item, context)),
+    source: toSourceRef(shape.span, context.sourceId),
   };
 }
 
-function lowerShapeItem(item: AstShapeItem): IrShapeItem {
+function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem {
   if (item.kind === 'transform') {
     const transform: AstTransform = item;
+    let value = transform.value;
+    if (transform.param !== undefined) {
+      const resolved = resolveNumericParam(transform.param, context.values, transform.span);
+      if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+      value = ROTATION_KEYS.has(transform.key)
+        ? toRadians(resolved.value, transform.unit, transform.paramAngleMode ?? 'degrees')
+        : resolved.value;
+    }
     return {
       kind: 'transform',
       key: transform.key,
-      value: transform.value,
+      value,
       unit: transform.unit,
-      source: toSourceRef(transform.span),
+      source: toSourceRef(transform.span, context.sourceId),
     };
   }
   const command: AstCommand = item;
   return {
     kind: 'command',
     name: command.name,
-    body: command.body === null ? null : lowerShape(command.body),
-    source: toSourceRef(command.span),
+    body: command.body === null ? null : lowerShape(command.body, context),
+    source: toSourceRef(command.span, context.sourceId),
   };
 }
 
-function lowerUniform(directive: Directive, index: number): UniformDef {
+function lowerUniform(directive: Directive, index: number, context: LowerContext): UniformDef {
   const path = `scene.settings.uniforms[${index}]`;
   const first = directive.values[0];
   if (first === undefined || (first.kind !== 'identifier' && first.kind !== 'arrayref')) {
-    fail(path, 'Uniform requires a name or name[index]');
+    failIr(path, 'Uniform requires a name or name[index]');
   }
 
   const numbers: number[] = [];
   for (const value of directive.values.slice(1)) {
-    if (value.kind !== 'number') {
-      fail(`${path}.values`, 'Uniform values must be numbers');
-    }
-    numbers.push(value.value);
+    numbers.push(numericDirectiveValue(value, `${path}.values`, context));
   }
   if (numbers.length === 0) {
-    fail(`${path}.values`, 'Uniform requires at least one numeric value');
+    failIr(`${path}.values`, 'Uniform requires at least one numeric value');
   }
 
   return {
     name: first.kind === 'arrayref' ? first.name : first.value,
     index: first.kind === 'arrayref' ? first.index : null,
     values: numbers,
-    source: toSourceRef(directive.span),
+    source: toSourceRef(directive.span, context.sourceId),
   };
 }
 
-function lowerIsosurface(isosurface: Isosurface): IsosurfaceDef {
+function lowerIsosurface(isosurface: Isosurface, context: LowerContext): IsosurfaceDef {
   return {
     kind: 'isosurface',
     name: isosurface.name,
     properties: isosurface.properties.map(lowerIsoProperty),
-    source: toSourceRef(isosurface.span),
+    source: toSourceRef(isosurface.span, context.sourceId),
   };
 }
 
@@ -345,7 +597,7 @@ function directiveArity(
   path: string,
 ): void {
   if (values.length < min || values.length > max) {
-    fail(path, `Expected ${min}..${max} directive value(s)`);
+    failIr(path, `Expected ${min}..${max} directive value(s)`);
   }
 }
 
@@ -353,42 +605,48 @@ function directiveIdentifier(directive: Directive, path: string): string {
   directiveArity(directive.values, 1, 1, path);
   const value = directive.values[0];
   if (value?.kind !== 'identifier') {
-    fail(path, 'Expected an identifier directive value');
+    failIr(path, 'Expected an identifier directive value');
   }
   return value.value;
 }
 
-function directiveNumber(directive: Directive, path: string): number {
+function directiveNumber(directive: Directive, path: string, context: LowerContext): number {
   directiveArity(directive.values, 1, 1, path);
   const value = directive.values[0];
-  if (value?.kind !== 'number') {
-    fail(path, 'Expected a numeric directive value');
-  }
-  return value.value;
+  if (value === undefined) failIr(path, 'Expected a numeric directive value');
+  return numericDirectiveValue(value, path, context);
 }
 
-function directiveBackground(directive: Directive): Vec4 {
+function isParameterReference(value: DirectiveValue | undefined): boolean {
+  return value?.kind === 'paramref';
+}
+
+function numericDirectiveValue(value: DirectiveValue, path: string, context: LowerContext): number {
+  if (value.kind === 'number') return value.value;
+  if (value.kind === 'paramref') {
+    const resolved = resolveNumericParam(value.name, context.values, value.span);
+    if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+    return resolved.value;
+  }
+  failIr(path, 'Expected a numeric directive value');
+}
+
+function directiveBackground(directive: Directive, context: LowerContext): Vec4 {
   const path = 'scene.settings.background';
   directiveArity(directive.values, 3, 4, path);
-  const numbers = directive.values.map((value, index) => {
-    if (value.kind !== 'number') {
-      fail(`${path}[${index}]`, 'Expected a numeric directive value');
-    }
-    return value.value;
-  });
+  const numbers = directive.values.map((value, index) =>
+    numericDirectiveValue(value, `${path}[${index}]`, context),
+  );
   const [red = 0, green = 0, blue = 0, alpha = 1] = numbers;
   return [red, green, blue, alpha];
 }
 
-function directiveNormal(directive: Directive): Vec3 {
+function directiveNormal(directive: Directive, context: LowerContext): Vec3 {
   const path = 'scene.settings.normal';
   directiveArity(directive.values, 3, 3, path);
-  const [x, y, z] = directive.values.map((value, index) => {
-    if (value.kind !== 'number') {
-      fail(`${path}[${index}]`, 'Expected a numeric directive value');
-    }
-    return value.value;
-  });
+  const [x, y, z] = directive.values.map((value, index) =>
+    numericDirectiveValue(value, `${path}[${index}]`, context),
+  );
   return [x ?? 0, y ?? 0, z ?? 0];
 }
 
@@ -399,14 +657,14 @@ function directiveEnum<T extends string>(
 ): T {
   const value = directiveIdentifier(directive, path);
   if (!allowed.includes(value as T)) {
-    fail(path, `Expected one of ${allowed.join(', ')}`);
+    failIr(path, `Expected one of ${allowed.join(', ')}`);
   }
   return value as T;
 }
 
-function toSourceRef(span: Span): SourceRef {
+function toSourceRef(span: Span, sourceId: number): SourceRef {
   return {
-    sourceId: 0,
+    sourceId,
     start: span.start,
     end: span.end,
     line: span.line,

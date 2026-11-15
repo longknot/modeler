@@ -116,6 +116,12 @@ can be tested independently of the renderer.
 - **LANG-R016** (MUST) The parser MUST accept multiple rule declarations with the
   same name; they form one rule group in declaration order for the evaluator
   (`spec/0040`, `EVAL-R002`). Duplicate selector names remain `LANG-E011`.
+- **LANG-R017** (MUST) The parser MUST accept top-level `import "spec"`,
+  `param`, and `preset` declarations as specified by
+  `spec/0025-parameters-and-modules.md`, and MUST accept a `$name` parameter
+  reference where a rule weight, transform value, or numeric directive value is
+  accepted. `$` is punctuation. Parameter declarations and references are not
+  deferred constructs in v1.
 
 ## Grammar and Interface
 
@@ -131,7 +137,11 @@ exponent     = ( "e" | "E" ) , [ "+" | "-" ] , digit , { digit } ;
 number       = numeric ;
 string       = '"' , { character } , '"'
              | "'" , { character } , "'" ;
+param_ref    = "$" , ident ;
 ```
+
+`$` is punctuation; `param_ref` therefore consists of a `$` token followed by an
+identifier token. Parameter-reference semantics are defined by `spec/0025`.
 
 Identifiers may contain `.` (legacy namespace separator); namespace resolution is
 deferred, so a dotted name is treated as a single identifier. A numeric literal
@@ -152,18 +162,29 @@ Case handling:
 
 ```ebnf
 program      = { top_level } ;
-top_level     = rule | selector | directive | isosurface ;
-rule         = "rule" , ident , [ number ] , shape ;
+top_level    = import | param | preset | rule | selector | directive | isosurface ;
+import       = "import" , string , newline ;
+param        = "param" , param_type , ident , "=" , literal ,
+               [ "[" , signed , "," , signed , "]" ] ,
+               [ "{" , ident , { "," , ident } , "}" ] ;
+param_type   = "int" | "float" | "bool" | "enum" ;
+preset       = "preset" , ident , "{" ,
+               [ assignment , { "," , assignment } , [ "," ] ] , "}" ;
+assignment   = ident , "=" , literal ;
+literal      = signed | "true" | "false" | ident ;
+signed       = [ "+" | "-" ] , number ;
+rule         = "rule" , ident , [ numeric_value ] , shape ;
 shape        = "{" , { transform | command | rule_ref } , "}" ;
 command      = ident , [ shape ] ;  (* built-in drawable or declared isosurface *)
 rule_ref     = ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
-transform    = transform_key , number , [ unit ] ;
+transform    = transform_key , numeric_value , [ unit ] ;
 selector     = "selector" , ident , strategy , [ ident ] , newline ;
 directive    = directive_key , { value } , newline ;
 isosurface   = "isosurface" , ident , "{" , { iso_property } , "}" ;
 iso_property = ( "x" | "y" | "z" | "xyz" ) , number , number , integer
              | "function" , "{" , expression , "}" ;
-value        = number | ident | arrayref ;
+value        = numeric_value | ident | arrayref ;
+numeric_value = signed | param_ref ;
 arrayref     = ident , "[" , integer , "]" ;
 strategy     = "sequential" | "weight" | "depth" | "hash" | "autohash" ;
 ```
@@ -217,7 +238,9 @@ Other legacy strategies (`color`, `scale`, `function`) are deferred.
 | `R`, `G`, `B`, `A` | colour channels | `0` | number |
 | `u`, `v`, `H`, `L` | weight components | `0` | number |
 
-Values are numeric literals (not expressions) in v1. A unit suffix is accepted
+Values are numeric literals or `$name` parameter references (not expressions) in
+v1; references are resolved during lowering (`spec/0025`, `PARAM-R006`). A unit
+suffix is accepted
 only on rotation keys (`rx`/`ry`/`rz`); a unit after any other key is a deferred
 or unknown construct (`LANG-E009`). The angle mode defaults to `degrees` and may
 be changed by the `angle` directive.
@@ -286,8 +309,9 @@ The following are recognized legacy constructs that v1 rejects with `LANG-E009`
 - Transform aliases/extras: `r`/`rotate`, `pitch`, `yaw`, `roll`, `flip`/`f`,
   `fx`, `fy`, `fz`, `down`, `up`, `left`, `right`, `rollleft`, `rollright`, `w`,
   `fps`, and globals `i`/`j`/`k`/`l`.
-- Strings in grammar positions (the tokenizer classifies them, but v1 grammar
-  does not accept them).
+- Strings in grammar positions other than the module spec of `import` (the
+  tokenizer classifies them, but the rest of the v1 grammar does not accept
+  them).
 - `@` directives (`LANG-E006`).
 
 ### Parse interface
@@ -464,6 +488,7 @@ Then it returns a LANG-E005 diagnostic
 | LANG-R014 | `test/conformance/language/rule-references.test.ts` — `[LANG-R014] ...` |
 | LANG-R015 | `test/conformance/language/rule-references.test.ts` — `[LANG-R015] ...` |
 | LANG-R016 | `test/conformance/language/rules.test.ts` — `[LANG-R016] ...` |
+| LANG-R017 | `test/conformance/language/params-syntax.test.ts` — `[LANG-R017] ...` |
 
 **Fixture convention.** Fixtures live in
 `test/fixtures/models/<area>-<feature>.mdg` (e.g. `lang-rule-weights.mdg`). One
@@ -504,6 +529,10 @@ discovered.
 
 ## Changelog
 
+- 2026-11-15 — Added `LANG-R017`: top-level `import`/`param`/`preset`
+  declarations and `$name` parameter references, mirroring `SPEC-0025`.
+  Parameter declarations/references are no longer deferred; strings remain
+  rejected except for the `import` module spec.
 - 2026-11-15 — Verified: rule references (`LANG-R013`–`LANG-R016`), the
   `LANG-E015` collision check, and duplicate-rule groups are implemented.
   Parser tests (`rule-references.test.ts`, `rules.test.ts`), the

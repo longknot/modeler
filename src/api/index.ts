@@ -5,6 +5,7 @@ export type {
   Diagnostic,
   ModelerOptions,
   ModelerView,
+  ModuleResolver,
   ParamMetadata,
   ParamValue,
   Params,

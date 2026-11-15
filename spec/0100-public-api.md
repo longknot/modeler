@@ -31,15 +31,16 @@ evaluator/geometry/renderer/export modules.
 - Compile, static evaluation, geometry, and export accessible without the demo
   GUI.
 - Headless/testable construction through an injected render backend.
-- Parameters/presets surface that remains stable when `PARAM` lands.
+- Typed parameter/preset metadata and module resolution through the public API
+  (`spec/0025-parameters-and-modules.md`).
 
 **Non-goals**
 
 - The editor/demo application UI (separate package, later).
 - Framework bindings (React/Vue) in v1.
 - Animation/playback (deferred with `ANIM`, `spec/0070-animation.md`).
-- Parameter/preset declaration and binding semantics (`PARAM`,
-  `spec/0025-parameters-and-modules.md`).
+- Parameter declaration syntax itself; the grammar and semantics live in
+  `spec/0025`.
 - Camera/light configuration, automatic render loops, and automatic canvas
   sizing/resizing in v1; the renderer's `resize` remains a host/backend concern
   (`RND-R005`).
@@ -70,11 +71,13 @@ evaluator/geometry/renderer/export modules.
   state errors MUST NOT take precedence over `API-E001`.
 - **API-R006** (SHOULD) The API SHOULD be ESM-first with declaration files and no
   CommonJS-only entry points.
-- **API-R007** (MUST) In v1, `getParams()` MUST return a new empty typed metadata
-  list and `getPresets()` MUST return a new empty object; `setParams()` MUST
-  accept and store a shallow copy of a params map, and `getParamValues()` MUST
-  return a shallow copy of the stored map. Parameter and preset metadata is
-  deferred with `PARAM` (ADR-0005).
+- **API-R007** (MUST) `getParams()` MUST return a new array of metadata from the
+  most recent successful compile (empty before the first successful compile or
+  after a failed compile), and `getPresets()` MUST return a new object mapping
+  preset names to their values from the same compile. `setParams()` MUST accept
+  and store a shallow copy of a params map, and `getParamValues()` MUST return a
+  shallow copy of that stored map. `setParams()` MUST NOT re-evaluate or
+  invalidate compiled state; callers recompile to apply new values.
 - **API-R008** (MUST) `compile(source)` MUST be synchronous and MUST return a
   `CompileResult` with diagnostics; malformed user source MUST NOT throw.
 - **API-R009** (MUST) `createModeler` MUST be synchronous; construction,
@@ -119,6 +122,11 @@ evaluator/geometry/renderer/export modules.
   (WebGL2 backend); no editor subpath or CommonJS-only entry point MUST exist.
   The root MUST re-export `ExportError` (from `EXP`) and `RenderError` (from
   `RND`) so callers can use `instanceof` without a separate entry point.
+- **API-R017** (MUST) `ModelerOptions` MAY include a `ModuleResolver` used to
+  resolve `import "spec"` declarations during `compile`. A missing resolver or an
+  unresolved module MUST be returned as a `MOD-E001` compile diagnostic, not
+  thrown. The resolver is invoked only by lowering; the public API MUST NOT read
+  the filesystem or network.
 
 ## Grammar and Interface
 
@@ -138,12 +146,18 @@ export interface ShaderSources {
 export type ParamValue = number | boolean | string;
 export type Params = Readonly<Record<string, ParamValue>>;
 
+/** Injected by the host; the core never reads files or the network. */
+export interface ModuleResolver {
+  resolve(spec: string): string | undefined;
+}
+
 export interface ModelerOptions {
   /** Required when `backend` is omitted; never read when `backend` is set. */
   readonly element?: HTMLElement;
   readonly params?: Params;
   readonly shaders?: ShaderSources;
   readonly backend?: RenderBackend;
+  readonly resolver?: ModuleResolver;
 }
 
 export interface ParamMetadata {
@@ -205,6 +219,9 @@ export function createModeler(options: ModelerOptions): ModelerView;
   v1; hosts size canvases through the renderer contract.
 - `options.params` initializes the stored params map with the same validation as
   `setParams`; invalid params are `API-E004`.
+- `options.resolver` MUST, when present, provide a `resolve(spec)` function;
+  otherwise construction throws `API-E004`. The resolver is forwarded to
+  lowering for `import` declarations (`API-R017`, `spec/0025`).
 - `dispose()` disposes the owned WebGL2 backend or the injected backend exactly
   once, clears compiled state, catches any backend disposal error, and never
   throws. Every other method checks disposal first and throws `API-E001`.
@@ -216,6 +233,10 @@ export function createModeler(options: ModelerOptions): ModelerView;
 - `compile(source)` is synchronous. For string input, parse, lowering,
   evaluator, and geometry diagnostics are returned as `ok: false`; no stage
   diagnostic is thrown.
+- Lowering receives the stored params and the configured resolver, so module
+  imports are resolved and parameter values are bound before evaluation. The
+  fully bound parameter map is stored in `SceneDef.paramValues`; the declared
+  parameter and preset metadata are kept alongside the compiled state.
 - A successful compile evaluates at `t = 0` with the stored params and the
   documented deterministic RNG (seed `0`), builds non-indexed geometry buffers,
   and stores `{ scene, buffers }` as the compiled state. Repeating the same
@@ -247,15 +268,22 @@ export function createModeler(options: ModelerOptions): ModelerView;
 
 ### Parameters and presets
 
-- `getParams()` returns a new empty metadata array and `getPresets()` returns a
-  new empty object in v1.
+- A successful compile records the declared `ParamDef`/`PresetDef` metadata
+  produced by lowering. `getParams()` returns a new array of `ParamMetadata`
+  projected from it (`name`, `type`, `defaultValue`, `min`, `max`, `items`);
+  `getPresets()` returns a new object whose values are fresh shallow copies.
+  Both are empty before the first successful compile and after a failed compile.
 - `setParams` accepts a plain object whose values are finite numbers, booleans,
   or strings, and stores a shallow copy. `getParamValues` returns a shallow copy,
   so callers cannot mutate stored primitives. Invalid params throw `API-E004`.
-- `setParams` does not re-evaluate or invalidate compiled state; v1 params do not
-  change evaluation output (`EVAL-R008`).
-- `ParamMetadata` mirrors the future `PARAM` declaration metadata; v1 never emits
-  entries.
+- Parameter-value validation against declarations happens during lowering:
+  unknown parameters (`PARAM-E003`), type mismatches, and out-of-range values
+  (`PARAM-E002`) are returned as compile diagnostics, not thrown.
+- `setParams` does not re-evaluate or invalidate compiled state; callers call
+  `compile` again to apply new values. Selecting a preset means passing its
+  `values` to `setParams` before compiling.
+- `ParamMetadata` mirrors the `PARAM` declaration metadata projected from
+  `spec/0025`; declarations themselves are not stored in the IR.
 
 ### Playback
 
@@ -282,7 +310,8 @@ export function createModeler(options: ModelerOptions): ModelerView;
 - `Diagnostic` carries only `code` and `message` in v1; the projection is lossy
   and drops source spans, IR paths, evaluator rule names, and geometry command
   indices. Codes are the originating area codes, including `LANG-E###`,
-  `EXPR-E###`, `IR-E###`, `EVAL-E###`, `ISO-E###`, and `GEO-E###`.
+  `EXPR-E###`, `PARAM-E###`, `MOD-E###`, `IR-E###`, `EVAL-E###`, `ISO-E###`, and
+  `GEO-E###`.
 - One package with root `.`, `./language` (pure, worker/SSR-safe), and
   `./render` (browser/GL) subpath exports (ADR-0007). ESM plus declaration files
   are primary; a UMD root bundle may remain a secondary artifact. `./language`
@@ -351,13 +380,25 @@ Given an invalid injected backend
 When createModeler is called
 Then it throws ModelerError API-E004
 
-Given a scene with no v1 PARAM metadata
+Given a view with no successful compile
 When getParams and getPresets are called
 Then an empty typed metadata list and an empty object are returned
+
+Given source declaring parameters and presets
+When compile succeeds
+Then getParams and getPresets expose the declarations and fresh copies
 
 Given a params map with primitive values
 When setParams is called
 Then getParamValues returns an equal copy and mutating it does not change the view
+
+Given source with an import and a configured resolver
+When compile runs
+Then lowering resolves the import through the resolver
+
+Given source with an import and no resolver
+When compile runs
+Then it returns ok=false with MOD-E001 and does not throw
 
 Given a params map containing an object, array, or NaN number
 When setParams is called
@@ -441,6 +482,7 @@ CommonJS-only entry point is present
 | API-R014 | `test/conformance/api/export-stl.test.ts` — `[API-R014] ...` |
 | API-R015 | `test/conformance/api/export-png.test.ts` — `[API-R015] ...` |
 | API-R016 | `test/conformance/api/subpaths.test.ts` — `[API-R016] ...` |
+| API-R017 | `test/conformance/api/resolver.test.ts` — `[API-R017] ...` |
 
 ## Parity Notes
 
@@ -463,6 +505,12 @@ Legacy `View` methods are the reference. Intentional v1 divergences:
 
 ## Changelog
 
+- 2026-11-15 — Integrated `SPEC-0025`: `API-R007` now exposes parameter/preset
+  metadata from the last successful compile and clears it on failure; compile
+  forwards stored params and an injected resolver to lowering; added
+  `ModuleResolver` and `ModelerOptions.resolver`; added `API-R017`; documented
+  `PARAM-E###`/`MOD-E###` diagnostics. Approved under ADR-0009 with the `0025`
+  amendments.
 - 2026-11-15 — `API-R013` now calls
   `buildGeometry(stream, { isosurfaces })` and uses the `isoValue = 0` defined
   by `GEO-R009`; `ISO-E###` is included in the projected diagnostic-code set.

@@ -43,8 +43,9 @@ separate, testable step.
 - Parsing or tokenizing (owned by `LANG`).
 - Evaluation (`EVAL`), geometry (`GEO`), rendering (`RND`), export (`EXP`), or
   the public `compile` API (`API`).
-- Parameter/preset/module semantics (`PRE`, ADR-0008); lowering does not
-  synthesize `paramValues`.
+- Parameter/preset/module declaration syntax; those are owned by `PARAM`
+  (`spec/0025`). Lowering consumes the resulting AST, binds values, flattens
+  imports, and populates `paramValues` (`IR-R020`).
 - Animation, shader source, or expression evaluation.
 
 ## Terminology
@@ -52,7 +53,9 @@ separate, testable step.
 | Term | Meaning |
 | --- | --- |
 | Lowering | Pure transformation from `Program + source` to a `LowerResult` containing a `Document` or diagnostics. |
-| Source table | The single `SourceTableEntry` backing all `SourceRef`s. |
+| Source table | The `SourceTableEntry` list backing all `SourceRef`s; id 0 is the main source and imports follow. |
+| Flattening | Replacing an `import` with the resolved module's top-level statements in depth-first source order. |
+| Binding | Applying typed parameter values and declared defaults to produce `SceneDef.paramValues`. |
 | Override | A repeated directive whose last occurrence wins for a scalar setting. |
 | Canonical radians | Rotation values already converted by the parser using the active angle mode. |
 
@@ -98,42 +101,71 @@ separate, testable step.
   `{function ...}` expression trees (`kind: 'function'`) by copying every
   `ExprNode` field exactly except `span` (`kind`, `value`, `name`, `operator`,
   `operand`, `left`, `right`, and `args`).
-- **IR-R018** (MUST) Lowering MUST produce exactly one `sources` entry
-  `{ id: 0, uri, length: source.length, hash }`, where `uri` and `hash` default
-  to `null` and may be supplied by the caller, and MUST attach `SourceRef`s
-  derived from AST spans to rules, selectors, shapes, transforms, commands,
-  uniforms, and isosurfaces. A span outside `[0, source.length]` or with a
-  `line`/`column` below `1` MUST yield `IR-E005`; refs are never clamped or
-  silently dropped.
+- **IR-R018** (MUST) Lowering MUST produce source entries `{ id, uri, length,
+  hash }` where id `0` is the main source (`uri`/`hash` default to `null` and may
+  be supplied by the caller) and imported modules receive ids `1..n` in pre-order
+  resolution order with `uri` equal to the resolver spec and `hash: null`
+  (`SPEC-0025`, `MOD-R003`). It MUST attach `SourceRef`s derived from AST spans to
+  rules, selectors, shapes, transforms, commands, uniforms, and isosurfaces,
+  using the sourceId of the unit that owns the node. A span outside
+  `[0, source.length]` or with a `line`/`column` below `1` MUST yield `IR-E005`;
+  refs are never clamped or silently dropped.
 - **IR-R019** (MUST) Lowering MUST return a `Document` that passes
   `validateDocument`. If the constructed document is invalid (for example a
   non-positive isosurface resolution or a non-finite numeric value in a
   hand-built AST), lowering MUST return the validation diagnostics with their
   paths and MUST NOT return a document.
+- **IR-R020** (MUST) Lowering MUST accept optional `params` and `resolver`
+  options. It MUST resolve and flatten imports per `SPEC-0025` (`MOD-R001`–
+  `MOD-R004`), validate and bind parameter declarations/defaults/overrides,
+  populate `SceneDef.paramValues` with the fully bound map, resolve `$name`
+  numeric references to their bound values, and return the `ParamDef`/`PresetDef`
+  metadata on success (`PARAM-R001`–`PARAM-R006`).
+- **IR-R021** (MUST) Lowering MUST return diagnostics as values that retain the
+  originating `LANG-E###`, `PARAM-E###`, `MOD-E###`, or `IR-E###` code, an
+  optional IR `path`, and for source diagnostics a `Span` plus `sourceId`.
+  Imported-module parse errors and resolver failures MUST be returned this way
+  and MUST NOT throw.
 
 ## Grammar and Interface
 
 ```ts
 import type { Program } from './ast.js';
-import type { Document, IrDiagnostic } from '../ir/index.js';
+import type { Span } from './token.js';
+import type { Document } from '../ir/index.js';
+import type { ModuleResolver, ParamDef, ParamValue, PresetDef } from './params.js';
 
 export interface LowerOptions {
   /** Source URI stored in the sources table; defaults to null. */
   readonly uri?: string | null;
   /** Optional content hash stored in the sources table; defaults to null. */
   readonly hash?: string | null;
+  /** Supplied parameter values; declarations/defaults live in the source. */
+  readonly params?: Readonly<Record<string, ParamValue>>;
+  /** Injected module resolver; the core never reads files or the network. */
+  readonly resolver?: ModuleResolver;
+}
+
+export interface LowerDiagnostic {
+  readonly code: string; // LANG-E###, PARAM-E###, MOD-E###, or IR-E###
+  readonly message: string;
+  readonly path?: string;
+  readonly span?: Span;
+  readonly sourceId?: number;
 }
 
 export type LowerResult =
   | {
       readonly ok: true;
       readonly document: Document;
+      readonly params: readonly ParamDef[];
+      readonly presets: readonly PresetDef[];
       readonly diagnostics: readonly [];
     }
   | {
       readonly ok: false;
       readonly document: null;
-      readonly diagnostics: readonly IrDiagnostic[];
+      readonly diagnostics: readonly LowerDiagnostic[];
     };
 
 export function lowerProgram(
@@ -143,8 +175,9 @@ export function lowerProgram(
 ): LowerResult;
 ```
 
-`IrDiagnostic` is `{ code, message, path }` as defined by `SPEC-0030`.
-`source.length` is measured in JavaScript UTF-16 code units.
+`LowerDiagnostic` is the front-end/lowering value diagnostic; `IR` validation
+diagnostics use `{ code, message, path }`. `source.length` is measured in
+JavaScript UTF-16 code units.
 
 ## Semantics
 
@@ -202,16 +235,26 @@ export function lowerProgram(
 - **Isosurfaces.** Axis ranges and function expressions are copied field by
   field. Spans are dropped from IR expressions because IR expressions have no
   source fields.
-- **Source table.** `source.length` is the exact length of the supplied source
-  string. The source text itself is not embedded in the IR. Callers may pass a
-  URI and content hash; both default to `null`.
-- **Source references.** Every attached ref uses `sourceId: 0` and the AST
-  span's `start`, `end`, `line`, and `column`. `end` is exclusive and must not
-  exceed `source.length`; no ref is synthesized where the AST has no span.
-  Invalid spans are reported by `validateDocument` as `IR-E005`; they are never
-  clamped or dropped.
-- **Params.** Lowering does not read or create `paramValues`; parameter metadata
-  is deferred (`PRE`, ADR-0005). Callers may add provenance later.
+- **Source table.** Entry `0` has the exact length of the main source string and
+  the caller's URI/hash (`null` by default). Imported entries `1..n` have the
+  length of their resolved source, URI equal to the spec, and `hash: null`. The
+  source text itself is not embedded in the IR.
+- **Source references.** Every attached ref uses the sourceId of the AST node's
+  unit and the AST span's `start`, `end`, `line`, and `column`. `end` is
+  exclusive and must not exceed that source's length; no ref is synthesized where
+  the AST has no span. Invalid spans are reported by `validateDocument` as
+  `IR-E005`; they are never clamped or dropped.
+- **Params and modules.** Lowering first flattens imports (`IR-R020`,
+  `SPEC-0025`) and then validates parameter declarations, presets, and supplied
+  values. It writes the fully bound map to `SceneDef.paramValues`, even when the
+  map is empty and declarations exist. A `$name` reference is replaced by its
+  bound numeric value; the AST and source text are unchanged. `params` and
+  `presets` metadata are returned on success. Without `params`/`resolver`, the
+  behavior is the v1 default (no imports, defaults only).
+- **Diagnostics.** Parse errors from imported modules are mapped to
+  `LowerDiagnostic` with their original `LANG` code, span, and imported
+  `sourceId`. `PARAM`/`MOD` failures keep their codes. IR validation diagnostics
+  keep `code`/`message`/`path`.
 - **Purity and determinism.** Lowering reads only its arguments, creates fresh
   objects, and produces structurally equal `Document`s for equal inputs.
 - **Validation.** Lowering builds the document and runs `validateDocument`
@@ -236,7 +279,9 @@ settings, sources, uniforms, and isosurfaces. It does not produce
 | `Command` | `{ kind: 'command', name, body, source? }` |
 | `AxisRange` | `{ kind: 'axis-range', axis, min, max, resolution }` |
 | `FunctionProperty` | `{ kind: 'function', expression }` |
-| AST `Span` | `SourceRef` backed by `sources[0]` |
+| AST `Span` | `SourceRef` backed by the owning unit's `sources[sourceId]` |
+| `Import` | Flattened module statements; one source entry per resolved spec |
+| `Param`/`Preset` | `LowerResult.params`/`.presets` plus `SceneDef.paramValues` |
 
 Every IR `kind` discriminant in the table is required by `validateDocument`;
 `SPEC-0030` defines the node shapes and `src/ir/validate.ts` enforces them.
@@ -259,8 +304,18 @@ Every IR `kind` discriminant in the table is required by `validateDocument`;
   startshape rule as `EVAL-E001`.
 - Lowering a document with `source.length === 0` yields a source entry of length
   `0`; AST spans on an empty program are not attached.
-- Duplicate rules and selectors are preserved; duplicate detection remains a
-  `LANG` concern (`LANG-E011`).
+- Duplicate rules are preserved. Duplicate parameter names are `PARAM-E001`;
+  duplicate preset names are `PARAM-E004`; duplicate selectors within a source
+  remain `LANG-E011` and a cross-module duplicate selector is `LANG-E011` from
+  flattening.
+- Parameter/module failures use the `SPEC-0025` codes (`PARAM-E001`–`E004`,
+  `MOD-E001`–`E003`) and are returned as values with no document.
+- An unresolved import, resolver throw/non-string, module cycle, duplicate
+  module identity, or imported-module parse failure returns diagnostics and no
+  document; lowering never throws for these inputs.
+- `SceneDef.paramValues` is present when the source declares parameters or
+  supplied `params` are bound; it contains the fully bound map. With no
+  declarations and no supplied params it may be omitted.
 
 ## Acceptance Criteria
 
@@ -318,6 +373,25 @@ Then it returns IR-E005 and no document
 Given a hand-built AST with a non-positive isosurface resolution
 When it is lowered
 Then it returns IR-E002 and no document
+
+Given source with declarations and supplied parameter values
+When it is lowered with options.params
+Then SceneDef.paramValues contains defaults plus supplied values
+And the result exposes param and preset metadata
+
+Given source with `$name` in a transform value
+When it is lowered with a bound numeric value
+Then the IR transform value equals the bound value
+
+Given source with an import and a resolver returning module source
+When it is lowered with options.resolver
+Then imported definitions keep their own sourceId and the sources table has
+entries for the main source and the module
+
+Given an imported module with a parse error, or a resolver failure
+When it is lowered
+Then the diagnostic keeps its LANG/MOD code and sourceId/path and no document is
+returned
 ```
 
 ## Test Plan
@@ -333,6 +407,8 @@ Then it returns IR-E002 and no document
 | IR-R017 | `test/conformance/ir/lowering.test.ts` — `[IR-R017] lowers isosurface ranges and expressions without spans` |
 | IR-R018 | `test/conformance/ir/lowering.test.ts` — `[IR-R018] builds the source table and valid source refs`; `[IR-R018] attaches refs to selectors, uniforms, and isosurfaces`; `[IR-R018] defaults uri and hash to null and handles empty source`; `[IR-R018] rejects spans outside the supplied source`; `[IR-R018] rejects source refs with an invalid line or column` |
 | IR-R019 | `test/conformance/ir/lowering.test.ts` — `[IR-R019] validates the document and rejects invalid AST values`; `[IR-R019] returns IR-E002 for an unrepresentable uniform AST` |
+| IR-R020 | `test/conformance/ir/lowering-params-modules.test.ts` — `[IR-R020] ...` |
+| IR-R021 | `test/conformance/ir/lowering-params-modules.test.ts` — `[IR-R021] ...` |
 
 ## Parity Notes
 
@@ -350,11 +426,18 @@ Then it returns IR-E002 and no document
 
 - Whether a future editor should supply a required content hash for staleness
   checks (`SPEC-0030` also leaves `SourceTableEntry.hash` optional).
-- Whether lowering should ever populate `paramValues` from parameter metadata
-  once `PRE` returns (currently no; callers supply provenance).
+- Whether modules should later support relative specs or deduplicated diamonds;
+  v1 rejects both by design (`SPEC-0025`).
 
 ## Changelog
 
+- 2026-11-15 — Integrated `SPEC-0025`: `IR-R018` now allows imported source
+  entries (main id 0, imports 1..n pre-order); added `IR-R020` (params/resolver,
+  import flattening, binding, metadata) and `IR-R021` (lowering diagnostics keep
+  originating codes and source-qualified spans). `LowerOptions` accepts
+  `params`/`resolver`; `LowerResult` returns `params`/`presets` and
+  `LowerDiagnostic`. Approved under ADR-0009 with the `0025` amendments; tests
+  land with the PARAM/MOD implementation.
 - 2026-11-15 — Clarified `IR-R015`: parsed rule references are ordinary command
   invocations preserved verbatim; resolution stays in the evaluator
   (`SPEC-0010` `LANG-R013`, `SPEC-0040` `EVAL-R011`). No behavior change.

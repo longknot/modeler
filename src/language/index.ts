@@ -1,10 +1,20 @@
 export type {
   AxisName,
+  BooleanLiteral,
   Command,
   Directive,
   DirectiveValue,
+  IdentifierLiteral,
+  Import,
   Isosurface,
   IsoProperty,
+  NumberLiteral,
+  Param,
+  ParamAssignment,
+  ParamLiteral,
+  ParamReference,
+  ParamType,
+  Preset,
   Program,
   Rule,
   Selector,
@@ -23,6 +33,22 @@ export {
   parseExpression,
 } from './expression.js';
 export { type LexResult, lex } from './lexer.js';
-export { type LowerOptions, type LowerResult, lowerProgram } from './lower.js';
+export {
+  type LowerDiagnostic,
+  type LowerOptions,
+  type LowerResult,
+  lowerProgram,
+} from './lower.js';
+export {
+  bindParams,
+  type ModuleResolver,
+  type ParamBinding,
+  type ParamDef,
+  type ParamValue,
+  type PresetDef,
+  resolveNumericParam,
+  validateParamDeclaration,
+  validatePresets,
+} from './params.js';
 export { type ParseResult, parse } from './parser.js';
 export type { Span, Token, TokenKind } from './token.js';

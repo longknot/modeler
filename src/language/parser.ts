@@ -3,8 +3,13 @@ import type {
   Command,
   Directive,
   DirectiveValue,
+  Import,
   IsoProperty,
   Isosurface,
+  Param,
+  ParamAssignment,
+  ParamLiteral,
+  Preset,
   Program,
   Rule,
   Selector,
@@ -162,6 +167,15 @@ class Parser {
         case 'isosurface':
           statements.push(this.parseIsosurface());
           break;
+        case 'import':
+          statements.push(this.parseImport());
+          break;
+        case 'param':
+          statements.push(this.parseParam());
+          break;
+        case 'preset':
+          statements.push(this.parsePreset());
+          break;
         default:
           if (V1_DIRECTIVES.has(token.text)) {
             statements.push(this.parseDirective());
@@ -185,6 +199,191 @@ class Parser {
     return { kind: 'program', statements, span };
   }
 
+  private parseImport(): Import {
+    const start = this.advance();
+    const token = this.peek();
+    if (token.kind === 'directive') {
+      fail('LANG-E006', 'Preprocessor directives are deferred', token.span);
+    }
+    if (token.kind !== 'string') {
+      fail('LANG-E014', 'Expected a module spec string', token.span);
+    }
+    if (token.span.line !== start.span.line) {
+      fail('LANG-E014', 'Import declarations must be on one line', token.span);
+    }
+    this.advance();
+    this.assertLineEnd(token.span, 'LANG-E014');
+    return {
+      kind: 'import',
+      spec: String(token.value ?? token.text),
+      span: makeSpan(start.span, token.span),
+    };
+  }
+
+  private parseParam(): Param {
+    const start = this.advance();
+    const typeToken = this.expectIdentifier();
+    const nameToken = this.expectIdentifier();
+    this.expectPunctuation('=');
+    const defaultValue = this.parseLiteral();
+    if (defaultValue.span.line !== start.span.line) {
+      fail('LANG-E014', 'Parameter declarations must be on one line', defaultValue.span);
+    }
+    let min: number | null = null;
+    let max: number | null = null;
+    let items: readonly string[] | null = null;
+    let end = defaultValue.span;
+
+    if (this.peek().span.line === start.span.line && this.isPunctuation('[')) {
+      this.advance();
+      const lower = this.parseSignedNumber();
+      this.expectPunctuation(',');
+      const upper = this.parseSignedNumber();
+      const close = this.expectPunctuation(']');
+      min = lower.value;
+      max = upper.value;
+      end = close.span;
+    }
+
+    if (this.peek().span.line === start.span.line && this.isPunctuation('{')) {
+      this.advance();
+      const list: string[] = [];
+      if (!this.isPunctuation('}')) {
+        for (;;) {
+          list.push(this.expectIdentifier().text);
+          if (!this.isPunctuation(',')) break;
+          this.advance();
+          if (this.isPunctuation('}')) {
+            fail('LANG-E014', 'Trailing comma in parameter item list', this.peek().span);
+          }
+        }
+      }
+      const close = this.expectPunctuation('}');
+      items = list;
+      end = close.span;
+    }
+
+    if (end.line !== start.span.line) {
+      fail('LANG-E014', 'Parameter declarations must be on one line', end);
+    }
+    this.assertLineEnd(end, 'LANG-E014');
+    return {
+      kind: 'param',
+      name: nameToken.text,
+      paramType: typeToken.text,
+      defaultValue,
+      min,
+      max,
+      items,
+      span: makeSpan(start.span, end),
+    };
+  }
+
+  private parsePreset(): Preset {
+    const start = this.advance();
+    const nameToken = this.expectIdentifier();
+    this.expectPunctuation('{');
+    const assignments: ParamAssignment[] = [];
+    while (!this.isPunctuation('}')) {
+      if (this.atEnd()) {
+        fail('LANG-E001', 'Unterminated preset block', this.peek().span);
+      }
+      const assignmentStart = this.peek();
+      const target = this.expectIdentifier();
+      this.expectPunctuation('=');
+      const value = this.parseLiteral();
+      assignments.push({
+        name: target.text,
+        value,
+        span: makeSpan(assignmentStart.span, value.span),
+      });
+      if (this.isPunctuation(',')) {
+        this.advance();
+        continue;
+      }
+      if (!this.isPunctuation('}')) {
+        fail('LANG-E014', 'Expected "," or "}" after a preset assignment', this.peek().span);
+      }
+    }
+    const close = this.advance();
+    return {
+      kind: 'preset',
+      name: nameToken.text,
+      assignments,
+      span: makeSpan(start.span, close.span),
+    };
+  }
+
+  private parseLiteral(): ParamLiteral {
+    const token = this.peek();
+    if (token.kind === 'directive') {
+      fail('LANG-E006', 'Preprocessor directives are deferred', token.span);
+    }
+    if (token.kind === 'string') {
+      fail('LANG-E009', 'Strings in grammar positions are deferred', token.span);
+    }
+    if (token.kind === 'number') {
+      const number = this.parseSignedNumber();
+      return { kind: 'number', value: number.value, span: number.span };
+    }
+    if (token.kind === 'punctuation' && (token.text === '+' || token.text === '-')) {
+      const number = this.parseSignedNumber();
+      return { kind: 'number', value: number.value, span: number.span };
+    }
+    if (token.kind === 'identifier') {
+      this.advance();
+      if (token.text === 'true' || token.text === 'false') {
+        return { kind: 'boolean', value: token.text === 'true', span: token.span };
+      }
+      return { kind: 'identifier', value: token.text, span: token.span };
+    }
+    fail('LANG-E013', 'Expected a parameter literal', token.span);
+  }
+
+  private parseNumericValue():
+    | { readonly kind: 'number'; readonly value: number; readonly span: Span }
+    | { readonly kind: 'param'; readonly name: string; readonly span: Span } {
+    let sign = 1;
+    let startSpan = this.peek().span;
+    if (this.isPunctuation('+') || this.isPunctuation('-')) {
+      const signToken = this.advance();
+      if (signToken.text === '-') sign = -1;
+      startSpan = signToken.span;
+    }
+    if (this.isParamRefStart(this.peek())) {
+      if (sign !== 1 || this.peek().span.start !== startSpan.start) {
+        fail('LANG-E014', 'Parameter references may not be signed', this.peek().span);
+      }
+      this.advance();
+      const nameToken = this.expectIdentifier();
+      return {
+        kind: 'param',
+        name: nameToken.text,
+        span: makeSpan(startSpan, nameToken.span),
+      };
+    }
+    const token = this.peek();
+    if (token.kind === 'directive') {
+      fail('LANG-E006', 'Preprocessor directives are deferred', token.span);
+    }
+    if (token.kind === 'string') {
+      fail('LANG-E009', 'Strings in grammar positions are deferred', token.span);
+    }
+    if (token.kind !== 'number') {
+      fail('LANG-E014', 'Expected a number', token.span);
+    }
+    this.advance();
+    return {
+      kind: 'number',
+      value: sign * numericValue(token),
+      span: makeSpan(startSpan, token.span),
+    };
+  }
+
+  private isParamRefStart(token: Token | undefined): boolean {
+    return token !== undefined && token.kind === 'punctuation' && token.text === '$';
+  }
+
   private parseRule(): Rule {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
@@ -200,6 +399,7 @@ class Parser {
     }
 
     let weight = 1;
+    let weightParam: string | undefined;
     const weightToken = this.peek();
     if (weightToken.kind === 'number') {
       weight = this.parseSignedNumber().value;
@@ -215,6 +415,9 @@ class Parser {
         fail('LANG-E009', 'Strings in grammar positions are deferred', after.span);
       }
       if (after?.kind === 'number') weight = this.parseSignedNumber().value;
+    } else if (this.isParamRefStart(weightToken)) {
+      const parsed = this.parseNumericValue();
+      if (parsed.kind === 'param') weightParam = parsed.name;
     }
 
     const body = this.parseShape();
@@ -222,6 +425,7 @@ class Parser {
       kind: 'rule',
       name: nameToken.text,
       weight,
+      ...(weightParam === undefined ? {} : { weightParam }),
       body,
       span: makeSpan(start.span, body.span),
     };
@@ -272,9 +476,9 @@ class Parser {
   private parseTransform(): Transform {
     const keyToken = this.advance();
     const key = keyToken.text;
-    const number = this.parseSignedNumber();
+    const numeric = this.parseNumericValue();
     let unit: string | null = null;
-    let end = number.span;
+    let end = numeric.span;
 
     if (ROTATION_KEYS.has(key)) {
       const next = this.peek();
@@ -288,10 +492,21 @@ class Parser {
           end = next.span;
         }
       }
+      if (numeric.kind === 'param') {
+        return {
+          kind: 'transform',
+          key,
+          value: 0,
+          param: numeric.name,
+          paramAngleMode: this.angleMode,
+          unit,
+          span: makeSpan(keyToken.span, end),
+        };
+      }
       return {
         kind: 'transform',
         key,
-        value: toRadians(number.value, unit, this.angleMode),
+        value: toRadians(numeric.value, unit, this.angleMode),
         unit,
         span: makeSpan(keyToken.span, end),
       };
@@ -302,12 +517,24 @@ class Parser {
       fail('LANG-E009', `Unit "${next.text}" is only valid on a rotation transform`, next.span);
     }
 
+    if (numeric.kind === 'param') {
+      return {
+        kind: 'transform',
+        key,
+        value: 0,
+        param: numeric.name,
+        paramAngleMode: this.angleMode,
+        unit: null,
+        span: makeSpan(keyToken.span, numeric.span),
+      };
+    }
+
     return {
       kind: 'transform',
       key,
-      value: number.value,
+      value: numeric.value,
       unit: null,
-      span: makeSpan(keyToken.span, number.span),
+      span: makeSpan(keyToken.span, numeric.span),
     };
   }
 
@@ -483,7 +710,7 @@ class Parser {
 
   private parseUniformDirective(start: Token): Directive {
     const first = this.parseDirectiveValue();
-    if (first.kind === 'number') {
+    if (first.kind !== 'identifier' && first.kind !== 'arrayref') {
       fail('LANG-E013', 'Uniform expects a name followed by 1..4 numbers', first.span);
     }
 
@@ -508,9 +735,14 @@ class Parser {
         if (after?.kind === 'string') {
           fail('LANG-E009', 'Strings in grammar positions are deferred', after.span);
         }
-        if (after?.kind !== 'number') {
+        if (after?.kind !== 'number' && !this.isParamRefStart(after)) {
           fail('LANG-E013', 'Uniform expects a number', token.span);
         }
+        values.push(this.parseDirectiveValue());
+        numbers++;
+        continue;
+      }
+      if (this.isParamRefStart(token)) {
         values.push(this.parseDirectiveValue());
         numbers++;
         continue;
@@ -541,6 +773,15 @@ class Parser {
     if (token.kind === 'string') {
       fail('LANG-E009', 'Strings in grammar positions are deferred', token.span);
     }
+    if (this.isParamRefStart(token)) {
+      this.advance();
+      const nameToken = this.expectIdentifier();
+      return {
+        kind: 'paramref',
+        name: nameToken.text,
+        span: makeSpan(token.span, nameToken.span),
+      };
+    }
     if (token.kind === 'number') {
       this.advance();
       return { kind: 'number', value: numericValue(token), span: token.span };
@@ -554,6 +795,9 @@ class Parser {
       }
       if (numberToken.kind === 'string') {
         fail('LANG-E009', 'Strings in grammar positions are deferred', numberToken.span);
+      }
+      if (this.isParamRefStart(numberToken)) {
+        fail('LANG-E014', 'Parameter references may not be signed', numberToken.span);
       }
       if (numberToken.kind !== 'number') {
         fail('LANG-E013', 'Expected a number', numberToken.span);
@@ -624,6 +868,7 @@ class Parser {
   ): void {
     for (const value of values) {
       if (spec.kind === 'number') {
+        if (value.kind === 'paramref') continue;
         if (value.kind !== 'number') {
           fail('LANG-E013', `Directive "${name}" expects numbers`, value.span);
         }
@@ -705,11 +950,15 @@ class Parser {
     if (token.kind === 'identifier' || token.kind === 'string' || token.kind === 'directive') {
       return true;
     }
+    if (this.isParamRefStart(token)) return true;
     if (token.kind === 'punctuation' && (token.text === '+' || token.text === '-')) {
       const next = this.peekAhead(1);
       return (
         next !== undefined &&
-        (next.kind === 'number' || next.kind === 'directive' || next.kind === 'string')
+        (next.kind === 'number' ||
+          next.kind === 'directive' ||
+          next.kind === 'string' ||
+          this.isParamRefStart(next))
       );
     }
     return this.isSignedNumberStart(token);

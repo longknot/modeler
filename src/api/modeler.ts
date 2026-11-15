@@ -3,7 +3,13 @@ import { exportPNG as encodePng, exportSTL as encodeStl } from '../export/index.
 import { buildGeometry } from '../geometry/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { SceneDef } from '../ir/index.js';
-import { lowerProgram, parse } from '../language/index.js';
+import {
+  type ModuleResolver,
+  type ParamDef,
+  type PresetDef,
+  lowerProgram,
+  parse,
+} from '../language/index.js';
 import { createWebGL2Backend } from '../render/index.js';
 import type { RenderBackend, RenderFrame } from '../render/index.js';
 import { ModelerError } from './errors.js';
@@ -31,6 +37,8 @@ const BACKEND_METHODS = [
 interface CompiledState {
   readonly scene: SceneDef;
   readonly buffers: GeometryBuffers;
+  readonly params: readonly ParamDef[];
+  readonly presets: readonly PresetDef[];
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -47,7 +55,7 @@ function validateParams(value: unknown): Params {
   if (!isPlainObject(value)) {
     failure('API-E004', 'Params must be a plain object');
   }
-  const copy: Record<string, number | boolean | string> = {};
+  const copy = Object.create(null) as Record<string, number | boolean | string>;
   for (const [key, entry] of Object.entries(value)) {
     if (typeof entry === 'string' || typeof entry === 'boolean') {
       copy[key] = entry;
@@ -58,6 +66,15 @@ function validateParams(value: unknown): Params {
     }
   }
   return copy;
+}
+
+function validateResolver(value: unknown): asserts value is ModuleResolver {
+  if (typeof value !== 'object' || value === null) {
+    failure('API-E004', 'ModuleResolver must be an object');
+  }
+  if (typeof (value as { readonly resolve?: unknown }).resolve !== 'function') {
+    failure('API-E004', 'ModuleResolver.resolve must be a function');
+  }
 }
 
 function validateBackend(value: unknown): asserts value is RenderBackend {
@@ -104,14 +121,16 @@ function identityFrame(): RenderFrame {
 
 class ModelerViewImpl implements ModelerView {
   private readonly backend: RenderBackend;
+  private readonly resolver: ModuleResolver | undefined;
   private readonly rng = createMulberry32();
   private params: Params;
   private compiled: CompiledState | null = null;
   private disposed = false;
 
-  constructor(backend: RenderBackend, params: Params) {
+  constructor(backend: RenderBackend, params: Params, resolver: ModuleResolver | undefined) {
     this.backend = backend;
     this.params = params;
+    this.resolver = resolver;
   }
 
   compile(source: string): CompileResult {
@@ -126,7 +145,10 @@ class ModelerViewImpl implements ModelerView {
       return { ok: false, diagnostics: toDiagnostics(parsed.diagnostics) };
     }
 
-    const lowered = lowerProgram(parsed.ast, source);
+    const lowered = lowerProgram(parsed.ast, source, {
+      params: this.params,
+      ...(this.resolver === undefined ? {} : { resolver: this.resolver }),
+    });
     if (!lowered.ok) {
       this.clearCompiled();
       return { ok: false, diagnostics: toDiagnostics(lowered.diagnostics) };
@@ -151,7 +173,12 @@ class ModelerViewImpl implements ModelerView {
       return { ok: false, diagnostics: toDiagnostics(geometry.diagnostics) };
     }
 
-    this.compiled = { scene: lowered.document.scene, buffers: geometry.buffers };
+    this.compiled = {
+      scene: lowered.document.scene,
+      buffers: geometry.buffers,
+      params: lowered.params,
+      presets: lowered.presets,
+    };
     if (this.backend.isAvailable()) {
       this.backend.upload(geometry.buffers);
       this.backend.render(identityFrame());
@@ -181,17 +208,30 @@ class ModelerViewImpl implements ModelerView {
 
   getParams(): readonly ParamMetadata[] {
     this.assertActive();
-    return [];
+    const params = this.compiled?.params ?? [];
+    return params.map((param) => ({
+      name: param.name,
+      type: param.type,
+      defaultValue: param.defaultValue,
+      min: param.min,
+      max: param.max,
+      items: param.items === null ? null : [...param.items],
+    }));
   }
 
   getPresets(): Readonly<Record<string, Params>> {
     this.assertActive();
-    return {};
+    const presets = this.compiled?.presets ?? [];
+    const result = Object.create(null) as Record<string, Params>;
+    for (const preset of presets) {
+      result[preset.name] = Object.assign(Object.create(null) as Params, preset.values);
+    }
+    return result;
   }
 
   getParamValues(): Params {
     this.assertActive();
-    return { ...this.params };
+    return Object.assign(Object.create(null) as Params, this.params);
   }
 
   setParams(params: Params): void {
@@ -252,6 +292,8 @@ export function createModeler(options: ModelerOptions): ModelerView {
   const input = options;
 
   const params = input.params === undefined ? {} : validateParams(input.params);
+  if (input.resolver !== undefined) validateResolver(input.resolver);
+  const resolver = input.resolver;
 
   let backend: RenderBackend;
   if (input.backend !== undefined) {
@@ -272,5 +314,5 @@ export function createModeler(options: ModelerOptions): ModelerView {
     }
   }
 
-  return new ModelerViewImpl(backend, params);
+  return new ModelerViewImpl(backend, params, resolver);
 }

@@ -21,6 +21,8 @@ const PUNCTUATION: ReadonlySet<string> = new Set([
   '-',
   '^',
   '%',
+  '$',
+  '=',
 ]);
 
 export function lex(source: string): LexResult {
