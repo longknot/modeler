@@ -1,7 +1,16 @@
-/**
- * modeler-v2 public entry point.
- *
- * The engine is being rebuilt spec-first; see `spec/` for the authoritative
- * requirements. Only `VERSION` is implemented at scaffold time (API-R001).
- */
+export {
+  createModeler,
+  ModelerError,
+  type CompileResult,
+  type Diagnostic,
+  type ModelerOptions,
+  type ModelerView,
+  type ParamMetadata,
+  type ParamValue,
+  type Params,
+  type ShaderSources,
+} from './api/index.js';
+export { ExportError } from './export/index.js';
+export { RenderError } from './render/index.js';
+
 export const VERSION = '0.1.0';

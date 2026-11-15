@@ -15,12 +15,20 @@
     ".": {
       "types": "./dist/types/index.d.ts",
       "import": "./dist/modeler.es.js"
+    },
+    "./language": {
+      "types": "./dist/types/language/index.d.ts",
+      "import": "./dist/language.js"
+    },
+    "./render": {
+      "types": "./dist/types/render/index.d.ts",
+      "import": "./dist/render.js"
     }
   },
   "files": ["dist"],
   "scripts": {
     "dev": "vite",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -30,7 +38,7 @@
     "lint:specs": "tsx scripts/spec-lint.ts",
     "traceability": "tsx scripts/traceability.ts",
     "parity": "tsx scripts/parity.ts",
-    "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test && npm run build"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

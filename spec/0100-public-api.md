@@ -1,7 +1,7 @@
 ---
 id: SPEC-0100
 title: Public API
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-15
 updated: 2026-11-15
@@ -12,12 +12,15 @@ updated: 2026-11-15
 ## Summary
 
 Defines the library's public surface: version export, the `createModeler` factory
-and lifecycle, parameter/preset access, and export methods.
+and lifecycle, parameter/preset access, the synchronous compile pipeline, and
+export methods.
 
 ## Motivation
 
 Legacy exposes `window.Modeler.createView(element)` plus a `View` object. We keep
-the capability while making the API typed, ESM-first, and host-agnostic.
+the capability while making the API typed, ESM-first, and host-agnostic. The
+public API is the only supported bridge between `.mdg` source and the
+evaluator/geometry/renderer/export modules.
 
 ## Goals and Non-goals
 
@@ -25,51 +28,104 @@ the capability while making the API typed, ESM-first, and host-agnostic.
 
 - A small, typed, stable public API.
 - Explicit lifecycle and disposal.
-- Parameters/presets and export accessible without the demo GUI.
+- Compile, static evaluation, geometry, and export accessible without the demo
+  GUI.
+- Headless/testable construction through an injected render backend.
+- Parameters/presets surface that remains stable when `PARAM` lands.
 
 **Non-goals**
 
 - The editor/demo application UI (separate package, later).
 - Framework bindings (React/Vue) in v1.
+- Animation/playback (deferred with `ANIM`, `spec/0070-animation.md`).
+- Parameter/preset declaration and binding semantics (`PARAM`,
+  `spec/0025-parameters-and-modules.md`).
+- Camera/light configuration, automatic render loops, and automatic canvas
+  sizing/resizing in v1; the renderer's `resize` remains a host/backend concern
+  (`RND-R005`).
 
 ## Terminology
 
 | Term | Meaning |
 | --- | --- |
-| Modeler | Root factory object. |
-| View | A mounted instance bound to a canvas/element. |
+| View | A `ModelerView` bound to a canvas or an injected backend. |
+| Host canvas | The object supplied as `options.element` when no backend is injected. |
+| Injected backend | A caller-supplied `RenderBackend` used instead of creating a WebGL2 backend. |
+| Compile | Parse + lower + static evaluate + build geometry for a source string. |
+| Compiled state | The most recent successful scene and `GeometryBuffers`. |
 
 ## Requirements
 
 - **API-R001** (MUST) The package MUST export a `VERSION` string.
-- **API-R002** (MUST) `createModeler(options)` MUST return a `ModelerView` bound to
-  a host element/canvas with an explicit `dispose()`.
-- **API-R003** (MUST) The API MUST expose `getParams()`, `getPresets()`, and
-  `setParams(params)` with typed metadata.
+- **API-R002** (MUST) `createModeler(options)` MUST return a `ModelerView` bound
+  to a host canvas or an injected `RenderBackend`, with an explicit idempotent
+  `dispose()`.
+- **API-R003** (MUST) The API MUST expose `getParams()`, `getPresets()`,
+  `getParamValues()`, and `setParams(params)` with typed metadata and values.
 - **API-R004** (MUST) The API MUST expose `play()`, `pause()`, `seek(t)`,
-  `onProgress(cb)`, `exportSTL()`, and `exportPNG(w, h)`.
-- **API-R005** (MUST) Calling methods after `dispose()` MUST throw a typed error,
-  not corrupt state.
+  `onProgress(cb)`, `exportSTL()`, and `exportPNG(w, h)`. In v1 the four playback
+  methods MUST throw `API-E003`; export behavior is defined by API-R014/R015.
+- **API-R005** (MUST) Calling any method other than `dispose()` after
+  `dispose()` MUST throw `ModelerError` `API-E001`; method-specific argument or
+  state errors MUST NOT take precedence over `API-E001`.
 - **API-R006** (SHOULD) The API SHOULD be ESM-first with declaration files and no
   CommonJS-only entry points.
-- **API-R007** (MUST) In v1, `getParams()` and `getPresets()` MUST return empty
-  metadata and `setParams()` MUST accept and store a params map; parameter and
-  preset metadata is deferred with `PRE` (ADR-0005).
+- **API-R007** (MUST) In v1, `getParams()` MUST return a new empty typed metadata
+  list and `getPresets()` MUST return a new empty object; `setParams()` MUST
+  accept and store a shallow copy of a params map, and `getParamValues()` MUST
+  return a shallow copy of the stored map. Parameter and preset metadata is
+  deferred with `PARAM` (ADR-0005).
 - **API-R008** (MUST) `compile(source)` MUST be synchronous and MUST return a
-  `CompileResult` with diagnostics; it MUST NOT throw for malformed user source.
-- **API-R009** (MUST) `createModeler` MUST be synchronous; lifecycle/usage misuse
-  MUST throw a typed `ModelerError` with an `API-E###` code, and `dispose()` MUST
-  be idempotent.
-- **API-R010** (MUST) Importing the library MUST have no DOM/WebGL side effects;
-  DOM/WebGL access MUST occur only when a view is created or a backend is
-  injected.
+  `CompileResult` with diagnostics; malformed user source MUST NOT throw.
+- **API-R009** (MUST) `createModeler` MUST be synchronous; construction,
+  lifecycle, compile argument, and params misuse MUST throw a typed
+  `ModelerError` with an `API-E###` code, and `dispose()` MUST be idempotent and
+  MUST NOT throw. Export dimension/capture/encoding failures are `ExportError`
+  values (API-R015), not `ModelerError`.
+- **API-R010** (MUST) Importing the library MUST have no DOM/WebGL side effects.
+  With an injected backend, view construction and rendering MUST NOT access
+  DOM/WebGL. DOM/WebGL access is permitted only for view creation without an
+  injected backend and for the `EXP` PNG encoding fallbacks (`OffscreenCanvas`
+  or a 2D canvas) explicitly invoked through `exportPNG` (`spec/0090`).
 - **API-R011** (MUST) The editor MUST NOT be part of the library package; any
   editor MUST be a separate wrapper application/package consuming the public API
   (ADR-0007).
+- **API-R012** (MUST) `ModelerOptions` MAY include an injected `RenderBackend`.
+  When a valid backend is supplied, `createModeler` MUST NOT read the host
+  element or access DOM/WebGL APIs, and MUST use the injected backend for all
+  rendering and capture.
+- **API-R013** (MUST) A successful `compile` MUST run `parse` → `lowerProgram` →
+  `evaluate` (static `t = 0`, stored params, deterministic seeded RNG) →
+  `buildGeometry`, store the resulting scene and buffers as the compiled state,
+  and, when the backend is available, upload them once and render exactly one
+  frame with the documented identity frame. Stage diagnostics MUST be returned
+  as `ok: false` with their original codes and messages.
+- **API-R014** (MUST) `exportSTL()` MUST export the compiled geometry using
+  `EXP` binary STL semantics. When there is no compiled state it MUST throw
+  `API-E004`. A failed `compile` is defined as one that returns `ok: false`; it
+  MUST clear the compiled state. An invalid `compile` argument or a backend
+  `RenderError` during compilation is not a failed compile and leaves the
+  previous compiled state unchanged.
+- **API-R015** (MUST) `exportPNG(width, height)` MUST render the compiled state
+  with the backend and encode the captured pixels using `EXP` PNG semantics.
+  When there is no compiled state or the backend is unavailable it MUST throw
+  `API-E004` synchronously. Invalid dimensions, capture failure, and encoding
+  failure MUST be reported as `ExportError` `EXP-E002`/`EXP-E004` (rejection of
+  the returned promise after the synchronous precondition checks).
+- **API-R016** (MUST) The package MUST expose exactly the public subpaths `.`
+  (full API), `./language` (pure `LANG`/`EXPR` front-end), and `./render`
+  (WebGL2 backend); no editor subpath or CommonJS-only entry point MUST exist.
+  The root MUST re-export `ExportError` (from `EXP`) and `RenderError` (from
+  `RND`) so callers can use `instanceof` without a separate entry point.
 
 ## Grammar and Interface
 
 ```ts
+import type { RenderBackend } from '../render/index.js';
+
+export { ExportError } from '../export/index.js';
+export { RenderError } from '../render/index.js';
+
 export const VERSION: string;
 
 export interface ShaderSources {
@@ -77,11 +133,24 @@ export interface ShaderSources {
   readonly fragment: string;
 }
 
+export type ParamValue = number | boolean | string;
+export type Params = Readonly<Record<string, ParamValue>>;
+
 export interface ModelerOptions {
-  readonly element: HTMLElement;
-  readonly source?: string;
-  readonly params?: Record<string, unknown>;
+  /** Required when `backend` is omitted; never read when `backend` is set. */
+  readonly element?: HTMLElement;
+  readonly params?: Params;
   readonly shaders?: ShaderSources;
+  readonly backend?: RenderBackend;
+}
+
+export interface ParamMetadata {
+  readonly name: string;
+  readonly type: 'int' | 'float' | 'bool' | 'enum';
+  readonly defaultValue: ParamValue;
+  readonly min: number | null;
+  readonly max: number | null;
+  readonly items: readonly string[] | null;
 }
 
 export interface Diagnostic {
@@ -94,7 +163,7 @@ export type CompileResult =
   | { readonly ok: false; readonly diagnostics: Diagnostic[] };
 
 export class ModelerError extends Error {
-  readonly code: string; // e.g. "API-E001"
+  readonly code: string; // "API-E001" … "API-E005"
 }
 
 export interface ModelerView {
@@ -103,9 +172,10 @@ export interface ModelerView {
   pause(): void;
   seek(t: number): void;
   onProgress(cb: (current: number, total: number) => void): () => void;
-  getParams(): ParamMetadata[];
-  getPresets(): Record<string, Record<string, unknown>>;
-  setParams(params: Record<string, unknown>): void;
+  getParams(): readonly ParamMetadata[];
+  getPresets(): Readonly<Record<string, Params>>;
+  getParamValues(): Params;
+  setParams(params: Params): void;
   exportSTL(): Uint8Array;
   exportPNG(width: number, height: number): Promise<Blob>;
   dispose(): void;
@@ -116,57 +186,229 @@ export function createModeler(options: ModelerOptions): ModelerView;
 
 ## Semantics
 
-- `createModeler` and `compile` are synchronous.
-- `compile` reports malformed user source as diagnostics; it does not throw.
-- Lifecycle/usage misuse throws `ModelerError` (`API-E###`); `dispose()` is
-  idempotent and post-dispose calls throw `API-E001`.
-- `getParams()`/`getPresets()` return empty metadata in v1; `setParams()` stores
-  the provided map (API-R007).
-- Playback methods (`play`, `pause`, `seek`, `onProgress`) are deferred with
-  `ANIM` (`spec/0070-animation.md`). They exist per API-R004 but report
-  unavailability (`API-E003`) or no-op until ANIM lands (ADR-0005).
-- Importing the package has no DOM/WebGL side effects; access happens only on view
-  creation or backend injection.
-- Packaging: one package with root, `./language` (pure, worker/SSR-safe), and
-  `./render` (browser/GL) subpaths (ADR-0007).
+### Construction, host canvas, and lifecycle
+
+- `createModeler` is synchronous and validates `options` as a non-null object.
+- If `options.backend` is present it MUST satisfy the `RenderBackend` shape
+  (`resize`, `upload`, `render`, `isAvailable`, `capturePixels`, `dispose` as
+  functions); otherwise construction throws `API-E004`. With an injected backend
+  the host element is not read; `options.shaders` is ignored.
+- Without an injected backend, `options.element` is required and MUST provide the
+  renderer's canvas usage contract: function `getContext`,
+  `addEventListener`, `removeEventListener`, and numeric `width`/`height`.
+  Missing or non-conforming host input is `API-E002`; `options.shaders` is
+  forwarded to `createWebGL2Backend`. Failure to create the backend is wrapped as
+  `API-E005` (the message includes the underlying renderer code).
+- The API does not call `backend.resize` or query CSS size/`devicePixelRatio` in
+  v1; hosts size canvases through the renderer contract.
+- `options.params` initializes the stored params map with the same validation as
+  `setParams`; invalid params are `API-E004`.
+- `dispose()` disposes the owned WebGL2 backend or the injected backend exactly
+  once, clears compiled state, catches any backend disposal error, and never
+  throws. Every other method checks disposal first and throws `API-E001`.
+- Invalid options, a non-object params map, a non-finite numeric param, or a
+  non-string `compile` source is `API-E004`.
+
+### Compilation and compiled state
+
+- `compile(source)` is synchronous. For string input, parse, lowering,
+  evaluator, and geometry diagnostics are returned as `ok: false`; no stage
+  diagnostic is thrown.
+- A successful compile evaluates at `t = 0` with the stored params and the
+  documented deterministic RNG (seed `0`), builds non-indexed geometry buffers,
+  and stores `{ scene, buffers }` as the compiled state. Repeating the same
+  compile yields identical buffers.
+- On success, if `backend.isAvailable()` is true, the view uploads the buffers
+  once and renders exactly one frame:
+  `{ viewProjection: identity4x4, bones: [identity4x4] }` (no `cameraPosition`
+  or `lights`; the backend defaults them). If the backend is unavailable,
+  compilation still succeeds and no render occurs. Backend upload/render failures
+  propagate as the renderer's coded `RenderError`; the compiled state remains
+  stored.
+- A failed compile (one that returns `ok: false`) clears the compiled state
+  (scene and buffers) before returning diagnostics. An invalid/non-string
+  argument throws `API-E004` and leaves the previous compiled state unchanged; a
+  backend `RenderError` after a successful stage pipeline also leaves the
+  compiled state stored.
+- An empty string is not malformed syntax: parsing/lowering succeed and static
+  evaluation fails with `EVAL-E001` (missing startshape), returned as
+  `ok: false`.
+
+### Deterministic RNG
+
+- The view uses mulberry32 with a 32-bit state. `reset(seed)` sets
+  `state = seed >>> 0`. Each `next()` performs, with 32-bit unsigned arithmetic:
+  `state = state + 0x6D2B79F5`; `t = state`; `t = imul(t ^ (t >>> 15), t | 1)`;
+  `t = t ^ (t + imul(t ^ (t >>> 7), t | 61))`; return
+  `((t ^ (t >>> 14)) >>> 0) / 4294967296`. The result is in `[0, 1)`. Every
+  compile resets the generator with seed `0`.
+
+### Parameters and presets
+
+- `getParams()` returns a new empty metadata array and `getPresets()` returns a
+  new empty object in v1.
+- `setParams` accepts a plain object whose values are finite numbers, booleans,
+  or strings, and stores a shallow copy. `getParamValues` returns a shallow copy,
+  so callers cannot mutate stored primitives. Invalid params throw `API-E004`.
+- `setParams` does not re-evaluate or invalidate compiled state; v1 params do not
+  change evaluation output (`EVAL-R008`).
+- `ParamMetadata` mirrors the future `PARAM` declaration metadata; v1 never emits
+  entries.
+
+### Playback
+
+- `play`, `pause`, `seek`, and `onProgress` throw `API-E003` in v1 because
+  animation is `Deferred` (ADR-0005). After `dispose()` they throw `API-E001`
+  instead. They are present so the surface is stable when `ANIM` lands.
+
+### Export
+
+- `exportSTL` returns binary STL for the compiled geometry, including an
+  empty-scene 84-byte file when the scene emits no triangles (`EXP-R005`).
+- `exportPNG` first checks disposal (`API-E001`) and compiled state/backend
+  availability (`API-E004`) synchronously, then re-uploads and renders the
+  compiled geometry with the identity frame and returns
+  `exportPNG(backend, width, height)`. After the precondition checks, invalid
+  dimensions, capture failure, and encoding failure reject the returned promise
+  with `ExportError`; a renderer failure while preparing the frame propagates
+  synchronously as `RenderError`. `RND-E005` from `capturePixels` is wrapped as
+  `EXP-E004` by `EXP` (`EXP-R007`).
+- `exportSTL`/`exportPNG` before a successful compile throw `API-E004`.
+
+### Diagnostics and packaging
+
+- `Diagnostic` carries only `code` and `message` in v1; the projection is lossy
+  and drops source spans, IR paths, evaluator rule names, and geometry command
+  indices. Codes are the originating area codes, including `LANG-E###`,
+  `EXPR-E###`, `IR-E###`, `EVAL-E###`, and `GEO-E###`.
+- One package with root `.`, `./language` (pure, worker/SSR-safe), and
+  `./render` (browser/GL) subpath exports (ADR-0007). ESM plus declaration files
+  are primary; a UMD root bundle may remain a secondary artifact. `./language`
+  exports the language/expression public API; `./render` exports the backend
+  contract and factory.
+- Importing the package has no DOM/WebGL side effects. With an injected backend,
+  construction and rendering are DOM/WebGL-free; `exportPNG` may use the `EXP`
+  encoding fallbacks (OffscreenCanvas/2D canvas) when they exist.
 - The editor is not part of the library; it is a separate wrapper application
   consuming this API (API-R011).
 
 ## IR Mapping
 
-Feeds `.mdg` source through `PRE`/`LANG` into the IR; exposes `EVAL`/`RND`/`EXP`
-capabilities. Its types mirror the area interfaces.
+Feeds `.mdg` source through `LANG` (`parse`) and `IR` (`lowerProgram`) into a
+`Document`/`SceneDef`, then through `EVAL` (`evaluate`), `GEO`
+(`buildGeometry`), `RND` (backend `upload`/`render`), and `EXP`
+(`exportSTL`/`exportPNG`). Public types mirror the area interfaces;
+`ParamMetadata` stands in for `PARAM` metadata until `spec/0025` is implemented.
 
 ## Errors and Edge Cases
 
-- Missing host element → `API-E002`.
-- Invalid source → returned as `CompileResult` diagnostics (not thrown).
-- Post-dispose use → `API-E001`.
-- Deferred feature called in v1 (e.g. playback) → `API-E003` or documented no-op.
-- Export before first compile → documented empty/error behavior.
+| Code | Condition |
+| --- | --- |
+| `API-E001` | Any method other than `dispose()` called after disposal. |
+| `API-E002` | Missing or non-conforming host canvas when no backend is injected. |
+| `API-E003` | Deferred v1 feature: `play`, `pause`, `seek`, `onProgress`. |
+| `API-E004` | Invalid options/params/source argument, invalid injected backend, or export before a successful compile / unavailable backend. |
+| `API-E005` | Failure to create the WebGL2 backend. |
+
+Error precedence:
+
+1. Disposed → `API-E001`.
+2. Invalid argument/options/backend → `API-E004` (or `API-E002` for a missing or
+   non-conforming host canvas when no backend is injected).
+3. Deferred playback → `API-E003`.
+4. No compiled state / unavailable backend for export → `API-E004`.
+5. `ExportError` for dimensions/capture/encoding; `RenderError` for backend
+   upload/render.
+
+Other edge cases:
+
+- Invalid user source → returned as `CompileResult` diagnostics (not thrown).
+- `dispose()` never throws and is idempotent, even if the backend's `dispose()`
+  throws.
+- Export before first compile → `API-E004`, never a partial file.
+- `ExportError`/`RenderError` from export internals are not converted to
+  `ModelerError`.
 
 ## Acceptance Criteria
 
 ```gherkin
-Given a valid host element
-When createModeler is called and then disposed
-Then dispose is idempotent and further calls throw API-E001
+Given a valid host canvas and no injected backend
+When createModeler is called, compiled, and disposed
+Then the view exposes the documented methods, dispose is idempotent, and further
+calls throw API-E001
 
-Given a scene with no preprocessor metadata
-When getParams is called
-Then an empty typed metadata list is returned
+Given a missing or non-canvas host element and no injected backend
+When createModeler is called
+Then it throws ModelerError API-E002
 
-Given a params map
+Given an injected RenderBackend
+When createModeler is called in Node without DOM globals
+Then no DOM/WebGL access occurs and the injected backend is used
+
+Given an invalid injected backend
+When createModeler is called
+Then it throws ModelerError API-E004
+
+Given a scene with no v1 PARAM metadata
+When getParams and getPresets are called
+Then an empty typed metadata list and an empty object are returned
+
+Given a params map with primitive values
 When setParams is called
-Then the map is stored for subsequent evaluation
+Then getParamValues returns an equal copy and mutating it does not change the view
 
-Given malformed source
+Given a params map containing an object, array, or NaN number
+When setParams is called
+Then it throws ModelerError API-E004
+
+Given malformed source or malformed expression syntax
 When compile is called
-Then it returns ok=false with diagnostics and does not throw
+Then it returns ok=false with original area diagnostics and does not throw
+
+Given an empty source string
+When compile is called
+Then it returns ok=false with EVAL-E001 and no compiled state
+
+Given valid source that emits triangles and an available backend
+When compile is called
+Then the backend receives one upload and one render with identity matrices
+
+Given valid source that emits triangles
+When compile then exportSTL are called
+Then the STL has the documented binary layout for the compiled geometry
+
+Given valid source and a backend
+When compile then exportPNG(2, 2) are called
+Then the backend captures at 2x2 and a PNG Blob is returned
+
+Given no successful compile
+When exportSTL or exportPNG is called
+Then ModelerError API-E004 is thrown synchronously
+
+Given invalid exportPNG dimensions and a compiled state
+When exportPNG(0, 1) is awaited
+Then the returned promise rejects with ExportError EXP-E002
+
+Given disposed state
+When play, seek, exportSTL, or exportPNG is called
+Then ModelerError API-E001 is thrown synchronously rather than API-E003/API-E004
+
+Given an exported ExportError or RenderError from the root module
+When an instance is checked with instanceof
+Then the root class is the same exported class
+
+Given deferred playback methods on an active view
+When play, pause, seek, or onProgress is called
+Then ModelerError API-E003 is thrown
 
 Given no DOM at import time
 When the package is imported in Node
 Then no DOM/WebGL access occurs
+
+Given the published package manifest
+When exports are inspected
+Then only root, ./language, and ./render subpaths exist, and no editor or
+CommonJS-only entry point is present
 ```
 
 ## Test Plan
@@ -184,21 +426,70 @@ Then no DOM/WebGL access occurs
 | API-R009 | `test/conformance/api/errors.test.ts` — `[API-R009] ...` |
 | API-R010 | `test/conformance/api/import-safety.test.ts` — `[API-R010] ...` |
 | API-R011 | `test/conformance/api/no-editor.test.ts` — `[API-R011] ...` |
+| API-R012 | `test/conformance/api/backend-injection.test.ts` — `[API-R012] ...` |
+| API-R013 | `test/conformance/api/compile-pipeline.test.ts` — `[API-R013] ...` |
+| API-R014 | `test/conformance/api/export-stl.test.ts` — `[API-R014] ...` |
+| API-R015 | `test/conformance/api/export-png.test.ts` — `[API-R015] ...` |
+| API-R016 | `test/conformance/api/subpaths.test.ts` — `[API-R016] ...` |
 
 ## Parity Notes
 
-Legacy `View` methods are the reference; the new API adds `dispose()` and typed
-metadata, which are intentional improvements.
+Legacy `View` methods are the reference. Intentional v1 divergences:
+
+- `dispose()`, typed diagnostics, injected-backend construction, and a
+  synchronous compile/evaluate/geometry pipeline are new.
+- Playback methods throw `API-E003` rather than driving a global timer; this is
+  the recorded interpretation of ADR-0005/0007's "unavailability or no-op".
+- `exportSTL` returns `Uint8Array` (legacy downloads a file) and `exportPNG`
+  returns a `Promise<Blob>` (legacy returns a data URL), per `spec/0090`.
+- The public API does not own camera/light defaults or automatic canvas sizing
+  in v1.
 
 ## Open Questions
 
-- Exact v1 behavior of playback methods while `ANIM` is deferred (`API-E003`
-  versus no-op).
 - Editor stack choice (deferred; candidate CodeMirror 6 + Lezer).
-- Whether to expose subpath exports in the first published version.
+- Whether a future release should expose camera/light configuration or an
+  automatic render loop once `ANIM` lands.
 
 ## Changelog
 
+- 2026-11-15 — Implemented and Verified: `src/api/` implements the factory,
+  lifecycle, typed errors, mulberry32 seed-0 compile pipeline, params surface,
+  and STL/PNG export; root/`./language`/`./render` packaging builds. 45 tagged
+  API tests; `npm run check` passes (306 tests / 85 files) and now includes the
+  library build. Independent `conformance-reviewer` returned PASS after the
+  API-E005 code-inclusion and coverage fixes; API-R001–R016 are covered by
+  traceability.
+- 2026-11-15 — Clarified API-R010 after conformance review: EXP's PNG encoding
+  fallbacks may touch a canvas during an explicit `exportPNG` call, while
+  injected-backend construction/rendering stay DOM/WebGL-free.
+- 2026-11-15 — Approved (ADR-0009 self-review + independent `spec-reviewer`
+  PASS after three review rounds). Rationale: the v1 public API is now
+  unambiguous and testable end-to-end — construction (canvas or injected
+  backend), idempotent disposal, typed error precedence, empty PARAM metadata
+  with observable stored params, synchronous parse→lower→evaluate→geometry
+  compilation with a specified mulberry32 seed-0 RNG and identity render frame,
+  STL/PNG export state rules, root/`./language`/`./render` packaging, and
+  lossy-but-documented diagnostics. Open questions are limited to deferred
+  editor/ANIM work.
+- 2026-11-15 — Third review revision: made `exportPNG` precondition failures
+  synchronous throws (dimensions/capture/encoding reject the promise), scoped
+  `API-R009` away from export errors, defined "failed compile" as `ok: false`,
+  and required the root to re-export `ExportError`/`RenderError`.
+- 2026-11-15 — Second review revision: removed the unspecified `source` option;
+  made `element` optional with injected-backend validation; defined the canvas
+  contract, argument/params domain (`ParamValue`), error precedence, compile
+  state transitions, exact identity render frame, mulberry32 RNG, `exportPNG`
+  sync-throw vs promise-rejection boundary, lossy `Diagnostic` projection,
+  injected-backend disposal safety, empty-source behavior, and added API-R016 for
+  the root/`./language`/`./render` subpaths.
+- 2026-11-15 — Resolved the v1 open questions and prepared for approval: playback
+  methods throw `API-E003`; `ModelerOptions.backend` enables headless/injected
+  backends without DOM/WebGL; compile is specified as parse→lower→evaluate→
+  geometry with deterministic seed `0`; export-before-compile is `API-E004`;
+  `getParamValues()` makes stored params observable; added `API-R012`–`API-R015`
+  (backend injection, compile pipeline, STL/PNG export), the `ParamMetadata`
+  shape, packaging/import-safety acceptance criteria, and the error-code table.
 - 2026-11-15 — Encoded ADR-0007: synchronous `compile` with diagnostics, hybrid
   typed-error model, import safety, subpath packaging, and editor separation.
 - 2026-11-15 — Encoded ADR-0005: empty param/preset metadata in v1, playback

@@ -3,10 +3,14 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   build: {
     lib: {
-      entry: 'src/index.ts',
-      name: 'Modeler',
-      formats: ['es', 'umd'],
-      fileName: (format) => (format === 'es' ? 'modeler.es.js' : 'modeler.umd.cjs'),
+      entry: {
+        index: 'src/index.ts',
+        language: 'src/language/index.ts',
+        render: 'src/render/index.ts',
+      },
+      formats: ['es'],
+      fileName: (_format, entryName) =>
+        entryName === 'index' ? 'modeler.es.js' : `${entryName}.js`,
     },
     sourcemap: true,
     emptyOutDir: true,

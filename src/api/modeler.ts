@@ -1,0 +1,274 @@
+import { evaluate } from '../evaluator/index.js';
+import { exportPNG as encodePng, exportSTL as encodeStl } from '../export/index.js';
+import { buildGeometry } from '../geometry/index.js';
+import type { GeometryBuffers } from '../geometry/index.js';
+import type { SceneDef } from '../ir/index.js';
+import { lowerProgram, parse } from '../language/index.js';
+import { createWebGL2Backend } from '../render/index.js';
+import type { RenderBackend, RenderFrame } from '../render/index.js';
+import { ModelerError } from './errors.js';
+import { createMulberry32 } from './rng.js';
+import type {
+  CompileResult,
+  Diagnostic,
+  ModelerOptions,
+  ModelerView,
+  ParamMetadata,
+  Params,
+} from './types.js';
+
+const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as const;
+
+const BACKEND_METHODS = [
+  'resize',
+  'upload',
+  'render',
+  'isAvailable',
+  'capturePixels',
+  'dispose',
+] as const;
+
+interface CompiledState {
+  readonly scene: SceneDef;
+  readonly buffers: GeometryBuffers;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function failure(code: string, message: string): never {
+  throw new ModelerError(code, message);
+}
+
+function validateParams(value: unknown): Params {
+  if (!isPlainObject(value)) {
+    failure('API-E004', 'Params must be a plain object');
+  }
+  const copy: Record<string, number | boolean | string> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string' || typeof entry === 'boolean') {
+      copy[key] = entry;
+    } else if (typeof entry === 'number' && Number.isFinite(entry)) {
+      copy[key] = entry;
+    } else {
+      failure('API-E004', `Param "${key}" must be a string, boolean, or finite number`);
+    }
+  }
+  return copy;
+}
+
+function validateBackend(value: unknown): asserts value is RenderBackend {
+  if ((typeof value !== 'object' && typeof value !== 'function') || value === null) {
+    failure('API-E004', 'RenderBackend must be an object or function');
+  }
+  const record = value as Record<string, unknown>;
+  for (const method of BACKEND_METHODS) {
+    if (typeof record[method] !== 'function') {
+      failure('API-E004', `RenderBackend.${method} must be a function`);
+    }
+  }
+}
+
+function resolveCanvas(element: unknown): HTMLCanvasElement {
+  if (typeof element !== 'object' || element === null) {
+    failure('API-E002', 'ModelerOptions.element is required without an injected backend');
+  }
+  const canvas = element as Partial<HTMLCanvasElement>;
+  if (
+    typeof canvas.getContext !== 'function' ||
+    typeof canvas.addEventListener !== 'function' ||
+    typeof canvas.removeEventListener !== 'function' ||
+    typeof canvas.width !== 'number' ||
+    typeof canvas.height !== 'number'
+  ) {
+    failure('API-E002', 'ModelerOptions.element must provide the canvas contract');
+  }
+  return canvas as HTMLCanvasElement;
+}
+
+function toDiagnostics(
+  values: readonly { readonly code: string; readonly message: string }[],
+): Diagnostic[] {
+  return values.map(({ code, message }) => ({ code, message }));
+}
+
+function identityFrame(): RenderFrame {
+  return {
+    viewProjection: Float32Array.from(IDENTITY),
+    bones: [Float32Array.from(IDENTITY)],
+  };
+}
+
+class ModelerViewImpl implements ModelerView {
+  private readonly backend: RenderBackend;
+  private readonly rng = createMulberry32();
+  private params: Params;
+  private compiled: CompiledState | null = null;
+  private disposed = false;
+
+  constructor(backend: RenderBackend, params: Params) {
+    this.backend = backend;
+    this.params = params;
+  }
+
+  compile(source: string): CompileResult {
+    this.assertActive();
+    if (typeof source !== 'string') {
+      failure('API-E004', 'compile source must be a string');
+    }
+
+    const parsed = parse(source);
+    if (!parsed.ok) {
+      this.clearCompiled();
+      return { ok: false, diagnostics: toDiagnostics(parsed.diagnostics) };
+    }
+
+    const lowered = lowerProgram(parsed.ast, source);
+    if (!lowered.ok) {
+      this.clearCompiled();
+      return { ok: false, diagnostics: toDiagnostics(lowered.diagnostics) };
+    }
+
+    const evaluated = evaluate(lowered.document.scene, {
+      params: this.params,
+      seed: 0,
+      t: 0,
+      rng: this.rng,
+    });
+    if (!evaluated.ok) {
+      this.clearCompiled();
+      return { ok: false, diagnostics: toDiagnostics(evaluated.diagnostics) };
+    }
+
+    const geometry = buildGeometry(evaluated.stream);
+    if (!geometry.ok) {
+      this.clearCompiled();
+      return { ok: false, diagnostics: toDiagnostics(geometry.diagnostics) };
+    }
+
+    this.compiled = { scene: lowered.document.scene, buffers: geometry.buffers };
+    if (this.backend.isAvailable()) {
+      this.backend.upload(geometry.buffers);
+      this.backend.render(identityFrame());
+    }
+    return { ok: true, diagnostics: [] };
+  }
+
+  play(): void {
+    this.assertActive();
+    this.deferred('play');
+  }
+
+  pause(): void {
+    this.assertActive();
+    this.deferred('pause');
+  }
+
+  seek(_t: number): void {
+    this.assertActive();
+    this.deferred('seek');
+  }
+
+  onProgress(_cb: (current: number, total: number) => void): () => void {
+    this.assertActive();
+    this.deferred('onProgress');
+  }
+
+  getParams(): readonly ParamMetadata[] {
+    this.assertActive();
+    return [];
+  }
+
+  getPresets(): Readonly<Record<string, Params>> {
+    this.assertActive();
+    return {};
+  }
+
+  getParamValues(): Params {
+    this.assertActive();
+    return { ...this.params };
+  }
+
+  setParams(params: Params): void {
+    this.assertActive();
+    this.params = validateParams(params);
+  }
+
+  exportSTL(): Uint8Array {
+    this.assertActive();
+    const compiled = this.compiled;
+    if (compiled === null) {
+      failure('API-E004', 'No compiled scene is available for export');
+    }
+    return encodeStl(compiled.buffers);
+  }
+
+  exportPNG(width: number, height: number): Promise<Blob> {
+    this.assertActive();
+    const compiled = this.compiled;
+    if (compiled === null || !this.backend.isAvailable()) {
+      failure('API-E004', 'No compiled scene or renderer is available for export');
+    }
+    this.backend.upload(compiled.buffers);
+    this.backend.render(identityFrame());
+    return encodePng(this.backend, width, height);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.compiled = null;
+    try {
+      this.backend.dispose();
+    } catch {
+      return;
+    }
+  }
+
+  private assertActive(): void {
+    if (this.disposed) {
+      failure('API-E001', 'View has been disposed');
+    }
+  }
+
+  private clearCompiled(): void {
+    this.compiled = null;
+  }
+
+  private deferred(method: string): never {
+    failure('API-E003', `${method} is unavailable until animation is implemented`);
+  }
+}
+
+export function createModeler(options: ModelerOptions): ModelerView {
+  if (typeof options !== 'object' || options === null || Array.isArray(options)) {
+    failure('API-E004', 'ModelerOptions must be an object');
+  }
+  const input = options;
+
+  const params = input.params === undefined ? {} : validateParams(input.params);
+
+  let backend: RenderBackend;
+  if (input.backend !== undefined) {
+    validateBackend(input.backend);
+    backend = input.backend;
+  } else {
+    const canvas = resolveCanvas(input.element);
+    try {
+      backend = createWebGL2Backend(
+        canvas,
+        input.shaders === undefined ? {} : { shaders: input.shaders },
+      );
+    } catch (error) {
+      const cause = error as { readonly code?: unknown; readonly message?: unknown };
+      const code = typeof cause.code === 'string' ? cause.code : 'unknown';
+      const detail = typeof cause.message === 'string' ? cause.message : String(error);
+      failure('API-E005', `Unable to create the WebGL2 backend (${code}): ${detail}`);
+    }
+  }
+
+  return new ModelerViewImpl(backend, params);
+}
