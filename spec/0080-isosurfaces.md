@@ -409,11 +409,11 @@ Then an ISO-E004 error is returned
 | Requirement | Test |
 | --- | --- |
 | ISO-R001 | `test/conformance/isosurfaces/primitives.test.ts` — `[ISO-R001] implements the documented primitive values and inside signs`; `[ISO-R001] exposes documented default bounds and resolutions`; `[ISO-R001] rejects unknown primitive names` |
-| ISO-R002 | `test/conformance/isosurfaces/expressions.test.ts` — `[ISO-R002] applies axis ranges in order with defaults`; `[ISO-R002] reports unknown identifiers as ISO-E002`; `[ISO-R002] reports malformed definitions as ISO-E001`; `[ISO-R002] reports invalid bounds and resolutions as ISO-E003`; `[ISO-R002] validates direct expression field options`; `[ISO-R002] uses first-error validation order`; `[ISO-R002] uses the last function property`; `[ISO-R002] validates AST structure before identifiers`; `[ISO-R002] accepts shared expression nodes` |
+| ISO-R002 | `test/conformance/isosurfaces/expressions.test.ts` — `[ISO-R002] applies axis ranges in order with defaults`; `[ISO-R002] reports unknown identifiers as ISO-E002`; `[ISO-R002] reports malformed definitions as ISO-E001`; `[ISO-R002] reports invalid bounds and resolutions as ISO-E003`; `[ISO-R002] validates direct expression field options`; `[ISO-R002] uses first-error validation order`; `[ISO-R002] uses the last function property`; `[ISO-R002] validates AST structure before identifiers`; `[ISO-R002] accepts shared expression nodes`; `[ISO-R002] validates superseded function properties`; `[ISO-R002] applies expression field defaults`; `[ISO-R002] surfaces EXPR-E002 for an unknown function before lowering` (`test/conformance/api/isosurfaces.test.ts`) |
 | ISO-R003 | `test/conformance/isosurfaces/marching-cubes.test.ts` — `[ISO-R003] repeats extraction byte-identically`; `[ISO-R003] preserves cell and triangle order`; `[ISO-R003] emits cells in ascending axis order`; `[ISO-R003] does not share mutable state between fields` |
 | ISO-R004 | `test/conformance/isosurfaces/worker.test.ts` — `[ISO-R004] core is synchronous, pure, and adapter-free`; `[ISO-R004] returned field metadata cannot mutate core defaults` |
-| ISO-R005 | `test/conformance/isosurfaces/gradients.test.ts` — `[ISO-R005] primitive gradients match finite differences`; `[ISO-R005] expression fields use central differences`; `[ISO-R005] normals are outward`; `[ISO-R005] a tiny non-zero gradient still produces a unit normal`; `[ISO-R005] zero gradients produce zero normals` |
-| ISO-R006 | `test/conformance/isosurfaces/marching-cubes.test.ts` — `[ISO-R006] primitive meshes are watertight with opposite edge directions`; `[ISO-R006] orientation is invariant under uniform rescaling`; `[ISO-R006] skips coincident-identity triangles`; `[ISO-R006] shares bit-identical vertices across cells`; `[ISO-R006] reports non-finite samples and Float32 overflow as ISO-E004`; `[ISO-R006] rejects malformed scalar fields as ISO-E003`; `[ISO-R006] reports thrown field evaluation as ISO-E004`; `[ISO-R006] emits no triangles without a sign change` |
+| ISO-R005 | `test/conformance/isosurfaces/gradients.test.ts` — `[ISO-R005] primitive gradients match finite differences`; `[ISO-R005] expression fields use central differences`; `[ISO-R005] normals are outward`; `[ISO-R005] a tiny non-zero gradient still produces a unit normal`; `[ISO-R005] zero gradients produce zero normals`; `[ISO-R005] reports a non-finite gradient as ISO-E004, not a zero normal` |
+| ISO-R006 | `test/conformance/isosurfaces/marching-cubes.test.ts` — `[ISO-R006] primitive meshes are watertight with opposite edge directions`; `[ISO-R006] orientation is invariant under uniform rescaling`; `[ISO-R006] skips coincident-identity triangles`; `[ISO-R006] orients non-zero-area triangles from inside to outside`; `[ISO-R006] shares bit-identical vertices across cells`; `[ISO-R006] reports non-finite samples and Float32 overflow as ISO-E004`; `[ISO-R006] rejects malformed scalar fields as ISO-E003`; `[ISO-R006] reports thrown field evaluation as ISO-E004`; `[ISO-R006] emits no triangles without a sign change` |
 
 ## Parity Notes
 
@@ -441,6 +441,19 @@ Then an ISO-E004 error is returned
 
 ## Changelog
 
+- 2026-11-15 — Verification hardening after conformance review: added tagged
+  tests for non-finite gradients (`ISO-R005`), global inside-to-outside triangle
+  orientation (`ISO-R006`), superseded-property and malformed-definition
+  validation plus expression-field defaults (`ISO-R002`), and the `.mdg`
+  unknown-function `EXPR-E002` acceptance path. Updated the Test Plan. Status
+  remains `Implemented` pending a follow-up independent review.
+- 2026-11-15 — Follow-up conformance review confirmed the new evidence. The
+  only remaining evidence question is the `ISO-R006` zero-area/boundary clause:
+  a distinct-identity zero-area triangle cannot arise from a valid tetrahedron
+  (three distinct cut edges of a non-degenerate tetrahedron are not collinear;
+  a vertex-on-plane intersection repeats an identity and is skipped), so the
+  clause is currently vacuous rather than contradicted. Recorded here for the
+  next verification pass instead of weakening the requirement.
 - 2026-11-15 — Implemented: primitives, expression fields, deterministic
   extraction, geometry/API integration, and tagged tests. Independent
   verification pending.

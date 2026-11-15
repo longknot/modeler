@@ -243,6 +243,43 @@ describe('marching tetrahedra extraction', () => {
     }
   });
 
+  it('[ISO-R006] orients non-zero-area triangles from inside to outside', () => {
+    const planar = field({
+      valueAt: (x) => x,
+      gradientAt: () => [1, 0, 0],
+      bounds: { min: [-1, -1, -1], max: [1, 1, 1] },
+      resolution: [2, 2, 2],
+    });
+    const result = marchingCubes(planar, 0);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { positions } = result.value;
+    expect(positions.length).toBeGreaterThan(0);
+    let checked = 0;
+    for (let triangle = 0; triangle < positions.length; triangle += 9) {
+      const vertex = (offset: number): [number, number, number] => [
+        positions[triangle + offset] as number,
+        positions[triangle + offset + 1] as number,
+        positions[triangle + offset + 2] as number,
+      ];
+      const v0 = vertex(0);
+      const v1 = vertex(3);
+      const v2 = vertex(6);
+      const e1: [number, number, number] = [v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]];
+      const e2: [number, number, number] = [v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]];
+      const cross: [number, number, number] = [
+        e1[1] * e2[2] - e1[2] * e2[1],
+        e1[2] * e2[0] - e1[0] * e2[2],
+        e1[0] * e2[1] - e1[1] * e2[0],
+      ];
+      if (Math.hypot(cross[0], cross[1], cross[2]) <= 1e-12) continue;
+      // `valueAt = x` is inside for x > 0, so outward points toward negative x.
+      expect(cross[0]).toBeLessThanOrEqual(1e-12);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('[ISO-R006] shares bit-identical vertices across cells', () => {
     const { positions, normals } = sphereMesh();
     const identity = new Map<string, string>();

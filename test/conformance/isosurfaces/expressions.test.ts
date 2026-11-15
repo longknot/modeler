@@ -66,6 +66,20 @@ describe('isosurface definitions and expression fields', () => {
     const malformedResult = definitionField(malformed);
     expect(malformedResult.ok).toBe(false);
     if (!malformedResult.ok) expect(malformedResult.diagnostics[0]?.code).toBe('ISO-E001');
+
+    const malformedShapes = [
+      null,
+      { kind: 'sphere', name: 'BLOB', properties: [] },
+      { kind: 'isosurface', name: 7, properties: [] },
+      { kind: 'isosurface', name: 'BLOB', properties: 'nope' },
+      { kind: 'isosurface', name: 'BLOB', properties: [{ kind: 'wat' }] },
+      { kind: 'isosurface', name: 'BLOB', properties: [null] },
+    ];
+    for (const shape of malformedShapes) {
+      const result = definitionField(shape as never);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.diagnostics[0]?.code).toBe('ISO-E001');
+    }
   });
 
   it('[ISO-R002] reports invalid bounds and resolutions as ISO-E003', () => {
@@ -109,6 +123,25 @@ describe('isosurface definitions and expression fields', () => {
     if (!expressionWithUnknownFunction.ok) {
       expect(expressionWithUnknownFunction.diagnostics[0]?.code).toBe('ISO-E002');
     }
+  });
+
+  it('[ISO-R002] validates superseded function properties', () => {
+    const result = definitionField(
+      definition('BLOB', [
+        functionProperty(call('unknown', variable('x'))),
+        functionProperty(binary('+', variable('x'), number(1))),
+      ]),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.diagnostics[0]?.code).toBe('ISO-E002');
+  });
+
+  it('[ISO-R002] applies expression field defaults', () => {
+    const result = expressionField(variable('x'));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.bounds).toEqual({ min: [-1, -1, -1], max: [1, 1, 1] });
+    expect(result.value.resolution).toEqual([10, 10, 10]);
   });
 
   it('[ISO-R002] uses the last function property', () => {

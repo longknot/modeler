@@ -80,7 +80,7 @@
 | IR-R018 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
 | IR-R019 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Implemented | `test/conformance/isosurfaces/primitives.test.ts` |
-| ISO-R002 | 0080-isosurfaces.md | Implemented | `test/conformance/isosurfaces/expressions.test.ts` |
+| ISO-R002 | 0080-isosurfaces.md | Implemented | `test/conformance/api/isosurfaces.test.ts`<br>`test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Implemented | `test/conformance/isosurfaces/marching-cubes.test.ts` |
 | ISO-R004 | 0080-isosurfaces.md | Implemented | `test/conformance/isosurfaces/worker.test.ts` |
 | ISO-R005 | 0080-isosurfaces.md | Implemented | `test/conformance/isosurfaces/gradients.test.ts` |

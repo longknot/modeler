@@ -115,4 +115,16 @@ describe('isosurface gradients and normals', () => {
     if (!mesh.ok) return;
     for (const value of mesh.value.normals) expect(value).toBe(0);
   });
+
+  it('[ISO-R005] reports a non-finite gradient as ISO-E004, not a zero normal', () => {
+    const nonFiniteGradient = field({
+      valueAt: (x) => x,
+      gradientAt: () => [Number.NaN, 0, 0],
+      bounds: { min: [-1, -1, -1], max: [1, 1, 1] },
+      resolution: [2, 2, 2],
+    });
+    const mesh = marchingCubes(nonFiniteGradient, 0);
+    expect(mesh.ok).toBe(false);
+    if (!mesh.ok) expect(mesh.diagnostics[0]?.code).toBe('ISO-E004');
+  });
 });
