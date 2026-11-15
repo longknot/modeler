@@ -18,4 +18,15 @@ describe('IR extensibility', () => {
 
     expect(validateDocument(document).ok).toBe(true);
   });
+
+  it('[IR-R004] rejects unknown kind discriminants', () => {
+    const document = rawDocument();
+    const rule = records(record(document.scene).rules)[0];
+    if (rule === undefined) throw new Error('missing rule');
+    record(rule.body).kind = 'future-shape';
+
+    const result = validateDocument(document);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.diagnostics[0]?.code).toBe('IR-E004');
+  });
 });

@@ -1,7 +1,7 @@
 ---
 id: SPEC-0040
 title: Rule Evaluator
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-15
 updated: 2026-11-15
@@ -12,24 +12,30 @@ updated: 2026-11-15
 ## Summary
 
 Defines how a `SceneDef` is expanded into a `CommandStream` for a given
-`(params, seed, t)`: rule selection, recursion, traversal mode, and limits.
+`(params, seed, t)`: rule selection, recursion, traversal mode, frame-stack
+execution of the v1 drawable commands, and limits.
 
 ## Motivation
 
-The legacy evaluator embeds selection, randomness, and recursion in parser
-classes. We define it independently so determinism and limits are explicit.
+The legacy evaluator embeds selection, randomness, recursion, and turtle state
+in parser classes. We define it independently so determinism, ordering, and
+limits are explicit and testable without a renderer.
 
 ## Goals and Non-goals
 
 **Goals**
 
 - Deterministic evaluation from an injected RNG and clock-independent `t`.
-- Support legacy selectors and BFS/DFS modes.
+- Support the v1 selectors `sequential`, `weight`, `depth`, `hash`, and
+  `autohash`, plus the default weighted strategy.
 - Explicit depth/stack limits as typed errors.
+- Execute the v1 turtle commands into `vertex`/`segment` IR commands.
 
 **Non-goals**
 
-- Geometry generation (`GEO`) and rendering (`RND`).
+- Building geometry buffers, normals, winding, bones, or blending easing
+  (`GEO`); the evaluator emits frames, `GEO` converts them to buffers.
+- Rendering (`RND`) and animation (`ANIM`).
 
 ## Terminology
 
@@ -37,84 +43,246 @@ classes. We define it independently so determinism and limits are explicit.
 | --- | --- |
 | Selector | Strategy choosing a rule alternative. |
 | Traversal | BFS or DFS expansion order. |
-| Frame | Turtle state carried through expansion. |
+| Frame | Turtle state carried through expansion (`position`, `orientation`, `scale`, `color`, `weight`). |
+| Rule group | All `SceneDef.rules` entries with the same `name`, in declaration order. |
+| Invocation | A command whose name matches a rule group (a recursive rule call). |
+| Drawable | A command with a name from the v1 drawable set (see `LANG`). |
+| Frontier | Rule invocations that have been scheduled but not completed. |
 
 ## Requirements
 
 - **EVAL-R001** (MUST) Evaluation MUST be a pure function of
   `(scene, params, seed, t)`; identical inputs MUST produce an identical
-  `CommandStream`.
+  `CommandStream`. All selector state, hash state, and the injected RNG are
+  reset at the start of each call.
 - **EVAL-R002** (MUST) The evaluator MUST implement the selectors `sequential`,
-  `weight`, `depth`, `hash`, and `autohash` as specified.
+  `weight`, `depth`, `hash`, and `autohash` with the semantics below. A rule
+  group without a selector declaration MUST use the `weight` strategy.
 - **EVAL-R003** (MUST) BFS and DFS traversal MUST be supported and MUST produce
-  the documented command order.
-- **EVAL-R004** (MUST) The evaluator MUST accept an injected RNG and MUST NOT use
-  `Math.random()` or wall-clock time.
+  the documented command order. A `null` `settings.evalmode` defaults to `dfs`.
+- **EVAL-R004** (MUST) The evaluator MUST accept an injected `Rng` (reset with
+  the supplied seed) and MUST NOT use `Math.random()` or wall-clock time.
 - **EVAL-R005** (MUST) Exceeding the configured depth or stack limit MUST raise a
-  typed error (`EVAL-E###`), never silently truncate.
+  typed error (`EVAL-E003`) naming the rule, never silently truncate.
 - **EVAL-R006** (MUST) In v1 the evaluator MUST operate statically at `t = 0`;
   `duration` MAY be stored but MUST NOT change evaluation until `ANIM` lands
-  (ADR-0005).
+  (ADR-0005). `t` MUST be accepted and MUST NOT change output.
 - **EVAL-R007** (MUST) `hash`/`autohash` MUST use the documented quantized
-  spatial hash, and a zero total weight MUST produce `EVAL-E004`.
+  spatial hash, and a zero total weight in a `weight` selection MUST produce
+  `EVAL-E004` rather than a silent fallback or `NaN`.
 - **EVAL-R008** (MUST) The evaluator MUST accept a params map of
-  `number | boolean | string` but MUST NOT require parameter metadata, defaults,
-  or presets in v1 (deferred with `PRE`, ADR-0005).
+  `number | boolean | string` but MUST NOT require or apply parameter metadata,
+  defaults, or presets in v1 (deferred with `PRE`, ADR-0005). Params MUST NOT
+  change v1 output.
+- **EVAL-R009** (MUST) The evaluator MUST execute the v1 drawable commands
+  (`VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
+  `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`, `FACENORMALS`,
+  `WORLDTRANSFORM`, `SQRDIR`, `DEBUG`) as specified below, emitting `vertex` and
+  `segment` commands in expansion order. `POP` on an empty frame stack MUST
+  produce `EVAL-E007`.
+- **EVAL-R010** (MUST) `evaluate` MUST return invalid scenes and options as
+  typed diagnostics (`EVAL-E001`–`EVAL-E008`) and MUST NOT throw for
+  user-supplied `SceneDef` or `EvalOptions` values. `EVAL-E008` covers
+  structurally invalid input, invalid `evalmode`/`wrapmode` values, and
+  otherwise unclassifiable evaluation failures.
 
 ## Grammar and Interface
 
 ```ts
-export interface EvalOptions {
-  params: Record<string, number | boolean | string>;
-  seed: number;
-  t: number;
-  rng: Rng;
-  limits: { depth: number; stack: number };
+export interface Rng {
+  /** Reset the generator so that the next call reproduces the stream for seed. */
+  reset(seed: number): void;
+  /** Next value in [0, 1). */
+  next(): number;
 }
-export function evaluate(scene: SceneDef, options: EvalOptions): CommandStream;
+
+export interface EvalLimits {
+  /** Maximum rule invocation depth; the startshape rule is depth 0. */
+  readonly depth: number;
+  /** Maximum frontier size including the currently executing invocation. */
+  readonly stack: number;
+}
+
+export interface EvalOptions {
+  readonly params?: Readonly<Record<string, number | boolean | string>>;
+  readonly seed: number;
+  readonly t: number;
+  readonly rng: Rng;
+  readonly limits?: Partial<EvalLimits>;
+}
+
+export interface EvalDiagnostic {
+  readonly code: string;
+  readonly message: string;
+  readonly rule?: string;
+}
+
+export type EvalResult =
+  | { readonly ok: true; readonly stream: CommandStream; readonly diagnostics: readonly [] }
+  | {
+      readonly ok: false;
+      readonly stream: null;
+      readonly diagnostics: readonly EvalDiagnostic[];
+    };
+
+export function evaluate(scene: SceneDef, options: EvalOptions): EvalResult;
 ```
+
+Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
+`GlobalMaxDepth`/`GlobalStackSize`).
 
 ## Semantics
 
-- Rule weights are normalized before selection.
-- `hash`/`autohash` selection uses the legacy quantized spatial hash: quantize
-  each coordinate as `round(v * 100000)` (cell size `1e-5`), then bucket with
-  `abs(73856093*qx + 19349663*qy + 83492791*qz) % 256`. `autohash` increments the
-  lookup counter; `hash` does not.
-- A zero total weight is `EVAL-E004` (no silent fallback or `NaN`).
-- v1 evaluates at `t = 0` only; `t` is accepted but time-dependent behavior is
-  deferred with `ANIM` (`spec/0070-animation.md`).
-- Params are an opaque map in v1; no metadata, defaults, or presets are applied
-  by the evaluator (deferred with `PRE`).
+### Rule groups, selection, and state
+
+- Rules are grouped by name in declaration order. Selectors are matched by the
+  same name; a group without a selector uses `weight`.
+- Every call to `evaluate` starts from fresh state: `rng.reset(options.seed)`,
+  sequential cursors reset to `0`, and the spatial hash table is empty.
+- Rule weights are read as declared. `weight` selection rejects negative or
+  non-finite weights (`EVAL-E005`).
+- `sequential` ignores weights. Each selection returns the next rule in
+  declaration order and advances the group's cursor. When the cursor passes the
+  last rule, `settings.wrapmode` applies: `repeat` restarts at `0`; `clamp`
+  returns the last rule; `none` returns no rule (the invocation expands to
+  nothing). A `null` wrapmode behaves as `clamp`.
+- `weight` selects a rule by normalized weights. Let `total` be the sum of the
+  group's weights; `total === 0` is `EVAL-E004`. Let `x = rng.next() * total`
+  and return the first rule whose running cumulative weight is strictly greater
+  than `x`; if floating-point rounding leaves no such rule, return the last
+  rule. An `Rng.next()` value outside `[0, 1)` is `EVAL-E005`.
+- `depth` lets `x` be the current invocation depth (startshape `0`). It returns
+  the first rule in declaration order with `weight >= x`. If none qualifies,
+  wrapmode `none` expands to nothing; otherwise the last rule is returned.
+- `hash`/`autohash` quantize each current position coordinate as
+  `round(v * 100000)`, bucket with
+  `abs(73856093*qx + 19349663*qy + 83492791*qz) % 256`, and look up an entry by
+  exact quantized `(qx, qy, qz)`. An unseen position has count `0`. `hash`
+  returns the stored count without creating or incrementing an entry.
+  `autohash` returns the pre-visit count, then creates the entry with count `1`
+  (if unseen) or increments it. Let `x` be that pre-visit count and select the
+  first rule whose `weight >= x`, falling back by wrapmode as for `depth`.
+  The hash table is shared by all rule groups within one `evaluate` call.
+- A selection that returns no rule is not an error; the invocation produces no
+  commands and no children.
+
+### Traversal and command order
+
+- `dfs` executes a selected rule body immediately; children are expanded
+  depth-first in body order. `bfs` enqueues child invocations in body order and
+  executes them FIFO after the current body completes. In both modes, drawable
+  commands execute immediately while their containing body is being walked.
+- A rule body starts from a copy of the invoking frame; frame changes inside a
+  body never leak back to the caller.
+- A transform item mutates the current frame immediately and affects subsequent
+  items in the same body (and child invocations made from it).
+- An invocation with a body applies that body's transforms to a copy of the
+  current frame before selecting and executing the child rule. Rule-group names
+  are matched case-sensitively (per `LANG-R011`); only drawable command names are
+  case-insensitive.
+- The invocation depth of the startshape rule is `0`; a child invoked from a
+  body has depth `parent + 1`.
+- The frontier contains every scheduled-but-incomplete invocation. A call fails
+  with `EVAL-E003` when an invocation depth exceeds `limits.depth` or the
+  frontier exceeds `limits.stack`. DFS expansion uses an explicit task stack so
+  the documented default depth is reachable without relying on the host call
+  stack.
+- `seed` and `t` MUST be finite numbers, `rng` MUST implement `reset`/`next`,
+  `params` MUST be an object whose values are `number | boolean | string`, and
+  `limits` values MUST be finite numbers; violations are `EVAL-E008`. `rng` is
+  structural, so any object implementing `reset`/`next` is accepted.
+
+### Frames and transforms
+
+- The root frame is position `[0, 0, 0]`, orientation `[0, 0, 0, 1]`
+  (Hamilton quaternion `(x, y, z, w)`), scale `1`, colour `[0, 0, 0, 0]`, and
+  weight `[0, 0, 0, 0]`.
+- `x`/`y`/`z` translate by the value along the frame's local axes (the offset is
+  rotated by the current orientation and added to the position).
+- `rx`/`ry`/`rz` post-multiply the orientation by the corresponding local
+  rotation quaternion. Transform values are canonical radians in the IR;
+  `Transform.unit` is provenance only.
+- `s` multiplies the uniform scale. `R`/`G`/`B`/`A` add to the colour channels;
+  `u`/`v`/`H`/`L` add to the weight components.
+- Transform items appear in source order and are applied in that order.
+  Unrecognized transform keys are ignored for additive forward compatibility.
+
+### Drawable commands
+
+- `VERTEX`, with or without a body, emits a `vertex` command for the frame after
+  any body transforms and leaves the turtle position unchanged.
+- `LINETO`, `SLINETO`, `BLENDTO`, `ALINETO`, and `AMOVETO` emit a `segment` from
+  the pre-command frame to the frame after body transforms, then make that
+  post-command frame current. A body-less segment is zero-length; `GEO` decides
+  whether to skip it.
+- `MOVETO` makes the frame after body transforms current without emitting.
+- `FRAME` applies body transforms to the current frame and emits nothing.
+- `NEWLINE` is a no-op for v1 evaluation (segment continuity is a `GEO`
+  concern).
+- `PUSH` saves a copy of the current frame. `POP` restores the most recent saved
+  frame, or fails with `EVAL-E007`. `RESET` restores the root frame and clears
+  the saved-frame stack.
+- `HASH` performs an `autohash` lookup/increment at the current position and
+  emits nothing. `FACENORMALS`, `WORLDTRANSFORM`, `SQRDIR`, and `DEBUG` are
+  accepted no-ops in v1.
+- Command names are case-insensitive. A command that is neither a drawable nor
+  a rule group is `EVAL-E006`.
+- A command body is applied as transforms before the operation for `VERTEX`,
+  segment commands, `MOVETO`, `FRAME`, and `HASH`. `PUSH` saves the
+  body-transformed frame. `POP`, `RESET`, `NEWLINE`, and the no-op commands
+  ignore their body.
 
 ## IR Mapping
 
-Produces the `CommandStream` defined by `spec/0030-ir.md`.
+Produces the `CommandStream` defined by `spec/0030-ir.md`. The evaluator emits
+`{ kind: 'vertex', frame }` and `{ kind: 'segment', from, to }` commands with no
+source spans. It does not emit `isosurface` commands in v1 (see `ISO`).
 
 ## Errors and Edge Cases
 
-- Missing `startshape` → `EVAL-E001`.
-- Unknown selector → `EVAL-E002`.
-- Depth/stack overflow → `EVAL-E003`.
-- Zero total weight → `EVAL-E004`.
+- Missing/`null` `startshape`, or a startshape with no matching rule group →
+  `EVAL-E001`.
+- Unknown selector strategy → `EVAL-E002`.
+- Depth/stack overflow → `EVAL-E003`, with `rule` naming the invocation.
+- Zero total weight in `weight` selection → `EVAL-E004`.
+- Negative/non-finite rule weight, or `Rng.next()` outside `[0, 1)` →
+  `EVAL-E005`.
+- Command that is neither a drawable nor a rule group → `EVAL-E006`.
+- `POP` on an empty frame stack → `EVAL-E007`.
+- Structurally invalid `SceneDef`/`EvalOptions`, invalid `evalmode`/`wrapmode`,
+  or an unclassifiable input failure → `EVAL-E008`.
+- Duplicate rule names are permitted (they form a rule group); declaration order
+  is preserved. No `SceneDef` input throws.
 
 ## Acceptance Criteria
 
 ```gherkin
-Given the same seed and t
-When evaluate runs twice
-Then both CommandStreams are byte-identical
+Given the same scene, seed, params, and t
+When evaluate runs twice with the same Rng instance
+Then both CommandStreams are deeply equal
+
+Given a sequential rule group with three rules and wrapmode repeat
+When it is invoked four times
+Then the selected rules are the first, second, third, first
+
+Given alternatives whose weights sum to zero
+When a weight selection runs
+Then it returns EVAL-E004
 
 Given a rule exceeding the depth limit
 When evaluate runs
-Then it raises EVAL-E003 with the rule name
+Then it returns EVAL-E003 with the rule name
 
-Given alternatives whose weights sum to zero
+Given a scene whose startshape is absent
 When evaluate runs
-Then it raises EVAL-E004
+Then it returns EVAL-E001
+
+Given a scene with a POP command before any PUSH
+When evaluate runs
+Then it returns EVAL-E007
 
 Given the same scene and seed
-When evaluate runs at t=0 twice
+When evaluate runs at different t values in v1
 Then both CommandStreams are identical
 ```
 
@@ -130,20 +298,56 @@ Then both CommandStreams are identical
 | EVAL-R006 | `test/conformance/evaluator/static-v1.test.ts` — `[EVAL-R006] ...` |
 | EVAL-R007 | `test/conformance/evaluator/hash.test.ts` — `[EVAL-R007] ...` |
 | EVAL-R008 | `test/conformance/evaluator/params.test.ts` — `[EVAL-R008] ...` |
+| EVAL-R009 | `test/conformance/evaluator/drawables.test.ts` — `[EVAL-R009] ...` |
+| EVAL-R010 | `test/conformance/evaluator/diagnostics.test.ts` — `[EVAL-R010] ...` |
 
 ## Parity Notes
 
-Legacy RNG is a global `$alea` instance; the new evaluator injects it, which is
-an intentional architectural divergence.
+- The legacy RNG is a global `$alea` instance; the evaluator injects and resets
+  it, which is an intentional architectural divergence.
+- `weight` here means weighted-random selection by normalized rule weights
+  (`EVAL-R007` names zero total weight). The legacy `weight` selector instead
+  reads a frame weight channel. The v2 mapping is recorded as an intentional
+  divergence; legacy `u`/`v`/`H`/`L` selection can be reintroduced additively.
+- `sequential` ignores rule weights and uses a plain declaration-order cursor;
+  legacy advanced using cumulative weights. `wrapmode` behavior is preserved.
+- The legacy `depth` selector compares the current depth against rule `weight`
+  values; v2 keeps that comparison but states it explicitly.
+- The evaluator owns frame-stack execution so `GEO` can consume resolved
+  `vertex`/`segment` frames; `spec/0050` must reflect that boundary when it is
+  implemented.
+- Hash counters reset per `evaluate` call rather than persisting globally as in
+  legacy; this is required by `EVAL-R001` and is an intentional divergence.
 
 ## Open Questions
 
-- Default depth/stack limits for v1.
-- Whether hash lookup counters reset between separate evaluations.
-- Rule-cache semantics across repeated evaluations with the same scene.
+- Whether hash lookup counters should reset between separate evaluations
+  (currently yes, for `EVAL-R001` determinism) or persist (legacy global state).
+- Whether `hashsize` should override the fixed 256-bucket table in a later
+  version; v1 keeps the legacy 256 buckets for parity.
+- Rule-cache semantics across repeated evaluations with the same scene (not in
+  v1).
 
 ## Changelog
 
+- 2026-11-15 — Verified: independent conformance review found no remaining
+  high-severity blockers; `npm run check` passes with 119 tests, and all
+  `EVAL-R001`–`EVAL-R010` requirements are covered by tagged tests.
+- 2026-11-15 — Verification fixes round 3: accept structurally valid class-based
+  `Rng`/options objects (only `SceneDef` values require plain objects per IR).
+- 2026-11-15 — Verification fixes round 2: made DFS iterative so the documented
+  default depth limit is reached as `EVAL-E003`, and validated option/scene
+  fields (`seed`, `t`, `rng`, `params`, `limits`, `startshape`) as `EVAL-E008`
+  instead of accepting or silently defaulting invalid values.
+- 2026-11-15 — Verification fixes: added `EVAL-E008` for structural input
+  failures, clarified autohash pre-visit counts, case-sensitive rule-group
+  matching, body-transform handling per command, unknown transform keys, and the
+  per-call hash reset divergence.
+- 2026-11-15 — Implemented: `src/evaluator/` with tagged tests for `EVAL-R001`–`EVAL-R010`; `npm run check` passes. Selection, traversal, frame transforms, drawable commands, hash state, limits, and typed diagnostics are exercised end-to-end from `SceneDef`.
+- 2026-11-15 — Approved (ADR-0009 self-review): fixed selector algorithms,
+  traversal/command ordering, frame transform semantics, drawable execution,
+  typed-result API, error codes `EVAL-E005`–`EVAL-E007`, and per-call state
+  resets so `EVAL-R001` is testable. Resolved defaults and parity divergences.
 - 2026-11-15 — Encoded ADR-0005: static `t=0` v1, legacy hash constants,
   `EVAL-E004` for zero weight, params-as-opaque-map.
 - 2026-11-15 — Created.

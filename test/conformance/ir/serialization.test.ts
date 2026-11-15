@@ -23,4 +23,20 @@ describe('IR serialization', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.diagnostics[0]?.code).toBe('IR-E002');
   });
+
+  it('[IR-R001] rejects class instances in known positions', () => {
+    class ShapeLike {
+      readonly kind = 'shape';
+      readonly items: readonly unknown[] = [];
+    }
+
+    const document = rawDocument();
+    const rule = records(record(document.scene).rules)[0];
+    if (rule === undefined) throw new Error('missing rule');
+    rule.body = new ShapeLike();
+
+    const result = validateDocument(document);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.diagnostics[0]?.code).toBe('IR-E002');
+  });
 });

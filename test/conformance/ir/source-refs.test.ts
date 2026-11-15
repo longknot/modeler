@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { evaluate } from '../../../src/evaluator/index.js';
 import {
   type Document,
   parseDocument,
@@ -79,6 +80,19 @@ describe('IR source references', () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.diagnostics[0]?.code).toBe('IR-E005');
     }
+  });
+
+  it('[IR-R007] source spans do not affect evaluation', () => {
+    const withSpans = sampleDocument();
+    const withoutSpans = stripSourceRefs(withSpans);
+    const rng = { reset() {}, next: () => 0.5 };
+
+    const first = evaluate(withSpans.scene, { seed: 1, t: 0, rng });
+    const second = evaluate(withoutSpans.scene, { seed: 1, t: 0, rng });
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (first.ok && second.ok) expect(second.stream).toEqual(first.stream);
   });
 
   it('[IR-R007] rejects duplicate source ids', () => {

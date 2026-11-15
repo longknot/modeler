@@ -117,7 +117,11 @@ function validateScene(value: unknown, path: string): void {
 function validateParamValues(value: unknown, path: string): void {
   const record = asRecord(value, path);
   for (const [key, entry] of Object.entries(record)) {
-    if (typeof entry !== 'number' && typeof entry !== 'boolean' && typeof entry !== 'string') {
+    if (typeof entry === 'number') {
+      asFiniteNumber(entry, `${path}.${key}`);
+      continue;
+    }
+    if (typeof entry !== 'boolean' && typeof entry !== 'string') {
       fail('IR-E002', `${path}.${key}`, 'Parameter values must be numbers, booleans, or strings');
     }
   }
@@ -366,6 +370,10 @@ function sourceInteger(value: unknown, path: string): number {
 function asRecord(value: unknown, path: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     fail('IR-E002', path, 'Expected an object');
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    fail('IR-E002', path, 'Expected a plain object');
   }
   return value as Record<string, unknown>;
 }

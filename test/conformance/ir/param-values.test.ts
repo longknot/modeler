@@ -24,6 +24,20 @@ describe('IR parameter provenance', () => {
     }
   });
 
+  it('[IR-R003] rejects non-finite paramValues before serialization', () => {
+    for (const value of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const base = sampleDocument();
+      const document: Document = {
+        ...base,
+        scene: { ...base.scene, paramValues: { bad: value } },
+      };
+
+      const result = validateDocument(document);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.diagnostics[0]?.code).toBe('IR-E003');
+    }
+  });
+
   it('[IR-R009] allows paramValues to be omitted', () => {
     const base = sampleDocument();
     const withoutParams: Document = {
