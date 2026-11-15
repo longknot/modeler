@@ -1,7 +1,7 @@
 ---
 id: SPEC-0060
 title: WebGL2 Renderer
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-15
 updated: 2026-11-15
@@ -58,7 +58,8 @@ WebGL2 behind a backend interface so a WebGPU backend can be added later.
   without changes to evaluator or geometry code.
 - **RND-R007** (MUST) The backend MUST provide built-in default vertex and
   fragment shaders and MUST allow a host GLSL override via
-  `ModelerOptions.shaders`; DSL shader blocks are deferred with `PRE`
+  `WebGL2BackendOptions.shaders` (forwarded from `ModelerOptions.shaders` by the
+  public API in `spec/0100`); DSL shader blocks are deferred with `PRE`
   (ADR-0006).
 - **RND-R008** (MUST) In v1, the backend MUST render non-indexed geometry
   buffers only; indexed and instanced rendering are deferred (ADR-0006).
@@ -68,21 +69,53 @@ WebGL2 behind a backend interface so a WebGPU backend can be added later.
 ## Grammar and Interface
 
 ```ts
+import type { GeometryBuffers } from '../geometry/index.js';
+
+export const BONE_CAP = 32;
+export const MAX_LIGHTS = 4;
+
 export interface ShaderSources {
   readonly vertex: string;
   readonly fragment: string;
+}
+
+export interface RenderLight {
+  /** World-space light position. */
+  readonly position: readonly [number, number, number];
+  /** Linear RGB light colour. */
+  readonly color: readonly [number, number, number];
+}
+
+export interface RenderFrame {
+  /** Column-major projection/view-projection matrix, exactly 16 floats. */
+  readonly viewProjection: Float32Array;
+  /** Bone matrices in skinning order; at most BONE_CAP column-major mat4s. */
+  readonly bones?: readonly Float32Array[];
+  /** Camera position in world space; defaults to `[0, 0, 0]`. */
+  readonly cameraPosition?: readonly [number, number, number];
+  /** Lights; at most MAX_LIGHTS. Omitted means no lights. */
+  readonly lights?: readonly RenderLight[];
 }
 
 export interface WebGL2BackendOptions {
   readonly shaders?: ShaderSources;
 }
 
+export class RenderError extends Error {
+  readonly code: string;
+  readonly log: string | undefined;
+}
+
 export interface RenderBackend {
   resize(width: number, height: number, dpr: number): void;
   upload(buffers: GeometryBuffers): void;
   render(frame: RenderFrame): void;
+  /** False after context loss or disposal, true while rendering is possible. */
+  isAvailable(): boolean;
   dispose(): void;
 }
+
+export const DEFAULT_SHADERS: ShaderSources;
 
 export function createWebGL2Backend(
   canvas: HTMLCanvasElement,
@@ -92,20 +125,58 @@ export function createWebGL2Backend(
 
 Fixed shader contract:
 
-- Attributes: position `vec4`, normal `vec3`, weight `vec4`, colour `vec4`, bone
-  index (integer `uint16`).
-- Uniforms: `uPMatrix`, `uBoneMatrix[32]`, `uCameraPos`, and the light set.
+- Attributes: `aPosition` (`vec4`), `aNormal` (`vec3`), `aWeight` (`vec4`),
+  `aColor` (`vec4`), bone index `aBone` (integer `uint16`).
+- Uniforms: `uPMatrix` (`mat4`), `uBoneMatrix[32]` (`mat4`), `uCameraPos`
+  (`vec3`), `uLightPosition[4]` (`vec3`), `uLightColor[4]` (`vec3`), and
+  `uLightCount` (`int`). Host overrides MUST declare and use the same
+  attributes/uniforms.
 - The default program implements Phong shading plus weight-driven hue rotation.
 
 ## Semantics
 
+- `createWebGL2Backend` requests exactly one context via
+  `canvas.getContext('webgl2')`. A null context is `RND-E001`; there is no
+  WebGL1/`experimental-webgl` fallback.
+- Programs are linked at construction. Shader compile/link failure is
+  `RND-E002` and carries the GL info log. Missing contract attributes or
+  uniforms are `RND-E003`. Any resources created before a construction error are
+  deleted before the error is thrown.
+- `upload(buffers)` replaces the current drawable buffers and records the vertex
+  count as `buffers.positions.length / 4`. Buffer contents are uploaded as
+  `STATIC_DRAW`. Re-uploading replaces data without creating new GL objects.
+  Every bone index in `buffers.bones` MUST be `< BONE_CAP`; otherwise
+  `RND-E004` is thrown and the previously uploaded geometry is not replaced.
+- `render(frame)` clears colour and depth, binds the program and VAO, uploads
+  `frame.viewProjection`, a contiguous `mat4[32]` bone uniform (zero matrices for
+  unused entries), `frame.cameraPosition` (default `[0, 0, 0]`), and the light
+  set, then issues one non-indexed `drawArrays(TRIANGLES, 0, vertexCount)`.
+  With no uploaded vertices it performs no GL work at all (no clear, bind,
+  uniform, or draw call). Lights beyond `MAX_LIGHTS` are ignored.
+- A frame with more than `BONE_CAP` bones, or a bone matrix that is not exactly
+  16 floats, is `RND-E004`. Bone-frame validation happens even when no geometry
+  has been uploaded. Unused bone slots are uploaded as zero matrices; callers
+  supply real matrices for referenced indices.
+- Bone indices are bound with `vertexAttribIPointer(location, 1, UNSIGNED_SHORT,
+  0, 0)` (integer attribute), never converted to float.
 - Drawing order follows the command stream and geometry buffers.
-- Bone matrices are uploaded as a contiguous `mat4[32]` uniform array.
 - The 32-bone cap is chosen for the WebGL2/ES 3.0 minimum of 256 vertex uniform
   vectors: 32 matrices use 128 vectors, leaving room for camera and lights
   (ADR-0006). Larger skeletons would require a uniform buffer or texture skinning.
-- Geometry is non-indexed in v1; indexed and instanced draws are deferred.
+- Geometry is non-indexed in v1; indexed and instanced draws are deferred. The
+  backend creates no element array buffer and never calls `drawElements`.
+- `resize(width, height, dpr)` treats `width`/`height` as CSS pixels and sets the
+  canvas backing store to `round(width · dpr)` by `round(height · dpr)`, then
+  sets the GL viewport to that backing size. Repeating an identical resize is a
+  no-op (no cumulative scaling). Non-positive or non-finite inputs are ignored.
 - Device-pixel ratio is applied once per resize; no cumulative scaling.
+- Context loss sets the backend unavailable, prevents the default loss action,
+  and makes `render`/`upload`/`resize` no-ops without throwing. Context restore
+  makes it available again and recreates the program, VAO, and buffers (and
+  re-uploads the last geometry).
+- `dispose()` deletes every GL object owned by the backend, removes context
+  listeners, and is idempotent. After disposal `isAvailable()` is false and the
+  other methods are no-ops.
 - The backend targets WebGL2 only; there is no WebGL1 fallback.
 
 ## IR Mapping
@@ -116,8 +187,11 @@ Consumes `GeometryBuffers` and render uniforms; produces pixels. Emits no IR.
 
 - Context creation failure → `RND-E001`.
 - Shader compile/link failure → `RND-E002` with log.
-- Missing attributes/uniforms → `RND-E003`.
-- Bone index out of range → `RND-E004`.
+- Missing contract attributes/uniforms, or failure to create a GL program/VAO/
+  buffer, → `RND-E003`.
+- Bone index out of range or more than 32 bone matrices → `RND-E004`.
+- A lost context never throws from `resize`, `upload`, `render`, or `dispose`.
+- An empty geometry upload yields zero vertices and therefore no draw call.
 
 ## Acceptance Criteria
 
@@ -129,6 +203,30 @@ Then no GL resources remain allocated
 Given a scene exceeding the bone cap
 When it is rendered
 Then a deterministic RND-E004 is reported
+
+Given a lost WebGL2 context
+When render is called
+Then it returns without throwing and the backend reports unavailable
+
+Given a canvas with a device pixel ratio of 2
+When resize(300, 150, 2) is called twice
+Then the backing store stays 600 by 300 and scaling is not cumulative
+
+Given a host shader override that declares the fixed contract
+When the backend is created
+Then the override sources are used verbatim instead of the defaults
+
+Given uploaded non-indexed geometry
+When render runs
+Then exactly one drawArrays(TRIANGLES) call occurs and no drawElements call
+
+Given a canvas that only exposes a webgl context
+When createWebGL2Backend runs
+Then it throws RND-E001 without attempting a WebGL1 fallback
+
+Given a disposed backend
+When render, upload, or resize is called
+Then isAvailable is false and no GL work occurs
 ```
 
 ## Test Plan
@@ -145,20 +243,55 @@ Then a deterministic RND-E004 is reported
 | RND-R008 | `test/conformance/render/non-indexed.test.ts` — `[RND-R008] ...` |
 | RND-R009 | `test/conformance/render/webgl2-only.test.ts` — `[RND-R009] ...` |
 
+The renderer tests run against a deterministic fake `WebGL2RenderingContext`
+that models the GL call contract (creation/deletion accounting, context-loss
+events, uniform and draw calls). Real-GPU integration is not part of the CI test
+suite; the fake is sufficient to verify the backend's observable behavior and
+resource lifecycle without a browser.
+
 ## Parity Notes
 
 Legacy declares `uBoneMatrix[60]` but only allocates/uploads 32 matrices
 (`MAX_BONES = 32`); v1 fixes the cap at 32 for consistency and safe WebGL2
-minimums. Legacy is WebGL1; v1 is WebGL2-only. Both are intentional (ADR-0006).
+minimums. Legacy is WebGL1; v1 is WebGL2-only. Legacy shaders use
+`aVertexPosition`/`aVertexNormal`/`aVertexWeight`/`aVertexQuat`/`aVertexBone`
+with a floating bone attribute and a single fixed light; v1 intentionally uses
+named `aPosition`/`aNormal`/`aWeight`/`aColor`/`aBone`, a `uint16` integer bone
+attribute, and a four-light uniform set (ADR-0006). All are intentional.
 
 ## Open Questions
 
 - When to adopt a uniform buffer or texture skinning for larger skeletons.
-- Exact light-uniform layout and maximum light count.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
 
+- 2026-11-15 — Verified: independent conformance review returned PASS after the
+  hardening fixes. `npm run check` passes with 204 tests / 61 files; RND-R001–
+  RND-R009 are covered by 41 tagged render tests with no orphan tags, and the
+  remaining findings are non-blocking fake-context test-strength notes.
+- 2026-11-15 — Conformance hardening: clarified the host override type
+  (`WebGL2BackendOptions.shaders`, forwarded by the API), assigned `RND-E003`
+  to GL resource-creation failures, documented light truncation and bone
+  validation ordering, expanded acceptance criteria for RND-R007/R008/R009 and
+  disposal, and recorded the intentional legacy shader-contract divergences.
+- 2026-11-15 — Implemented: `src/render/` provides the WebGL2 backend with
+  default/override shaders, contract location validation, non-indexed VAO draws,
+  contiguous `mat4[32]` bone uniforms, uint16 integer bone attributes, idempotent
+  device-pixel-ratio sizing, context-loss/restore handling, and idempotent
+  disposal. 31 tagged tests across `test/conformance/render/` cover
+  RND-R001–RND-R009; `npm run check` passes. Tests were later strengthened to 41
+tagged cases covering partial-construction cleanup, context-restore state and
+re-upload, inert lost-context calls, contract cleanup, uniform values, and bone
+validation without geometry.
+- 2026-11-15 — Approved (ADR-0009 self-review): resolved the interface gaps that
+  blocked testability. Defined `RenderFrame` (`viewProjection`, optional bones,
+  camera position, up to four lights), exported `DEFAULT_SHADERS`, added
+  `RenderError` with codes and optional GL log, and added `isAvailable()` for
+  context-loss observability. Fixed shader attribute/uniform names and the
+  light-uniform layout (`uLightPosition[4]`, `uLightColor[4]`, `uLightCount`),
+  specified upload/dispose/resize/context-loss semantics, and added acceptance
+  criteria for context loss, disposal, bone overflow, and idempotent sizing.
 - 2026-11-15 — Encoded ADR-0006: built-in shaders with host override, 32-bone cap
   with WebGL2 rationale, non-indexed draws, WebGL2-only.
 - 2026-11-15 — Created.

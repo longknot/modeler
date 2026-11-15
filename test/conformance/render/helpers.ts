@@ -1,0 +1,383 @@
+import type { GeometryBuffers } from '../../../src/geometry/index.js';
+
+export interface FakeCall {
+  readonly name: string;
+  readonly args: readonly unknown[];
+}
+
+let nextId = 1;
+
+function object(kind: string): { readonly kind: string; readonly id: number } {
+  return { kind, id: nextId++ };
+}
+
+export class FakeGL {
+  readonly VERTEX_SHADER = 0x8b31;
+  readonly FRAGMENT_SHADER = 0x8b30;
+  readonly COMPILE_STATUS = 0x8b81;
+  readonly LINK_STATUS = 0x8b82;
+  readonly ARRAY_BUFFER = 0x8892;
+  readonly ELEMENT_ARRAY_BUFFER = 0x8893;
+  readonly STATIC_DRAW = 0x88e4;
+  readonly FLOAT = 0x1406;
+  readonly UNSIGNED_SHORT = 0x1403;
+  readonly TRIANGLES = 0x0004;
+  readonly COLOR_BUFFER_BIT = 0x4000;
+  readonly DEPTH_BUFFER_BIT = 0x0100;
+  readonly DEPTH_TEST = 0x0b71;
+  readonly LEQUAL = 0x0203;
+  readonly CULL_FACE = 0x0b44;
+  readonly BACK = 0x0405;
+
+  readonly calls: FakeCall[] = [];
+  readonly shaderSources: string[] = [];
+  readonly programLogs: string[] = [];
+  readonly draws: Array<{ readonly mode: number; readonly first: number; readonly count: number }> =
+    [];
+  readonly uniformMatrices: Float32Array[] = [];
+  readonly uniforms: Array<{ readonly name: string; readonly value: unknown }> = [];
+  readonly buffers: Array<{ readonly kind: string; readonly id: number }> = [];
+  readonly vaos: Array<{ readonly kind: string; readonly id: number }> = [];
+  readonly viewports: Array<readonly [number, number, number, number]> = [];
+
+  compileStatus = true;
+  readonly compileFailures = new Set<number>();
+  linkStatus = true;
+  compileLog = 'fake compile failure';
+  linkLog = 'fake link failure';
+  missing = new Set<string>();
+
+  createdShaders = 0;
+  deletedShaders = 0;
+  createdPrograms = 0;
+  deletedPrograms = 0;
+  createdBuffers = 0;
+  deletedBuffers = 0;
+  createdVaos = 0;
+  deletedVaos = 0;
+  drawElementsCalls = 0;
+  clearCalls = 0;
+  enabled = new Set<number>();
+
+  record(name: string, ...args: unknown[]): void {
+    this.calls.push({ name, args });
+  }
+
+  createShader(type: number): object {
+    this.record('createShader', type);
+    this.createdShaders++;
+    return object(`shader:${type}`);
+  }
+
+  shaderSource(shader: object, source: string): void {
+    this.record('shaderSource', shader, source);
+    this.shaderSources.push(source);
+  }
+
+  compileShader(shader: object): void {
+    this.record('compileShader', shader);
+  }
+
+  getShaderParameter(shader: object, pname: number): boolean {
+    this.record('getShaderParameter', pname);
+    const kind = (shader as { readonly kind?: string }).kind ?? '';
+    for (const type of this.compileFailures) {
+      if (kind === `shader:${type}`) return false;
+    }
+    return this.compileStatus;
+  }
+
+  getShaderInfoLog(_shader: object): string {
+    this.record('getShaderInfoLog');
+    return this.compileLog;
+  }
+
+  deleteShader(shader: object): void {
+    this.record('deleteShader', shader);
+    this.deletedShaders++;
+  }
+
+  createProgram(): object {
+    this.record('createProgram');
+    this.createdPrograms++;
+    return object('program');
+  }
+
+  attachShader(program: object, shader: object): void {
+    this.record('attachShader', program, shader);
+  }
+
+  linkProgram(program: object): void {
+    this.record('linkProgram', program);
+  }
+
+  getProgramParameter(_program: object, pname: number): boolean {
+    this.record('getProgramParameter', pname);
+    return this.linkStatus;
+  }
+
+  getProgramInfoLog(_program: object): string {
+    this.record('getProgramInfoLog');
+    return this.linkLog;
+  }
+
+  deleteProgram(program: object): void {
+    this.record('deleteProgram', program);
+    this.deletedPrograms++;
+  }
+
+  useProgram(program: object | null): void {
+    this.record('useProgram', program);
+  }
+
+  getAttribLocation(_program: object, name: string): number {
+    this.record('getAttribLocation', name);
+    if (this.missing.has(`attr:${name}`)) return -1;
+    if (!this.shaderSources.some((source) => source.includes(name))) return -1;
+    return this.attributeLocation(name);
+  }
+
+  getUniformLocation(_program: object, name: string): object | null {
+    this.record('getUniformLocation', name);
+    if (this.missing.has(`uniform:${name}`)) return null;
+    if (!this.shaderSources.some((source) => source.includes(name))) return null;
+    return object(`uniform:${name}`);
+  }
+
+  createBuffer(): object {
+    this.record('createBuffer');
+    this.createdBuffers++;
+    const buffer = object('buffer');
+    this.buffers.push(buffer);
+    return buffer;
+  }
+
+  bindBuffer(target: number, buffer: object | null): void {
+    this.record('bindBuffer', target, buffer);
+  }
+
+  bufferData(target: number, data: ArrayBufferView, usage: number): void {
+    this.record('bufferData', target, data, usage);
+  }
+
+  deleteBuffer(buffer: object): void {
+    this.record('deleteBuffer', buffer);
+    this.deletedBuffers++;
+  }
+
+  createVertexArray(): object {
+    this.record('createVertexArray');
+    this.createdVaos++;
+    const vao = object('vao');
+    this.vaos.push(vao);
+    return vao;
+  }
+
+  bindVertexArray(vao: object | null): void {
+    this.record('bindVertexArray', vao);
+  }
+
+  deleteVertexArray(vao: object): void {
+    this.record('deleteVertexArray', vao);
+    this.deletedVaos++;
+  }
+
+  enableVertexAttribArray(location: number): void {
+    this.record('enableVertexAttribArray', location);
+  }
+
+  vertexAttribPointer(
+    location: number,
+    size: number,
+    type: number,
+    normalized: boolean,
+    stride: number,
+    offset: number,
+  ): void {
+    this.record('vertexAttribPointer', location, size, type, normalized, stride, offset);
+  }
+
+  vertexAttribIPointer(
+    location: number,
+    size: number,
+    type: number,
+    stride: number,
+    offset: number,
+  ): void {
+    this.record('vertexAttribIPointer', location, size, type, stride, offset);
+  }
+
+  uniformMatrix4fv(location: object | null, transpose: boolean, value: Float32Array): void {
+    this.record('uniformMatrix4fv', location, transpose, value);
+    this.uniformMatrices.push(value.slice());
+  }
+
+  uniform3f(location: object | null, x: number, y: number, z: number): void {
+    this.record('uniform3f', location, x, y, z);
+    this.uniforms.push({ name: String(location), value: [x, y, z] });
+  }
+
+  uniform3fv(location: object | null, value: Float32Array): void {
+    this.record('uniform3fv', location, value);
+    this.uniforms.push({ name: String(location), value: value.slice() });
+  }
+
+  uniform1i(location: object | null, value: number): void {
+    this.record('uniform1i', location, value);
+    this.uniforms.push({ name: String(location), value });
+  }
+
+  viewport(x: number, y: number, width: number, height: number): void {
+    this.record('viewport', x, y, width, height);
+    this.viewports.push([x, y, width, height]);
+  }
+
+  clearColor(r: number, g: number, b: number, a: number): void {
+    this.record('clearColor', r, g, b, a);
+  }
+
+  clear(mask: number): void {
+    this.record('clear', mask);
+    this.clearCalls++;
+  }
+
+  drawArrays(mode: number, first: number, count: number): void {
+    this.record('drawArrays', mode, first, count);
+    this.draws.push({ mode, first, count });
+  }
+
+  drawElements(): void {
+    this.record('drawElements');
+    this.drawElementsCalls++;
+  }
+
+  enable(capability: number): void {
+    this.record('enable', capability);
+    this.enabled.add(capability);
+  }
+
+  depthFunc(func: number): void {
+    this.record('depthFunc', func);
+  }
+
+  cullFace(mode: number): void {
+    this.record('cullFace', mode);
+  }
+
+  private attributeLocation(name: string): number {
+    const order = ['aPosition', 'aNormal', 'aWeight', 'aColor', 'aBone'];
+    const index = order.indexOf(name);
+    return index === -1 ? 10 : index;
+  }
+
+  count(name: string): number {
+    return this.calls.filter((call) => call.name === name).length;
+  }
+
+  callsNamed(name: string): readonly FakeCall[] {
+    return this.calls.filter((call) => call.name === name);
+  }
+
+  destroy(): void {
+    this.createdBuffers = 0;
+    this.deletedBuffers = 0;
+    this.createdPrograms = 0;
+    this.deletedPrograms = 0;
+    this.createdVaos = 0;
+    this.deletedVaos = 0;
+    this.createdShaders = 0;
+    this.deletedShaders = 0;
+  }
+}
+
+type Listener = (event: { preventDefault: () => void; type: string }) => void;
+
+export interface FakeCanvas {
+  readonly gl: FakeGL;
+  readonly contextRequests: string[];
+  width: number;
+  height: number;
+  getContext(kind: string): FakeGL | null;
+  addEventListener(type: string, listener: Listener): void;
+  removeEventListener(type: string, listener: Listener): void;
+  dispatch(type: string): void;
+  listenerCount(type: string): number;
+  setContextAvailable(available: boolean): void;
+  asCanvas(): HTMLCanvasElement;
+}
+
+export function fakeCanvas(gl = new FakeGL()): FakeCanvas {
+  let available = true;
+  const requests: string[] = [];
+  const listeners = new Map<string, Set<Listener>>();
+  const canvas: FakeCanvas = {
+    gl,
+    contextRequests: requests,
+    width: 0,
+    height: 0,
+    getContext(kind: string): FakeGL | null {
+      requests.push(kind);
+      return kind === 'webgl2' && available ? gl : null;
+    },
+    addEventListener(type: string, listener: Listener): void {
+      const set = listeners.get(type) ?? new Set<Listener>();
+      set.add(listener);
+      listeners.set(type, set);
+    },
+    removeEventListener(type: string, listener: Listener): void {
+      listeners.get(type)?.delete(listener);
+    },
+    listenerCount(type: string): number {
+      return listeners.get(type)?.size ?? 0;
+    },
+    dispatch(type: string): void {
+      let prevented = false;
+      const event = {
+        type,
+        preventDefault(): void {
+          prevented = true;
+        },
+      };
+      for (const listener of listeners.get(type) ?? []) listener(event);
+      if (type === 'webglcontextlost' && !prevented) {
+        throw new Error('context loss was not prevented');
+      }
+    },
+    setContextAvailable(next: boolean): void {
+      available = next;
+    },
+    asCanvas(): HTMLCanvasElement {
+      return canvas as unknown as HTMLCanvasElement;
+    },
+  };
+  return canvas;
+}
+
+export function geometryBuffers(vertexCount = 3): GeometryBuffers {
+  const positions = new Float32Array(vertexCount * 4);
+  const normals = new Float32Array(vertexCount * 3);
+  const colors = new Float32Array(vertexCount * 4);
+  const weights = new Float32Array(vertexCount * 4);
+  const bones = new Uint16Array(vertexCount);
+  for (let i = 0; i < vertexCount; i++) {
+    positions[i * 4] = i;
+    positions[i * 4 + 3] = 1;
+    normals[i * 3 + 2] = 1;
+    colors.fill(1, i * 4, i * 4 + 4);
+  }
+  return { positions, normals, colors, weights, bones };
+}
+
+export function identity(): Float32Array {
+  return Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+}
+
+export function frame(overrides: Partial<import('../../../src/render/index.js').RenderFrame> = {}) {
+  return {
+    viewProjection: identity(),
+    bones: [identity()],
+    cameraPosition: [0, 0, 0] as const,
+    lights: [],
+    ...overrides,
+  };
+}
