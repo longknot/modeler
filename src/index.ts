@@ -1,6 +1,7 @@
 export {
   createModeler,
   ModelerError,
+  type CameraView,
   type CompileResult,
   type Diagnostic,
   type ModelerOptions,
@@ -11,6 +12,12 @@ export {
   type Params,
   type ShaderSources,
 } from './api/index.js';
+export {
+  attachOrbitControls,
+  CameraError,
+  type OrbitControlsOptions,
+  type Vec3,
+} from './camera/index.js';
 export { ExportError } from './export/index.js';
 export { RenderError } from './render/index.js';
 

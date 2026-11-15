@@ -57,6 +57,7 @@ that anchor mechanical rather than aspirational.
 | `EVAL` | Rule expansion, selection, recursion |
 | `GEO` | Geometry drawables and buffers |
 | `RND` | WebGL2 renderer |
+| `CAM` | View camera and orbit/zoom interaction |
 | `ANIM` | Timeline, playback, seeking |
 | `ISO` | Isosurfaces, expressions, marching cubes |
 | `EXP` | STL/PNG export |
@@ -152,6 +153,8 @@ None.
 
 ## Changelog
 
+- 2026-11-15 — Added the `CAM` area for the view camera and orbit/zoom
+  interaction (`spec/0110`).
 - 2026-11-15 — Added autonomous approval authority (ADR-0009): the agent may
   self-review and approve specs, recording the rationale.
 - 2026-11-15 — Added `PARAM`/`MOD` areas and exempted `Superseded` requirements

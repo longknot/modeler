@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { cameraFrame, createDefaultCamera } from '../../../src/camera/index.js';
 import { RenderError, createModeler } from '../../../src/index.js';
-import { TRIANGLE_SOURCE, expectModelerError, fakeBackend, identityValues } from './helpers.js';
+import { TRIANGLE_SOURCE, expectModelerError, fakeBackend } from './helpers.js';
 
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -39,8 +40,12 @@ describe('public api PNG export', () => {
 
     await view.exportPNG(2, 2);
     expect(backend.state.uploads).toHaveLength(1);
-    expect(backend.state.renders).toHaveLength(1);
-    expect(Array.from(backend.state.renders[0]?.viewProjection ?? [])).toEqual(identityValues());
+    expect(backend.state.renders).toHaveLength(2);
+    const expected = cameraFrame(createDefaultCamera(), 1);
+    expect(Array.from(backend.state.renders[0]?.viewProjection ?? [])).toEqual(
+      Array.from(expected.viewProjection),
+    );
+    expect(backend.state.renders[0]?.cameraPosition).toEqual([0, 0, 10]);
     view.dispose();
   });
 

@@ -118,7 +118,30 @@ describe('marching tetrahedra extraction', () => {
       const directed = new Map<string, number>();
       const undirected = new Map<string, number>();
       const normalByIdentity = new Map<string, string>();
+      const positionAt = (index: number): number => positions[index] ?? 0;
       for (let triangle = 0; triangle < positions.length; triangle += 9) {
+        const a = [
+          positionAt(triangle),
+          positionAt(triangle + 1),
+          positionAt(triangle + 2),
+        ] as const;
+        const b = [
+          positionAt(triangle + 3),
+          positionAt(triangle + 4),
+          positionAt(triangle + 5),
+        ] as const;
+        const c = [
+          positionAt(triangle + 6),
+          positionAt(triangle + 7),
+          positionAt(triangle + 8),
+        ] as const;
+        const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+        const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+        const nx = u[1] * v[2] - u[2] * v[1];
+        const ny = u[2] * v[0] - u[0] * v[2];
+        const nz = u[0] * v[1] - u[1] * v[0];
+        expect(nx * nx + ny * ny + nz * nz).toBeGreaterThan(0);
+
         const vertices = [0, 3, 6].map((offset) => vertexKey(positions, triangle + offset));
         for (let index = 0; index < 3; index++) {
           const a = vertices[index] as string;

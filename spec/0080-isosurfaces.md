@@ -1,7 +1,7 @@
 ---
 id: SPEC-0080
 title: Isosurfaces and Marching Cubes
-status: Implemented
+status: Verified
 owners: [core]
 created: 2026-11-15
 updated: 2026-11-15
@@ -327,6 +327,14 @@ Analytic gradients:
   therefore a property of the sampled field's sign classification alone, which
   keeps winding consistent even where interpolated vertex normals rotate
   sharply between grid samples.
+- The zero-area clause is defensive rather than a production path. The 1-inside
+  and 3-inside cases cannot produce three distinct collinear cut points: a line
+  through three cut points and the shared inside/outside vertex would put all
+  four tetrahedron corners in one plane, contradicting the non-degenerate
+  subdivision. In the 2-inside case the two quad triangles are non-degenerate
+  for every emitted default-primitive triangle; the watertight test asserts each
+  emitted triangle has a strictly positive squared cross product in addition to
+  the opposite-direction rule. A repeated vertex identity is always skipped.
 - Output vertices are emitted triangle-by-triangle in cell/tetrahedron order and
   stored as `Float32Array`. A finite double that becomes non-finite when
   rounded to `Float32` is `ISO-E004`.
@@ -441,6 +449,13 @@ Then an ISO-E004 error is returned
 
 ## Changelog
 
+- 2026-11-15 — Verified: closed the `ISO-R006` zero-area evidence question
+  without weakening the requirement. The watertight primitive test now asserts
+  every emitted triangle has a strictly positive squared cross product alongside
+  the opposite-direction/edge-count checks, and the Triangulation section
+  documents why distinct-identity zero-area triangles are defensive/unreachable
+  for the fixed non-degenerate subdivision. `npm run check` passes (119 files /
+  450 tests); all `ISO-R001`–`ISO-R006` have tagged evidence.
 - 2026-11-15 — Verification hardening after conformance review: added tagged
   tests for non-finite gradients (`ISO-R005`), global inside-to-outside triangle
   orientation (`ISO-R006`), superseded-property and malformed-definition

@@ -1,6 +1,8 @@
+import type { CameraView } from '../camera/types.js';
 import type { ModuleResolver } from '../language/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
 
+export type { CameraView } from '../camera/types.js';
 export type { ModuleResolver } from '../language/index.js';
 export type { ShaderSources } from '../render/index.js';
 
@@ -43,6 +45,11 @@ export interface ModelerView {
   getPresets(): Readonly<Record<string, Params>>;
   getParamValues(): Params;
   setParams(params: Params): void;
+  getCamera(): CameraView;
+  orbit(dx: number, dy: number): void;
+  zoom(delta: number): void;
+  resetCamera(): void;
+  resize(width: number, height: number, dpr?: number): void;
   exportSTL(): Uint8Array;
   exportPNG(width: number, height: number): Promise<Blob>;
   dispose(): void;

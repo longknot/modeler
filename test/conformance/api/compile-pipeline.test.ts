@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMulberry32 } from '../../../src/api/rng.js';
+import { cameraFrame, createDefaultCamera } from '../../../src/camera/index.js';
 import { RenderError, createModeler } from '../../../src/index.js';
 import {
   EMPTY_GEOMETRY_SOURCE,
@@ -11,7 +12,7 @@ import {
 } from './helpers.js';
 
 describe('public api compile pipeline', () => {
-  it('[API-R013] uploads once and renders one identity frame', () => {
+  it('[API-R013] uploads once and renders one camera frame', () => {
     const backend = fakeBackend();
     const view = createModeler({ backend });
     const result = view.compile(TRIANGLE_SOURCE);
@@ -20,10 +21,11 @@ describe('public api compile pipeline', () => {
     expect(backend.state.uploads).toHaveLength(1);
     expect(backend.state.renders).toHaveLength(1);
     const frame = backend.state.renders[0];
-    expect(Array.from(frame?.viewProjection ?? [])).toEqual(identityValues());
+    const expected = cameraFrame(createDefaultCamera(), 1);
+    expect(Array.from(frame?.viewProjection ?? [])).toEqual(Array.from(expected.viewProjection));
     expect(frame?.bones).toHaveLength(1);
     expect(Array.from(frame?.bones?.[0] ?? [])).toEqual(identityValues());
-    expect(frame?.cameraPosition).toBeUndefined();
+    expect(frame?.cameraPosition).toEqual([0, 0, 10]);
     expect(frame?.lights).toBeUndefined();
     view.dispose();
   });

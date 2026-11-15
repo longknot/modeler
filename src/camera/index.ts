@@ -1,0 +1,26 @@
+export { attachOrbitControls } from './controls.js';
+export {
+  DEFAULT_DISTANCE,
+  DEFAULT_FAR,
+  DEFAULT_FOV,
+  DEFAULT_NEAR,
+  DEFAULT_PITCH,
+  DEFAULT_TARGET,
+  DEFAULT_YAW,
+  MAX_DISTANCE,
+  MIN_DISTANCE,
+  PITCH_LIMIT,
+  cameraFrame,
+  clamp,
+  copyCamera,
+  createDefaultCamera,
+  eyePosition,
+  lookAt,
+  multiplyMat4,
+  normalizeYaw,
+  orbitCamera,
+  perspective,
+  viewProjection,
+  zoomCamera,
+} from './math.js';
+export { CameraError, type CameraView, type OrbitControlsOptions, type Vec3 } from './types.js';

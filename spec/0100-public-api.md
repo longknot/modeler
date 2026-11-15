@@ -33,6 +33,8 @@ evaluator/geometry/renderer/export modules.
 - Headless/testable construction through an injected render backend.
 - Typed parameter/preset metadata and module resolution through the public API
   (`spec/0025-parameters-and-modules.md`).
+- A view-only orbit camera and an optional pointer/wheel controls helper
+  (`spec/0110-camera-and-interaction.md`).
 
 **Non-goals**
 
@@ -41,9 +43,10 @@ evaluator/geometry/renderer/export modules.
 - Animation/playback (deferred with `ANIM`, `spec/0070-animation.md`).
 - Parameter declaration syntax itself; the grammar and semantics live in
   `spec/0025`.
-- Camera/light configuration, automatic render loops, and automatic canvas
-  sizing/resizing in v1; the renderer's `resize` remains a host/backend concern
-  (`RND-R005`).
+- Light configuration, automatic render loops, and automatic canvas sizing in
+  v1; camera/orbit behavior lives in `spec/0110`, and `ModelerView.resize` only
+  updates the camera aspect and forwards an explicit host size to an injected
+  backend (`RND-R005`).
 
 ## Terminology
 
@@ -101,10 +104,11 @@ evaluator/geometry/renderer/export modules.
   `evaluate` (static `t = 0`, stored params, deterministic seeded RNG) →
   `buildGeometry(stream, { isosurfaces: scene.settings.isosurfaces })`, store
   the resulting scene and buffers as the compiled state, and, when the backend
-  is available, upload them once and render exactly one frame with the
-  documented identity frame. Isosurface extraction uses the fixed
-  `isoValue = 0` defined by `GEO-R009`. Stage diagnostics MUST be returned as
-  `ok: false` with their original codes and messages.
+  is available, upload them once and render exactly one frame using the camera
+  `viewProjection`/`cameraPosition` defined by `spec/0110` and an identity bone
+  matrix. Isosurface extraction uses the fixed `isoValue = 0` defined by
+  `GEO-R009`. Stage diagnostics MUST be returned as `ok: false` with their
+  original codes and messages.
 - **API-R014** (MUST) `exportSTL()` MUST export the compiled geometry using
   `EXP` binary STL semantics. When there is no compiled state it MUST throw
   `API-E004`. A failed `compile` is defined as one that returns `ok: false`; it
@@ -112,7 +116,8 @@ evaluator/geometry/renderer/export modules.
   `RenderError` during compilation is not a failed compile and leaves the
   previous compiled state unchanged.
 - **API-R015** (MUST) `exportPNG(width, height)` MUST render the compiled state
-  with the backend and encode the captured pixels using `EXP` PNG semantics.
+  with the backend using the camera (`spec/0110`) and an aspect of
+  `width / height`, then encode the captured pixels using `EXP` PNG semantics.
   When there is no compiled state or the backend is unavailable it MUST throw
   `API-E004` synchronously. Invalid dimensions, capture failure, and encoding
   failure MUST be reported as `ExportError` `EXP-E002`/`EXP-E004` (rejection of
@@ -127,6 +132,12 @@ evaluator/geometry/renderer/export modules.
   unresolved module MUST be returned as a `MOD-E001` compile diagnostic, not
   thrown. The resolver is invoked only by lowering; the public API MUST NOT read
   the filesystem or network.
+- **API-R018** (MUST) `ModelerView` MUST expose `getCamera()`, `orbit(dx, dy)`,
+  `zoom(delta)`, `resetCamera()`, and `resize(width, height, dpr?)` with the
+  semantics of `spec/0110`, and the root export MUST expose `CameraView`,
+  `OrbitControlsOptions`, `CameraError`, and `attachOrbitControls`.
+  `getCamera`/`orbit`/`zoom`/`resetCamera`/`resize` after `dispose` throw
+  `API-E001`; `attachOrbitControls` with a non-canvas element throws `CAM-E001`.
 
 ## Grammar and Interface
 
@@ -145,6 +156,35 @@ export interface ShaderSources {
 
 export type ParamValue = number | boolean | string;
 export type Params = Readonly<Record<string, ParamValue>>;
+
+export type Vec3 = readonly [number, number, number];
+
+export interface CameraView {
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly distance: number;
+  readonly target: Vec3;
+  readonly fov: number;
+  readonly near: number;
+  readonly far: number;
+}
+
+export interface OrbitControlsOptions {
+  readonly orbitSensitivity?: number;
+  readonly zoomSensitivity?: number;
+  readonly minDistance?: number;
+  readonly maxDistance?: number;
+}
+
+export class CameraError extends Error {
+  readonly code: string; // "CAM-E001"
+}
+
+export function attachOrbitControls(
+  view: ModelerView,
+  canvas: HTMLCanvasElement,
+  options?: OrbitControlsOptions,
+): () => void;
 
 /** Injected by the host; the core never reads files or the network. */
 export interface ModuleResolver {
@@ -192,6 +232,11 @@ export interface ModelerView {
   getPresets(): Readonly<Record<string, Params>>;
   getParamValues(): Params;
   setParams(params: Params): void;
+  getCamera(): CameraView;
+  orbit(dx: number, dy: number): void;
+  zoom(delta: number): void;
+  resetCamera(): void;
+  resize(width: number, height: number, dpr?: number): void;
   exportSTL(): Uint8Array;
   exportPNG(width: number, height: number): Promise<Blob>;
   dispose(): void;
@@ -215,8 +260,10 @@ export function createModeler(options: ModelerOptions): ModelerView;
   Missing or non-conforming host input is `API-E002`; `options.shaders` is
   forwarded to `createWebGL2Backend`. Failure to create the backend is wrapped as
   `API-E005` (the message includes the underlying renderer code).
-- The API does not call `backend.resize` or query CSS size/`devicePixelRatio` in
-  v1; hosts size canvases through the renderer contract.
+- `createModeler` does not call `backend.resize` automatically. `resize(width,
+  height, dpr?)` is an explicit host call that updates the camera aspect
+  (`spec/0110`), forwards the size to the backend, and re-renders compiled
+  geometry. Non-finite or non-positive dimensions are ignored.
 - `options.params` initializes the stored params map with the same validation as
   `setParams`; invalid params are `API-E004`.
 - `options.resolver` MUST, when present, provide a `resolve(spec)` function;
@@ -242,12 +289,11 @@ export function createModeler(options: ModelerOptions): ModelerView;
   and stores `{ scene, buffers }` as the compiled state. Repeating the same
   compile yields identical buffers.
 - On success, if `backend.isAvailable()` is true, the view uploads the buffers
-  once and renders exactly one frame:
-  `{ viewProjection: identity4x4, bones: [identity4x4] }` (no `cameraPosition`
-  or `lights`; the backend defaults them). If the backend is unavailable,
-  compilation still succeeds and no render occurs. Backend upload/render failures
-  propagate as the renderer's coded `RenderError`; the compiled state remains
-  stored.
+  once and renders exactly one frame from the current camera
+  (`spec/0110`): `{ viewProjection, cameraPosition, bones: [identity4x4] }` and
+  no `lights`. If the backend is unavailable, compilation still succeeds and no
+  render occurs. Backend upload/render failures propagate as the renderer's
+  coded `RenderError`; the compiled state remains stored.
 - A failed compile (one that returns `ok: false`) clears the compiled state
   (scene and buffers) before returning diagnostics. An invalid/non-string
   argument throws `API-E004` and leaves the previous compiled state unchanged; a
@@ -291,14 +337,31 @@ export function createModeler(options: ModelerOptions): ModelerView;
   animation is `Deferred` (ADR-0005). After `dispose()` they throw `API-E001`
   instead. They are present so the surface is stable when `ANIM` lands.
 
+### Camera
+
+- Every view starts with the documented default camera from `spec/0110`
+  (`yaw = 0`, `pitch = 0`, `distance = 10`, `target = [0, 0, 0]`, `fov = 40°`,
+  `near = 0.01`, `far = 20000`).
+- `getCamera()` returns a fresh copy. `orbit`, `zoom`, and `resetCamera` update
+  only view state and request one re-render of the already uploaded compiled
+  geometry when the backend is available. They never re-evaluate the scene,
+  rebuild geometry, or alter STL output (`CAM-R001`).
+- `resize(width, height, dpr?)` sets the projection aspect and forwards the size
+  to `backend.resize`. With no injected backend the frame reads the host
+  canvas backing size instead. Aspect changes never change `yaw`/`pitch`/
+  `distance` (`CAM-R007`).
+- Camera methods do not add DOM listeners; pointer/wheel behavior is opt-in via
+  `attachOrbitControls` (`CAM-R008`). All camera methods check disposal first
+  and throw `API-E001`.
+
 ### Export
 
 - `exportSTL` returns binary STL for the compiled geometry, including an
   empty-scene 84-byte file when the scene emits no triangles (`EXP-R005`).
 - `exportPNG` first checks disposal (`API-E001`) and compiled state/backend
   availability (`API-E004`) synchronously, then re-uploads and renders the
-  compiled geometry with the identity frame and returns
-  `exportPNG(backend, width, height)`. After the precondition checks, invalid
+  compiled geometry with the current camera and aspect `width / height`, and
+  returns `exportPNG(backend, width, height)`. After the precondition checks, invalid
   dimensions, capture failure, and encoding failure reject the returned promise
   with `ExportError`; a renderer failure while preparing the frame propagates
   synchronously as `RenderError`. `RND-E005` from `capturePixels` is wrapped as
@@ -359,6 +422,8 @@ Other edge cases:
 - Export before first compile → `API-E004`, never a partial file.
 - `ExportError`/`RenderError` from export internals are not converted to
   `ModelerError`.
+- `attachOrbitControls` with a non-canvas element → `CameraError` `CAM-E001`
+  (`spec/0110`); it is independent of the view lifecycle.
 
 ## Acceptance Criteria
 
@@ -414,7 +479,8 @@ Then it returns ok=false with EVAL-E001 and no compiled state
 
 Given valid source that emits triangles and an available backend
 When compile is called
-Then the backend receives one upload and one render with identity matrices
+Then the backend receives one upload and one render with the default camera frame
+and an identity bone matrix
 
 Given valid source that emits triangles
 When compile then exportSTL are called
@@ -452,6 +518,14 @@ Given source whose isosurface field samples a non-finite value
 When compile runs
 Then it returns ok: false with an ISO-E004 diagnostic
 
+Given a compiled scene
+When orbit, zoom, resetCamera, or resize is called
+Then the backend receives one camera frame and the STL bytes are unchanged
+
+Given an injected backend and a non-default camera
+When exportPNG(2, 1) runs
+Then the rendered viewProjection uses the camera and a 2:1 aspect
+
 Given no DOM at import time
 When the package is imported in Node
 Then no DOM/WebGL access occurs
@@ -483,6 +557,7 @@ CommonJS-only entry point is present
 | API-R015 | `test/conformance/api/export-png.test.ts` — `[API-R015] ...` |
 | API-R016 | `test/conformance/api/subpaths.test.ts` — `[API-R016] ...` |
 | API-R017 | `test/conformance/api/resolver.test.ts` — `[API-R017] ...` |
+| API-R018 | `test/conformance/camera/state.test.ts` — `[API-R018] ...`; `test/conformance/camera/controls.test.ts` — `[API-R018] ...` |
 
 ## Parity Notes
 
@@ -494,16 +569,32 @@ Legacy `View` methods are the reference. Intentional v1 divergences:
   the recorded interpretation of ADR-0005/0007's "unavailability or no-op".
 - `exportSTL` returns `Uint8Array` (legacy downloads a file) and `exportPNG`
   returns a `Promise<Blob>` (legacy returns a data URL), per `spec/0090`.
-- The public API does not own camera/light defaults or automatic canvas sizing
-  in v1.
+- The public API owns view-only camera state (`spec/0110`). Light configuration
+  and automatic canvas sizing remain host/deferred concerns; `resize` is an
+  explicit host call.
 
 ## Open Questions
 
 - Editor stack choice (deferred; candidate CodeMirror 6 + Lezer).
-- Whether a future release should expose camera/light configuration or an
-  automatic render loop once `ANIM` lands.
+- Whether a future release should expose light configuration or an automatic
+  render loop once `ANIM` lands.
+- Whether to add pan, zoom-to-cursor, arcball, or `setCamera` (deferred in
+  `spec/0110`).
 
 ## Changelog
+
+- 2026-11-15 — Re-verified after implementing `SPEC-0110`: `API-R018` has
+  tagged camera tests, `API-R013`/`API-R015` assert the camera frame, and the
+  camera defaults in this spec now match `0110` (`near = 0.01`,
+  `far = 20000`). Independent `conformance-reviewer` returned PASS.
+- 2026-11-15 — Integrated `SPEC-0110`: added `API-R018` and the `CameraView`,
+  `OrbitControlsOptions`, `CameraError`, and `attachOrbitControls` surface;
+  `ModelerView` gains `getCamera`/`orbit`/`zoom`/`resetCamera`/`resize`.
+  `API-R013` and `API-R015` now render the camera frame (with `exportPNG` using
+  the requested aspect) instead of an identity frame. Demoted to `Approved`
+  while `API-R018`'s tagged tests are written; the acceptance criterion that
+  still mentioned identity matrices was corrected to the camera frame. Approved
+  under ADR-0009 with the `0110` amendment.
 
 - 2026-11-15 — Integrated `SPEC-0025`: `API-R007` now exposes parameter/preset
   metadata from the last successful compile and clears it on failure; compile

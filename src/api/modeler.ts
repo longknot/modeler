@@ -1,3 +1,11 @@
+import {
+  type CameraView,
+  cameraFrame,
+  copyCamera,
+  createDefaultCamera,
+  orbitCamera,
+  zoomCamera,
+} from '../camera/index.js';
 import { evaluate } from '../evaluator/index.js';
 import { exportPNG as encodePng, exportSTL as encodeStl } from '../export/index.js';
 import { buildGeometry } from '../geometry/index.js';
@@ -39,6 +47,10 @@ interface CompiledState {
   readonly buffers: GeometryBuffers;
   readonly params: readonly ParamDef[];
   readonly presets: readonly PresetDef[];
+}
+
+function isPositiveFinite(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -112,25 +124,27 @@ function toDiagnostics(
   return values.map(({ code, message }) => ({ code, message }));
 }
 
-function identityFrame(): RenderFrame {
-  return {
-    viewProjection: Float32Array.from(IDENTITY),
-    bones: [Float32Array.from(IDENTITY)],
-  };
-}
-
 class ModelerViewImpl implements ModelerView {
   private readonly backend: RenderBackend;
   private readonly resolver: ModuleResolver | undefined;
+  private readonly hostCanvas: HTMLCanvasElement | null;
   private readonly rng = createMulberry32();
+  private camera: CameraView = createDefaultCamera();
+  private injectedAspect = 1;
   private params: Params;
   private compiled: CompiledState | null = null;
   private disposed = false;
 
-  constructor(backend: RenderBackend, params: Params, resolver: ModuleResolver | undefined) {
+  constructor(
+    backend: RenderBackend,
+    params: Params,
+    resolver: ModuleResolver | undefined,
+    hostCanvas: HTMLCanvasElement | null,
+  ) {
     this.backend = backend;
     this.params = params;
     this.resolver = resolver;
+    this.hostCanvas = hostCanvas;
   }
 
   compile(source: string): CompileResult {
@@ -181,7 +195,7 @@ class ModelerViewImpl implements ModelerView {
     };
     if (this.backend.isAvailable()) {
       this.backend.upload(geometry.buffers);
-      this.backend.render(identityFrame());
+      this.backend.render(this.frame());
     }
     return { ok: true, diagnostics: [] };
   }
@@ -239,6 +253,37 @@ class ModelerViewImpl implements ModelerView {
     this.params = validateParams(params);
   }
 
+  getCamera(): CameraView {
+    this.assertActive();
+    return copyCamera(this.camera);
+  }
+
+  orbit(dx: number, dy: number): void {
+    this.assertActive();
+    this.camera = orbitCamera(this.camera, dx, dy);
+    this.renderCamera();
+  }
+
+  zoom(delta: number): void {
+    this.assertActive();
+    this.camera = zoomCamera(this.camera, delta);
+    this.renderCamera();
+  }
+
+  resetCamera(): void {
+    this.assertActive();
+    this.camera = createDefaultCamera();
+    this.renderCamera();
+  }
+
+  resize(width: number, height: number, dpr = 1): void {
+    this.assertActive();
+    if (!isPositiveFinite(width) || !isPositiveFinite(height) || !isPositiveFinite(dpr)) return;
+    if (this.hostCanvas === null) this.injectedAspect = width / height;
+    this.backend.resize(width, height, dpr);
+    this.renderCamera();
+  }
+
   exportSTL(): Uint8Array {
     this.assertActive();
     const compiled = this.compiled;
@@ -255,8 +300,17 @@ class ModelerViewImpl implements ModelerView {
       failure('API-E004', 'No compiled scene or renderer is available for export');
     }
     this.backend.upload(compiled.buffers);
-    this.backend.render(identityFrame());
-    return encodePng(this.backend, width, height);
+    const aspect = isPositiveFinite(width) && isPositiveFinite(height) ? width / height : 1;
+    this.backend.render(this.frame(aspect));
+    const result = encodePng(this.backend, width, height);
+    return result.finally(() => {
+      if (this.disposed) return;
+      try {
+        this.renderCamera();
+      } catch {
+        return;
+      }
+    });
   }
 
   dispose(): void {
@@ -268,6 +322,28 @@ class ModelerViewImpl implements ModelerView {
     } catch {
       return;
     }
+  }
+
+  private aspect(): number {
+    if (this.hostCanvas !== null) {
+      const { width, height } = this.hostCanvas;
+      return isPositiveFinite(width) && isPositiveFinite(height) ? width / height : 1;
+    }
+    return this.injectedAspect;
+  }
+
+  private frame(aspect = this.aspect()): RenderFrame {
+    const camera = cameraFrame(this.camera, aspect);
+    return {
+      viewProjection: camera.viewProjection,
+      cameraPosition: camera.cameraPosition,
+      bones: [Float32Array.from(IDENTITY)],
+    };
+  }
+
+  private renderCamera(): void {
+    if (this.compiled === null || !this.backend.isAvailable()) return;
+    this.backend.render(this.frame());
   }
 
   private assertActive(): void {
@@ -296,11 +372,13 @@ export function createModeler(options: ModelerOptions): ModelerView {
   const resolver = input.resolver;
 
   let backend: RenderBackend;
+  let hostCanvas: HTMLCanvasElement | null = null;
   if (input.backend !== undefined) {
     validateBackend(input.backend);
     backend = input.backend;
   } else {
     const canvas = resolveCanvas(input.element);
+    hostCanvas = canvas;
     try {
       backend = createWebGL2Backend(
         canvas,
@@ -314,5 +392,5 @@ export function createModeler(options: ModelerOptions): ModelerView {
     }
   }
 
-  return new ModelerViewImpl(backend, params, resolver);
+  return new ModelerViewImpl(backend, params, resolver, hostCanvas);
 }
