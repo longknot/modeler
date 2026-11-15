@@ -1,4 +1,6 @@
-import type { CommandStream, Quat, Vec3, Vec4 } from '../ir/index.js';
+import type { CommandStream, IsosurfaceDef, Quat, Vec3, Vec4 } from '../ir/index.js';
+import { definitionField, marchingCubes } from '../isosurfaces/index.js';
+import type { IsosurfaceMesh } from '../isosurfaces/index.js';
 import {
   EPSILON,
   addScaled,
@@ -13,9 +15,19 @@ import {
   smoothstep,
   subtract,
 } from './math.js';
-import type { GeometryBuffers, GeometryDiagnostic, GeometryResult } from './types.js';
+import type {
+  GeometryBuffers,
+  GeometryDiagnostic,
+  GeometryOptions,
+  GeometryResult,
+} from './types.js';
 
-export type { GeometryBuffers, GeometryDiagnostic, GeometryResult } from './types.js';
+export type {
+  GeometryBuffers,
+  GeometryDiagnostic,
+  GeometryOptions,
+  GeometryResult,
+} from './types.js';
 export { smoothstep } from './math.js';
 
 export const BONE_CAP = 32;
@@ -95,9 +107,9 @@ function assertFloat32(values: readonly number[], commandIndex: number, what: st
   }
 }
 
-export function buildGeometry(stream: CommandStream): GeometryResult {
+export function buildGeometry(stream: CommandStream, options?: GeometryOptions): GeometryResult {
   try {
-    return { ok: true, buffers: build(stream as unknown), diagnostics: [] };
+    return { ok: true, buffers: build(stream as unknown, options), diagnostics: [] };
   } catch (error) {
     if (error instanceof GeometryFailure) {
       return { ok: false, buffers: null, diagnostics: [error.diagnostic] };
@@ -115,17 +127,26 @@ export function buildGeometry(stream: CommandStream): GeometryResult {
   }
 }
 
-function build(input: unknown): GeometryBuffers {
+function build(input: unknown, options: GeometryOptions | undefined): GeometryBuffers {
   const stream = asRecord(input, 'CommandStream');
   if (!Array.isArray(stream.commands)) {
     fail('GEO-E001', 'CommandStream.commands must be an array');
   }
   const commands = stream.commands as readonly unknown[];
   const builder = new Builder();
+  const isosurfaces: IsosurfaceCache = { definitions: null, meshes: new Map() };
   commands.forEach((command, index) => {
     const record = asRecord(command, `commands[${index}]`);
     const kind = record.kind;
-    if (kind === 'isosurface') return;
+    if (kind === 'isosurface') {
+      const name = record.name;
+      if (typeof name !== 'string') {
+        fail('GEO-E001', 'Isosurface command name must be a string', index);
+      }
+      const frame = readFrame(record.frame, index);
+      emitIsosurface(builder, frame, name, index, options, isosurfaces);
+      return;
+    }
     if (kind === 'vertex') {
       const frame = readFrame(record.frame, index);
       emitVertex(builder, frame, index);
@@ -140,6 +161,160 @@ function build(input: unknown): GeometryBuffers {
     fail('GEO-E001', `Unknown command kind "${String(kind)}"`, index);
   });
   return builder.finish();
+}
+
+interface IsosurfaceCache {
+  definitions: Map<string, IsosurfaceDef> | null;
+  readonly meshes: Map<string, IsosurfaceMesh>;
+}
+
+function emitIsosurface(
+  builder: Builder,
+  frame: BuildFrame,
+  name: string,
+  commandIndex: number,
+  options: GeometryOptions | undefined,
+  cache: IsosurfaceCache,
+): void {
+  const orientation = normalizeQuat(frame.orientation);
+  if (orientation === null) {
+    fail('GEO-E003', 'Degenerate frame orientation', commandIndex);
+  }
+  if (cache.definitions === null) {
+    cache.definitions = indexIsosurfaces(options);
+  }
+  const definition = cache.definitions.get(name);
+  if (definition === undefined) {
+    fail('ISO-E005', `Unknown isosurface "${name}"`, commandIndex);
+  }
+
+  let mesh = cache.meshes.get(name);
+  if (mesh === undefined) {
+    const field = definitionField(definition);
+    if (!field.ok) {
+      const diagnostic = field.diagnostics[0] ?? {
+        code: 'ISO-E001',
+        message: 'Invalid isosurface definition',
+      };
+      fail(diagnostic.code, diagnostic.message, commandIndex);
+    }
+    const extracted = marchingCubes(field.value, 0);
+    if (!extracted.ok) {
+      const diagnostic = extracted.diagnostics[0] ?? {
+        code: 'ISO-E004',
+        message: 'Isosurface extraction failed',
+      };
+      fail(diagnostic.code, diagnostic.message, commandIndex);
+    }
+    mesh = extracted.value;
+    cache.meshes.set(name, mesh);
+  }
+
+  if (frame.scale === 0) return;
+
+  for (let index = 0; index < mesh.positions.length; index += 9) {
+    const local: Vec3[] = [
+      [
+        mesh.positions[index] as number,
+        mesh.positions[index + 1] as number,
+        mesh.positions[index + 2] as number,
+      ],
+      [
+        mesh.positions[index + 3] as number,
+        mesh.positions[index + 4] as number,
+        mesh.positions[index + 5] as number,
+      ],
+      [
+        mesh.positions[index + 6] as number,
+        mesh.positions[index + 7] as number,
+        mesh.positions[index + 8] as number,
+      ],
+    ];
+    const localNormals: Vec3[] = [
+      [
+        mesh.normals[index] as number,
+        mesh.normals[index + 1] as number,
+        mesh.normals[index + 2] as number,
+      ],
+      [
+        mesh.normals[index + 3] as number,
+        mesh.normals[index + 4] as number,
+        mesh.normals[index + 5] as number,
+      ],
+      [
+        mesh.normals[index + 6] as number,
+        mesh.normals[index + 7] as number,
+        mesh.normals[index + 8] as number,
+      ],
+    ];
+    const positions: Vec3[] = [];
+    const normals: Vec3[] = [];
+    for (let vertex = 0; vertex < 3; vertex++) {
+      const scaled = multiplyVec3(local[vertex] as Vec3, frame.scale);
+      const rotated = rotateVector(orientation, scaled);
+      positions.push([
+        frame.position[0] + rotated[0],
+        frame.position[1] + rotated[1],
+        frame.position[2] + rotated[2],
+      ]);
+      normals.push(
+        transformNormal(orientation, localNormals[vertex] as Vec3, frame.scale, commandIndex),
+      );
+    }
+
+    let [p0, p1, p2] = positions as [Vec3, Vec3, Vec3];
+    let [n0, n1, n2] = normals as [Vec3, Vec3, Vec3];
+    if (frame.scale < 0) {
+      [p1, p2] = [p2, p1];
+      [n1, n2] = [n2, n1];
+    }
+    builder.emit(p0, n0, frame.color, frame.weight, frame.bone, commandIndex);
+    builder.emit(p1, n1, frame.color, frame.weight, frame.bone, commandIndex);
+    builder.emit(p2, n2, frame.color, frame.weight, frame.bone, commandIndex);
+  }
+}
+
+function indexIsosurfaces(options: GeometryOptions | undefined): Map<string, IsosurfaceDef> {
+  const definitions = new Map<string, IsosurfaceDef>();
+  if (options === undefined) return definitions;
+  if (typeof options !== 'object' || options === null || Array.isArray(options)) {
+    fail('GEO-E001', 'GeometryOptions must be an object');
+  }
+  const list = (options as { isosurfaces?: unknown }).isosurfaces;
+  if (list === undefined) return definitions;
+  if (!Array.isArray(list)) {
+    fail('GEO-E001', 'GeometryOptions.isosurfaces must be an array');
+  }
+  for (const entry of list) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const name = (entry as { name?: unknown }).name;
+    if (typeof name !== 'string') continue;
+    definitions.set(name, entry as IsosurfaceDef);
+  }
+  return definitions;
+}
+
+function transformNormal(
+  orientation: Quat,
+  normal: Vec3,
+  scale: number,
+  commandIndex: number,
+): Vec3 {
+  if (normal[0] === 0 && normal[1] === 0 && normal[2] === 0) return [0, 0, 0];
+  const rotated = rotateVector(orientation, [
+    normal[0] / scale,
+    normal[1] / scale,
+    normal[2] / scale,
+  ]);
+  const normalized = normalize(rotated);
+  if (normalized === null) {
+    fail('GEO-E003', 'Degenerate isosurface normal', commandIndex);
+  }
+  return normalized;
+}
+
+function multiplyVec3(v: Vec3, scale: number): Vec3 {
+  return [v[0] * scale, v[1] * scale, v[2] * scale];
 }
 
 function emitVertex(builder: Builder, frame: BuildFrame, index: number): void {

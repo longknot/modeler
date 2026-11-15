@@ -96,10 +96,12 @@ evaluator/geometry/renderer/export modules.
   rendering and capture.
 - **API-R013** (MUST) A successful `compile` MUST run `parse` → `lowerProgram` →
   `evaluate` (static `t = 0`, stored params, deterministic seeded RNG) →
-  `buildGeometry`, store the resulting scene and buffers as the compiled state,
-  and, when the backend is available, upload them once and render exactly one
-  frame with the documented identity frame. Stage diagnostics MUST be returned
-  as `ok: false` with their original codes and messages.
+  `buildGeometry(stream, { isosurfaces: scene.settings.isosurfaces })`, store
+  the resulting scene and buffers as the compiled state, and, when the backend
+  is available, upload them once and render exactly one frame with the
+  documented identity frame. Isosurface extraction uses the fixed
+  `isoValue = 0` defined by `GEO-R009`. Stage diagnostics MUST be returned as
+  `ok: false` with their original codes and messages.
 - **API-R014** (MUST) `exportSTL()` MUST export the compiled geometry using
   `EXP` binary STL semantics. When there is no compiled state it MUST throw
   `API-E004`. A failed `compile` is defined as one that returns `ok: false`; it
@@ -280,7 +282,7 @@ export function createModeler(options: ModelerOptions): ModelerView;
 - `Diagnostic` carries only `code` and `message` in v1; the projection is lossy
   and drops source spans, IR paths, evaluator rule names, and geometry command
   indices. Codes are the originating area codes, including `LANG-E###`,
-  `EXPR-E###`, `IR-E###`, `EVAL-E###`, and `GEO-E###`.
+  `EXPR-E###`, `IR-E###`, `EVAL-E###`, `ISO-E###`, and `GEO-E###`.
 - One package with root `.`, `./language` (pure, worker/SSR-safe), and
   `./render` (browser/GL) subpath exports (ADR-0007). ESM plus declaration files
   are primary; a UMD root bundle may remain a secondary artifact. `./language`
@@ -401,6 +403,14 @@ Given deferred playback methods on an active view
 When play, pause, seek, or onProgress is called
 Then ModelerError API-E003 is thrown
 
+Given source that defines and invokes an isosurface
+When compile runs
+Then the compiled geometry contains the extracted triangles
+
+Given source whose isosurface field samples a non-finite value
+When compile runs
+Then it returns ok: false with an ISO-E004 diagnostic
+
 Given no DOM at import time
 When the package is imported in Node
 Then no DOM/WebGL access occurs
@@ -427,7 +437,7 @@ CommonJS-only entry point is present
 | API-R010 | `test/conformance/api/import-safety.test.ts` — `[API-R010] ...` |
 | API-R011 | `test/conformance/api/no-editor.test.ts` — `[API-R011] ...` |
 | API-R012 | `test/conformance/api/backend-injection.test.ts` — `[API-R012] ...` |
-| API-R013 | `test/conformance/api/compile-pipeline.test.ts` — `[API-R013] ...` |
+| API-R013 | `test/conformance/api/compile-pipeline.test.ts` — `[API-R013] ...`; `test/conformance/api/isosurfaces.test.ts` — `[API-R013] compiles isosurface commands into geometry and projects ISO-E004` |
 | API-R014 | `test/conformance/api/export-stl.test.ts` — `[API-R014] ...` |
 | API-R015 | `test/conformance/api/export-png.test.ts` — `[API-R015] ...` |
 | API-R016 | `test/conformance/api/subpaths.test.ts` — `[API-R016] ...` |
@@ -453,6 +463,10 @@ Legacy `View` methods are the reference. Intentional v1 divergences:
 
 ## Changelog
 
+- 2026-11-15 — `API-R013` now calls
+  `buildGeometry(stream, { isosurfaces })` and uses the `isoValue = 0` defined
+  by `GEO-R009`; `ISO-E###` is included in the projected diagnostic-code set.
+  Required by `SPEC-0080`.
 - 2026-11-15 — Implemented and Verified: `src/api/` implements the factory,
   lifecycle, typed errors, mulberry32 seed-0 compile pipeline, params surface,
   and STL/PNG export; root/`./language`/`./render` packaging builds. 45 tagged

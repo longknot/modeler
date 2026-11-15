@@ -57,11 +57,6 @@ describe('geometry drawable commands', () => {
     expect(build(evaluated).bones).toHaveLength(0);
   });
 
-  it('[GEO-R002] isosurface commands are ignored by the geometry builder', () => {
-    const buffers = build(stream({ kind: 'isosurface', name: 'BLOB', frame: frame() }));
-    expect(buffers.bones).toHaveLength(0);
-  });
-
   it('[GEO-R002] an unknown segment command is GEO-E002', () => {
     const result = buildGeometry(stream(segment(START, END, 'SPIRALTO')));
     expect(error(result).code).toBe('GEO-E002');

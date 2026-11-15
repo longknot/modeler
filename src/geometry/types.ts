@@ -6,6 +6,12 @@ export interface GeometryBuffers {
   readonly bones: Uint16Array;
 }
 
+import type { IsosurfaceDef } from '../ir/index.js';
+
+export interface GeometryOptions {
+  readonly isosurfaces?: readonly IsosurfaceDef[];
+}
+
 export interface GeometryDiagnostic {
   readonly code: string;
   readonly message: string;

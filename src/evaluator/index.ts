@@ -103,6 +103,7 @@ class EvalState {
   private readonly limits: EvalLimits;
   private readonly groups = new Map<string, readonly Rule[]>();
   private readonly selectors = new Map<string, string>();
+  private readonly isosurfaces = new Set<string>();
   private readonly commands: Command[] = [];
   private readonly sequentialCursors = new Map<string, number>();
   private readonly hashEntries = new Map<number, Map<string, number>>();
@@ -131,6 +132,12 @@ class EvalState {
     }
     for (const selector of scene.selectors) {
       this.selectors.set(selector.name, selector.strategy);
+    }
+    for (const isosurface of scene.settings.isosurfaces) {
+      if (typeof isosurface === 'object' && isosurface !== null) {
+        const name = (isosurface as { name?: unknown }).name;
+        if (typeof name === 'string') this.isosurfaces.add(name);
+      }
     }
   }
 
@@ -243,6 +250,18 @@ class EvalState {
       return;
     }
 
+    if (this.isosurfaces.has(item.name)) {
+      const target = applyBody(item.body, task.frame);
+      this.commands.push({
+        kind: 'isosurface',
+        name: item.name,
+        frame: freezeFrame(target),
+      });
+      task.index++;
+      tasks.push(task);
+      return;
+    }
+
     const name = item.name.toUpperCase();
     if (!DRAWABLES.has(name)) {
       fail('EVAL-E006', `Unknown command "${item.name}"`, item.name);
@@ -275,6 +294,15 @@ class EvalState {
     if (this.groups.has(command.name)) {
       const target = applyBody(command.body, frame);
       this.schedule({ name: command.name, frame: target, depth: depth + 1 });
+      return;
+    }
+    if (this.isosurfaces.has(command.name)) {
+      const target = applyBody(command.body, frame);
+      this.commands.push({
+        kind: 'isosurface',
+        name: command.name,
+        frame: freezeFrame(target),
+      });
       return;
     }
     if (!DRAWABLES.has(name)) {
@@ -503,6 +531,9 @@ function validateScene(scene: unknown): void {
   }
   if (!Array.isArray(scene.sources)) {
     fail('EVAL-E008', 'SceneDef.sources must be an array');
+  }
+  if (!Array.isArray(scene.settings.isosurfaces)) {
+    fail('EVAL-E008', 'SceneDef.settings.isosurfaces must be an array');
   }
   const startshape = scene.settings.startshape;
   if (startshape !== null && typeof startshape !== 'string') {

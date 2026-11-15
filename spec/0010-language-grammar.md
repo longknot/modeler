@@ -82,13 +82,16 @@ can be tested independently of the renderer.
   `ParseResult` and MUST NOT throw for malformed source.
 - **LANG-R009** (MUST) The parser MUST accept exactly the documented v1
   directive, selector, and command sets and report anything else as
-  `LANG-E009`.
+  `LANG-E009`. A shape command MAY also name a previously declared
+  `isosurface` definition; that name is preserved case-sensitively in the AST.
+  Isosurface declarations MUST precede their use.
 - **LANG-R010** (MUST) The lexer MUST support `//` line comments, `/* ... */`
   block comments, and the documented identifier and numeric literal forms.
-- **LANG-R011** (MUST) Case sensitivity MUST be as documented: command names are
-  case-insensitive; directive keywords, selector strategies, mode values, and
-  unit names are lowercase and case-sensitive; transform keys and identifiers are
-  case-sensitive.
+- **LANG-R011** (MUST) Case sensitivity MUST be as documented: built-in
+  drawable command names are case-insensitive; declared isosurface invocation
+  names are case-sensitive; directive keywords, selector strategies, mode
+  values, and unit names are lowercase and case-sensitive; transform keys and
+  identifiers are case-sensitive.
 - **LANG-R012** (MUST) Deferred grammar constructs MUST be rejected with
   `LANG-E009` (or `LANG-E006` for `@` directives) rather than misparsed.
 
@@ -115,7 +118,9 @@ positions that accept signed values.
 
 Case handling:
 
-- Command names are case-insensitive (legacy uppercases them).
+- Built-in drawable command names are case-insensitive (the parser stores them
+  uppercased). Declared isosurface invocation names are case-sensitive and
+  preserved verbatim.
 - Directive keywords, selector strategies, `evalmode`/`wrapmode` values, and unit
   names are lowercase and case-sensitive.
 - Transform keys are case-sensitive: `R`/`G`/`B`/`A` are colour channels,
@@ -218,7 +223,9 @@ rotation whose unit is `s`.
 
 `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
 `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`, `FACENORMALS`,
-`WORLDTRANSFORM`, `SQRDIR`, `DEBUG` (case-insensitive).
+`WORLDTRANSFORM`, `SQRDIR`, `DEBUG` (case-insensitive). A previously declared
+isosurface name is also accepted as a command and is preserved
+case-sensitively (`spec/0080`).
 
 ### Deferred grammar (not v1)
 
@@ -459,4 +466,7 @@ discovered.
 - 2026-11-15 — Recorded the hand-written parser strategy (ADR-0004).
 - 2026-11-15 — Scope decision: legacy corpus is not a compatibility target;
   fixtures are isolated; preprocessor deferred (ADR-0003).
+- 2026-11-15 — Allowed previously declared isosurface names as shape commands
+  (preserved case-sensitively) for `SPEC-0080`; clarified that only built-in
+  drawable names are case-insensitive.
 - 2026-11-15 — Created.

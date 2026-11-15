@@ -12,8 +12,8 @@ updated: 2026-11-15
 ## Summary
 
 Defines how the evaluator's resolved turtle commands become non-indexed typed
-vertex buffers: frames, vertices, segments, normals, winding, blending, and bone
-indices.
+vertex buffers: frames, vertices, segments, isosurface instances, normals,
+winding, blending, and bone indices.
 
 ## Motivation
 
@@ -33,7 +33,9 @@ buffers. We keep the drawable semantics but consume the evaluator's resolved
 
 - Frame-stack execution (`PUSH`/`POP`/`RESET`/`FRAME`). The evaluator owns it
   (`spec/0040-evaluator.md`, `EVAL-R009`).
-- Isosurface generation (`ISO`) and GPU resource management (`RND`).
+- Isosurface field evaluation, extraction, and marching-cubes tables (`ISO`);
+  geometry only transforms and appends the resulting instances. GPU resource
+  management belongs to `RND`.
 - Indexed or instanced buffers (ADR-0006), and line-rule-based extrusion.
 
 ## Terminology
@@ -45,22 +47,26 @@ buffers. We keep the drawable semantics but consume the evaluator's resolved
 | Buffer set | `positions`, `normals`, `colors`, `weights`, `bones`. |
 | Vertex tuple | One non-indexed entry in every buffer: 4+3+4+4+1 values. |
 | Ribbon | A segment expanded into a thin quad made of two triangles. |
+| Isosurface instance | A mesh extracted by `ISO`, transformed by an `isosurface` command frame, and appended as non-indexed triangles. |
 
 ## Requirements
 
 - **GEO-R001** (MUST) The builder MUST consume the evaluator's resolved
-  `vertex` and `segment` commands in stream order. Frame-stack commands
-  (`PUSH`/`POP`/`RESET`/`FRAME`) are executed by `EVAL` (`EVAL-R009`) and MUST
-  NOT be re-executed or re-interpreted by geometry.
+  `vertex`, `segment`, and `isosurface` commands in stream order. Frame-stack
+  commands (`PUSH`/`POP`/`RESET`/`FRAME`) are executed by `EVAL` (`EVAL-R009`)
+  and MUST NOT be re-executed or re-interpreted by geometry.
 - **GEO-R002** (MUST) `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `ALINETO`, and
   `AMOVETO` MUST emit the documented geometry into typed buffers: `VERTEX`
   emits one vertex; `LINETO`/`SLINETO`/`ALINETO`/`AMOVETO` emit one straight
   ribbon (six vertices); `BLENDTO` emits an eased ribbon (`BLEND_STEPS` quads).
   `MOVETO` is a pen move executed by `EVAL` and emits no geometry.
 - **GEO-R003** (MUST) Normals and triangle/segment winding MUST be deterministic
-  and follow the documented quaternion convention. Every triangle's geometric
-  normal (`cross(v1-v0, v2-v0)`) MUST point in the same direction as the stored
-  vertex normals.
+  and follow the documented quaternion convention. Every non-zero-area triangle
+  produced from `vertex`/`segment` commands MUST have a geometric normal
+  (`cross(v1-v0, v2-v0)`) with a non-negative dot product with the sum of its
+  stored vertex normals; a zero-area triangle is exempt. Isosurface triangles
+  preserve the extraction's global orientation instead (`GEO-R009`,
+  `spec/0080` `ISO-R006`) and are not reoriented per triangle.
 - **GEO-R004** (MUST) Frame orientations MUST be treated as Hamilton
   quaternions `(x, y, z, w)`; side vectors and normals MUST be derived by
   quaternion rotation, with no Euler accumulation.
@@ -73,17 +79,35 @@ buffers. We keep the drawable semantics but consume the evaluator's resolved
   (`position`, `orientation`, `scale`, `color`, `weight`) MUST be rejected with
   `GEO-E003` at build time, as MUST any finite value that would
   become non-finite when stored in a `Float32Array`; implementations MUST NOT
-  clamp or silently skip them. Zero-length segments are the only geometry that
-  is skipped, and that skip is deterministic.
+  clamp or silently skip them. Zero-length segments and zero-scale isosurface
+  instances are the only geometry that is skipped, and that skip is
+  deterministic.
 - **GEO-R008** (MUST) Bone indices in `GeometryBuffers` MUST be `Uint16Array`
   values with `0 ≤ index < boneCap`, where the v1 cap is 32 (`spec/0060`);
   overflow or a non-integer bone index MUST raise `GEO-E004`. An omitted
   `Frame.bone` defaults to `0`.
+- **GEO-R009** (MUST) Each `isosurface` command MUST resolve its definition
+  from `GeometryOptions.isosurfaces` (exact name, last definition wins), extract
+  with `isoValue = 0` (`spec/0080`), and append one non-indexed copy transformed
+  by the command frame: with normalised quaternion `q` and `s = frame.scale`,
+  `p = frame.position + rotate(q, localPosition · s)`, and
+  `n = normalize(rotate(q, localNormal) / s)` when the local normal is
+  non-zero, otherwise `n = (0, 0, 0)`. The extracted global orientation is
+  preserved: positive `s` keeps the extraction triangle order, while negative
+  `s` reverses every triangle (`p1`/`p2` and `n1`/`n2`) because the mirrored
+  normal points opposite the transformed geometric normal. `s = 0` emits no
+  vertices for that command, after the definition has been resolved and
+  extracted so its diagnostics are not lost. Appended vertices carry the
+  frame's colour, weight, and bone (omitted bone defaults to `0`). Absent
+  options/isosurfaces are treated as an empty list; an unresolved name is
+  `ISO-E005`. Definition/extraction failures preserve their `ISO-E00x` code and
+  carry `commandIndex`; the first failure returns `ok: false` with
+  `buffers: null`. `isosurface` commands MUST NOT be silently ignored.
 
 ## Grammar and Interface
 
 ```ts
-import type { CommandStream, Vec3, Vec4 } from '../ir/index.js';
+import type { CommandStream, IsosurfaceDef, Vec3, Vec4 } from '../ir/index.js';
 
 export const BONE_CAP = 32;
 export const SEGMENT_WIDTH = 1;
@@ -121,7 +145,12 @@ export type GeometryResult =
       readonly diagnostics: readonly GeometryDiagnostic[];
     };
 
-export function buildGeometry(stream: CommandStream): GeometryResult;
+export interface GeometryOptions {
+  /** Definitions used to resolve `isosurface` commands; last name wins. */
+  readonly isosurfaces?: readonly IsosurfaceDef[];
+}
+
+export function buildGeometry(stream: CommandStream, options?: GeometryOptions): GeometryResult;
 
 /** Pure easing function; input is clamped to [0, 1]. */
 export function smoothstep(t: number): number;
@@ -131,16 +160,17 @@ export function smoothstep(t: number): number;
 
 ### Command consumption
 
-- Commands are consumed in `stream.commands` order. `vertex` and `segment`
-  produce vertices; `isosurface` commands are ignored by this builder and handled
-  by `ISO`.
+- Commands are consumed in `stream.commands` order. `vertex`, `segment`, and
+  `isosurface` commands produce vertices; `isosurface` geometry is defined by
+  `GEO-R009` and `spec/0080`.
 - Geometry never restores frames: the evaluator has already resolved
   `PUSH`/`POP`/`RESET`/`FRAME`/`MOVETO` effects into the frames carried by
   `vertex`/`segment`.
 - A `segment.command` selects the trajectory: `LINETO`, `SLINETO`, `ALINETO`,
   and `AMOVETO` are straight; `BLENDTO` is eased. An omitted `command` is a
   straight segment. Command names are matched case-insensitively (the evaluator
-  emits uppercase); any other present value is `GEO-E002`.
+  emits uppercase); any other present string value is `GEO-E002`, while a
+  non-string value is structural `GEO-E001`.
 - `irVersion` is not revalidated here; callers should use
   `validateCommandStream` (`spec/0030-ir.md`) when loading untrusted JSON.
 
@@ -177,14 +207,56 @@ export function smoothstep(t: number): number;
   their four declared channels. All buffers have exactly one entry per emitted
   tuple.
 
+### Isosurface geometry
+
+- The `options.isosurfaces` definitions are indexed by exact name in declaration
+  order; a later duplicate replaces an earlier one. Entries that are not
+  objects with a string `name` are ignored while indexing. Only definitions
+  referenced by an `isosurface` command are validated/extracted; unreferenced
+  definitions are not validated. A deterministic per-call cache MAY be used,
+  but it MUST NOT change output.
+- Options are validated lazily on the first `isosurface` command: `options` must
+  be absent or an object and, when present, `isosurfaces` must be absent or an
+  array. A violation is `GEO-E001`. A stream with no `isosurface` commands
+  never validates options.
+- For each command the order is: validate/read the command frame
+  (`GEO-E003` for non-finite or degenerate quaternion); resolve the exact name
+  (`ISO-E005` if absent); build and extract the field (`ISO-E001`–`ISO-E004`);
+  then, if `s = frame.scale` is zero, emit nothing; otherwise transform:
+  - `p = frame.position + rotate(q, localPosition · s)`
+  - `n = normalize(rotate(q, localNormal) / s)` when the local normal is
+    non-zero; a local zero normal stays `(0, 0, 0)`.
+- Isosurface triangle order and winding are preserved from extraction: no
+  per-triangle normal-based flip is applied. When `s < 0`, each triangle's
+  `p1`/`p2` and `n1`/`n2` are swapped before emission so the mirrored normals
+  and the transformed geometric normal stay consistent; when `s > 0` the
+  extraction order is emitted unchanged. A transformed normal that is
+  non-finite, or that normalizes to zero from a non-zero local normal, is
+  `GEO-E003`; a zero normal originating from a zero local normal is emitted as
+  zero.
+- Every emitted vertex carries the command frame's colour, weight, and bone;
+  an omitted `Frame.bone` defaults to `0`.
+- Commands with absent `options`, absent `options.isosurfaces`, or a name not
+  present in `options.isosurfaces` are `ISO-E005`. Definition/extraction
+  diagnostics are returned with their original `ISO-E00x` code and the command
+  index. The first failure aborts the whole build (`ok: false`,
+  `buffers: null`).
+
 ### Normals and winding
 
-- The documented convention is Hamilton quaternions `(x, y, z, w)`, with
-  `rotate(q, v)` as specified by `spec/0040`. Rotating `[0, 0, 1]` gives the
-  vertex normal; segment side vectors come from rotating `[0, 0, 1]` (falling
-  back to `[1, 0, 0]`) and projecting out the segment direction.
-- Stored normals are unit length. Every emitted triangle's winding is chosen so
-  its geometric normal points along the stored normal (GEO-R003).
+- The documented convention is Hamilton quaternions `(x, y, z, w)`. For a
+  normalised `q`, `rotate(q, v) = v + 2w(q×v) + 2q×(q×v)`. Rotating
+  `[0, 0, 1]` gives the vertex normal; segment side vectors come from rotating
+  `[0, 0, 1]` (falling back to `[1, 0, 0]`) and projecting out the segment
+  direction.
+- Stored non-isosurface normals are unit length. Isosurface normals may be zero
+  when the field gradient is exactly zero or a normalised value is zero, on any
+  triangle. Every non-zero-area `vertex`/`segment`
+  triangle's winding is chosen so its geometric normal has a non-negative dot
+  product with the sum of its stored normals (`GEO-R003`). Isosurface triangles
+  keep the extraction orientation and only reverse as a whole instance for a
+  negative scale (`GEO-R009`) so watertightness (`spec/0080` `ISO-R006`) is not
+  broken.
 
 ### Bones
 
@@ -195,10 +267,10 @@ export function smoothstep(t: number): number;
 
 ## IR Mapping
 
-Consumes `CommandStream` `vertex`/`segment` commands from `spec/0030-ir.md` —
-including the optional `segment.command` and `Frame.bone` additive fields — and
-produces `GeometryBuffers`. Frame-stack resolution belongs to
-`spec/0040-evaluator.md`.
+Consumes `CommandStream` `vertex`/`segment`/`isosurface` commands from
+`spec/0030-ir.md` — including the optional `segment.command` and `Frame.bone`
+additive fields — and produces `GeometryBuffers`. Frame-stack resolution belongs
+to `spec/0040-evaluator.md`; isosurface extraction belongs to `spec/0080`.
 
 ## Errors and Edge Cases
 
@@ -210,8 +282,16 @@ produces `GeometryBuffers`. Frame-stack resolution belongs to
   quaternion/side basis, or a value that overflows float32) → `GEO-E003`
   (reject; no clamping/skipping).
 - Bone index out of `[0, 32)` or non-integer → `GEO-E004`.
-- Zero-length segments are skipped deterministically, producing no vertices.
-- An empty stream yields empty buffers, never an error.
+- Missing/unknown isosurface definition, including absent
+  `options.isosurfaces` → `ISO-E005` with `commandIndex`. Invalid field,
+  non-finite sample, or extraction failure → its `ISO-E001`–`ISO-E004` code,
+  copied with `commandIndex`. Malformed `options` container or non-array
+  `isosurfaces` → `GEO-E001`; malformed referenced definitions remain
+  `ISO-E001`. The first such failure aborts the build.
+- Zero-length segments and zero-scale isosurface instances are skipped
+  deterministically, producing no vertices.
+- An empty stream with any options yields empty buffers, never an error, because
+  isosurface options are validated lazily.
 - `buildGeometry` MUST NOT throw for user-supplied streams; it returns a
   `GeometryResult`.
 
@@ -241,6 +321,22 @@ Then a GEO-E004 error is raised
 Given a segment with an unknown command name
 When geometry is built
 Then a GEO-E002 error is raised
+
+Given an isosurface command with a supplied definition and a translated frame
+When geometry is built
+Then a transformed non-indexed copy is appended with the frame attributes
+
+Given an isosurface command with no supplied definition
+When geometry is built
+Then an ISO-E005 diagnostic with the command index is returned
+
+Given an isosurface instance with a negative frame scale
+When geometry is built
+Then its normals are mirrored and its winding is flipped
+
+Given an isosurface command with no options argument
+When geometry is built
+Then an ISO-E005 diagnostic with the command index is returned
 ```
 
 ## Test Plan
@@ -255,6 +351,7 @@ Then a GEO-E002 error is raised
 | GEO-R006 | `test/conformance/geometry/non-indexed.test.ts` — `[GEO-R006] ...` |
 | GEO-R007 | `test/conformance/geometry/non-finite.test.ts` — `[GEO-R007] ...` |
 | GEO-R008 | `test/conformance/geometry/bone-cap.test.ts` — `[GEO-R008] ...` |
+| GEO-R009 | `test/conformance/isosurfaces/geometry.test.ts` — `[GEO-R009] transforms and appends isosurface instances`; `[GEO-R009] flips winding and normals for negative scale`; `[GEO-R009] preserves the extracted global orientation`; `[GEO-R009] reverses every triangle for a negative scale`; `[GEO-R009] reports missing isosurface definitions as ISO-E005`; `[GEO-R009] preserves extraction diagnostics with command indices`; `[GEO-R009] skips zero-scale instances after validation`; `[GEO-R009] uses the last duplicate definition`; `[GEO-R009] rejects malformed options as GEO-E001` |
 
 ## Parity Notes
 
@@ -275,6 +372,23 @@ legacy's context objects.
 
 ## Changelog
 
+- 2026-11-15 — Corrected isosurface winding preservation. `GEO-R003`/`GEO-R009`
+  previously reoriented each isosurface triangle to agree with the sum of its
+  stored normals, which broke the global extraction orientation and
+  watertightness (`spec/0080` `ISO-R006`) for oscillatory fields whose
+  interpolated normals rotate sharply. Isosurface instances now keep extraction
+  order and only reverse every triangle for a negative frame scale (the
+  inverse-transpose mirrors the normals but not the geometric normal).
+  Non-isosurface triangle winding still follows the stored-normal agreement.
+- 2026-11-15 — Added `GEO-R009` and `GeometryOptions.isosurfaces`: isosurface
+  commands now append frame-transformed instances (or `ISO-E005` when
+  unresolved) instead of being ignored. Updated `GEO-R001` consumption and the
+  interface.
+- 2026-11-15 — Addressed spec review: normals use the inverse-transpose
+  (`/ scale`) so negative scales mirror them and require a winding flip; a zero
+  scale emits no vertices; absent options/isosurfaces mean an empty list;
+  malformed options are `GEO-E001`; the first failure aborts the build; added
+  `commandIndex` coverage and removed cache wording that was not observable.
 - 2026-11-15 — Verified: independent conformance review passed after fixes;
   `npm run check` passes with 163 tests, GEO-R001–GEO-R008 are covered by tagged
   tests, and no high/medium findings remain.

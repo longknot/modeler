@@ -143,7 +143,9 @@ class ModelerViewImpl implements ModelerView {
       return { ok: false, diagnostics: toDiagnostics(evaluated.diagnostics) };
     }
 
-    const geometry = buildGeometry(evaluated.stream);
+    const geometry = buildGeometry(evaluated.stream, {
+      isosurfaces: lowered.document.scene.settings.isosurfaces,
+    });
     if (!geometry.ok) {
       this.clearCompiled();
       return { ok: false, diagnostics: toDiagnostics(geometry.diagnostics) };

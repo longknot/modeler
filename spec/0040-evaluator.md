@@ -13,7 +13,7 @@ updated: 2026-11-15
 
 Defines how a `SceneDef` is expanded into a `CommandStream` for a given
 `(params, seed, t)`: rule selection, recursion, traversal mode, frame-stack
-execution of the v1 drawable commands, and limits.
+execution of the v1 drawable commands, isosurface command emission, and limits.
 
 ## Motivation
 
@@ -29,7 +29,8 @@ limits are explicit and testable without a renderer.
 - Support the v1 selectors `sequential`, `weight`, `depth`, `hash`, and
   `autohash`, plus the default weighted strategy.
 - Explicit depth/stack limits as typed errors.
-- Execute the v1 turtle commands into `vertex`/`segment` IR commands.
+- Execute the v1 turtle commands into `vertex`/`segment` IR commands and emit
+  `isosurface` commands for defined isosurface names.
 
 **Non-goals**
 
@@ -45,8 +46,9 @@ limits are explicit and testable without a renderer.
 | Traversal | BFS or DFS expansion order. |
 | Frame | Turtle state carried through expansion (`position`, `orientation`, `scale`, `color`, `weight`). |
 | Rule group | All `SceneDef.rules` entries with the same `name`, in declaration order. |
-| Invocation | A command whose name matches a rule group (a recursive rule call). |
+| Invocation | A command whose name matches a rule group, an isosurface definition, or a drawable. |
 | Drawable | A command with a name from the v1 drawable set (see `LANG`). |
+| Isosurface | A `SceneDef.settings.isosurfaces` definition; invoking it emits an `isosurface` command. |
 | Frontier | Rule invocations that have been scheduled but not completed. |
 
 ## Requirements
@@ -77,8 +79,13 @@ limits are explicit and testable without a renderer.
 - **EVAL-R009** (MUST) The evaluator MUST execute the v1 drawable commands
   (`VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
   `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`, `FACENORMALS`,
-  `WORLDTRANSFORM`, `SQRDIR`, `DEBUG`) as specified below, emitting `vertex` and
-  `segment` commands in expansion order. `POP` on an empty frame stack MUST
+  `WORLDTRANSFORM`, `SQRDIR`, `DEBUG`) as specified below, emitting `vertex`,
+  `segment`, and `isosurface` commands in expansion order. For an invocation
+  named `n`, resolution MUST be: (1) exact rule-group name `n`; (2) an exact,
+  case-sensitive definition name `n` in `SceneDef.settings.isosurfaces` (the
+  last duplicate wins), emitting `{ kind: 'isosurface', name: n, frame }` with
+  the body-transformed frame; (3) the case-insensitive built-in drawable
+  `n.toUpperCase()`; otherwise `EVAL-E006`. `POP` on an empty frame stack MUST
   produce `EVAL-E007`.
 - **EVAL-R010** (MUST) `evaluate` MUST return invalid scenes and options as
   typed diagnostics (`EVAL-E001`–`EVAL-E008`) and MUST NOT throw for
@@ -226,19 +233,28 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
 - `HASH` performs an `autohash` lookup/increment at the current position and
   emits nothing. `FACENORMALS`, `WORLDTRANSFORM`, `SQRDIR`, and `DEBUG` are
   accepted no-ops in v1.
-- Command names are case-insensitive. A command that is neither a drawable nor
-  a rule group is `EVAL-E006`.
+- Built-in command names are case-insensitive. Rule-group and isosurface names
+  are matched exactly and case-sensitively. Resolution order is rule group,
+  then isosurface definition, then built-in drawable, so an exact rule group or
+  definition shadows a same-named drawable and an isosurface definition shadows
+  a case-insensitive drawable match. A command that matches none of the three
+  is `EVAL-E006`. Duplicate isosurface definitions resolve to the last one in
+  declaration order.
+- An isosurface command applies its body transforms to the current frame, emits
+  `{ kind: 'isosurface', name, frame }`, and leaves the turtle frame unchanged
+  (like `VERTEX`). `name` is the source invocation name (not uppercased). v1
+  uses `isoValue = 0`; definitions cannot override it.
 - A command body is applied as transforms before the operation for `VERTEX`,
-  segment commands, `MOVETO`, `FRAME`, and `HASH`. `PUSH` saves the
-  body-transformed frame. `POP`, `RESET`, `NEWLINE`, and the no-op commands
-  ignore their body.
+  segment commands, `MOVETO`, `FRAME`, `HASH`, and isosurface commands. `PUSH`
+  saves the body-transformed frame. `POP`, `RESET`, `NEWLINE`, and the no-op
+  commands ignore their body.
 
 ## IR Mapping
 
 Produces the `CommandStream` defined by `spec/0030-ir.md`. The evaluator emits
-`{ kind: 'vertex', frame }` and
-`{ kind: 'segment', from, to, command }` commands with no source spans. It does
-not emit `isosurface` commands in v1 (see `ISO`).
+`{ kind: 'vertex', frame }`, `{ kind: 'segment', from, to, command }`, and
+`{ kind: 'isosurface', name, frame }` commands with no source spans. Isosurface
+geometry is produced by `GEO`/`ISO` (`spec/0050`, `spec/0080`).
 
 ## Errors and Edge Cases
 
@@ -249,7 +265,8 @@ not emit `isosurface` commands in v1 (see `ISO`).
 - Zero total weight in `weight` selection → `EVAL-E004`.
 - Negative/non-finite rule weight, or `Rng.next()` outside `[0, 1)` →
   `EVAL-E005`.
-- Command that is neither a drawable nor a rule group → `EVAL-E006`.
+- Command that matches no rule group, isosurface definition, or built-in
+  drawable → `EVAL-E006`.
 - `POP` on an empty frame stack → `EVAL-E007`.
 - Structurally invalid `SceneDef`/`EvalOptions`, invalid `evalmode`/`wrapmode`,
   or an unclassifiable input failure → `EVAL-E008`.
@@ -300,7 +317,7 @@ Then both CommandStreams are identical
 | EVAL-R006 | `test/conformance/evaluator/static-v1.test.ts` — `[EVAL-R006] ...` |
 | EVAL-R007 | `test/conformance/evaluator/hash.test.ts` — `[EVAL-R007] ...` |
 | EVAL-R008 | `test/conformance/evaluator/params.test.ts` — `[EVAL-R008] ...` |
-| EVAL-R009 | `test/conformance/evaluator/drawables.test.ts` — `[EVAL-R009] ...` |
+| EVAL-R009 | `test/conformance/evaluator/drawables.test.ts` — `[EVAL-R009] ...`; `test/conformance/isosurfaces/evaluator.test.ts` — `[EVAL-R009] emits isosurface commands with body-transformed frames`; `[EVAL-R009] resolves rule groups and drawables before isosurfaces`; `[EVAL-R009] matches isosurface names exactly and uses the last duplicate` |
 | EVAL-R010 | `test/conformance/evaluator/diagnostics.test.ts` — `[EVAL-R010] ...` |
 
 ## Parity Notes
@@ -332,6 +349,13 @@ Then both CommandStreams are identical
 
 ## Changelog
 
+- 2026-11-15 — Amended `EVAL-R009`/IR mapping so commands naming a defined
+  isosurface emit `{ kind: 'isosurface', name, frame }` (body transforms
+  applied, frame unchanged, `isoValue = 0`). Required by `SPEC-0080`/`GEO-R009`.
+- 2026-11-15 — Addressed spec review: defined one exact/case-sensitive name
+  resolution order (rule group, isosurface definition, built-in drawable),
+  documented duplicate-definition and `EVAL-E006` behavior, and clarified that
+  the emitted `name` is the source spelling.
 - 2026-11-15 — Segments now carry `command` (the originating drawable) so
   `SPEC-0050` can distinguish `BLENDTO` from straight segments. This is additive
   within `irVersion` 1; `EVAL-R009` coverage and `npm run check` remain green.

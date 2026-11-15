@@ -133,6 +133,7 @@ class Parser {
   private depth = 0;
   private readonly ruleNames = new Set<string>();
   private readonly selectorNames = new Set<string>();
+  private readonly isosurfaceNames = new Set<string>();
 
   constructor(
     private readonly tokens: readonly Token[],
@@ -251,8 +252,12 @@ class Parser {
         items.push(this.parseTransform());
         continue;
       }
+      if (this.isosurfaceNames.has(token.text)) {
+        items.push(this.parseCommand(true));
+        continue;
+      }
       if (V1_COMMANDS.has(token.text.toUpperCase())) {
-        items.push(this.parseCommand());
+        items.push(this.parseCommand(false));
         continue;
       }
       fail('LANG-E009', `Unknown or deferred construct "${token.text}"`, token.span);
@@ -280,7 +285,11 @@ class Parser {
           this.advance();
           unit = next.text;
           end = next.span;
-        } else if (!V1_TRANSFORM_KEYS.has(next.text) && !V1_COMMANDS.has(next.text.toUpperCase())) {
+        } else if (
+          !V1_TRANSFORM_KEYS.has(next.text) &&
+          !V1_COMMANDS.has(next.text.toUpperCase()) &&
+          !this.isosurfaceNames.has(next.text)
+        ) {
           fail('LANG-E007', `Unknown angle unit "${next.text}"`, next.span);
         }
       }
@@ -302,10 +311,10 @@ class Parser {
     };
   }
 
-  private parseCommand(): Command {
+  private parseCommand(preserveName: boolean): Command {
     const nameToken = this.advance();
-    const name = nameToken.text.toUpperCase();
-    if (!V1_COMMANDS.has(name)) {
+    const name = preserveName ? nameToken.text : nameToken.text.toUpperCase();
+    if (!preserveName && !V1_COMMANDS.has(name)) {
       fail('LANG-E009', `Unknown command "${nameToken.text}"`, nameToken.span);
     }
 
@@ -364,6 +373,7 @@ class Parser {
   private parseIsosurface(): Isosurface {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
+    this.isosurfaceNames.add(nameToken.text);
     this.expectPunctuation('{');
     this.depth++;
     if (this.depth > MAX_NESTING) {

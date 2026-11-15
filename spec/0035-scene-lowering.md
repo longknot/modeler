@@ -85,7 +85,9 @@ separate, testable step.
   command invocations (`kind: 'command'`) in source order at every nesting
   level: transform `key`, `value`, and `unit` are copied unchanged (the value is
   already canonical radians; no second unit conversion occurs), and command
-  `name` and optional nested body are preserved.
+  `name` and optional nested body are preserved (built-in names are uppercased
+  by the parser; declared isosurface invocation names keep their source
+  spelling).
 - **IR-R016** (MUST) Lowering MUST convert each `uniform` directive into a
   `UniformDef` in declaration order: `name[index]` sets `index`, a plain name
   sets `index: null`, and the remaining numeric values populate `values`.
@@ -183,8 +185,9 @@ export function lowerProgram(
   `angleMode` again and does not normalize `unit` aliases. `SPEC-0040` treats
   the IR value as canonical radians and the unit as provenance. Only rotation
   keys (`rx`, `ry`, `rz`) carry a unit; other transforms keep `unit: null`.
-- **Commands.** The parser stores command names uppercased. Lowering copies
-  them, including nested bodies for commands that accept a shape.
+- **Commands.** The parser stores built-in command names uppercased and
+  declared isosurface invocation names verbatim. Lowering copies them,
+  including nested bodies for commands that accept a shape.
 - **Uniforms.** The first directive value must be an `identifier` or an
   `arrayref`; all following values must be numbers. A directive not satisfying
   this is `IR-E002`. A uniform's `source` is its directive span. The IR has no
@@ -351,6 +354,8 @@ Then it returns IR-E002 and no document
 
 ## Changelog
 
+- 2026-11-15 — Clarified that built-in command names arrive uppercased while
+  declared isosurface invocation names keep their source spelling (`SPEC-0080`).
 - 2026-11-15 — Verified: `src/language/lower.ts` implements IR-R011–IR-R019;
   `test/conformance/ir/lowering.test.ts` (18 tagged tests) covers determinism,
   rules/selectors, directive defaults/overrides, transforms/commands, uniforms,
