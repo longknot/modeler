@@ -92,6 +92,16 @@ limits are explicit and testable without a renderer.
   user-supplied `SceneDef` or `EvalOptions` values. `EVAL-E008` covers
   structurally invalid input, invalid `evalmode`/`wrapmode` values, and
   otherwise unclassifiable evaluation failures.
+- **EVAL-R011** (MUST) A shape command whose name exactly matches a rule group
+  MUST be treated as a rule invocation: its optional body transforms apply to a
+  copy of the current frame, the selected rule executes at `depth + 1`, and
+  traversal/limit rules apply exactly as for the startshape invocation. A
+  reference with no matching rule group, isosurface, or drawable MUST produce
+  `EVAL-E006`.
+- **EVAL-R012** (MUST) Rule-reference resolution MUST be deterministic and
+  case-sensitive: `TREE` and `tree` are distinct rule names, and the same
+  `SceneDef`/seed/`t` MUST always resolve each reference to the same rule
+  group.
 
 ## Grammar and Interface
 
@@ -194,6 +204,9 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   frontier exceeds `limits.stack`. DFS expansion uses an explicit task stack so
   the documented default depth is reachable without relying on the host call
   stack.
+- A command naming a rule group resolves before isosurface and drawable
+  resolution (`EVAL-R009`). An undeclared reference is `EVAL-E006`; it is not
+  ignored.
 - `seed` and `t` MUST be finite numbers, `rng` MUST implement `reset`/`next`,
   `params` MUST be an object whose values are `number | boolean | string`, and
   `limits` values MUST be finite numbers; violations are `EVAL-E008`. `rng` is
@@ -303,6 +316,22 @@ Then it returns EVAL-E007
 Given the same scene and seed
 When evaluate runs at different t values in v1
 Then both CommandStreams are identical
+
+Given a rule body that invokes another rule
+When evaluate runs
+Then the nested rule expands with the invoking frame and depth + 1
+
+Given a recursive tree with a depth guard
+When evaluate runs
+Then it terminates deterministically and emits the expected lines
+
+Given a rule reference `missing`
+When evaluate runs
+Then it returns EVAL-E006
+
+Given rules `TREE` and `tree`
+When evaluate runs
+Then each reference resolves to the exactly matching group
 ```
 
 ## Test Plan
@@ -319,6 +348,8 @@ Then both CommandStreams are identical
 | EVAL-R008 | `test/conformance/evaluator/params.test.ts` — `[EVAL-R008] ...` |
 | EVAL-R009 | `test/conformance/evaluator/drawables.test.ts` — `[EVAL-R009] ...`; `test/conformance/isosurfaces/evaluator.test.ts` — `[EVAL-R009] emits isosurface commands with body-transformed frames`; `[EVAL-R009] resolves rule groups and drawables before isosurfaces`; `[EVAL-R009] matches isosurface names exactly and uses the last duplicate` |
 | EVAL-R010 | `test/conformance/evaluator/diagnostics.test.ts` — `[EVAL-R010] ...` |
+| EVAL-R011 | `test/conformance/evaluator/rule-invocations.test.ts` — `[EVAL-R011] ...` |
+| EVAL-R012 | `test/conformance/evaluator/rule-invocations.test.ts` — `[EVAL-R012] ...` |
 
 ## Parity Notes
 
@@ -349,6 +380,16 @@ Then both CommandStreams are identical
 
 ## Changelog
 
+- 2026-11-15 — Verified: `EVAL-R011`/`EVAL-R012` rule-reference scheduling,
+  case-sensitive resolution, recursive depth-selector expansion, and
+  unknown-reference `EVAL-E006` are covered by
+  `test/conformance/evaluator/rule-invocations.test.ts`; `npm run check`
+  passes.
+- 2026-11-15 — Added `EVAL-R011`/`EVAL-R012` for shape rule references:
+  scheduling with the invoking frame at `depth + 1`, limit/traversal parity with
+  the startshape invocation, and deterministic case-sensitive resolution.
+  Approved under ADR-0009 after self-review; status returns to `Verified` once
+  the tagged evaluator tests pass.
 - 2026-11-15 — Amended `EVAL-R009`/IR mapping so commands naming a defined
   isosurface emit `{ kind: 'isosurface', name, frame }` (body transforms
   applied, frame unchanged, `isoValue = 0`). Required by `SPEC-0080`/`GEO-R009`.

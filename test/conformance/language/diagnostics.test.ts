@@ -20,9 +20,8 @@ describe('diagnostics', () => {
   it('[LANG-R008] reports directive, transform, duplicate, and index errors', () => {
     expect(parseFail('duration').code).toBe('LANG-E013');
     expect(parseFail('background 1 1').code).toBe('LANG-E013');
-    expect(parseFail('rule R { rz 90 bogus }').code).toBe('LANG-E007');
+    expect(parseFail('rule R { x 1 radians }').code).toBe('LANG-E009');
     expect(parseFail('uniform u[-1] 1').code).toBe('LANG-E010');
-    expect(parseFail('rule R {} rule R {}').code).toBe('LANG-E011');
     expect(parseFail('selector S hash\nselector S hash').code).toBe('LANG-E011');
     expect(parseFail('rule R { x 1.2.3 }').code).toBe('LANG-E012');
     expect(parseFail('selector R hash extra').code).toBe('LANG-E014');

@@ -1,0 +1,5 @@
+startshape TREE
+selector TREE depth
+
+rule TREE 2 { x 1 TREE }
+rule TREE 0 { VERTEX }

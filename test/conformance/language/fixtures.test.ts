@@ -12,6 +12,7 @@ const fixtures = [
   ['lang-rule-weights.mdg', '[LANG-R003]'],
   ['lang-transforms.mdg', '[LANG-R007]'],
   ['lang-directives.mdg', '[LANG-R004]'],
+  ['lang-rule-references.mdg', '[LANG-R013]'],
 ] as const;
 
 describe('model fixtures', () => {

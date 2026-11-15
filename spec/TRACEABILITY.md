@@ -35,6 +35,8 @@
 | EVAL-R008 | 0040-evaluator.md | Verified | `test/conformance/evaluator/params.test.ts` |
 | EVAL-R009 | 0040-evaluator.md | Verified | `test/conformance/evaluator/drawables.test.ts`<br>`test/conformance/isosurfaces/evaluator.test.ts` |
 | EVAL-R010 | 0040-evaluator.md | Verified | `test/conformance/evaluator/diagnostics.test.ts` |
+| EVAL-R011 | 0040-evaluator.md | Verified | `test/conformance/evaluator/rule-invocations.test.ts` |
+| EVAL-R012 | 0040-evaluator.md | Verified | `test/conformance/evaluator/rule-invocations.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | `test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | `test/conformance/export/stl-normals.test.ts` |
 | EXP-R003 | 0090-export.md | Verified | `test/conformance/export/png.test.ts` |
@@ -95,6 +97,10 @@
 | LANG-R010 | 0010-language-grammar.md | Verified | `test/conformance/language/lexical.test.ts` |
 | LANG-R011 | 0010-language-grammar.md | Verified | `test/conformance/language/case-sensitivity.test.ts`<br>`test/conformance/language/isosurface-invocation.test.ts` |
 | LANG-R012 | 0010-language-grammar.md | Verified | `test/conformance/language/deferred-grammar.test.ts` |
+| LANG-R013 | 0010-language-grammar.md | Verified | `test/conformance/language/fixtures.test.ts`<br>`test/conformance/language/rule-references.test.ts` |
+| LANG-R014 | 0010-language-grammar.md | Verified | `test/conformance/language/rule-references.test.ts` |
+| LANG-R015 | 0010-language-grammar.md | Verified | `test/conformance/language/isosurface-invocation.test.ts`<br>`test/conformance/language/rule-references.test.ts` |
+| LANG-R016 | 0010-language-grammar.md | Verified | `test/conformance/language/rules.test.ts` |
 | MOD-R001 | 0025-parameters-and-modules.md | Draft | — |
 | MOD-R002 | 0025-parameters-and-modules.md | Draft | — |
 | MOD-R003 | 0025-parameters-and-modules.md | Draft | — |

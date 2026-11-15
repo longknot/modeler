@@ -131,7 +131,6 @@ class Parser {
   private index = 0;
   private angleMode = DEFAULT_ANGLE_MODE;
   private depth = 0;
-  private readonly ruleNames = new Set<string>();
   private readonly selectorNames = new Set<string>();
   private readonly isosurfaceNames = new Set<string>();
 
@@ -189,11 +188,13 @@ class Parser {
   private parseRule(): Rule {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
-    if (this.ruleNames.has(nameToken.text)) {
-      fail('LANG-E011', `Duplicate rule "${nameToken.text}"`, nameToken.span);
+    if (V1_COMMANDS.has(nameToken.text.toUpperCase())) {
+      fail(
+        'LANG-E015',
+        `Rule name "${nameToken.text}" collides with a built-in drawable`,
+        nameToken.span,
+      );
     }
-    this.ruleNames.add(nameToken.text);
-
     if (this.isPunctuation(':') || this.isPunctuation('*')) {
       fail('LANG-E009', 'Rule iterator clauses are deferred', this.peek().span);
     }
@@ -260,7 +261,7 @@ class Parser {
         items.push(this.parseCommand(false));
         continue;
       }
-      fail('LANG-E009', `Unknown or deferred construct "${token.text}"`, token.span);
+      items.push(this.parseCommand(true));
     }
 
     const close = this.advance();
@@ -285,12 +286,6 @@ class Parser {
           this.advance();
           unit = next.text;
           end = next.span;
-        } else if (
-          !V1_TRANSFORM_KEYS.has(next.text) &&
-          !V1_COMMANDS.has(next.text.toUpperCase()) &&
-          !this.isosurfaceNames.has(next.text)
-        ) {
-          fail('LANG-E007', `Unknown angle unit "${next.text}"`, next.span);
         }
       }
       return {
@@ -300,6 +295,11 @@ class Parser {
         unit,
         span: makeSpan(keyToken.span, end),
       };
+    }
+
+    const next = this.peek();
+    if (next.kind === 'identifier' && !V1_TRANSFORM_KEYS.has(next.text) && isAngleUnit(next.text)) {
+      fail('LANG-E009', `Unit "${next.text}" is only valid on a rotation transform`, next.span);
     }
 
     return {

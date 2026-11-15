@@ -12,8 +12,11 @@ describe('case sensitivity', () => {
     expect(parseFail('startshape R\nStartshape S').code).toBe('LANG-E009');
     expect(parseFail('rule R { r 90 }').code).toBe('LANG-E009');
     expect(parseFail('evalmode BFS').code).toBe('LANG-E013');
-    expect(parseFail('rule R { rz 1 DEGREES }').code).toBe('LANG-E007');
     expect(parseFail('selector S HASH').code).toBe('LANG-E009');
+
+    const units = firstRule(parseOk('rule R { rz 1 DEGREES }'));
+    expect(units.body.items[0]).toMatchObject({ kind: 'transform', key: 'rz', unit: null });
+    expect(units.body.items[1]).toMatchObject({ kind: 'command', name: 'DEGREES' });
   });
 
   it('[LANG-R011] treats identifiers case-sensitively', () => {

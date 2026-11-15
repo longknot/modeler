@@ -86,8 +86,9 @@ separate, testable step.
   level: transform `key`, `value`, and `unit` are copied unchanged (the value is
   already canonical radians; no second unit conversion occurs), and command
   `name` and optional nested body are preserved (built-in names are uppercased
-  by the parser; declared isosurface invocation names keep their source
-  spelling).
+  by the parser; declared isosurface invocation names and rule references keep
+  their source spelling). Rule references are ordinary `kind: 'command'` items;
+  lowering does not resolve them.
 - **IR-R016** (MUST) Lowering MUST convert each `uniform` directive into a
   `UniformDef` in declaration order: `name[index]` sets `index`, a plain name
   sets `index: null`, and the remaining numeric values populate `values`.
@@ -354,6 +355,9 @@ Then it returns IR-E002 and no document
 
 ## Changelog
 
+- 2026-11-15 — Clarified `IR-R015`: parsed rule references are ordinary command
+  invocations preserved verbatim; resolution stays in the evaluator
+  (`SPEC-0010` `LANG-R013`, `SPEC-0040` `EVAL-R011`). No behavior change.
 - 2026-11-15 — Clarified that built-in command names arrive uppercased while
   declared isosurface invocation names keep their source spelling (`SPEC-0080`).
 - 2026-11-15 — Verified: `src/language/lower.ts` implements IR-R011–IR-R019;

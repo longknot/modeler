@@ -38,8 +38,7 @@ describe('transforms', () => {
     }
   });
 
-  it('[LANG-R007] rejects unknown units and units on non-rotation keys', () => {
-    expect(parseFail('rule R { rz 90 bogus }').code).toBe('LANG-E007');
+  it('[LANG-R007] rejects units on non-rotation keys', () => {
     expect(parseFail('rule R { x 1 radians }').code).toBe('LANG-E009');
   });
 

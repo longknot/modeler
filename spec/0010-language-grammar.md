@@ -81,10 +81,16 @@ can be tested independently of the renderer.
 - **LANG-R008** (MUST) `parse` MUST return diagnostics as values via
   `ParseResult` and MUST NOT throw for malformed source.
 - **LANG-R009** (MUST) The parser MUST accept exactly the documented v1
-  directive, selector, and command sets and report anything else as
-  `LANG-E009`. A shape command MAY also name a previously declared
-  `isosurface` definition; that name is preserved case-sensitively in the AST.
-  Isosurface declarations MUST precede their use.
+  directive and selector sets and report anything else as `LANG-E009`. A shape
+  item that is not a transform key, a declared `isosurface` name, or a built-in
+  drawable is a **rule reference** (`LANG-R013`), not an unknown construct. A
+  shape command MAY name an `isosurface` definition; that name is preserved
+  case-sensitively in the AST. Because bare identifiers are rule references, a
+  forward reference to a non-drawable isosurface name is parsed as a rule
+  reference and still resolves by name at evaluation. Authors SHOULD declare
+  isosurfaces before use; an isosurface whose name collides with a built-in
+  drawable or transform key MUST be declared before use so its spelling is
+  preserved.
 - **LANG-R010** (MUST) The lexer MUST support `//` line comments, `/* ... */`
   block comments, and the documented identifier and numeric literal forms.
 - **LANG-R011** (MUST) Case sensitivity MUST be as documented: built-in
@@ -94,6 +100,22 @@ can be tested independently of the renderer.
   identifiers are case-sensitive.
 - **LANG-R012** (MUST) Deferred grammar constructs MUST be rejected with
   `LANG-E009` (or `LANG-E006` for `@` directives) rather than misparsed.
+- **LANG-R013** (MUST) The parser MUST accept a rule reference (`ident [ shape
+  ]`) as a shape item when the identifier is not a transform key, a declared
+  `isosurface` name, or a built-in drawable. Rule references MAY refer forward
+  to rules declared later in the program and MAY be recursive. The parser MUST
+  preserve the reference name verbatim (case-sensitively) in the AST.
+- **LANG-R014** (MUST) Built-in drawable names remain case-insensitive and rule
+  names are case-sensitive. A rule declaration whose name collides
+  case-insensitively with a built-in drawable MUST be rejected with
+  `LANG-E015`.
+- **LANG-R015** (MUST) The parser MUST accept an unknown rule reference (a name
+  with no matching declaration anywhere in the program); resolution is deferred
+  to the evaluator, which reports `EVAL-E006`. An unknown bare identifier in a
+  shape MUST NOT produce `LANG-E009`.
+- **LANG-R016** (MUST) The parser MUST accept multiple rule declarations with the
+  same name; they form one rule group in declaration order for the evaluator
+  (`spec/0040`, `EVAL-R002`). Duplicate selector names remain `LANG-E011`.
 
 ## Grammar and Interface
 
@@ -119,8 +141,8 @@ positions that accept signed values.
 Case handling:
 
 - Built-in drawable command names are case-insensitive (the parser stores them
-  uppercased). Declared isosurface invocation names are case-sensitive and
-  preserved verbatim.
+  uppercased). Declared isosurface invocation names and rule references are
+  case-sensitive and preserved verbatim.
 - Directive keywords, selector strategies, `evalmode`/`wrapmode` values, and unit
   names are lowercase and case-sensitive.
 - Transform keys are case-sensitive: `R`/`G`/`B`/`A` are colour channels,
@@ -132,8 +154,9 @@ Case handling:
 program      = { top_level } ;
 top_level     = rule | selector | directive | isosurface ;
 rule         = "rule" , ident , [ number ] , shape ;
-shape        = "{" , { transform | command } , "}" ;
-command      = ident , [ shape ] ;
+shape        = "{" , { transform | command | rule_ref } , "}" ;
+command      = ident , [ shape ] ;  (* built-in drawable or declared isosurface *)
+rule_ref     = ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
 transform    = transform_key , number , [ unit ] ;
 selector     = "selector" , ident , strategy , [ ident ] , newline ;
 directive    = directive_key , { value } , newline ;
@@ -227,6 +250,24 @@ rotation whose unit is `s`.
 isosurface name is also accepted as a command and is preserved
 case-sensitively (`spec/0080`).
 
+### Rule references (v1)
+
+A shape item is classified in this order:
+
+1. A v1 transform key (case-sensitive) starts a transform.
+2. A previously declared `isosurface` name (case-sensitive) starts an
+   isosurface invocation.
+3. A built-in drawable name (case-insensitive) starts a drawable command.
+4. Any other identifier starts a **rule reference**, preserving its spelling.
+   Resolution happens during evaluation: an exact rule-group name selects that
+   rule; otherwise the evaluator reports `EVAL-E006` (`spec/0040`). Forward and
+   recursive references are allowed because the parser does not resolve names.
+
+An identifier immediately after a rotation value is consumed as an angle unit
+only when it is a recognized unit name; otherwise it begins the next shape item
+(typically a rule reference). After a non-rotation transform value, a recognized
+angle unit is rejected as `LANG-E009` because units apply only to rotations.
+
 ### Deferred grammar (not v1)
 
 The following are recognized legacy constructs that v1 rejects with `LANG-E009`
@@ -290,9 +331,18 @@ token stream. `src/language/` has no runtime parser dependency.
   `LANG-E005`.
 - Deferred constructs are rejected with `LANG-E009`; they are never silently
   ignored.
-- Rule names and selector names are separate namespaces: duplicate rule names and
-  duplicate selector names are `LANG-E011`, but a rule and a selector may share a
-  name.
+- Rule names and selector names are separate namespaces: duplicate rule names
+  are permitted and form a rule group in declaration order; duplicate selector
+  names are `LANG-E011`; a rule and a selector may share a name.
+- Rule references are stored as ordinary `Command` AST nodes with the source
+  spelling preserved; lowering preserves them as command invocations and the
+  evaluator decides whether the name is a rule group, an isosurface, or a
+  drawable (`spec/0040`, `EVAL-R009`).
+- A rule declaration whose name matches a built-in drawable
+  case-insensitively is `LANG-E015`; this prevents the drawable from shadowing
+  the rule at every invocation site.
+- Unknown rule references are accepted by the parser and fail at evaluation
+  with `EVAL-E006`; they are never a parser error.
 
 ## IR Mapping
 
@@ -313,14 +363,15 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 | `LANG-E004` | Trailing tokens after a complete program |
 | `LANG-E005` | Nesting depth exceeded (limit 256) |
 | `LANG-E006` | Preprocessor directive not supported (deferred) |
-| `LANG-E007` | Unknown or invalid transform unit |
+| `LANG-E007` | Invalid transform unit (reserved; unknown identifiers are rule references in v1) |
 | `LANG-E008` | Invalid transform key or value arity |
 | `LANG-E009` | Unknown or deferred construct in the v1 scope |
 | `LANG-E010` | Invalid array index |
-| `LANG-E011` | Duplicate rule or selector declaration |
+| `LANG-E011` | Duplicate selector declaration |
 | `LANG-E012` | Invalid numeric literal |
 | `LANG-E013` | Invalid directive/property value or arity |
 | `LANG-E014` | Unexpected or missing token |
+| `LANG-E015` | Rule name collides case-insensitively with a built-in drawable |
 
 - Empty input is a valid empty program.
 - Diagnostics carry a `Span`; multiple diagnostics MAY be returned for one parse.
@@ -360,6 +411,22 @@ Given the command `Vertex`
 When it is parsed
 Then it is accepted as `VERTEX` (command names are case-insensitive)
 
+Given `rule TREE { TREE { LINETO } }` or `rule Alpha { Beta } rule Beta { }`
+When it is parsed
+Then the nested identifiers are accepted as rule references, preserving case
+
+Given `rule lineto { }`
+When it is parsed
+Then it returns a `LANG-E015` diagnostic (drawable-name collision)
+
+Given `rule R { missing }`
+When it is parsed
+Then parsing succeeds and the evaluator reports `EVAL-E006`
+
+Given two rules named `TREE`
+When they are parsed
+Then both declarations are preserved in order as one rule group
+
 Given the transform `R 0.5`
 When it is parsed
 Then it sets the red channel (transform keys are case-sensitive)
@@ -393,14 +460,19 @@ Then it returns a LANG-E005 diagnostic
 | LANG-R010 | `test/conformance/language/lexical.test.ts` — `[LANG-R010] ...` |
 | LANG-R011 | `test/conformance/language/case-sensitivity.test.ts` — `[LANG-R011] ...` |
 | LANG-R012 | `test/conformance/language/deferred-grammar.test.ts` — `[LANG-R012] ...` |
+| LANG-R013 | `test/conformance/language/rule-references.test.ts` — `[LANG-R013] ...` |
+| LANG-R014 | `test/conformance/language/rule-references.test.ts` — `[LANG-R014] ...` |
+| LANG-R015 | `test/conformance/language/rule-references.test.ts` — `[LANG-R015] ...` |
+| LANG-R016 | `test/conformance/language/rules.test.ts` — `[LANG-R016] ...` |
 
 **Fixture convention.** Fixtures live in
 `test/fixtures/models/<area>-<feature>.mdg` (e.g. `lang-rule-weights.mdg`). One
 feature per fixture, minimal size, no `@` directives or deferred constructs in v1
 fixtures, and each fixture is referenced by at least one Test Plan row. Current
-fixtures: `lang-rule-weights.mdg`, `lang-transforms.mdg`, `lang-directives.mdg`;
-`test/conformance/language/fixtures.test.ts` parses them and stores golden AST
-snapshots under `test/conformance/language/__snapshots__/`.
+fixtures: `lang-rule-weights.mdg`, `lang-transforms.mdg`, `lang-directives.mdg`,
+`lang-rule-references.mdg`; `test/conformance/language/fixtures.test.ts` parses
+them and stores golden AST snapshots under
+`test/conformance/language/__snapshots__/`.
 
 ## Parity Notes
 
@@ -432,6 +504,23 @@ discovered.
 
 ## Changelog
 
+- 2026-11-15 — Verified: rule references (`LANG-R013`–`LANG-R016`), the
+  `LANG-E015` collision check, and duplicate-rule groups are implemented.
+  Parser tests (`rule-references.test.ts`, `rules.test.ts`), the
+  `lang-rule-references.mdg` fixture, evaluator rule-invocation tests, and
+  `npm run check` provide the evidence.
+- 2026-11-15 — Amended for rule references (`LANG-R013`–`LANG-R015`, `LANG-E015`)
+  and updated `LANG-R009`: shape identifiers that are not transform keys,
+  declared isosurfaces, or built-in drawables are rule references resolved by
+  the evaluator. Unknown identifiers after a rotation are no longer `LANG-E007`;
+  a recognized angle unit after a non-rotation value remains `LANG-E009`.
+  Approved under ADR-0009 after self-review: the grammar, precedence,
+  case-sensitivity, forward/recursive references, and error ownership are
+  explicit and testable; tagged parser and evaluator tests plus a fixture are
+  planned. Also permits duplicate rule names as rule groups (`LANG-R016`),
+  resolving the prior conflict with `SPEC-0040`/`SPEC-0035`; duplicate selector
+  names remain `LANG-E011`. Status returns to `Verified` after implementation
+  evidence lands.
 - 2026-11-15 — Clarified the isosurface resolution boundary: non-positive
   `.mdg`/`SceneDef` resolutions are `IR-E002` during lowering/validation, and
   `ISO-E003` is scoped to direct scalar-field/marching-cubes input. No parser

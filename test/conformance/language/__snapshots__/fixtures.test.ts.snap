@@ -1118,3 +1118,129 @@ exports[`model fixtures > [LANG-R007] parses fixture lang-transforms.mdg 1`] = `
   ],
 }
 `;
+
+exports[`model fixtures > [LANG-R013] parses fixture lang-rule-references.mdg 1`] = `
+{
+  "kind": "program",
+  "span": {
+    "column": 1,
+    "end": 84,
+    "line": 1,
+    "start": 0,
+  },
+  "statements": [
+    {
+      "kind": "directive",
+      "name": "startshape",
+      "span": {
+        "column": 1,
+        "end": 15,
+        "line": 1,
+        "start": 0,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 12,
+            "end": 15,
+            "line": 1,
+            "start": 11,
+          },
+          "value": "TREE",
+        },
+      ],
+    },
+    {
+      "arg": null,
+      "kind": "selector",
+      "name": "TREE",
+      "span": {
+        "column": 1,
+        "end": 35,
+        "line": 2,
+        "start": 16,
+      },
+      "strategy": "depth",
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "key": "x",
+            "kind": "transform",
+            "span": {
+              "column": 15,
+              "end": 54,
+              "line": 4,
+              "start": 51,
+            },
+            "unit": null,
+            "value": 1,
+          },
+          {
+            "body": null,
+            "kind": "command",
+            "name": "TREE",
+            "span": {
+              "column": 19,
+              "end": 59,
+              "line": 4,
+              "start": 55,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 13,
+          "end": 61,
+          "line": 4,
+          "start": 49,
+        },
+      },
+      "kind": "rule",
+      "name": "TREE",
+      "span": {
+        "column": 1,
+        "end": 61,
+        "line": 4,
+        "start": 37,
+      },
+      "weight": 2,
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "body": null,
+            "kind": "command",
+            "name": "VERTEX",
+            "span": {
+              "column": 15,
+              "end": 82,
+              "line": 5,
+              "start": 76,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 13,
+          "end": 84,
+          "line": 5,
+          "start": 74,
+        },
+      },
+      "kind": "rule",
+      "name": "TREE",
+      "span": {
+        "column": 1,
+        "end": 84,
+        "line": 5,
+        "start": 62,
+      },
+      "weight": 0,
+    },
+  ],
+}
+`;
