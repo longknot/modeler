@@ -8,61 +8,71 @@
 
 ### Snapshot
 
-- Iteration: 0 (bootstrap)
+- Iteration: 1 (evaluator milestone)
 - Objective: continue the spec-driven rebuild in `modeler-v2`
 - Status: TASK_PROGRESS
+- Requirements completed this iteration: `EVAL-R001`–`EVAL-R010`;
+  re-verification fixes for `IR-R001`, `IR-R003`, `IR-R004`, `IR-R007`, `IR-R010`.
 
 ### Completed
 
-- `0010-language-grammar`: **Verified** — tokenizer, parser, AST, diagnostics,
-  fixtures, golden AST snapshots, tagged tests.
-- `0015-expression-language`: **Verified** — shared-token Pratt parser,
-  evaluator, whitelist/arity, nesting caps, tagged and property tests.
-- `0030-ir`: **Implemented** — versioned types, validation/parsing, JSON
-  serialization, source refs, span normalization, tagged tests. Independent
-  verification was still conditional; re-verify before claiming `Verified`.
-- `0020-preprocessor`: **Superseded** by ADR-0008. Do not implement it.
-- `0025-parameters-and-modules`: **Draft** — semantic parameters, presets, and
-  modules replace the text preprocessor; needs review/approval.
-
-Evidence: `git -C modeler-v2 log`, `npm run check`, `npm run traceability`,
-`spec/TRACEABILITY.md`.
+- `0030-ir`: **Verified** — plain-data enforcement (class instances rejected in
+  known positions, `IR-E002`), finite `paramValues` (`IR-E003`), unknown-kind
+  rejection, integer `hashsize`/uniform `index` documented, and source-span
+  evaluation-neutrality test. Evidence: `test/conformance/ir/`, `npm run check`.
+- `0040-evaluator`: **Verified** — `src/evaluator/` implements rule grouping,
+  `weight`/`sequential`/`depth`/`hash`/`autohash`, DFS (explicit task stack, no
+  host recursion) and BFS ordering, frame/quaternion transforms, drawable
+  commands, depth/stack limits, per-call state reset, and typed diagnostics
+  `EVAL-E001`–`EVAL-E008`. 39 tagged tests in `test/conformance/evaluator/`.
+- Independent conformance review signed off both specs. `npm run check` passes:
+  119 tests, traceability clean (warnings only for Draft specs).
+- Evidence: commit `191623d`; `git show --stat 191623d`.
 
 ### Next task
 
-- Requirement: re-verify `0030-ir` and close its remaining gaps, or review and
-  approve `0025-parameters-and-modules`.
-- Spec: `spec/0030-ir.md`, `spec/0025-parameters-and-modules.md`.
-- First step: run `npm run check` and `npm run traceability`; inspect the latest
-  conformance findings for `0030`; if it is clean, run `/verify spec/0030-ir.md`.
-  Otherwise fix the gaps (finite `paramValues`, plain-object enforcement,
-  `Frame`/`IsoProperty` alignment) or move to `0025` review.
-- Acceptance evidence: every affected requirement has a tagged passing test and
-  traceability shows it covered.
+- Requirement/spec: review and approve `spec/0050-geometry-drawables.md`, then
+  implement `GEO-R001`–`GEO-R008` (`src/geometry/`).
+- First step: reconcile the evaluator/geometry boundary — `0040` now executes
+  PUSH/POP/RESET/FRAME and emits `vertex`/`segment` frames, so `0050` must
+  specify how `GEO` consumes resolved frames into non-indexed typed buffers,
+  normals/winding, blending easing, and `GEO-E001`–`GEO-E004`.
+- Acceptance evidence: tagged `[GEO-RNNN]` tests for every requirement;
+  `npm run check` and traceability clean.
 
 ### Decisions
 
-- ADR-0008: semantic parameters/modules replace the text preprocessor.
-- ADR-0009: autonomous spec approval, local commits, bounded runs.
-- `0010`/`0015` are `Verified`; do not regress them.
+- `0040` `weight` = weighted-random selection by normalized rule weights; the
+  legacy frame-weight-channel selector is deferred (Parity Notes).
+- `0040` selector/hash state and RNG reset per `evaluate` call for determinism;
+  legacy global hash state is an intentional divergence.
+- Rule-group names are case-sensitive; only drawable command names are
+  case-insensitive (`LANG-R011`).
+- Structural input failures return `EVAL-E008`; parsers/evaluator never throw for
+  user-supplied values.
+- `0030` known IR positions require plain objects; options/RNG are structural.
 
 ### Open questions / blockers
 
-- `0030` has no end-to-end lowering/evaluator pipeline; verification evidence is
-  contract-level.
-- `0025` requires grammar additions; `0010` must be amended after approval.
-- The legacy corpus is not a target; `modeler/` is read-only.
+- There is still **no AST → `SceneDef` lowering** (`Program` → IR). `0040`
+  consumes `SceneDef` only; lowering is needed before `.mdg` end-to-end use.
+  Candidate: add an `IR-R011` lowering requirement (or a new spec) and tagged
+  tests.
+- `0025` parameters/modules remains `Draft`; grammar additions needed.
+- Legacy corpus is not a target; `modeler/` is read-only.
 
 ### Repo state
 
 - Branch: `main`
-- Last commit: see `git -C modeler-v2 log -1`
-- Verification: run `npm run check`; traceability via `npm run traceability`
-- Worktree: clean at bootstrap; inspect `git -C modeler-v2 status`
+- Last commit: `191623d` (evaluator + IR hardening); handover commit follows.
+- Verification: `npm run check` passes; `npm run traceability` clean (Draft
+  warnings only).
+- Worktree: handover update only at write time; no other uncommitted changes.
 
 ### Cautions
 
 - Do not reintroduce a text preprocessor or `$param` substitution.
 - Do not edit `modeler/` or the loop control plane.
 - Do not weaken tests, traceability, or acceptance criteria.
+- Do not regress `0010`, `0015`, `0030`, or `0040`; they are Verified.
 - Commit significant verified changes; never push or rewrite history.
