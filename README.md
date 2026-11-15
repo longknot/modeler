@@ -1,0 +1,68 @@
+# modeler-v2
+
+A specification-driven rebuild of the `modeler.js` 3D modeling language as a
+modern JavaScript/TypeScript library (WebGL2).
+
+The legacy implementation in `../modeler/` is a **read-only reference**. The new
+implementation lives here. Specs in [`spec/`](./spec) are the source of truth;
+code exists to satisfy approved specs.
+
+## Status
+
+Scaffold. No engine behavior is implemented yet. The first milestone is
+[`spec/0010-language-grammar.md`](./spec/0010-language-grammar.md).
+
+Scope decisions (ADR-0003): we target the `.mdg` **grammar**, not the legacy
+corpus. Existing models are reference-only; tests use purpose-built fixtures. The
+text preprocessor is **superseded** (ADR-0008); semantic parameters, presets,
+and modules are specified in `spec/0025-parameters-and-modules.md` (Draft).
+
+v1 engine scope (ADR-0005): the evaluator is static at `t = 0`; transforms live
+in the IR; parameter metadata and animation are `Deferred`.
+
+Renderer/API scope (ADR-0006/0007): WebGL2 only, 32 bones, non-indexed geometry,
+built-in shaders with host override. The editor is a separate wrapper
+application, not part of the library package.
+
+## Principles
+
+- **Spec before code.** Only `Approved` requirements may be implemented.
+- **Traceability.** Every requirement (`AREA-RNNN`) has at least one test titled
+  `[AREA-RNNN] ...`.
+- **Determinism.** Seeded RNG and `seek()` reproduce identical output.
+- **Pure core.** No `Math.random()`, no direct DOM/GL/IO in engine modules;
+  host adapters own those.
+
+## Layout
+
+```
+spec/        Specifications (source of truth) + generated TRACEABILITY.md
+adr/         Architecture Decision Records
+src/         Library source (language, ir, evaluator, geometry, render, ...)
+test/        Conformance tests, fixtures, parity
+scripts/     spec-lint, traceability, parity harness
+```
+
+## Commands
+
+```sh
+npm install
+npm run dev            # vite dev server
+npm run typecheck      # tsc --noEmit
+npm run lint           # biome check
+npm run lint:specs     # validate spec structure/metadata
+npm run traceability   # coverage report; fails on gaps
+npm test               # vitest
+npm run build          # vite library build + .d.ts
+npm run check          # typecheck + lint + specs + traceability + test
+npm run parity         # legacy parity harness (stub)
+```
+
+## Workflow
+
+`/spec-new` → `/spec-review` → approve → `/plan` → `/implement` → `/verify`.
+See `../AGENTS.md` for the full contract.
+
+## License
+
+MPL-2.0. See [LICENSE](./LICENSE).

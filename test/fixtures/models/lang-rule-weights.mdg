@@ -1,0 +1,6 @@
+startshape SCENE
+
+rule SCENE 0.75 {
+  FRAME { rz 45 x 2 R 0.5 G 0.2 B 0.1 }
+  VERTEX
+}

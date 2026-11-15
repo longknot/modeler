@@ -1,0 +1,44 @@
+{
+  "name": "modeler-v2",
+  "version": "0.1.0",
+  "description": "Specification-driven rebuild of the modeler.js 3D modeling language (TypeScript, WebGL2).",
+  "license": "MPL-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/modeler.es.js",
+  "module": "./dist/modeler.es.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/modeler.es.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "lint:specs": "tsx scripts/spec-lint.ts",
+    "traceability": "tsx scripts/traceability.ts",
+    "parity": "tsx scripts/parity.ts",
+    "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "@types/node": "^22.10.2",
+    "fast-check": "^4.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

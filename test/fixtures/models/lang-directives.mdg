@@ -1,0 +1,20 @@
+angle degrees
+startshape SCENE
+minsize 0.05
+duration 60
+background 0 0 0
+hashsize 512
+cellsize 0.01
+center
+normal 0 0 1
+linerule LINE
+camerarule CAM
+evalmode bfs
+wrapmode none
+uniform lightPos[0] 1 2 3
+selector SCENE hash
+isosurface BLOB { xyz -1 1 8 function { x*x + y*y + z*z - 1 } }
+
+rule SCENE { FRAME { rz 90 } VERTEX }
+rule LINE { VERTEX }
+rule CAM { FRAME {} }

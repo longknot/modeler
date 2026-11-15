@@ -1,0 +1,1120 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`model fixtures > [LANG-R003] parses fixture lang-rule-weights.mdg 1`] = `
+{
+  "kind": "program",
+  "span": {
+    "column": 1,
+    "end": 86,
+    "line": 1,
+    "start": 0,
+  },
+  "statements": [
+    {
+      "kind": "directive",
+      "name": "startshape",
+      "span": {
+        "column": 1,
+        "end": 16,
+        "line": 1,
+        "start": 0,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 12,
+            "end": 16,
+            "line": 1,
+            "start": 11,
+          },
+          "value": "SCENE",
+        },
+      ],
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "body": {
+              "items": [
+                {
+                  "key": "rz",
+                  "kind": "transform",
+                  "span": {
+                    "column": 11,
+                    "end": 51,
+                    "line": 4,
+                    "start": 46,
+                  },
+                  "unit": null,
+                  "value": 0.7853981633974483,
+                },
+                {
+                  "key": "x",
+                  "kind": "transform",
+                  "span": {
+                    "column": 17,
+                    "end": 55,
+                    "line": 4,
+                    "start": 52,
+                  },
+                  "unit": null,
+                  "value": 2,
+                },
+                {
+                  "key": "R",
+                  "kind": "transform",
+                  "span": {
+                    "column": 21,
+                    "end": 61,
+                    "line": 4,
+                    "start": 56,
+                  },
+                  "unit": null,
+                  "value": 0.5,
+                },
+                {
+                  "key": "G",
+                  "kind": "transform",
+                  "span": {
+                    "column": 27,
+                    "end": 67,
+                    "line": 4,
+                    "start": 62,
+                  },
+                  "unit": null,
+                  "value": 0.2,
+                },
+                {
+                  "key": "B",
+                  "kind": "transform",
+                  "span": {
+                    "column": 33,
+                    "end": 73,
+                    "line": 4,
+                    "start": 68,
+                  },
+                  "unit": null,
+                  "value": 0.1,
+                },
+              ],
+              "kind": "shape",
+              "span": {
+                "column": 9,
+                "end": 75,
+                "line": 4,
+                "start": 44,
+              },
+            },
+            "kind": "command",
+            "name": "FRAME",
+            "span": {
+              "column": 3,
+              "end": 75,
+              "line": 4,
+              "start": 38,
+            },
+          },
+          {
+            "body": null,
+            "kind": "command",
+            "name": "VERTEX",
+            "span": {
+              "column": 3,
+              "end": 84,
+              "line": 5,
+              "start": 78,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 17,
+          "end": 86,
+          "line": 3,
+          "start": 34,
+        },
+      },
+      "kind": "rule",
+      "name": "SCENE",
+      "span": {
+        "column": 1,
+        "end": 86,
+        "line": 3,
+        "start": 18,
+      },
+      "weight": 0.75,
+    },
+  ],
+}
+`;
+
+exports[`model fixtures > [LANG-R004] parses fixture lang-directives.mdg 1`] = `
+{
+  "kind": "program",
+  "span": {
+    "column": 1,
+    "end": 367,
+    "line": 1,
+    "start": 0,
+  },
+  "statements": [
+    {
+      "kind": "directive",
+      "name": "angle",
+      "span": {
+        "column": 1,
+        "end": 13,
+        "line": 1,
+        "start": 0,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 7,
+            "end": 13,
+            "line": 1,
+            "start": 6,
+          },
+          "value": "degrees",
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "startshape",
+      "span": {
+        "column": 1,
+        "end": 30,
+        "line": 2,
+        "start": 14,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 12,
+            "end": 30,
+            "line": 2,
+            "start": 25,
+          },
+          "value": "SCENE",
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "minsize",
+      "span": {
+        "column": 1,
+        "end": 43,
+        "line": 3,
+        "start": 31,
+      },
+      "values": [
+        {
+          "kind": "number",
+          "span": {
+            "column": 9,
+            "end": 43,
+            "line": 3,
+            "start": 39,
+          },
+          "value": 0.05,
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "duration",
+      "span": {
+        "column": 1,
+        "end": 55,
+        "line": 4,
+        "start": 44,
+      },
+      "values": [
+        {
+          "kind": "number",
+          "span": {
+            "column": 10,
+            "end": 55,
+            "line": 4,
+            "start": 53,
+          },
+          "value": 60,
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "background",
+      "span": {
+        "column": 1,
+        "end": 72,
+        "line": 5,
+        "start": 56,
+      },
+      "values": [
+        {
+          "kind": "number",
+          "span": {
+            "column": 12,
+            "end": 68,
+            "line": 5,
+            "start": 67,
+          },
+          "value": 0,
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 14,
+            "end": 70,
+            "line": 5,
+            "start": 69,
+          },
+          "value": 0,
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 16,
+            "end": 72,
+            "line": 5,
+            "start": 71,
+          },
+          "value": 0,
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "hashsize",
+      "span": {
+        "column": 1,
+        "end": 85,
+        "line": 6,
+        "start": 73,
+      },
+      "values": [
+        {
+          "kind": "number",
+          "span": {
+            "column": 10,
+            "end": 85,
+            "line": 6,
+            "start": 82,
+          },
+          "value": 512,
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "cellsize",
+      "span": {
+        "column": 1,
+        "end": 99,
+        "line": 7,
+        "start": 86,
+      },
+      "values": [
+        {
+          "kind": "number",
+          "span": {
+            "column": 10,
+            "end": 99,
+            "line": 7,
+            "start": 95,
+          },
+          "value": 0.01,
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "center",
+      "span": {
+        "column": 1,
+        "end": 106,
+        "line": 8,
+        "start": 100,
+      },
+      "values": [],
+    },
+    {
+      "kind": "directive",
+      "name": "normal",
+      "span": {
+        "column": 1,
+        "end": 119,
+        "line": 9,
+        "start": 107,
+      },
+      "values": [
+        {
+          "kind": "number",
+          "span": {
+            "column": 8,
+            "end": 115,
+            "line": 9,
+            "start": 114,
+          },
+          "value": 0,
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 10,
+            "end": 117,
+            "line": 9,
+            "start": 116,
+          },
+          "value": 0,
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 12,
+            "end": 119,
+            "line": 9,
+            "start": 118,
+          },
+          "value": 1,
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "linerule",
+      "span": {
+        "column": 1,
+        "end": 133,
+        "line": 10,
+        "start": 120,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 10,
+            "end": 133,
+            "line": 10,
+            "start": 129,
+          },
+          "value": "LINE",
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "camerarule",
+      "span": {
+        "column": 1,
+        "end": 148,
+        "line": 11,
+        "start": 134,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 12,
+            "end": 148,
+            "line": 11,
+            "start": 145,
+          },
+          "value": "CAM",
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "evalmode",
+      "span": {
+        "column": 1,
+        "end": 161,
+        "line": 12,
+        "start": 149,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 10,
+            "end": 161,
+            "line": 12,
+            "start": 158,
+          },
+          "value": "bfs",
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "wrapmode",
+      "span": {
+        "column": 1,
+        "end": 175,
+        "line": 13,
+        "start": 162,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 10,
+            "end": 175,
+            "line": 13,
+            "start": 171,
+          },
+          "value": "none",
+        },
+      ],
+    },
+    {
+      "kind": "directive",
+      "name": "uniform",
+      "span": {
+        "column": 1,
+        "end": 201,
+        "line": 14,
+        "start": 176,
+      },
+      "values": [
+        {
+          "index": 0,
+          "kind": "arrayref",
+          "name": "lightPos",
+          "span": {
+            "column": 9,
+            "end": 195,
+            "line": 14,
+            "start": 184,
+          },
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 21,
+            "end": 197,
+            "line": 14,
+            "start": 196,
+          },
+          "value": 1,
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 23,
+            "end": 199,
+            "line": 14,
+            "start": 198,
+          },
+          "value": 2,
+        },
+        {
+          "kind": "number",
+          "span": {
+            "column": 25,
+            "end": 201,
+            "line": 14,
+            "start": 200,
+          },
+          "value": 3,
+        },
+      ],
+    },
+    {
+      "arg": null,
+      "kind": "selector",
+      "name": "SCENE",
+      "span": {
+        "column": 1,
+        "end": 221,
+        "line": 15,
+        "start": 202,
+      },
+      "strategy": "hash",
+    },
+    {
+      "kind": "isosurface",
+      "name": "BLOB",
+      "properties": [
+        {
+          "axis": "xyz",
+          "kind": "axis-range",
+          "max": 1,
+          "min": -1,
+          "resolution": 8,
+          "span": {
+            "column": 19,
+            "end": 250,
+            "line": 16,
+            "start": 240,
+          },
+        },
+        {
+          "expression": {
+            "kind": "binary",
+            "left": {
+              "kind": "binary",
+              "left": {
+                "kind": "binary",
+                "left": {
+                  "kind": "binary",
+                  "left": {
+                    "kind": "variable",
+                    "name": "x",
+                    "span": {
+                      "column": 41,
+                      "end": 263,
+                      "line": 16,
+                      "start": 262,
+                    },
+                  },
+                  "operator": "*",
+                  "right": {
+                    "kind": "variable",
+                    "name": "x",
+                    "span": {
+                      "column": 43,
+                      "end": 265,
+                      "line": 16,
+                      "start": 264,
+                    },
+                  },
+                  "span": {
+                    "column": 41,
+                    "end": 265,
+                    "line": 16,
+                    "start": 262,
+                  },
+                },
+                "operator": "+",
+                "right": {
+                  "kind": "binary",
+                  "left": {
+                    "kind": "variable",
+                    "name": "y",
+                    "span": {
+                      "column": 47,
+                      "end": 269,
+                      "line": 16,
+                      "start": 268,
+                    },
+                  },
+                  "operator": "*",
+                  "right": {
+                    "kind": "variable",
+                    "name": "y",
+                    "span": {
+                      "column": 49,
+                      "end": 271,
+                      "line": 16,
+                      "start": 270,
+                    },
+                  },
+                  "span": {
+                    "column": 47,
+                    "end": 271,
+                    "line": 16,
+                    "start": 268,
+                  },
+                },
+                "span": {
+                  "column": 41,
+                  "end": 271,
+                  "line": 16,
+                  "start": 262,
+                },
+              },
+              "operator": "+",
+              "right": {
+                "kind": "binary",
+                "left": {
+                  "kind": "variable",
+                  "name": "z",
+                  "span": {
+                    "column": 53,
+                    "end": 275,
+                    "line": 16,
+                    "start": 274,
+                  },
+                },
+                "operator": "*",
+                "right": {
+                  "kind": "variable",
+                  "name": "z",
+                  "span": {
+                    "column": 55,
+                    "end": 277,
+                    "line": 16,
+                    "start": 276,
+                  },
+                },
+                "span": {
+                  "column": 53,
+                  "end": 277,
+                  "line": 16,
+                  "start": 274,
+                },
+              },
+              "span": {
+                "column": 41,
+                "end": 277,
+                "line": 16,
+                "start": 262,
+              },
+            },
+            "operator": "-",
+            "right": {
+              "kind": "number",
+              "span": {
+                "column": 59,
+                "end": 281,
+                "line": 16,
+                "start": 280,
+              },
+              "value": 1,
+            },
+            "span": {
+              "column": 41,
+              "end": 281,
+              "line": 16,
+              "start": 262,
+            },
+          },
+          "kind": "function",
+          "span": {
+            "column": 30,
+            "end": 283,
+            "line": 16,
+            "start": 251,
+          },
+        },
+      ],
+      "span": {
+        "column": 1,
+        "end": 285,
+        "line": 16,
+        "start": 222,
+      },
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "body": {
+              "items": [
+                {
+                  "key": "rz",
+                  "kind": "transform",
+                  "span": {
+                    "column": 22,
+                    "end": 313,
+                    "line": 18,
+                    "start": 308,
+                  },
+                  "unit": null,
+                  "value": 1.5707963267948966,
+                },
+              ],
+              "kind": "shape",
+              "span": {
+                "column": 20,
+                "end": 315,
+                "line": 18,
+                "start": 306,
+              },
+            },
+            "kind": "command",
+            "name": "FRAME",
+            "span": {
+              "column": 14,
+              "end": 315,
+              "line": 18,
+              "start": 300,
+            },
+          },
+          {
+            "body": null,
+            "kind": "command",
+            "name": "VERTEX",
+            "span": {
+              "column": 30,
+              "end": 322,
+              "line": 18,
+              "start": 316,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 12,
+          "end": 324,
+          "line": 18,
+          "start": 298,
+        },
+      },
+      "kind": "rule",
+      "name": "SCENE",
+      "span": {
+        "column": 1,
+        "end": 324,
+        "line": 18,
+        "start": 287,
+      },
+      "weight": 1,
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "body": null,
+            "kind": "command",
+            "name": "VERTEX",
+            "span": {
+              "column": 13,
+              "end": 343,
+              "line": 19,
+              "start": 337,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 11,
+          "end": 345,
+          "line": 19,
+          "start": 335,
+        },
+      },
+      "kind": "rule",
+      "name": "LINE",
+      "span": {
+        "column": 1,
+        "end": 345,
+        "line": 19,
+        "start": 325,
+      },
+      "weight": 1,
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "body": {
+              "items": [],
+              "kind": "shape",
+              "span": {
+                "column": 18,
+                "end": 365,
+                "line": 20,
+                "start": 363,
+              },
+            },
+            "kind": "command",
+            "name": "FRAME",
+            "span": {
+              "column": 12,
+              "end": 365,
+              "line": 20,
+              "start": 357,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 10,
+          "end": 367,
+          "line": 20,
+          "start": 355,
+        },
+      },
+      "kind": "rule",
+      "name": "CAM",
+      "span": {
+        "column": 1,
+        "end": 367,
+        "line": 20,
+        "start": 346,
+      },
+      "weight": 1,
+    },
+  ],
+}
+`;
+
+exports[`model fixtures > [LANG-R007] parses fixture lang-transforms.mdg 1`] = `
+{
+  "kind": "program",
+  "span": {
+    "column": 1,
+    "end": 176,
+    "line": 1,
+    "start": 0,
+  },
+  "statements": [
+    {
+      "kind": "directive",
+      "name": "angle",
+      "span": {
+        "column": 1,
+        "end": 13,
+        "line": 1,
+        "start": 0,
+      },
+      "values": [
+        {
+          "kind": "identifier",
+          "span": {
+            "column": 7,
+            "end": 13,
+            "line": 1,
+            "start": 6,
+          },
+          "value": "degrees",
+        },
+      ],
+    },
+    {
+      "body": {
+        "items": [
+          {
+            "body": {
+              "items": [
+                {
+                  "key": "x",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 50,
+                    "line": 5,
+                    "start": 47,
+                  },
+                  "unit": null,
+                  "value": 1,
+                },
+                {
+                  "key": "y",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 59,
+                    "line": 6,
+                    "start": 55,
+                  },
+                  "unit": null,
+                  "value": -2,
+                },
+                {
+                  "key": "z",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 69,
+                    "line": 7,
+                    "start": 64,
+                  },
+                  "unit": null,
+                  "value": 0.5,
+                },
+                {
+                  "key": "rx",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 79,
+                    "line": 8,
+                    "start": 74,
+                  },
+                  "unit": null,
+                  "value": 1.5707963267948966,
+                },
+                {
+                  "key": "ry",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 90,
+                    "line": 9,
+                    "start": 84,
+                  },
+                  "unit": "r",
+                  "value": 1,
+                },
+                {
+                  "key": "rz",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 100,
+                    "line": 10,
+                    "start": 95,
+                  },
+                  "unit": null,
+                  "value": 0.7853981633974483,
+                },
+                {
+                  "key": "s",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 108,
+                    "line": 11,
+                    "start": 105,
+                  },
+                  "unit": null,
+                  "value": 2,
+                },
+                {
+                  "key": "R",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 116,
+                    "line": 12,
+                    "start": 113,
+                  },
+                  "unit": null,
+                  "value": 1,
+                },
+                {
+                  "key": "G",
+                  "kind": "transform",
+                  "span": {
+                    "column": 9,
+                    "end": 122,
+                    "line": 12,
+                    "start": 117,
+                  },
+                  "unit": null,
+                  "value": 0.5,
+                },
+                {
+                  "key": "B",
+                  "kind": "transform",
+                  "span": {
+                    "column": 15,
+                    "end": 129,
+                    "line": 12,
+                    "start": 123,
+                  },
+                  "unit": null,
+                  "value": 0.25,
+                },
+                {
+                  "key": "A",
+                  "kind": "transform",
+                  "span": {
+                    "column": 22,
+                    "end": 133,
+                    "line": 12,
+                    "start": 130,
+                  },
+                  "unit": null,
+                  "value": 1,
+                },
+                {
+                  "key": "u",
+                  "kind": "transform",
+                  "span": {
+                    "column": 5,
+                    "end": 143,
+                    "line": 13,
+                    "start": 138,
+                  },
+                  "unit": null,
+                  "value": 0.1,
+                },
+                {
+                  "key": "v",
+                  "kind": "transform",
+                  "span": {
+                    "column": 11,
+                    "end": 149,
+                    "line": 13,
+                    "start": 144,
+                  },
+                  "unit": null,
+                  "value": 0.2,
+                },
+                {
+                  "key": "H",
+                  "kind": "transform",
+                  "span": {
+                    "column": 17,
+                    "end": 155,
+                    "line": 13,
+                    "start": 150,
+                  },
+                  "unit": null,
+                  "value": 0.3,
+                },
+                {
+                  "key": "L",
+                  "kind": "transform",
+                  "span": {
+                    "column": 23,
+                    "end": 161,
+                    "line": 13,
+                    "start": 156,
+                  },
+                  "unit": null,
+                  "value": 0.4,
+                },
+              ],
+              "kind": "shape",
+              "span": {
+                "column": 9,
+                "end": 165,
+                "line": 4,
+                "start": 41,
+              },
+            },
+            "kind": "command",
+            "name": "FRAME",
+            "span": {
+              "column": 3,
+              "end": 165,
+              "line": 4,
+              "start": 35,
+            },
+          },
+          {
+            "body": null,
+            "kind": "command",
+            "name": "VERTEX",
+            "span": {
+              "column": 3,
+              "end": 174,
+              "line": 15,
+              "start": 168,
+            },
+          },
+        ],
+        "kind": "shape",
+        "span": {
+          "column": 17,
+          "end": 176,
+          "line": 3,
+          "start": 31,
+        },
+      },
+      "kind": "rule",
+      "name": "TRANSFORMS",
+      "span": {
+        "column": 1,
+        "end": 176,
+        "line": 3,
+        "start": 15,
+      },
+      "weight": 1,
+    },
+  ],
+}
+`;
