@@ -8,89 +8,100 @@
 
 ### Snapshot
 
-- Iteration: 8 (`LOOP_ITERATION=8`)
-- Objective: P0 end-to-end blockers — rule invocations
-- Requirement IDs/status: `LANG-R013`–`LANG-R016`, `LANG-E015`, `EVAL-R011`–
-  `EVAL-R012`; `SPEC-0010` and `SPEC-0040` `Verified`, `SPEC-0035` unchanged
-  (`Verified`). Rule invocations are now implemented end-to-end.
+- Iteration: 9 (`LOOP_ITERATION=9`)
+- Objective: P0 #2 — real WebGL2 render/PNG blank; plus `0080` evidence
+  hardening.
+- Requirement IDs/status: `RND-R007` (alpha contract clarified; `SPEC-0060`
+  stays `Verified`). `ISO-R002`/`ISO-R005`/`ISO-R006` gained evidence;
+  `SPEC-0080` remains `Implemented` pending the zero-area/boundary evidence
+  question.
 
 ### Completed
 
-- P0 #1 rule invocations:
-  - `SPEC-0010` amended: shape bare identifiers are rule references, forward and
-    recursive references allowed, `LANG-E015` drawable-name collision, and
-    duplicate rule names form ordered rule groups (`LANG-R016`). This resolves
-    the previous `0010`/`0040`/`0035` conflict over duplicate rules.
-  - `SPEC-0040` amended with `EVAL-R011`/`EVAL-R012`: shape rule references
-    schedule the matching group with the invoking frame at `depth + 1`, obey
-    traversal/limits, resolve case-sensitively, and unknown names are
-    `EVAL-E006`.
-  - Parser: classifies transform key → declared isosurface → drawable → rule
-    reference; preserves rule-reference spelling; rejects drawable collisions;
-    permits duplicate rule declarations. Unknown identifiers after a rotation are
-    now rule references (not `LANG-E007`); a recognized unit after a
-    non-rotation value remains `LANG-E009`.
-  - Tests: `test/conformance/language/rule-references.test.ts` (`LANG-R013`–
-    `R015`), `rules.test.ts` (`LANG-R016`),
-    `test/conformance/evaluator/rule-invocations.test.ts` (`EVAL-R011`/`R012`),
-    and fixture `test/fixtures/models/lang-rule-references.mdg` (recursive
-    tree).
-- Evidence: `npm run check` passes — **368 tests / 96 files**, build, spec-lint
-  (14 specs / 122 requirements), traceability **102 covered**. Earlier `0080`
-  work remains `Implemented` pending independent verification.
+- P0 #2 fixed (commit `1850b18`):
+  - Root cause: default fragment shader wrote `vColor.a`; unscaled root frames
+    have `color.a = 0`, so geometry was fully transparent (alpha-0 coverage) and
+    PNG/canvas looked black.
+  - `src/render/shaders.ts` now writes legacy coverage alpha
+    `clamp(1.0 + vColor.a, 0.0, 1.0)`; `SPEC-0060` `RND-R007` documents this
+    contract (acceptance criterion + parity note + changelog).
+  - Added tagged test `[RND-R007] default fragment shader keeps legacy opaque
+    coverage alpha` in `test/conformance/render/shaders.test.ts`.
+  - Added `scripts/browser-smoke.ts` and `npm run test:browser`: serves the
+    built dist, renders `shapes.mdg` and `sphere.mdg` in headless
+    Chromium/SwiftShader, and asserts both the default framebuffer and
+    `exportPNG` are non-black and opaque. It skips explicitly when no Chromium
+    is available. Observed: shapes direct rgb=50246 / png rgb=1710; sphere direct
+    rgb=60494 / png rgb=2056; PASS.
+- `0080` evidence hardening (commit `7ac98de`):
+  - Added `[ISO-R005]` non-finite-gradient `ISO-E004`, `[ISO-R006]`
+    inside-to-outside orientation, `[ISO-R002]` superseded-property,
+    malformed-definition-shape, expression-default, and `.mdg` unknown-function
+    `EXPR-E002` tests; updated the `0080` Test Plan/changelog.
+  - Independent follow-up review confirmed the new tests. The only remaining
+    concern is the `ISO-R006` zero-area/boundary clause; analysis (recorded in
+    the spec changelog) says a distinct-identity zero-area triangle cannot arise
+    from a valid tetrahedron, so the clause is vacuous rather than contradicted.
+- Verification: `npm run check` green — 374 tests / 96 files, build, spec-lint
+  (14 specs / 122 requirements), traceability 122 requirements / 102 covered.
+  `npm run test:browser` PASS. Worktree clean.
 
 ### Next task
 
-P0 #2 — **Real WebGL2 render/PNG blank**. Reproduce through the `webapp/` sample
-with Chromium/SwiftShader; inspect `GeometryBuffers` (positions/colors/bones/
-normals), VAO/attribute locations/strides, bone upload, color upload, and
-projection. Fix the renderer/API path, then add a real-browser smoke test that
-asserts non-black pixels. Amend `0060`/`0090` first if the contract changes.
-Acceptance evidence: sample model renders visibly; `exportPNG` is non-black;
-tagged/real-browser test.
+P1 #3 — `spec/0025-parameters-and-modules.md` (currently `Draft`).
 
-Then: `0025` parameters/modules, `0110` camera/orbit (needs the `0100` camera
-amendment), `0070` animation, parity harness, editor wrapper app.
+1. Read the spec and ADR-0008; run `/spec-review` (`spec-reviewer` agent) and
+   resolve the open questions needed for approval: final `param`/`preset`
+   syntax vs `@` spelling, how bound values flow through the public API
+   (`compile` options vs `setParams`), module namespace/duplicate rules, and
+   sidecar presets.
+2. Amend `spec/0010` grammar and `spec/0100` API before approval; record
+   decisions in the `0025` Changelog and approve under ADR-0009 if justified.
+3. Only then implement with tagged `PARAM-R001`–`R005` / `MOD-R001`–`R004`
+   tests.
+Acceptance evidence: approved `0025`, amended `0010`/`0100`, tagged tests, and
+`npm run check` green.
+
+Then: `0110` camera/orbit (needs the `0100` camera amendment; branch
+`spec/0110-camera` is unmerged), `0070` animation, parity harness, editor
+wrapper app.
 
 ### Decisions
 
-- Rule references are ordinary IR command invocations; resolution stays in the
-  evaluator (`EVAL-R009`/`EVAL-R011`), not the parser or lowering.
-- Duplicate rule names are valid and form rule groups; only duplicate selectors
-  are `LANG-E011` (`LANG-R016`).
-- Drawable-name collisions are parse errors (`LANG-E015`). Rule names that
-  collide with transform keys remain allowed but are shadowed by transform-key
-  precedence; existing fixtures use such names only as startshapes/declarations.
-- `LANG-E007` is now reserved/unreachable for unknown identifiers because they
-  are legal rule references; unit validation is `LANG-E009` on non-rotations.
-- Isosurface forward references are allowed for non-drawable names; declaration
-  order still matters when an isosurface name collides with a drawable/transform
-  key.
-- Isosurfaces use six-tetrahedron subdivision; `0080` remains `Implemented`.
+- Default fragment shader keeps legacy coverage alpha `1.0 + color.a`; this is
+  parity, not a v1 divergence (`SPEC-0060` `RND-R007`).
+- `npm run test:browser` is an explicit, optional integration check outside
+  `npm run check` (the spec says real-GPU integration is not CI); it skips with
+  a visible marker when no browser exists.
+- Do not weaken `ISO-R006`'s zero-area/boundary clause to force `Verified`;
+  record the vacuity argument and revisit with a focused test or spec
+  clarification.
 - Local commits only; never push or rewrite history.
 
 ### Open questions / blockers
 
-- `0080` independent verification is still pending.
-- Real WebGL2 rendering/PNG is blank in headless Chromium; renderer evidence is
-  mock-GL only.
-- `0025` is `Draft`; `0070` is `Deferred`; camera branch `spec/0110-camera` is
-  unmerged and needs the `0100` amendment.
+- `SPEC-0080` remains `Implemented`: the `ISO-R006` zero-area/boundary clause
+  has no direct emission test. Decide next iteration whether to add a
+  focused test (possibly by making the emission path unit-testable) or clarify
+  in-spec that valid tetrahedra make the clause vacuous.
+- Real WebGL2 was verified with headless Chromium/SwiftShader, not a physical
+  GPU.
+- `0025` is `Draft` with unresolved syntax/API questions.
+- `0070` is `Deferred`; `0110` is unmerged and needs the `0100` amendment.
 - Work is local only; no remote/CI push.
 
 ### Repo state
 
 - Branch: `main`
-- Last commit: this iteration's rule-invocation/checkpoint commit (see
-  `git -C modeler-v2 log -1`)
-- Verification: `npm run check` green (368 tests / 96 files; 122 requirements,
-  102 covered)
-- Worktree: clean after this commit
+- Last commit: `7ac98de` (`Strengthen isosurface conformance evidence`)
+- Verification: `npm run check` green (374 tests / 96 files; 122 requirements,
+  102 covered); `npm run test:browser` PASS (headless Chromium/SwiftShader).
+- Worktree: clean
 
 ### Cautions
 
-- Do not redo rule-invocation or isosurface work.
+- Do not redo the shader-alpha fix or the isosurface evidence tests.
 - Do not reintroduce a text preprocessor.
-- Do not re-add duplicate-rule rejection: rule groups require duplicates.
+- Do not re-add duplicate-rule rejection; rule groups require duplicates.
 - Verify claims before acting; update this Handover before `TASK_PROGRESS`.
-- P0 end-to-end blockers take precedence over new features.
+- P0 blockers are done; P1 spec work must precede `0025` code.
