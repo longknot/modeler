@@ -325,7 +325,10 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 - Isosurface axis properties require three numeric values; a missing value is
   `LANG-E013`.
 - Isosurface resolution must be an integer (`LANG-E013`); zero or negative
-  resolutions are semantic errors owned by `ISO-E003`, not this spec.
+  resolutions are not a parser concern. A `.mdg`/`SceneDef` resolution that is
+  non-positive is rejected during IR lowering/validation as `IR-E002`
+  (`SPEC-0035`); `ISO-E003` applies only to a direct `ScalarField`/
+  marching-cubes input (`SPEC-0080`).
 
 ## Acceptance Criteria
 
@@ -422,6 +425,10 @@ discovered.
 
 ## Changelog
 
+- 2026-11-15 — Clarified the isosurface resolution boundary: non-positive
+  `.mdg`/`SceneDef` resolutions are `IR-E002` during lowering/validation, and
+  `ISO-E003` is scoped to direct scalar-field/marching-cubes input. No parser
+  behavior change.
 - 2026-11-15 — Verified: independent conformance review passed; three fixtures +
   golden AST snapshots provide language-level end-to-end evidence.
 - 2026-11-15 — Verification fixes round 3: `uniform` value tails route

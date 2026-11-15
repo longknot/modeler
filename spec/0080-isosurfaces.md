@@ -83,7 +83,9 @@ Produces `GeometryBuffers` (see `spec/0050-geometry-drawables.md`) from an
 
 - Invalid expression → `ISO-E001` with location.
 - Unknown function/identifier → `ISO-E002`.
-- Zero/negative resolution → `ISO-E003`.
+- Zero/negative resolution passed directly to `marchingCubes`/`ScalarField` →
+  `ISO-E003`. A non-positive `.mdg`/`SceneDef` resolution is rejected earlier
+  during IR lowering/validation as `IR-E002` (`SPEC-0035`).
 - Non-finite sample → `ISO-E004`.
 
 ## Acceptance Criteria
@@ -120,4 +122,6 @@ candidate divergence to validate.
 
 ## Changelog
 
+- 2026-11-15 — Scoped `ISO-E003` to direct `ScalarField`/marching-cubes input;
+  non-positive `.mdg`/`SceneDef` resolutions are `IR-E002` during lowering.
 - 2026-11-15 — Created.

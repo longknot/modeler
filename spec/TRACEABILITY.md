@@ -62,6 +62,15 @@
 | IR-R008 | 0030-ir.md | Verified | `test/conformance/ir/additive-fields.test.ts`<br>`test/conformance/ir/compatibility.test.ts` |
 | IR-R009 | 0030-ir.md | Verified | `test/conformance/ir/param-values.test.ts` |
 | IR-R010 | 0030-ir.md | Verified | `test/conformance/ir/settings.test.ts` |
+| IR-R011 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R012 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R013 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R014 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R015 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R016 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R017 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R018 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
+| IR-R019 | 0035-scene-lowering.md | Verified | `test/conformance/ir/lowering.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Draft | — |
 | ISO-R002 | 0080-isosurfaces.md | Draft | — |
 | ISO-R003 | 0080-isosurfaces.md | Draft | — |

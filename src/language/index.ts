@@ -23,5 +23,6 @@ export {
   parseExpression,
 } from './expression.js';
 export { type LexResult, lex } from './lexer.js';
+export { type LowerOptions, type LowerResult, lowerProgram } from './lower.js';
 export { type ParseResult, parse } from './parser.js';
 export type { Span, Token, TokenKind } from './token.js';

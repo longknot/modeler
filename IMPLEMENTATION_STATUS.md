@@ -8,100 +8,114 @@
 
 ### Snapshot
 
-- Iteration: 4 (export milestone)
+- Iteration: 5 (AST-to-IR lowering milestone)
 - Objective: continue the spec-driven rebuild in `modeler-v2`
 - Status: TASK_PROGRESS
-- Requirements completed this iteration: `EXP-R001`–`EXP-R007`
-  (`spec/0090-export.md` now **Verified**) and `RND-R010`
-  (`spec/0060-renderer-webgl2.md` remains **Verified**).
+- Requirements completed this iteration: `IR-R011`–`IR-R019`
+  (`spec/0035-scene-lowering.md`, now **Verified**). No runtime requirement
+  changes elsewhere; `0010`/`0030`/`0080` received documentation/boundary
+  clarifications only.
 
 ### Completed
 
-- `0090-export`: **Verified** — `src/export/` provides binary STL
-  (`src/export/stl.ts`: fixed 80-byte header, LE `uint32` count, 50-byte facets,
-  winding normals, zero normal for degenerate triangles, non-finite rejection in
-  all vec4 components, empty mesh, coded `ExportError`s). `src/export/png.ts`
-  validates dimensions/pixels, prefers OffscreenCanvas then DOM 2D canvas, then
-  a dependency-free stored-deflate PNG encoder; it returns a `Blob`.
-- `src/render/` adds `RND-R010` `capturePixels(width, height)`: deep snapshots the
-  last `render(frame)` frame, renders into a requested-size offscreen
-  framebuffer, reads RGBA, flips rows top-down, restores the prior framebuffer
-  binding/viewport, deletes resources, and reports `RND-E005` on failure.
-- Independent `conformance-reviewer` returned **PASS** after two fix rounds.
-  Fixes: PNG CRC/IHDR validation and forced encoding-failure test; offscreen
-  size/attachment/draw-binding assertions; deep frame snapshot + mutation tests;
-  safe dimension/allocation handling; PNG 31-bit dimension cap; missing
-  edge-case tests; legacy parity divergences documented.
-- Verification: `npm run check` passes — **243 tests / 69 files**, spec-lint OK
-  (13 specs, 100 requirement ids), traceability clean for all Verified areas with
-  no orphan tags. Warnings are only pre-existing Draft/Deferred specs.
-- Evidence: previous milestone `fc30c2f`; this iteration is committed locally as
-  the handover commit (`git log -1`).
+- **New `0035-scene-lowering` spec — Approved under ADR-0009 and Verified.**
+  Independent `spec-reviewer` initially blocked on missing IR `kind`
+  discriminants, transform-unit wording, settings override semantics, the
+  isosurface-resolution error boundary, source-ref bounds, and the hand-built-AST
+  contract. All were resolved; the reviewer returned PASS.
+- **Implementation:** `src/language/lower.ts` exports
+  `lowerProgram(program, source, options?)`.
+  - Emits `Document { irVersion: 1, scene }` with rules, selectors, settings,
+    one source entry `{id:0, uri, length, hash}`, uniforms, and isosurfaces.
+  - Copies parser-canonical radians and explicit unit suffixes unchanged (no
+    double conversion, no alias normalization).
+  - Applies directive defaults and last-wins overrides; 3-number background
+    gains alpha `1`. `angle` identifiers are copied verbatim; finite
+    non-positive `cellsize` is `IR-E002`.
+  - Copies nested shapes/commands/transforms and isosurface expression trees
+    (all fields except `span`).
+  - Attaches `SourceRef`s from AST spans; runs `validateDocument` before
+    returning. Never throws for any TypeScript-valid `Program`.
+- **Spec alignment:** `0030` interface snippet now shows the `kind`
+  discriminants and the `Selector`/`Shape`/`CommandInvocation`/`AxisRange`/
+  `FunctionProperty`/`IrExpression` shapes the validator already enforced;
+  `IR-R007` mentions shapes. `0010`/`0080` now scope non-positive isosurface
+  resolution to `IR-E002` during lowering/validation and `ISO-E003` to direct
+  `ScalarField`/marching-cubes input.
+- **Tests:** `test/conformance/ir/lowering.test.ts` — 18 tagged tests covering
+  all nine requirements, determinism/non-mutation, duplicate rules (hand-built
+  AST), defaults/overrides, `angle d` verbatim, non-positive `cellsize`,
+  transform radians/units, nested commands, indexed/plain uniforms, isosurface
+  expressions without spans, source table/refs/defaults/bounds, `IR-E002`/
+  `IR-E003`/`IR-E005` error paths, and the `lang-directives.mdg` fixture
+  end-to-end.
+- Verification: `npm run check` passes — **261 tests / 70 files**, spec-lint OK
+  (14 specs, 109 requirement ids), traceability clean for Verified areas.
+  Independent `conformance-reviewer` returned PASS after one fix round
+  (cellsize positivity).
 
 ### Next task
 
-- Recommended first task: author, review, approve, and implement the missing
-  **AST `Program` → IR `SceneDef` lowering**. Without it, `.mdg` source cannot
-  flow into the evaluator, renderer, or export, so `0100`'s `compile`/export
-  surface would be hollow.
-- First step: use the `language-grammar`, `evaluator-and-ir`, and
-  `legacy-analyst` skills to extract legacy lowering (rules, selectors,
-  transforms, settings, source spans), scaffold a new spec (proposed
-  `spec/0035-scene-lowering.md`, `IR` area), run `spec-reviewer`, then approve
-  under ADR-0009 with a recorded rationale. Add tagged `[IR-R0xx]` tests first.
-- After lowering: review/approve/implement `spec/0100-public-api.md`
-  (`API-R001`–`API-R011`). `0100` is still Draft; only `VERSION` exists.
-- Acceptance evidence: `parseProgram(.mdg)` output lowers to a validated
-  `SceneDef`; lowering is deterministic and preserves source spans; `npm run
-  check` green; no orphan tags.
+- Implement `spec/0100-public-api.md` (`API-R001`–`API-R011`). It is still
+  `Draft` and only `VERSION` exists in `src/index.ts`. This is now the highest
+  priority because `.mdg` can reach `SceneDef` and the evaluator/geometry/
+  renderer/export pieces exist behind it.
+- First step: load `spec-driven-development`/`spec-authoring`; re-read `0100`
+  and decide its open questions (especially deferred playback behavior and
+  whether `ModelerOptions` should accept an injected `RenderBackend` — the
+  renderer already exports that interface and `API-R010` references backend
+  injection). Amend `0100` if a backend option is needed for Node tests, run
+  `spec-reviewer`, then approve under ADR-0009 with a recorded rationale.
+- Acceptance evidence: tagged `[API-R0xx]` tests; `createModeler` lifecycle,
+  `compile` via `parse` + `lowerProgram`, empty v1 params, `dispose` idempotence,
+  import safety, export wiring; `npm run check` green; no orphan tags.
 
 ### Decisions
 
-- `0090` STL uses the legacy 80-byte header text for parity, but computes normals
-  from winding (legacy negates stored normals). Legacy PNG uses `RGBA4`, leaks a
-  depth renderbuffer, and returns a data URL; v2 uses `RGBA8`, restores state,
-  deletes both resources, and returns a `Blob`. All divergences are recorded in
-  `0090` Parity Notes.
-- `0090` defines `GeometryBuffers.positions` as vec4, so a triangle is 12 floats
-  (`positions.length / 12`), not 9.
-- PNG dimensions are limited to `[1, 0x7FFFFFFF]` (PNG four-byte unsigned IHDR
-  fields capped at `2^31 − 1`). Encoding falls back to a built-in PNG encoder so
-  Node/worker tests exercise real PNG output.
-- `0060` `capturePixels` deep-snapshots the rendered frame so later caller
-  mutation cannot change a capture. Fake-GL capture tests are the CI evidence;
-  real-GPU/browser integration remains out of CI (documented in `0060`).
-- `0090` tests: 28 tagged export tests plus 11 `RND-R010` capture tests.
+- `0035` copies the parser's canonical-radian transform `value` and explicit
+  `unit`; lowering never reapplies `angleMode`. `angleMode` is the last `angle`
+  directive (verbatim, default `degrees`).
+- A finite non-positive `cellsize` is rejected by lowering as `IR-E002`; a
+  non-finite value is left to IR validation (`IR-E003`). `ISO-E003` is scoped to
+  direct scalar-field/marching-cubes input.
+- `background` with three numbers lowers to `Vec4` with alpha `1`; four numbers
+  are copied unchanged.
+- Source provenance is one `sources[0]` entry with `id: 0`, `uri`/`hash` default
+  `null`, and refs derived from AST spans. `paramValues` is never synthesized.
+- `0030`/`0010`/`0080` changes are documentation/boundary clarifications only;
+  `irVersion` remains `1` and no runtime behavior changed.
 
 ### Open questions / blockers
 
-- **No AST → `SceneDef` lowering.** Blocks `.mdg` end-to-end; needs the approved
-  spec above before code. Do not implement it silently.
-- `0025` parameters/presets/modules remains `Draft`; `0080` isosurfaces and
-  `0100` public API remain `Draft`/unimplemented. `0070` animation is `Deferred`.
-- No browser/WebGL2 runtime is installed here (`chromium` absent), so real shader
-  compilation/GPU output and browser PNG encoders cannot be validated.
+- `0100` public API remains `Draft`/unimplemented; `0080` isosurfaces and `0025`
+  parameters/modules remain `Draft`. `0070` animation is `Deferred`.
+- 0100 question to resolve before approval: playback methods while `ANIM` is
+  deferred (`API-E003` vs no-op) and whether to add an injected-backend option
+  for headless tests.
+- No browser/WebGL2 runtime is installed here (`chromium` absent), so real
+  shader compilation/GPU output and browser PNG encoders cannot be validated.
 - Legacy corpus is not a target; `modeler/` stays read-only.
 
 ### Repo state
 
 - Branch: `main`
-- Previous milestone: `fc30c2f`; this iteration's export/handover commit is
-  `HEAD` (`git log -1`).
-- Verification: `npm run check` passes (243 tests, 69 files); traceability
-  regenerated with EXP/RND requirements Verified.
-- Files added: `src/export/{index,types,stl,png}.ts`,
-  `test/conformance/export/*` (7 test files + helper),
-  `test/conformance/render/capture.test.ts`; modified `src/render/{index,types}.ts`
-  and `test/conformance/render/{helpers,backend-interface}.test.ts`.
+- Last commit before this iteration: `b8fa16b` (export milestone).
+- This iteration's lowering commit is `HEAD` (`git log -1`) and includes the
+  spec, implementation, tests, spec clarifications, regenerated
+  `spec/TRACEABILITY.md`, and this handover.
+- Verification: `npm run check` passes (261 tests, 70 files).
 - Worktree should be clean after committing the handover.
 
 ### Cautions
 
+- Do not implement `0100` before approving it; the spec is still `Draft`.
 - Do not reintroduce a text preprocessor or `$param` substitution.
-- Do not bypass coded errors: export failures must remain `ExportError`
-  (`EXP-E001`–`EXP-E004`); capture failures are `RND-E005`.
-- Do not regress `0010`, `0015`, `0030`, `0040`, `0050`, `0060`, or `0090`; all
-  are Verified.
+- Do not double-convert rotation values in lowering; the parser already outputs
+  canonical radians with the explicit unit suffix.
+- Do not bypass coded errors: lowering diagnostics are `IR-E002`/`IR-E003`/
+  `IR-E005`; export uses `EXP-E001`–`EXP-E004`; capture uses `RND-E005`.
+- Do not regress `0010`, `0015`, `0030`, `0035`, `0040`, `0050`, `0060`, or
+  `0090`; all are Verified.
 - Do not edit `modeler/`, `PROMPT.md`, `agent-loop.sh`, `opencode.json`, or
   `.agent-loop-logs/**`.
 - Do not weaken tests, traceability, or acceptance criteria. Commit locally;
