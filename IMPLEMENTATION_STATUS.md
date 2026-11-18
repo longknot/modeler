@@ -7,6 +7,48 @@
 
 ### Current objective and status
 
+- Completed the owner's request to draft the WebGPU raytracer specification and
+  recommend its backend boundary. New SPEC-0190 is Draft; ADR-0017 is Proposed.
+  No implementation or implementation approval was requested or performed.
+- Recommendation: separate createWebGPUPathTracerBackend implementation behind
+  the existing RenderBackend interface, technology webgpu / mode path-traced.
+  Reuse validation/device/readback utilities where semantics match; keep raster
+  factories/defaults and the CPU scene/retained-animation pipeline intact.
+- Draft profile: portable WGSL compute BVH traversal, bounded diffuse paths,
+  optional direct-light shadows/progressive preview, immutable quality settings,
+  deterministic fixed-budget capture, reused camera-independent acceleration
+  and GPU bone refit without unchanged vertex transfer. Glossy/refraction
+  materials and an additional artificial AO multiplier are outside this profile.
+- Independent spec-reviewer supports this architecture and Draft maturity.
+  Eighteen stable IDs RND-R034–R051 each map to planned tagged tests. They are
+  unimplemented Draft requirements, not claimed coverage or runtime evidence.
+- Approval decisions remain explicit: initial glossy/material scope; point-light
+  attenuation/display profile; affine/projection domain and mixed zero-slot
+  primitive policy; sampler constants/image oracles; whether exportPNG may reset
+  preview through its preparatory aspect render; conservative f32 numeric bounds.
+  capturePixels isolation must not be confused with exportPNG preserving samples.
+- Public/common contract amendments are prerequisites before implementation;
+  SPEC-0100/0130 have not been changed to claim these proposals are approved.
+
+### Current verification / next task / repo state
+
+- npm run check PASS: typecheck, lint, 26-spec lint, traceability, 733 passing
+  tests / 189 passing files, three explicit browser integration skips, and
+  builds/declarations. Log: /tmp/pathtracer-draft-check.log. This was a docs-only
+  run and does not establish any new tracer rendering conformance.
+- Traceability: 281 IDs / 257 covered, six superseded plus 18 new Draft IDs
+  with expected no-test warnings; no new uncovered Implemented/Verified IDs
+  and no orphan tags. git diff --check passes.
+- Next: owner review of SPEC-0190's scope and recorded decisions; then amend
+  dependencies, freeze sampler/oracles, independently review and approve before
+  TDD implementation. No runtime work remains authorized by this draft task.
+- Preserve all earlier interleaved runtime/spec/wrapper changes below. Only
+  the new spec/ADR and this handover are checkpointed for this task. README
+  gains a draft link; generated TRACEABILITY remains with earlier working-tree
+  changes. Legacy modeler/ and loop control-plane files remain untouched.
+
+### Earlier quaternion-orbit completion (preserve)
+
 - Completed owner-requested current-view mouse rotation with unlimited turns.
   SPEC-0180 is Verified (CAM-R034–R037), as are companion SPEC-0110/0120/0170/
   0100 amendments. ADR-0016 is Accepted. Independent spec and conformance reviews
@@ -35,7 +77,7 @@
   mouse input. PNG uses the effective camera and independent capture snapshots.
   Shared quaternion helpers/composition keep this behavior above both backends.
 
-### Current verification evidence
+### Quaternion-orbit verification evidence
 
 - Full MODELER_RENDER_BROWSER=1 MODELER_WEBGPU_BROWSER=1
   MODELER_ANIMATION_BROWSER=1 npm run check PASS: 736 tests / 192 files,
@@ -60,7 +102,7 @@
 - Earlier shapes.mdg removal is also preserved; the prior loading regression
   uses sphere.mdg and retains repeated-upload/abort/recovery assertions.
 
-### Repo state / next task
+### Quaternion-orbit checkpoint context
 
 - Objective complete. Runtime/spec/wrapper changes remain in the working tree
   alongside earlier interleaved uncommitted work. Do not stage whole dirty

@@ -1,0 +1,527 @@
+---
+id: SPEC-0190
+title: WebGPU Progressive Path Tracer
+status: Draft
+owners: [core]
+created: 2026-11-18
+updated: 2026-11-18
+---
+
+# SPEC-0190 — WebGPU Progressive Path Tracer
+
+## Summary
+
+Proposes a separately constructed WebGPU compute backend for progressive
+triangle path tracing. It implements SPEC-0130's existing RenderBackend boundary
+and consumes the same evaluated geometry, bones, cameras and lights as the two
+raster backends. Its identity is technology `webgpu`, mode `path-traced`.
+SPEC-0140 remains the WebGPU raster implementation. This document is a design
+draft, not authorization to implement; the compatibility decisions listed below
+must be reviewed before approval.
+
+## Motivation
+
+Ray visibility can supply contact shadows and indirect illumination without
+adding scene evaluation to the renderer. A separate implementation isolates
+BVH traversal, sampling and convergence from raster pipelines while preserving
+the shared API. It also makes quality and playback costs explicit: a stationary
+image can refine, while an animated image receives a fresh bounded sample
+budget. Retained geometry and bone transforms remain essential; the renderer
+must not undo SPEC-0160's removal of per-frame geometry generation.
+
+## Goals and Non-goals
+
+**Goals**
+
+- An explicit asynchronous factory and interchangeable described backend.
+- Portable WGSL compute traversal over non-indexed triangles and a BVH.
+- A small, specified diffuse transport model with optional direct-light shadows.
+- Progressive preview and reproducible, independently budgeted PNG capture.
+- Acceleration reuse during camera movement and GPU updates for bone animation.
+- Shared validation, snapshots, lifecycle and capture utilities where semantics
+  agree, without routing raster and tracing through one large implementation.
+
+**Non-goals**
+
+- Hardware ray-query extensions, automatic raster fallback or hybrid rendering.
+- New DSL primitives, analytic sphere/SDF intersections or new GeometryBuffers.
+- Glossy/specular materials, refraction, transmission, textures, emissive meshes,
+  area lights, environment maps, denoising, motion blur or depth of field.
+- A separate screen-space AO pass. Diffuse secondary-ray visibility already
+  produces contact darkening; adding another AO multiplier would double count it.
+- Guaranteed interactive frame rates or pixel identity with raster shading.
+- Implementing the wrapper selector/settings UI as part of the library package.
+
+## Terminology
+
+| Term | Meaning |
+| --- | --- |
+| Path tracer | Samples primary rays and a bounded chain of diffuse surface bounces. |
+| BVH | Bounding volume hierarchy used to skip triangles a ray cannot hit. |
+| Topology build | Constructs the hierarchy and triangle permutation from uploaded geometry. |
+| Refit | Updates triangle/ancestor bounds for new bone matrices without rebuilding topology. |
+| Image revision | A monotonically increasing token for a change in accepted image inputs. |
+| Sample | One jittered primary ray/path per target pixel. |
+| Surface budget | Maximum number of surface interactions per path, including the primary hit. |
+| Refinement scheduler | Injected preview callback source, independent of the modeler timeline. |
+
+## Requirements
+
+- **RND-R034** (MUST) The asynchronous `createWebGPUPathTracerBackend` factory
+  MUST return a ready described backend with technology `webgpu` and mode
+  `path-traced`, without changing either raster factory or the default modeler.
+- **RND-R035** (MUST) Selection and option validation MUST follow the interface
+  below before device acquisition, rejecting unsupported requests with RND-E006
+  and malformed values with RND-E008 rather than silently substituting behavior.
+- **RND-R036** (MUST) The tracer MUST preserve SPEC-0130 geometry order,
+  attribute transport, accepted value snapshots and 32-bone semantics, including
+  mixed-bone triangles and zero/omitted bone slots.
+- **RND-R037** (MUST) Primary rays MUST reproduce canonical viewProjection
+  orientation and near/far clipping for both perspective and orthographic views,
+  using the current quaternion-rotated camera frame without a second camera model.
+- **RND-R038** (MUST) Closest-hit traversal MUST select the nearest nondegenerate
+  triangle on either side, interpolate its attributes barycentrically and obey
+  the normal, tie and ray-offset rules below.
+- **RND-R039** (MUST) Surface radiance MUST use the bounded diffuse integrator,
+  attribute mapping, light convention and display transform below.
+- **RND-R040** (MUST) Enabling `shadows` MUST test visibility to each directly
+  sampled point light; disabling it MUST bypass only those direct-light tests.
+- **RND-R041** (MUST) Equal geometry re-uploads and camera/light-only renders
+  MUST reuse acceleration topology; camera/light-only changes MUST NOT refit
+  triangle bounds or transfer unchanged geometry to the device.
+- **RND-R042** (MUST) A change in relevant bone values MUST update triangle and
+  BVH bounds before tracing that frame, without requesting scene evaluation,
+  rebuilding CPU geometry or uploading the unchanged vertex arrays.
+- **RND-R043** (MUST) Preview accumulation MUST reset on image-input value
+  changes and preserve its samples on identical submissions, independently of
+  object identity and evaluator time, as specified below.
+- **RND-R044** (MUST) Progressive scheduling MUST use the injected scheduler
+  and bounded work below, cancel obsolete callbacks and stop at the preview
+  budget; it MUST NOT advance animation or keep refining after disposal/loss.
+- **RND-R045** (MUST) Pixel/sample random sequences MUST be derived solely
+  from the configured seed and explicit indices, independently of wall time,
+  revision number, callback order or preceding preview/capture history.
+- **RND-R046** (MUST) Capture MUST snapshot accepted state at invocation and
+  render exactly its fixed sample budget into independent offscreen resources,
+  preserving preview state and SPEC-0130's RGBA8/layout/isolation guarantees.
+- **RND-R047** (MUST) Resize MUST implement SPEC-0130's atomic size/DPR rules,
+  replace only size-dependent resources and invalidate accumulation only when
+  effective backing dimensions change.
+- **RND-R048** (MUST) Initialization, device failure and disposal MUST obey the
+  resource ownership, cancellation and error rules below, without fallback or
+  returning partial captures.
+- **RND-R049** (MUST) `getProgress()` MUST return an independent snapshot of
+  the current revision and completed preview sample count without submitting
+  work, changing time or acquiring a device.
+- **RND-R050** (MUST) Backend selection and refinement MUST leave command
+  streams, CPU geometry, retained-animation decisions and STL output unchanged.
+- **RND-R051** (MUST) Verification MUST include the shared backend conformance
+  suite and real WebGPU image/animation/capture tests; unavailable devices MUST
+  be reported as explicit skips and MUST NOT establish visual conformance.
+
+## Grammar and Interface
+
+No DSL change and no new package subpath. Proposed exports from `./render`:
+
+```ts
+export interface WebGPUPathTracerOptions extends BackendOptions {
+  readonly previewSamples?: number;   // integer 1..4096; default 64
+  readonly captureSamples?: number;   // integer 1..4096; default 64
+  readonly maxSurfaceInteractions?: number; // integer 1..8; default 3
+  readonly seed?: number;             // uint32; default 0
+  readonly exposure?: number;         // finite >0; default 1
+  readonly environment?: readonly [number, number, number]; // finite >=0; black
+  readonly scheduler?: Scheduler;     // existing public timeline scheduler type
+}
+
+export interface PathTracerProgress {
+  readonly revision: number;
+  readonly samples: number;
+  readonly targetSamples: number;
+  readonly refining: boolean;
+}
+
+export interface WebGPUPathTracerBackend extends DescribedRenderBackend {
+  getProgress(): PathTracerProgress;
+}
+
+export function createWebGPUPathTracerBackend(
+  canvas: HTMLCanvasElement,
+  options?: WebGPUPathTracerOptions,
+): Promise<WebGPUPathTracerBackend>;
+```
+
+The common six submission/lifecycle methods do not change. `getProgress` is a
+concrete-factory extension, not a new requirement on raster or legacy backends.
+No custom shader ABI is offered initially. Explicit shader/shaders/shaderLanguage
+options are unsupported (RND-E006), including the raster WGSL override. Other
+unknown option keys are malformed (RND-E008); sparse/nonfinite tuples, fractional
+budgets, invalid seed and null/array option objects are also RND-E008.
+
+`mode` defaults to `path-traced`; any other explicit mode is RND-E006.
+Supported features are exactly `shadows` and `progressive`. Enabled features
+are the requested set, with duplicates removed; omitted features means none,
+as required by SPEC-0130. `ambient-occlusion` and `reflections` requests are
+RND-E006 in this first profile. Indirect diffuse visibility is intrinsic to the
+integrator; no claim of glossy-reflection support is made.
+
+All quality settings and enabled features are immutable per instance. The host
+creates/replaces an instance to change them, as with SPEC-0130. The recommended
+wrapper preset explicitly requests both supported features. With progressive
+disabled, preview uses one sample per image revision regardless of previewSamples;
+capture always uses captureSamples. Reuse the existing public Scheduler type;
+its timestamps/now do not seed samples or advance scene time. A supplied
+scheduler must have callable now/request/cancel members. If omitted, a browser requestAnimationFrame adapter is
+created during factory initialization, never at import; inability to provide it
+when progressive is enabled rejects RND-E007.
+
+### Approval dependencies
+
+Before implementation, amend SPEC-0100 to list the new exports and ready
+injection example. Resolve and amend SPEC-0130 for these proposed mode-specific
+input restrictions: an invertible, finite-unprojectable viewProjection and
+affine bone matrices (bottom row [0,0,0,1]), plus an all-zero matrix for collapsed
+unused slots. The mixed-bone case with some zero-slot vertices needs an explicit
+policy: a transformed [0,0,0,0] is not an ordinary point at the world origin.
+Other finite matrices currently pass shared validation; rejecting
+them is a compatibility decision, not an already approved shared behavior.
+SPEC-0140 and both existing raster implementations retain their current input
+domain. The draft must not be used to silently narrow all backends' contracts.
+
+## Semantics
+
+### Architecture and platform
+
+Use WGSL compute shaders for primary/secondary/visibility rays and a finite
+presentation pass. The initial design does not depend on hardware ray tracing,
+subgroups or optional f16/filtering features. The current standards define
+[compute pipelines](https://www.w3.org/TR/webgpu/#compute-pipeline) and
+[WGSL compute stages](https://www.w3.org/TR/WGSL/#compute-shader); this profile
+uses those portable mechanisms rather than an experimental ray-query API.
+
+Keep orchestration in `src/render/webgpu-pathtracer.ts`, tracing WGSL in a
+separate module, and BVH/math helpers in private modules. Reuse existing host
+validation and owned-device/readback/presentation utilities where their
+semantics match. Factor common utilities before duplicating raster lifecycle
+code; do not make the tracer inherit the raster pipeline. Each backend owns
+its device in this revision; simultaneous device sharing is outside scope.
+
+### Geometry and acceleration
+
+Build topology from complete consecutive triples; ignore trailing vertices.
+Equal uploads are detected by value. Position/bone-assignment changes require
+new topology/bounds; attribute-only changes update shading data and accumulation
+without rebuilding topology. CPU topology construction on changed geometry is
+allowed in synchronous upload; no background geometry-readiness protocol is
+introduced in this revision. Measure the cost before promising large-scene
+compile latency.
+
+At each relevant bone change, transform vertices on the GPU using the canonical
+single bone per vertex and refit leaf/ancestor bounds in dependency order.
+Mixed-bone triangles with ordinary affine matrices are valid; do not assume one
+bone per triangle. Singular affine matrices can collapse triangles; collapsed
+triangles do not intersect. All-zero-slot handling for mixed primitives is an
+approval decision below, not permission to invent a world-origin vertex.
+Never require inverse bone matrices for this path. A refit
+may become less efficient after large deformations; correctness takes precedence
+over speculative rebuilding. Camera/light changes reuse topology and bounds.
+
+BVH traversal must not silently drop intersections on stack/depth overflow;
+use a topology/traversal design with a proven bound or a correct fallback.
+If finite inputs overflow the chosen GPU representation or device allocation
+limits, reject a synchronously detectable update atomically with RND-E008;
+deferred GPU failures make the backend unavailable. Triangle ordering in
+caller buffers and STL is never changed by an internal BVH permutation.
+
+### Rays, clipping and normals
+
+Unproject pixel coordinates with inverse canonical viewProjection at NDC z=-1
+and z=+1; divide by homogeneous w. Pixel Y increases downwards in the image.
+The primary ray runs from the near point toward the far point and accepts
+intersections only on that segment. This covers perspective and orthographic
+matrices; do not infer field of view or rebuild a camera from cameraPosition.
+Secondary rays are not clipped to the primary camera frustum. Singular matrices
+or nonfinite/zero-w unprojections follow the proposed RND-E008 mode restriction.
+
+Intersect both triangle sides. Equal-distance hits choose the lower original
+triangle index. Ignore exact zero-area triangles. Transform vertex normals
+using mat3(bone), then barycentrically interpolate and normalize as in the
+shared baseline; use the oriented geometric normal if that result is zero.
+Face-forward the result against the incoming ray and keep its hemisphere
+consistent with the oriented geometric normal.
+
+Offset secondary origins along the geometric normal toward the outgoing ray
+by `epsilon = 1e-5 * max(1, max(abs(hitPosition)))` world units; shadow segments
+end epsilon before the light. A light within epsilon contributes zero. This
+explicit scale-dependent tradeoff can hide features smaller than epsilon;
+tests include close surfaces, large coordinates and self-intersection checks.
+
+### Diffuse transport and output
+
+At a hit, interpolate color and generic weights without changing their inputs.
+Compute the existing raster profile's hue multiplier from weight.x (saturation
+0.65), then use `albedo = clamp(color.rgb * hue, 0, 1)`. Weight.yzw do not become
+material properties. This profile intentionally omits raster Phong highlights;
+future roughness/metalness/reflection controls require a material specification.
+
+Use Lambertian BRDF albedo/pi. Sum direct contribution from the first four
+world-space point lights: light RGB is clamped nonnegative and treated as
+point intensity, with inverse-square falloff and the positive normal cosine.
+The `shadows` feature controls direct-light segment visibility only. Secondary
+diffuse paths always intersect geometry even with that feature disabled.
+There are no hidden scene lights. Environment is an explicit constant linear
+radiance, default black, used for primary and secondary misses.
+
+At each surface before the surface budget is exhausted, sample one
+cosine-weighted hemisphere direction and multiply path throughput by albedo.
+At the final permitted surface, include direct lighting and stop; do not add
+untraced environment. No Russian roulette, radiance clamp or unrequested AO
+factor is applied. Initial material/lighting interpretation differs deliberately
+from the raster profile's unattenuated Phong lighting and ambient constant.
+
+Accumulate linear radiance in f32 without display encoding between samples.
+After averaging, apply `mapped = 1-exp(-exposure*max(radiance,0))` per channel,
+then the standard piecewise linear-to-sRGB transfer, then round(clamp(x,0,1)*255).
+Average primary-hit `clamp(1+color.a,0,1)` for alpha; a primary miss has alpha1.
+Alpha affects output coverage only: triangles remain opaque to every ray, as
+they remain depth-writing surfaces in the raster profile. No alpha transmission
+is implied. Capture is straight RGBA8; presentation premultiplies once for a
+premultiplied canvas. Before any accepted frame, capture returns opaque black.
+
+### Sampling, revisions and scheduling
+
+Use a stateless integer sampler: combine seed, pixel x/y, sample index, surface
+index and random-dimension index with explicitly specified uint32 hash/mixing
+operations. The exact constants and dimension allocation must be fixed in this
+document before approval, with CPU golden vectors. Use separate dimensions for
+two pixel-jitter and two hemisphere coordinates per surface. Never consume the
+evaluator RNG or Math.random. Revision is not part of the random seed, so returning
+to the same scene/seed/budget reproduces sampling regardless of intervening views.
+Floating-point GPU results are tolerance-based across devices, not byte promises.
+
+One image revision comprises accepted geometry/attributes, all used bones,
+viewProjection, first four lights, backing dimensions and immutable quality
+settings. cameraPosition is also tracked for shared-contract consistency even
+though this diffuse profile derives ray directions from the matrix. Equivalent
+effective defaults compare equal (omitted and explicit zero unused bone slots,
+omitted and empty lights). Identical submissions preserve samples. A revision
+change clears preview radiance/sample count, invalidates scheduled stale work
+and begins sample index0. Invalid/rejected submissions preserve the old revision.
+
+With a valid frame and geometry, render submits sample0 for a new revision.
+With progressive enabled, schedule at most one callback at a time, each
+submitting one additional full-image sample, until previewSamples are complete.
+Do not schedule for an empty scene, missing frame, loss or disposal; empty-scene
+background is resolved in one finite pass. Bounds refit precedes sample0.
+Callbacks capture the revision and check it again before submitting/presenting.
+Previously queued GPU work cannot overwrite a newer revision's accumulation.
+render of an identical frame only presents existing results, without creating
+another scheduler chain. Animation may repeatedly replace revisions; there is
+no temporal reprojection or promise of convergence while the image changes.
+
+`getProgress` starts at revision0/samples0. Count only completed GPU sample
+passes for the current revision, not queued work. targetSamples is previewSamples
+when progressive is enabled, otherwise1; refining means current work is queued
+or scheduled for an available nonempty scene below that target. Loss/disposal
+set refining false and preserve the last completed count. Completion handlers
+from old revisions cannot update the current count. The getter itself is pure.
+
+### Capture, resources and errors
+
+Capture fixes geometry, frame, settings and dimensions before its first await.
+It uses sample indices0..captureSamples-1, independent of preview progress, and
+accumulates in order. Process at most one full-image sample per compute dispatch;
+yield between capture submissions so loss/disposal can cancel remaining work.
+Concurrent captures have independent state/resources and may queue on the owned
+device. Capture neither advances nor resets preview count/revision. Resource
+reuse must keep immutable snapshots alive until all referencing work completes.
+No CPU geometry/bone snapshot may be overwritten while a capture still uses it.
+
+This preservation guarantee applies to capturePixels itself. The current
+ModelerView.exportPNG first calls render with an export-aspect frame and later
+restores the current preview frame. Those are real image-input changes and can
+reset progressive preview. Preserving convergence across that entire operation
+requires an explicit API/shared-contract design before implementation; the
+backend cannot infer which render calls are temporary. No claim that the
+existing exportPNG sequence already preserves preview samples is made here.
+
+Validate predictable size/buffer/workgroup limits before mutation. Resize keeps
+topology and bone bounds; an equal backing size keeps accumulation. Preview
+uses backing dimensions after DPR exactly once. Capture uses requested integer
+dimensions and no additional aspect policy; exportPNG already supplies its frame.
+
+Factory failure releases partial resources and returns no backend (RND-E007;
+built-in WGSL/pipeline diagnostics RND-E002). Loss or uncaptured device errors
+make availability false and cancel scheduling, with no automatic replacement.
+Submission is then a no-op before validation. Pending capture rejects RND-E005
+on loss/disposal/readback/size/allocation failure. Dispose is idempotent, cancels
+callbacks, frees owned acceleration/accumulation/readback resources and device,
+and never disposes caller geometry/canvas. Capabilities remain readable.
+
+## IR Mapping
+
+No SceneDef, CommandStream, GeometryBuffers or RenderFrame changes. Factory
+options and progress describe host rendering only. SPEC-0160 supplies retained
+bone matrices and SPEC-0180 supplies effective camera matrices through the
+existing frame. The tracer does not inspect source, rules, track definitions
+or evaluator implementation details. RND-R034/R035/R049 map to factory/metadata/
+progress; RND-R036–R048 map to accepted submissions and image output;
+RND-R050/R051 map to cross-backend artifacts and conformance evidence.
+
+## Errors and Edge Cases
+
+Use existing RenderError codes: RND-E002 pipeline diagnostics, RND-E004 bone
+layout/count/index, RND-E005 capture, RND-E006 unsupported selection or override,
+RND-E007 initialization, RND-E008 malformed options/data/unsupported resources.
+SPEC-0090/0100 PNG wrapping remains unchanged. No new error area is introduced.
+
+Zero geometry, degenerate triangles, zero normals, omitted bones, mixed-bone
+triangles, nonzero camera target, inverted camera poles, same-object mutation,
+invalid re-upload, capture before render, odd readback widths, nonfinite input,
+singular affine bones and interrupted readback need explicit tests. No accepted
+finite input may silently produce NaN pixels or an incomplete traversal.
+
+## Acceptance Criteria
+
+```gherkin
+Given the default modeler and the existing WebGPU raster factory
+When a host explicitly awaits and injects the tracer factory
+Then only that view reports webgpu/path-traced and the other defaults are unchanged
+
+Given a canonical scene seen through perspective or orthographic projection
+When the camera crosses a pole and a capture is requested
+Then orientation and near/far visibility follow the supplied matrix
+
+Given a lit receiver and an occluder between it and a point light
+When shadows is enabled or disabled with all other inputs fixed
+Then only direct-light visibility changes at the blocked receiver
+
+Given retained geometry and independently animated bones
+When bone matrices change without a geometry upload
+Then current bounds produce the new intersections without CPU geometry generation
+
+Given 20 completed preview samples and value-identical submissions
+When render or upload is repeated using equal or reused objects
+Then progress remains at 20 until new refinement completes
+When an image input value changes
+Then samples restart at zero for a new revision and old work cannot overwrite it
+
+Given two captures of the same accepted scene and configured seed/budget
+When preview history and scheduling differ or a newer view is submitted
+Then both captures use their own identical sample sequence and starting snapshot
+And the preview revision and timeline are not rolled back
+
+Given pending refinement and capture
+When the device is lost or the backend is disposed
+Then refinement stops and capture rejects RND-E005 without partial pixels
+```
+
+## Test Plan
+
+These are planned tests, not evidence of implementation. Every test title
+includes its stable ID before this spec can become Implemented.
+
+| Requirement | Planned file and tagged title |
+| --- | --- |
+| RND-R034 | `test/conformance/pathtracer/backend.test.ts` — `[RND-R034] initializes a separate ready path-traced backend` |
+| RND-R035 | Same — `[RND-R035] rejects unsupported and malformed options before acquisition` |
+| RND-R036 | `test/conformance/pathtracer/geometry.test.ts` — `[RND-R036] snapshots canonical attributes and mixed-bone triangles` |
+| RND-R037 | `test/conformance/pathtracer/rays.test.ts` — `[RND-R037] unprojects perspective and orthographic clipped rays` |
+| RND-R038 | `test/conformance/pathtracer/intersection.test.ts` — `[RND-R038] matches brute-force closest hits and two-sided normals` |
+| RND-R039 | `test/conformance/pathtracer/integrator.test.ts` — `[RND-R039] follows diffuse bounce and display reference equations` |
+| RND-R040 | `test/conformance/pathtracer/browser.test.ts` — `[RND-R040] toggles direct-light visibility with an occluder` |
+| RND-R041 | `test/conformance/pathtracer/acceleration.test.ts` — `[RND-R041] reuses acceleration for equal uploads and camera or light changes` |
+| RND-R042 | Same — `[RND-R042] refits changed bones without vertex transfers or topology builds` |
+| RND-R043 | `test/conformance/pathtracer/progressive.test.ts` — `[RND-R043] invalidates by value and preserves identical revisions` |
+| RND-R044 | Same — `[RND-R044] bounds scheduled work and cancels stale revisions` |
+| RND-R045 | `test/conformance/pathtracer/sampling.test.ts` — `[RND-R045] matches golden vectors regardless of scheduling history` |
+| RND-R046 | `test/conformance/pathtracer/capture.test.ts` — `[RND-R046] isolates fixed-budget captures from concurrent preview` |
+| RND-R047 | `test/conformance/pathtracer/backend.test.ts` — `[RND-R047] resizes atomically without rebuilding acceleration` |
+| RND-R048 | Same — `[RND-R048] cancels and releases resources on initialization failure loss and disposal` |
+| RND-R049 | `test/conformance/pathtracer/progressive.test.ts` — `[RND-R049] snapshots completed current-revision progress without side effects` |
+| RND-R050 | `test/conformance/pathtracer/api.test.ts` — `[RND-R050] preserves retained geometry timeline and STL artifacts` |
+| RND-R051 | `test/conformance/pathtracer/browser.test.ts` — `[RND-R051] passes real-device shared contract and tracer landmarks` |
+
+CPU references cover ray/triangle tests, BVH versus brute force, normal mapping,
+sampler vectors, bounds and display encoding. Fake scheduler/device tests cover
+work counts, mutation, rejection and lifecycle; private instrumentation checks
+build/refit/upload counts without adding public debug methods. Device tests
+cover actual compute traversal, bone motion, nonzero pivots, full camera turns,
+shadow contact, diffuse color bleeding, top-down captures, alpha and odd widths.
+Use exact bytes for flat background cases; for a same-device repeated fixed-seed
+capture allow at most 1 byte/channel. Cross-device integrator reference scenes
+use region means within 5% plus 2/255 absolute tolerance, with minimum lit/shadow
+separation 0.05 in displayed luminance. Fix scene coordinates and analytical/CPU
+reference values before approval rather than accepting implementation screenshots.
+
+Implementation sequence after approval: (1) public/common contract amendments
+and red factory tests; (2) CPU-reference BVH/ray/sampling tests and compute closest
+hits; (3) diffuse lighting and shadows; (4) retained-bone refit and reuse counts;
+(5) progressive scheduling/progress; (6) capture/lifecycle; (7) real-device shared
+conformance and separate wrapper selection. Each step must satisfy its tagged
+tests; do not mark an intermediate direct-only renderer Verified against the
+whole transport contract. Run full npm run check, then independently review code.
+
+Wrapper follow-up: explicit third choice “WebGPU path tracer”, preserved source/
+time/camera where existing replacement permits, convergence display, still-frame
+refinement and a clear playback sample policy. Test the primitive disc, tendrils
+and solar fixtures without a hardware-FPS claim. Tendrils compile/traversal and
+animated solar refit costs must be measured on physical GPUs separately from
+software-adapter correctness tests.
+
+## Parity Notes
+
+The original renderer is a camera/scene reference, not a path-tracing reference.
+Both existing raster renderers and their images stay governed by SPEC-0060/0140.
+Tracing deliberately changes ambient/specular response, point-light attenuation,
+display encoding and contact lighting. The all-zero-slot/mixed-primitive policy
+also needs explicit compatibility review before it can diverge from homogeneous
+raster behavior. Silvery geometry does not become a metal
+merely because its vertex RGB is grey; material semantics need a later spec.
+Seeded evaluation, shapes, bone poses, target-based quaternion camera motion and
+STL are shared. No legacy files are edited or migrated.
+
+## Open Questions
+
+Approval blockers to resolve with the owner/review before implementation:
+
+1. Confirm this diffuse-only first profile versus including a separately
+   specified material model for glossy reflections in the initial scope.
+2. Accept inverse-square point lights and the proposed display transform, or
+   select a compatibility lighting profile. Do not silently reinterpret raster
+   shaders or add studio lights. Existing wrapper shader overrides do not apply.
+3. Approve the explicit projection/affine-bone restrictions via SPEC-0130, or
+   specify support for its full currently accepted finite-matrix domain. Decide
+   whether mixed primitives with zero-slot vertices are inert or rejected,
+   and amend the common contract/tests accordingly; they must not turn into
+   triangles with fabricated world-origin vertices.
+4. Freeze the integer sampler hash/dimension allocation and reference scene
+   coordinates/golden region values. Current tolerance rules alone are not an
+   executable image oracle.
+5. Decide whether top-level exportPNG may reset progressive preview when its
+   preparatory/restoration render changes aspect, or amend the API/shared
+   capture contract to supply an isolated capture frame. Concurrent new view
+   submissions must remain authoritative in either design.
+6. Freeze conservative f32 numeric admission bounds for positions/transformed
+   bounds, inverse projection, lights/environment, distances and accumulated
+   radiance, including intermediate overflow. Finite JS inputs alone do not
+   ensure finite GPU arithmetic. Specify synchronous RND-E008 rejection where
+   predictable and deferred failure handling otherwise; no silent radiance
+   clamp, NaN pixels or incorrect BVH bounds may substitute for that policy.
+
+Quality defaults and CPU initial BVH-build latency are proposed starting points;
+record changes here before approval, using measurements from throwaway spikes
+only under spikes/ if investigation is needed. No runtime changes are authorized
+by this Draft.
+
+## Changelog
+
+- 2026-11-18 — Drafted at the owner's request. Recommends a separate WebGPU
+  compute implementation behind RenderBackend, with shared utilities rather than
+  a new scene pipeline. Captures scope, retained animation, progressive budgets,
+  deterministic capture and explicit compatibility decisions for review.
+
+- 2026-11-18 — Independent draft review identified mixed zero-slot homogeneous
+  vertices, the API's export-aspect render/reset boundary and f32 admission
+  bounds as additional approval decisions. Made those explicit and reused the
+  public Scheduler type. The document remains Draft; no runtime changes.
