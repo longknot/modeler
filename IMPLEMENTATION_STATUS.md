@@ -5,7 +5,67 @@
 
 ## Handover
 
-### Objective and status
+### Current objective and status
+
+- Completed owner-requested webapp mouse rotation and subsequent vertical-axis
+  correction. SPEC-0170 is Verified (CAM-R026–R033); companion SPEC-0110/0120/
+  0100 amendments Verified. Independent spec and conformance reviews PASS.
+- Webapp attaches one existing orbit-controls helper to each ready canvas,
+  enables invertY:true for the requested vertical drag direction, and detaches
+  before backend replacement/dispose/unload. Horizontal mapping is unchanged.
+  Reset view restores the authored frame at current animation time; it remains
+  available while edited source shows the last compiled preview.
+- Scene camera composition is shared in src/camera/math.ts: local offset
+  Ry(host.yaw)*Rx(host.pitch), world offset q*local*conjugate(q), pivot
+  CameraPose.target ?? host.target, relative zoom host.distance/DEFAULT_DISTANCE.
+  Neutral input calls the original cameraPoseFrame directly for exact frames.
+  This preserves authored roll and follows current animated camera/target.
+- Host CameraView/getCamera/direct orbit/default controls keep their contracts.
+  Only the optional OrbitControlsOptions.invertY field was added to controls.ts/
+  types.ts and both public spec declarations. True alone negates pointer dy;
+  omitted/false/non-boolean keep the default. No duplicate pointer handlers,
+  geometry updates, IR changes or backend-specific camera logic were added.
+- Authored poses/tracks, lights, bones, STL and geometry buffers are unchanged
+  by interaction. PNG uses the effective camera with requested aspect and keeps
+  capture snapshots isolated from later input. Compile/seek/playback/resize
+  preserve offsets; reset neither rewinds nor pauses playback.
+
+### Current verification evidence
+
+- Full MODELER_RENDER_BROWSER=1 MODELER_WEBGPU_BROWSER=1
+  MODELER_ANIMATION_BROWSER=1 npm run check PASS: 725 tests / 191 files,
+  types/lint/specs/traceability/build/declarations and all three actual browser
+  integration suites. Log: /tmp/scene-orbit-full-check.log.
+- REQUIRE_WEBGPU=1 webapp npm test PASS: all 15 browser cases, zero skips.
+  Log: /tmp/scene-orbit-web-full-final.log. Actual mouse drag, wheel, reset,
+  edited-source reset, PNG/STL invariance, playback-time reset and old/new canvas
+  teardown are checked on WebGL2 and WebGPU. Screenshot inspected directly:
+  /tmp/modeler-orbit-webgpu.png. Layout, tendrils, solar and deformation tests pass.
+- 13 new interaction tests plus strengthened CAM-R016 cover pivots (including
+  nonzero), roll, host-equivalent signs, free poses, animation persistence,
+  zoom/clamps, no mesh work, capture isolation, invalid poses and invertY.
+  Conformance reviewer independently passed 19 focused/controls tests and found
+  no remaining blockers. Initial feature/axis tests failed before implementation.
+- Traceability: 259 IDs / 253 covered, six superseded; no uncovered active IDs
+  or orphan tags. Final metadata/spec lint/traceability rerun green.
+- shapes.mdg disappeared from the wrapper sample list/files during this run.
+  Preserve that removal. The pre-existing loading test was adapted to sphere.mdg
+  with the same source/file/repeated-upload/aborted-load/recovery assertions.
+  Initial full wrapper run caught that stale fixture; final run passes all 15.
+
+### Repo state / next task
+
+- Objective complete. All runtime/spec/wrapper changes remain in the working
+  tree alongside earlier interleaved uncommitted work. Do not stage whole dirty
+  camera/API/spec files merely for a new checkpoint. A handover-only checkpoint
+  records this verified result; no code/history rewrite or push was performed.
+- Wrapper files and root knowledge skills are outside the nested git repo.
+  Legacy modeler/ and loop control-plane files remain untouched/read-only.
+- Retained animation behavior and remaining conservative fallback scope below
+  still apply. No further work is required for this request; future pan/inertia,
+  touch pinch or fov features require separate approved scope.
+
+### Earlier retained-animation implementation (preserve)
 
 - Owner authorized implementing SPEC-0160 and requested DRY code. Complete in
   the working tree: SPEC-0160 and amended SPEC-0100 are Verified after independent
@@ -114,7 +174,7 @@
 - Legacy modeler/ and loop control-plane files remain read-only and untouched.
   Wrapper files and root knowledge skills are outside the nested git repo.
 
-### Next work / cautions
+### Retained-animation followups / cautions
 
 - Requested implementation is complete. Owner can run webapp npm run dev, choose
   solar-system.mdg and Play, or replay tendrils with either backend.
