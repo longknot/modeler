@@ -15,8 +15,8 @@ Defines the common boundary between model evaluation and rendering, independent
 of graphics API and rendering technique. It preserves the existing six-method
 `RenderBackend` interface and defines optional capability discovery for hosts,
 plus a conformance contract for future described backends. The shipped WebGL2
-implementation is adapted under `SPEC-0060`; this contract is not a claim that
-capability discovery, WebGPU, or ray tracing is implemented.
+implementation is adapted under `SPEC-0060`; WebGPU raster is defined by
+`SPEC-0140`. Ray tracing and effects require their own approved specifications.
 
 ## Motivation
 
@@ -95,7 +95,7 @@ DSL evaluation, time, or STL export into graphics code.
   MUST be idempotent. Non-finite/non-positive arguments, or dimensions rounding
   to zero, MUST leave accepted size unchanged. For otherwise valid arguments,
   overflow, unsafe integer backing dimensions, unsupported device dimensions,
-  or target allocation failure MUST throw `RND-E008` while preserving accepted
+  or synchronously observable target allocation failure MUST throw `RND-E008` while preserving accepted
   size and resources. A backend with no prior resize uses its factory surface's
   initial backing size.
 - **RND-R018** (MUST) `upload`, `render`, and `resize` MUST remain synchronous
@@ -267,6 +267,11 @@ mode algorithms likewise require their own approved specifications.
   without changing the transported values or assigning new DSL semantics.
 
 ### Submission, invalidation, and recovery
+
+Device APIs may report validation/OOM after synchronous submission returns.
+These deferred failures mark the backend unavailable under RND-R020; affected
+captures reject RND-E005. Known host/limit errors and synchronous allocation
+failures still reject atomically. No asynchronous failure advances scene time.
 
 The caller controls scene time and supplies frame snapshots. Neither device
 availability nor refinement advances that time. A backend may enqueue GPU
@@ -442,6 +447,10 @@ No capability metadata is inferred for old hosts or silently added to the DSL.
 - Runtime backend/mode switching and automatic fallback remain future API work.
 
 ## Changelog
+
+- 2026-11-18 — Clarified deferred WebGPU device validation/OOM versus synchronous
+  atomic failures under RND-R017/RND-R018; asynchronous errors use unavailable
+  lifecycle and reject affected captures, preserving host validation obligations.
 
 - 2026-11-18 — Implemented and Verified for the WebGL2 raster profile after
   independent conformance-reviewer PASS. Full `npm run check`: 649 CPU tests

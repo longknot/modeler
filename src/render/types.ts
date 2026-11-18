@@ -42,6 +42,11 @@ export interface WebGL2BackendOptions extends BackendOptions {
   readonly shaders?: ShaderSources;
 }
 
+export interface WebGPUBackendOptions extends BackendOptions {
+  readonly shaderLanguage?: 'wgsl';
+  readonly shader?: string;
+}
+
 export class RenderError extends Error {
   readonly code: string;
   readonly log: string | undefined;

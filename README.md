@@ -28,7 +28,8 @@ The [Rendering Backend Contract](spec/0130-rendering-backend-contract.md) and
 [ADR-0014](adr/0014-multiple-rendering-backends.md) separate technology from mode.
 WebGL2 implements the described raster profile. Existing injected backends may
 keep the six-method interface; capability discovery is optional for those hosts.
-WebGPU, shadows, ambient occlusion, and ray tracing need separate specifications.
+WebGPU raster is available through the explicit asynchronous factory below.
+Shadows, ambient occlusion, and ray tracing remain future effects.
 
 ```ts
 import { createWebGL2Backend } from 'modeler-v2/render';
@@ -47,6 +48,25 @@ Run the real WebGL2 contract integration after `npm run build`:
 `MODELER_RENDER_BROWSER=1`).
 The default test run explicitly skips this browser integration; a passing real
 browser run is required before marking the renderer verified.
+
+To use WebGPU, choose a fresh canvas before creating the modeler:
+
+```ts
+import { createModeler } from 'modeler-v2';
+import { createWebGPUBackend } from 'modeler-v2/render';
+
+const backend = await createWebGPUBackend(canvas);
+const view = createModeler({ element: canvas, backend });
+```
+
+The factory prepares its owned device and WGSL pipelines before resolving.
+`WebGPUBackendOptions.shader` accepts WGSL using the ABI in
+[SPEC-0140](spec/0140-renderer-webgpu.md); GLSL overrides remain WebGL2-specific.
+Backend selection is explicit. Device loss requires host replacement; the
+backend reports unavailable. WebGL2 remains the default. Concrete backends live
+in `src/render/webgl2.ts` and `src/render/webgpu.ts`; `index.ts` exports the API.
+After building, `npm run test:webgpu` runs real WebGPU conformance (explicit
+SKIP if no browser/adapter). `MODELER_WEBGPU_BROWSER=1` enables its Vitest case.
 
 ## Principles
 

@@ -591,6 +591,10 @@ Legacy `View` methods are the reference. Intentional v1 divergences:
 
 ## Changelog
 
+- 2026-11-18 — Added explicit asynchronous createWebGPUBackend and WGSL options
+  through ./render under SPEC-0140. Await the ready backend before injection;
+  the root API stays synchronous and defaults to WebGL2.
+
 - 2026-11-18 — Adopted SPEC-0130 for the default WebGL2 backend. Legacy
   six-method injection, synchronous modeler creation, GLSL overrides, PNG
   wrapping, and CPU geometry/STL behavior are preserved; capability discovery

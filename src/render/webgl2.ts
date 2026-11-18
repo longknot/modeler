@@ -1,0 +1,627 @@
+import type { GeometryBuffers } from '../geometry/index.js';
+import {
+  BONE_CAP,
+  type BackendCapabilities,
+  type DescribedRenderBackend,
+  MAX_LIGHTS,
+  RenderError,
+  type RenderFrame,
+  type ShaderSources,
+  type WebGL2BackendOptions,
+} from './types.js';
+import { snapshotFrame, snapshotGeometry, validateOptions } from './validation.js';
+
+interface AttributeLocations {
+  readonly position: number;
+  readonly normal: number;
+  readonly weight: number;
+  readonly color: number;
+  readonly bone: number;
+}
+
+interface UniformLocations {
+  readonly projection: WebGLUniformLocation;
+  readonly bones: WebGLUniformLocation;
+  readonly camera: WebGLUniformLocation;
+  readonly lightPosition: WebGLUniformLocation;
+  readonly lightColor: WebGLUniformLocation;
+  readonly lightCount: WebGLUniformLocation;
+}
+
+interface ProgramLocations {
+  readonly attributes: AttributeLocations;
+  readonly uniforms: UniformLocations;
+}
+
+interface GeometryResources {
+  readonly positions: WebGLBuffer | null;
+  readonly normals: WebGLBuffer | null;
+  readonly colors: WebGLBuffer | null;
+  readonly weights: WebGLBuffer | null;
+  readonly bones: WebGLBuffer | null;
+}
+
+const NO_GEOMETRY: GeometryResources = {
+  positions: null,
+  normals: null,
+  colors: null,
+  weights: null,
+  bones: null,
+};
+
+class WebGL2Backend implements DescribedRenderBackend {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly gl: WebGL2RenderingContext;
+  private readonly shaders: ShaderSources;
+
+  private program: WebGLProgram | null = null;
+  private vao: WebGLVertexArrayObject | null = null;
+  private geometry: GeometryResources = NO_GEOMETRY;
+  private locations: ProgramLocations | null = null;
+
+  private lastBuffers: GeometryBuffers | null = null;
+  private lastFrame: RenderFrame | null = null;
+  private vertexCount = 0;
+  private lastBackingWidth = 0;
+  private lastBackingHeight = 0;
+  private contextRevision = 0;
+  private sizeRevision = 0;
+  private available = true;
+  private disposed = false;
+
+  private readonly handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.contextRevision++;
+    this.available = false;
+    // Lost-context handles cannot be deleted against a later restored context.
+    this.releaseResources();
+  };
+
+  private readonly handleContextRestored = (): void => {
+    if (this.disposed) return;
+    try {
+      this.releaseResources();
+      this.createResources();
+      this.applyState();
+      this.canvas.width = this.lastBackingWidth;
+      this.canvas.height = this.lastBackingHeight;
+      if (this.lastBackingWidth > 0 && this.lastBackingHeight > 0) {
+        this.gl.viewport(0, 0, this.lastBackingWidth, this.lastBackingHeight);
+      }
+      if (this.lastBuffers !== null) {
+        this.uploadData(this.lastBuffers);
+      }
+      this.checkError('RND-E003');
+      this.available = true;
+    } catch {
+      this.releaseResources();
+      this.available = false;
+    }
+  };
+
+  constructor(canvas: HTMLCanvasElement, options: WebGL2BackendOptions = {}) {
+    const shaders = validateOptions(options);
+    const gl = canvas.getContext('webgl2');
+    if (gl === null) {
+      throw new RenderError('RND-E001', 'WebGL2 is not available on this canvas');
+    }
+    this.canvas = canvas;
+    this.gl = gl;
+    this.shaders = shaders;
+    this.lastBackingWidth = canvas.width;
+    this.lastBackingHeight = canvas.height;
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost as EventListener);
+    this.canvas.addEventListener(
+      'webglcontextrestored',
+      this.handleContextRestored as EventListener,
+    );
+
+    try {
+      this.createResources();
+      this.applyState();
+      this.checkError('RND-E003');
+    } catch (error) {
+      this.releaseResources();
+      this.canvas.removeEventListener('webglcontextlost', this.handleContextLost as EventListener);
+      this.canvas.removeEventListener(
+        'webglcontextrestored',
+        this.handleContextRestored as EventListener,
+      );
+      if (error instanceof RenderError) throw error;
+      throw new RenderError('RND-E003', `WebGL2 initialization failed: ${String(error)}`);
+    }
+  }
+
+  getCapabilities(): BackendCapabilities {
+    return {
+      contractVersion: 1,
+      technology: 'webgl2',
+      mode: 'raster',
+      supportedFeatures: [],
+      enabledFeatures: [],
+    };
+  }
+
+  resize(width: number, height: number, dpr: number): void {
+    if (!this.isAvailable()) return;
+    if (
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      !Number.isFinite(dpr) ||
+      width <= 0 ||
+      height <= 0 ||
+      dpr <= 0
+    ) {
+      return;
+    }
+    const backingWidth = Math.round(width * dpr);
+    const backingHeight = Math.round(height * dpr);
+    if (backingWidth === 0 || backingHeight === 0) return;
+    this.validateSize(backingWidth, backingHeight, 'RND-E008');
+    if (backingWidth === this.lastBackingWidth && backingHeight === this.lastBackingHeight) return;
+    const oldWidth = this.lastBackingWidth;
+    const oldHeight = this.lastBackingHeight;
+    try {
+      this.canvas.width = backingWidth;
+      this.canvas.height = backingHeight;
+      if (this.canvas.width !== backingWidth || this.canvas.height !== backingHeight)
+        throw new Error('Canvas rejected backing size');
+      this.gl.viewport(0, 0, backingWidth, backingHeight);
+      this.checkError('RND-E008');
+    } catch (error) {
+      // Keep accepted dimensions for recovery even if a lost device cannot roll back now.
+      safely(() => {
+        this.canvas.width = oldWidth;
+      });
+      safely(() => {
+        this.canvas.height = oldHeight;
+      });
+      safely(() => this.gl.viewport(0, 0, oldWidth, oldHeight));
+      if (this.lastFrame !== null && this.isAvailable())
+        safely(() => this.draw(this.lastFrame as RenderFrame, packBones(this.lastFrame?.bones)));
+      throw new RenderError('RND-E008', `Resize failed: ${String(error)}`);
+    }
+    this.lastBackingWidth = backingWidth;
+    this.lastBackingHeight = backingHeight;
+    this.sizeRevision++;
+  }
+
+  upload(buffers: GeometryBuffers): void {
+    if (!this.isAvailable()) return;
+    const snapshot = snapshotGeometry(buffers, this.lastBuffers);
+    if (snapshot === this.lastBuffers) return;
+    try {
+      this.uploadData(snapshot);
+      this.checkError('RND-E008');
+    } catch (error) {
+      if (this.lastBuffers !== null)
+        safely(() => this.uploadData(this.lastBuffers as GeometryBuffers));
+      throw new RenderError('RND-E008', `Geometry submission failed: ${String(error)}`);
+    }
+    this.lastBuffers = snapshot;
+    this.vertexCount = snapshot.positions.length / 4;
+  }
+
+  render(frame: RenderFrame): void {
+    if (!this.isAvailable()) return;
+    const snapshot = snapshotFrame(frame);
+    if (this.vertexCount > 0) {
+      try {
+        this.draw(snapshot, packBones(snapshot.bones));
+        this.checkError('RND-E008');
+      } catch (error) {
+        throw new RenderError('RND-E008', `Frame submission failed: ${String(error)}`);
+      }
+    }
+    this.lastFrame = snapshot;
+  }
+
+  async capturePixels(width: number, height: number): Promise<Uint8Array> {
+    if (!this.isAvailable())
+      throw new RenderError('RND-E005', 'Renderer is unavailable for capture');
+    this.validateSize(width, height, 'RND-E005');
+    const rowBytes = width * 4;
+    const byteLength = rowBytes * height;
+    if (!Number.isSafeInteger(byteLength))
+      throw new RenderError('RND-E005', 'Capture byte length is too large');
+    // All GL commands/readback execute before yielding; later submissions cannot
+    // change these accepted values or the returned pixels.
+    const frame = this.lastFrame;
+    const contextRevision = this.contextRevision;
+    const sizeRevision = this.sizeRevision;
+    const gl = this.gl;
+    let pixels = new Uint8Array(0);
+    let previousFramebuffer: WebGLFramebuffer | null = null;
+    let previousViewport: Int32Array | null = null;
+    let previousRenderbuffer: WebGLRenderbuffer | null = null;
+    let framebuffer: WebGLFramebuffer | null = null;
+    let color: WebGLRenderbuffer | null = null;
+    let depth: WebGLRenderbuffer | null = null;
+    let failure: unknown;
+    const cleanup = (action: () => void): void => {
+      try {
+        action();
+      } catch (error) {
+        failure ??= error;
+      }
+    };
+    try {
+      previousFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+      previousViewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
+      previousRenderbuffer = gl.getParameter(gl.RENDERBUFFER_BINDING) as WebGLRenderbuffer | null;
+      framebuffer = gl.createFramebuffer();
+      color = gl.createRenderbuffer();
+      depth = gl.createRenderbuffer();
+      if (framebuffer === null || color === null || depth === null)
+        throw new Error('Unable to allocate offscreen capture resources');
+      pixels = new Uint8Array(byteLength);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+        throw new Error('Offscreen capture framebuffer is incomplete');
+      gl.viewport(0, 0, width, height);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (frame !== null && this.vertexCount > 0) this.draw(frame, packBones(frame.bones));
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      this.checkError('RND-E005');
+      if (!this.isAvailable() || contextRevision !== this.contextRevision)
+        throw new Error('Renderer became unavailable during capture');
+    } catch (error) {
+      failure = error;
+    } finally {
+      cleanup(() => gl.bindFramebuffer(gl.FRAMEBUFFER, previousFramebuffer));
+      cleanup(() => gl.bindRenderbuffer(gl.RENDERBUFFER, previousRenderbuffer));
+      if (sizeRevision !== this.sizeRevision)
+        cleanup(() => gl.viewport(0, 0, this.lastBackingWidth, this.lastBackingHeight));
+      else if (previousViewport !== null) {
+        const viewport = previousViewport;
+        cleanup(() =>
+          gl.viewport(viewport[0] ?? 0, viewport[1] ?? 0, viewport[2] ?? 0, viewport[3] ?? 0),
+        );
+      }
+      if (framebuffer !== null) {
+        const resource = framebuffer;
+        cleanup(() => gl.deleteFramebuffer(resource));
+      }
+      if (color !== null) {
+        const resource = color;
+        cleanup(() => gl.deleteRenderbuffer(resource));
+      }
+      if (depth !== null) {
+        const resource = depth;
+        cleanup(() => gl.deleteRenderbuffer(resource));
+      }
+    }
+    if (failure !== undefined)
+      throw new RenderError('RND-E005', `Offscreen capture failed: ${String(failure)}`);
+    try {
+      return flipRows(pixels, rowBytes, height);
+    } catch (error) {
+      throw new RenderError('RND-E005', `Capture row allocation failed: ${String(error)}`);
+    }
+  }
+
+  isAvailable(): boolean {
+    return this.available && !this.disposed;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.contextRevision++;
+    this.available = false;
+    safely(() =>
+      this.canvas.removeEventListener('webglcontextlost', this.handleContextLost as EventListener),
+    );
+    safely(() =>
+      this.canvas.removeEventListener(
+        'webglcontextrestored',
+        this.handleContextRestored as EventListener,
+      ),
+    );
+    this.releaseResources();
+    this.lastBuffers = null;
+    this.lastFrame = null;
+    this.vertexCount = 0;
+  }
+
+  private draw(frame: RenderFrame, packedBones: Float32Array): void {
+    const locations = this.locations;
+    if (locations === null || this.program === null || this.vao === null) return;
+
+    const gl = this.gl;
+    gl.useProgram(this.program);
+    gl.bindVertexArray(this.vao);
+
+    gl.uniformMatrix4fv(locations.uniforms.projection, false, frame.viewProjection);
+    gl.uniformMatrix4fv(locations.uniforms.bones, false, packedBones);
+
+    const camera = frame.cameraPosition ?? [0, 0, 0];
+    gl.uniform3f(locations.uniforms.camera, camera[0], camera[1], camera[2]);
+
+    const lights = (frame.lights ?? []).slice(0, MAX_LIGHTS);
+    const lightPositions = new Float32Array(MAX_LIGHTS * 3);
+    const lightColors = new Float32Array(MAX_LIGHTS * 3);
+    lights.forEach((light, index) => {
+      lightPositions.set(light.position, index * 3);
+      lightColors.set(light.color, index * 3);
+    });
+    gl.uniform3fv(locations.uniforms.lightPosition, lightPositions);
+    gl.uniform3fv(locations.uniforms.lightColor, lightColors);
+    gl.uniform1i(locations.uniforms.lightCount, lights.length);
+
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
+  }
+
+  private createResources(): void {
+    const program = this.linkProgram(this.shaders.vertex, this.shaders.fragment);
+    this.program = program;
+    this.locations = this.locateContract(program);
+    this.createGeometryResources();
+  }
+
+  private applyState(): void {
+    const gl = this.gl;
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+  }
+
+  private linkProgram(vertexSource: string, fragmentSource: string): WebGLProgram {
+    const gl = this.gl;
+    const vertex = this.compileShader(gl.VERTEX_SHADER, vertexSource);
+    let fragment: WebGLShader;
+    try {
+      fragment = this.compileShader(gl.FRAGMENT_SHADER, fragmentSource);
+    } catch (error) {
+      gl.deleteShader(vertex);
+      throw error;
+    }
+
+    let program: WebGLProgram | null = null;
+    try {
+      program = gl.createProgram();
+      if (program === null) {
+        throw new RenderError('RND-E003', 'Unable to create a WebGL program');
+      }
+      gl.attachShader(program, vertex);
+      gl.attachShader(program, fragment);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        const log = gl.getProgramInfoLog(program) ?? '';
+        throw new RenderError('RND-E002', `Shader link failed: ${log}`, log);
+      }
+      return program;
+    } catch (error) {
+      if (program !== null) gl.deleteProgram(program);
+      throw error;
+    } finally {
+      gl.deleteShader(vertex);
+      gl.deleteShader(fragment);
+    }
+  }
+
+  private compileShader(type: number, source: string): WebGLShader {
+    const gl = this.gl;
+    const shader = gl.createShader(type);
+    if (shader === null) {
+      throw new RenderError('RND-E003', 'Unable to create a WebGL shader');
+    }
+    try {
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(shader) ?? '';
+        throw new RenderError('RND-E002', `Shader compile failed: ${log}`, log);
+      }
+      return shader;
+    } catch (error) {
+      safely(() => gl.deleteShader(shader));
+      throw error;
+    }
+  }
+
+  private locateContract(program: WebGLProgram): ProgramLocations {
+    const gl = this.gl;
+    const attribute = (name: string): number => {
+      const location = gl.getAttribLocation(program, name);
+      if (location < 0) {
+        throw new RenderError('RND-E003', `Missing shader attribute ${name}`);
+      }
+      return location;
+    };
+    const uniform = (name: string): WebGLUniformLocation => {
+      const location = gl.getUniformLocation(program, name);
+      if (location === null) {
+        throw new RenderError('RND-E003', `Missing shader uniform ${name}`);
+      }
+      return location;
+    };
+
+    return {
+      attributes: {
+        position: attribute('aPosition'),
+        normal: attribute('aNormal'),
+        weight: attribute('aWeight'),
+        color: attribute('aColor'),
+        bone: attribute('aBone'),
+      },
+      uniforms: {
+        projection: uniform('uPMatrix'),
+        bones: uniform('uBoneMatrix'),
+        camera: uniform('uCameraPos'),
+        lightPosition: uniform('uLightPosition'),
+        lightColor: uniform('uLightColor'),
+        lightCount: uniform('uLightCount'),
+      },
+    };
+  }
+
+  private createGeometryResources(): void {
+    const gl = this.gl;
+    const locations = this.locations;
+    if (locations === null) {
+      throw new RenderError('RND-E003', 'Shader locations are unavailable');
+    }
+    const vao = gl.createVertexArray();
+    if (vao === null) {
+      throw new RenderError('RND-E003', 'Unable to create a vertex array');
+    }
+    this.vao = vao;
+    gl.bindVertexArray(vao);
+
+    this.geometry = {
+      ...NO_GEOMETRY,
+      positions: this.createAttribute(locations.attributes.position, 4, gl.FLOAT, false),
+    };
+    this.geometry = {
+      ...this.geometry,
+      normals: this.createAttribute(locations.attributes.normal, 3, gl.FLOAT, false),
+    };
+    this.geometry = {
+      ...this.geometry,
+      colors: this.createAttribute(locations.attributes.color, 4, gl.FLOAT, false),
+    };
+    this.geometry = {
+      ...this.geometry,
+      weights: this.createAttribute(locations.attributes.weight, 4, gl.FLOAT, false),
+    };
+    this.geometry = {
+      ...this.geometry,
+      bones: this.createAttribute(locations.attributes.bone, 1, gl.UNSIGNED_SHORT, true),
+    };
+
+    gl.bindVertexArray(null);
+  }
+
+  private createAttribute(
+    location: number,
+    size: number,
+    type: number,
+    integer: boolean,
+  ): WebGLBuffer {
+    const gl = this.gl;
+    const buffer = gl.createBuffer();
+    if (buffer === null) {
+      throw new RenderError('RND-E003', 'Unable to create a vertex buffer');
+    }
+    try {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(location);
+      if (integer) gl.vertexAttribIPointer(location, size, type, 0, 0);
+      else gl.vertexAttribPointer(location, size, type, false, 0, 0);
+      return buffer;
+    } catch (error) {
+      safely(() => gl.deleteBuffer(buffer));
+      throw error;
+    }
+  }
+
+  private uploadData(buffers: GeometryBuffers): void {
+    this.uploadBuffer(this.geometry.positions, buffers.positions);
+    this.uploadBuffer(this.geometry.normals, buffers.normals);
+    this.uploadBuffer(this.geometry.colors, buffers.colors);
+    this.uploadBuffer(this.geometry.weights, buffers.weights);
+    this.uploadBuffer(this.geometry.bones, buffers.bones);
+  }
+
+  private uploadBuffer(buffer: WebGLBuffer | null, data: ArrayBufferView): void {
+    if (buffer === null) {
+      throw new RenderError('RND-E003', 'Geometry buffers are unavailable');
+    }
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  }
+
+  private validateSize(width: number, height: number, code: string): void {
+    const gl = this.gl;
+    if (
+      !Number.isSafeInteger(width) ||
+      !Number.isSafeInteger(height) ||
+      width <= 0 ||
+      height <= 0 ||
+      width > 0x7fffffff ||
+      height > 0x7fffffff
+    )
+      throw new RenderError(code, `Invalid target size ${width}x${height}`);
+    try {
+      const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+      const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number;
+      if (width > Math.min(viewport[0] ?? 0, max) || height > Math.min(viewport[1] ?? 0, max))
+        throw new Error('Target exceeds device limits');
+    } catch (error) {
+      throw new RenderError(code, `Unsupported target size: ${String(error)}`);
+    }
+  }
+
+  private checkError(code: string): void {
+    const error = this.gl.getError();
+    if (error !== this.gl.NO_ERROR)
+      throw new RenderError(code, `WebGL error 0x${error.toString(16)}`);
+  }
+
+  private releaseResources(): void {
+    const gl = this.gl;
+    const geometry = this.geometry;
+    const program = this.program;
+    const vao = this.vao;
+    this.geometry = NO_GEOMETRY;
+    this.program = null;
+    this.vao = null;
+    this.locations = null;
+    for (const buffer of Object.values(geometry))
+      if (buffer !== null) safely(() => gl.deleteBuffer(buffer));
+    if (program !== null) safely(() => gl.deleteProgram(program));
+    if (vao !== null) safely(() => gl.deleteVertexArray(vao));
+  }
+}
+
+function safely(action: () => void): void {
+  try {
+    action();
+  } catch {
+    /* Cleanup/recovery must continue on device failure. */
+  }
+}
+
+function flipRows(pixels: Uint8Array, rowBytes: number, height: number): Uint8Array {
+  const flipped = new Uint8Array(pixels.length);
+  for (let row = 0; row < height; row++) {
+    const source = (height - 1 - row) * rowBytes;
+    flipped.set(pixels.subarray(source, source + rowBytes), row * rowBytes);
+  }
+  return flipped;
+}
+
+function packBones(bones: readonly Float32Array[] | undefined): Float32Array {
+  if (bones === undefined) return new Float32Array(BONE_CAP * 16);
+  if (bones.length > BONE_CAP) {
+    throw new RenderError(
+      'RND-E004',
+      `Bone count ${bones.length} exceeds the ${BONE_CAP}-bone cap`,
+    );
+  }
+  const packed = new Float32Array(BONE_CAP * 16);
+  bones.forEach((matrix, index) => {
+    if (matrix.length !== 16) {
+      throw new RenderError('RND-E004', `Bone matrix ${index} must have 16 elements`);
+    }
+    packed.set(matrix, index * 16);
+  });
+  return packed;
+}
+
+export function createWebGL2Backend(
+  canvas: HTMLCanvasElement,
+  options?: WebGL2BackendOptions,
+): DescribedRenderBackend {
+  return new WebGL2Backend(canvas, options);
+}

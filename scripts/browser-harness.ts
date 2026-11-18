@@ -113,7 +113,11 @@ export function runBrowser(
 }
 
 /** Waits on actual browser tasks, including asynchronous WebGL context events. */
-export async function runBrowserPage(executable: string, url: string): Promise<string> {
+export async function runBrowserPage(
+  executable: string,
+  url: string,
+  extraArgs: readonly string[] = [],
+): Promise<string> {
   const child = spawn(
     executable,
     [
@@ -123,6 +127,7 @@ export async function runBrowserPage(executable: string, url: string): Promise<s
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
       '--disable-dev-shm-usage',
+      ...extraArgs,
       '--remote-debugging-port=0',
       `--user-data-dir=${mkdtempSync(join(tmpdir(), 'modeler-render-'))}`,
       'about:blank',
@@ -164,6 +169,8 @@ export async function runBrowserPage(executable: string, url: string): Promise<s
       });
     });
     connection.addEventListener('message', (event) => {
+      if (process.env.BROWSER_SMOKE_DEBUG !== undefined)
+        process.stderr.write(`${String(event.data).slice(0, 2000)}\n`);
       const message = JSON.parse(String(event.data)) as {
         id?: number;
         result?: Record<string, unknown>;
@@ -194,6 +201,10 @@ export async function runBrowserPage(executable: string, url: string): Promise<s
     });
     const sessionId = String(attached.sessionId);
     await send('Page.enable', {}, sessionId);
+    if (process.env.BROWSER_SMOKE_DEBUG !== undefined) {
+      await send('Log.enable', {}, sessionId);
+      await send('Runtime.enable', {}, sessionId);
+    }
     await send('Page.navigate', { url }, sessionId);
     const evaluation = await send(
       'Runtime.evaluate',

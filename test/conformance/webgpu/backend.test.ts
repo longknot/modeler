@@ -1,0 +1,258 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { createWebGPUBackend } from '../../../src/render/index.js';
+import { frame, geometryBuffers } from '../render/helpers.js';
+
+function environment() {
+  const resources: Array<{ destroy: ReturnType<typeof vi.fn> }> = [];
+  let lose: (value: unknown) => void = () => {};
+  let mapResolve: () => void = () => {};
+  let hold = false;
+  const device = {
+    limits: { maxTextureDimension2D: 4096, maxBufferSize: 1 << 26 },
+    lost: new Promise((resolve) => {
+      lose = resolve;
+    }),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    destroy: vi.fn(),
+    pushErrorScope: vi.fn(),
+    popErrorScope: vi.fn(async () => null),
+    queue: { writeBuffer: vi.fn(), submit: vi.fn() },
+    createShaderModule: vi.fn(() => ({ getCompilationInfo: async () => ({ messages: [] }) })),
+    createRenderPipelineAsync: vi.fn(async () => ({ getBindGroupLayout: () => ({}) })),
+    createBindGroup: vi.fn(() => ({})),
+    createBuffer: vi.fn((descriptor: { size: number }) => {
+      const resource = {
+        destroy: vi.fn(),
+        unmap: vi.fn(),
+        mapAsync: vi.fn(() =>
+          hold
+            ? new Promise<void>((resolve) => {
+                mapResolve = resolve;
+              })
+            : Promise.resolve(),
+        ),
+        getMappedRange: () => {
+          const bytes = new Uint8Array(descriptor.size);
+          bytes.fill(7, 0, 12);
+          bytes.fill(9, 256, 268);
+          return bytes.buffer;
+        },
+      };
+      resources.push(resource);
+      return resource;
+    }),
+    createTexture: vi.fn(() => {
+      const resource = { destroy: vi.fn(), createView: () => ({}) };
+      resources.push(resource);
+      return resource;
+    }),
+    createCommandEncoder: () => ({
+      beginRenderPass: () => ({
+        setPipeline: vi.fn(),
+        setBindGroup: vi.fn(),
+        setVertexBuffer: vi.fn(),
+        draw: vi.fn(),
+        end: vi.fn(),
+      }),
+      copyTextureToBuffer: vi.fn(),
+      finish: () => ({}),
+    }),
+  };
+  const context = {
+    configure: vi.fn(),
+    unconfigure: vi.fn(),
+    getCurrentTexture: () => ({ createView: () => ({}) }),
+  };
+  const canvas = { width: 20, height: 10, getContext: vi.fn(() => context) };
+  const gpu = { requestAdapter: vi.fn(async () => ({ requestDevice: async () => device })) };
+  vi.stubGlobal('navigator', { gpu });
+  return {
+    device,
+    context,
+    canvas: canvas as unknown as HTMLCanvasElement,
+    gpu,
+    resources,
+    lose,
+    hold: () => {
+      hold = true;
+    },
+    finish: () => mapResolve(),
+  };
+}
+afterEach(() => vi.unstubAllGlobals());
+it('[RND-R027] initializes asynchronously, rejects unsupported options before acquisition and exposes capabilities', async () => {
+  const e = environment();
+  await expect(createWebGPUBackend(e.canvas, { mode: 'path-traced' })).rejects.toMatchObject({
+    code: 'RND-E006',
+  });
+  expect(e.gpu.requestAdapter).not.toHaveBeenCalled();
+  const backend = await createWebGPUBackend(e.canvas);
+  expect(backend.isAvailable()).toBe(true);
+  expect(backend.getCapabilities()).toEqual({
+    contractVersion: 1,
+    technology: 'webgpu',
+    mode: 'raster',
+    supportedFeatures: [],
+    enabledFeatures: [],
+  });
+  backend.dispose();
+});
+it('[RND-R027] releases partial resources after pipeline failure and reports missing adapter', async () => {
+  const e = environment();
+  e.device.createRenderPipelineAsync.mockRejectedValueOnce(new Error('bad pipeline'));
+  await expect(createWebGPUBackend(e.canvas)).rejects.toMatchObject({ code: 'RND-E002' });
+  expect(e.device.destroy).toHaveBeenCalled();
+  vi.stubGlobal('navigator', {});
+  await expect(createWebGPUBackend(e.canvas)).rejects.toMatchObject({ code: 'RND-E007' });
+});
+it('[RND-R028] validates shared frames and geometry before replacing accepted GPU state', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  const geometry = geometryBuffers();
+  b.upload(geometry);
+  const calls = e.device.queue.writeBuffer.mock.calls.length;
+  geometry.positions[0] = Number.NaN;
+  expect(() => b.upload(geometry)).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
+  expect(e.device.queue.writeBuffer.mock.calls.length).toBe(calls);
+  expect(() => b.render(frame({ bones: [new Float32Array(15)] }))).toThrowError(
+    expect.objectContaining({ code: 'RND-E004' }),
+  );
+  b.render(frame());
+  b.dispose();
+});
+it('[RND-R030] applies DPR once and rejects device limits atomically', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  b.resize(30, 20, 2);
+  const allocations = e.device.createTexture.mock.calls.length;
+  b.resize(30, 20, 2);
+  expect(e.device.createTexture.mock.calls.length).toBe(allocations);
+  expect(() => b.resize(5000, 1, 1)).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
+  expect(e.canvas.width).toBe(60);
+  b.resize(0.01, 1, 1);
+  expect(e.canvas.width).toBe(60);
+  b.dispose();
+});
+it('[RND-R031] removes readback padding and isolates capture from newer resize and uploads', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  b.upload(geometryBuffers());
+  b.render(frame());
+  e.hold();
+  const capture = b.capturePixels(3, 2);
+  b.resize(100, 80, 1);
+  b.upload(geometryBuffers(0));
+  e.finish();
+  const pixels = await capture;
+  expect([...pixels]).toEqual([...Array(12).fill(7), ...Array(12).fill(9)]);
+  expect([e.canvas.width, e.canvas.height]).toEqual([100, 80]);
+  b.dispose();
+});
+it('[RND-R032] rejects pending capture on disposal and makes submissions inert on device loss', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  e.hold();
+  const capture = b.capturePixels(3, 2);
+  b.dispose();
+  e.finish();
+  await expect(capture).rejects.toMatchObject({ code: 'RND-E005' });
+  b.dispose();
+  expect(e.device.destroy).toHaveBeenCalledTimes(1);
+  expect(e.resources.every((r) => r.destroy.mock.calls.length > 0)).toBe(true);
+  const f = environment();
+  const c = await createWebGPUBackend(f.canvas);
+  f.lose({ reason: 'unknown' });
+  await Promise.resolve();
+  expect(c.isAvailable()).toBe(false);
+  expect(() => c.render(null as unknown as ReturnType<typeof frame>)).not.toThrow();
+  c.dispose();
+});
+
+it.each([
+  null,
+  { mode: 3 },
+  { features: 'shadows' },
+  { features: Array(1) },
+  { shaderLanguage: 3 },
+  { shader: 2 },
+])('[RND-R027] rejects malformed WebGPU options before acquisition: %j', async (options) => {
+  const e = environment();
+  await expect(createWebGPUBackend(e.canvas, options as never)).rejects.toMatchObject({
+    code: 'RND-E008',
+  });
+  expect(e.gpu.requestAdapter).not.toHaveBeenCalled();
+});
+it('[RND-R029] preserves WGSL diagnostics and releases a failed device', async () => {
+  const e = environment();
+  e.device.createShaderModule.mockReturnValueOnce({
+    getCompilationInfo: async () => ({
+      messages: [{ type: 'error', lineNum: 2, linePos: 3, message: 'invalid WGSL' }],
+    }),
+  } as never);
+  await expect(createWebGPUBackend(e.canvas, { shader: 'bad' })).rejects.toMatchObject({
+    code: 'RND-E002',
+    log: '2:3 invalid WGSL',
+  });
+  expect(e.device.destroy).toHaveBeenCalledTimes(1);
+});
+it('[RND-R028] [RND-R019] detects reused geometry values and preserves deep frame snapshots', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  const geometry = geometryBuffers();
+  b.upload(geometry);
+  const writes = e.device.queue.writeBuffer.mock.calls.length;
+  b.upload(geometry);
+  expect(e.device.queue.writeBuffer.mock.calls.length).toBe(writes);
+  geometry.positions[0] = 0.25;
+  b.upload(geometry);
+  expect(e.device.queue.writeBuffer.mock.calls.length).toBeGreaterThan(writes);
+  const value = frame();
+  value.viewProjection[12] = 0.25;
+  b.render(value);
+  value.viewProjection[12] = 99;
+  await b.capturePixels(3, 2);
+  const data = e.device.queue.writeBuffer.mock.calls.at(-1)?.[2] as Float32Array;
+  expect(data[12]).toBe(0.25);
+  expect(data[16]).toBe(1);
+  expect(data[32]).toBe(0);
+  b.dispose();
+});
+it('[RND-R030] keeps old size/resources after partial target allocation failure', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  const create = e.device.createTexture.getMockImplementation();
+  if (!create) throw new Error('Missing factory');
+  let count = 0;
+  e.device.createTexture.mockImplementation(() => {
+    count++;
+    if (count === 2) throw new Error('OOM');
+    return create();
+  });
+  expect(() => b.resize(100, 80, 1)).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
+  expect([e.canvas.width, e.canvas.height]).toEqual([20, 10]);
+  expect(b.isAvailable()).toBe(true);
+  b.dispose();
+});
+it('[RND-R032] uncaptured GPU errors make submissions unavailable and pending capture fail', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  e.hold();
+  const capture = b.capturePixels(3, 2);
+  const callback = e.device.addEventListener.mock.calls[0]?.[1] as () => void;
+  callback();
+  e.finish();
+  await expect(capture).rejects.toMatchObject({ code: 'RND-E005' });
+  expect(b.isAvailable()).toBe(false);
+  expect(b.getCapabilities().technology).toBe('webgpu');
+  b.dispose();
+});
+it('[RND-R027] [RND-R014] injects the awaited backend into synchronous createModeler', async () => {
+  const { createModeler } = await import('../../../src/index.js');
+  const e = environment();
+  const backend = await createWebGPUBackend(e.canvas);
+  const view = createModeler({ backend });
+  expect(view.compile('startshape S\nrule S { LINETO { x 1 } }').ok).toBe(true);
+  expect(view.exportSTL().length).toBeGreaterThan(84);
+  view.dispose();
+});

@@ -1,0 +1,181 @@
+---
+id: SPEC-0140
+title: WebGPU Raster Renderer
+status: Verified
+owners: [core]
+created: 2026-11-18
+updated: 2026-11-18
+---
+
+# SPEC-0140 — WebGPU Raster Renderer
+
+## Summary
+
+An explicit asynchronous WebGPU raster factory implementing SPEC-0130 through
+`./render`, retaining the default WebGL2 API and CPU scene pipeline.
+
+## Motivation
+
+Provide a second backend and the foundation for later GPU effects.
+
+## Goals and Non-goals
+
+Goals: ready asynchronous initialization, built-in WGSL raster shading, capture,
+shared data validation and lifecycle. Non-goals: automatic selection, ray tracing,
+shadows, AO, progressive refinement, device recovery and webapp backend UI.
+
+## Terminology
+
+Device: exclusively owned GPUDevice. Target: color and depth texture pair.
+
+## Requirements
+
+- **RND-R027** (MUST) `createWebGPUBackend` MUST asynchronously prepare a described
+  raster backend or reject RND-E007, releasing partial owned resources. Imports
+  MUST NOT acquire a device. Unsupported mode/feature/language is RND-E006 before
+  acquisition; malformed options are RND-E008. No fallback is allowed.
+- **RND-R028** (MUST) WebGPU MUST consume canonical geometry and frames under
+  RND-R011–RND-R019, validating and snapshotting accepted values, converting clip
+  depth from [-w,w] to [0,w] internally, retaining winding, integer bones,
+  zero unused matrices, and first-four-light semantics.
+- **RND-R029** (MUST) The built-in WGSL pipeline MUST provide the WebGL2 profile's
+  Phong/hue shading, two-sided normals and clamp(1+color.a) alpha, with opaque
+  black background, no additional display transform and non-indexed triangles.
+  Custom WGSL MUST use the fixed binding and vertex ABI below; compilation or
+  pipeline validation rejects RND-E002 with diagnostics.
+- **RND-R030** (MUST) Resize MUST implement RND-R017 atomically with owned target
+  textures, checking device limits before mutation. Identical targets reuse
+  resources; initial target size is the canvas backing size (zero uses a 1-pixel
+  internal allocation without changing the canvas).
+- **RND-R031** (MUST) Capture MUST implement RND-R021/RND-R023, snapshotting and
+  submitting before its first await; removing 256-byte row padding from mapped
+  RGBA8 readback. Concurrent upload/render/resize MUST NOT change its result or
+  visible target. Loss/disposal during mapping rejects RND-E005 and cleans up.
+- **RND-R032** (MUST) Loss or uncaptured device error MUST make the backend
+  unavailable, without automatic replacement. Dispose MUST release buffers,
+  textures, canvas configuration and the owned device idempotently; unavailable
+  submissions are no-ops before validation. Capability queries remain readable.
+- **RND-R033** (MUST) The backend MUST pass tagged shared behavior tests and
+  real WebGPU pixel tests for orientation, depth, normals, weights, alpha,
+  capture isolation and ready injection. Browser absence is an explicit skip,
+  and MUST NOT establish Verified visual conformance.
+
+## Grammar and Interface
+
+```ts
+interface WebGPUBackendOptions extends BackendOptions {
+  readonly shaderLanguage?: 'wgsl';
+  readonly shader?: string;
+}
+function createWebGPUBackend(canvas: HTMLCanvasElement,
+  options?: WebGPUBackendOptions): Promise<DescribedRenderBackend>;
+const DEFAULT_WEBGPU_SHADER: string;
+```
+
+Exports live in `./render`; no new package path or root ModelerOptions fields.
+Capabilities: version 1, technology webgpu, mode raster, empty supported/enabled
+feature sets. WGSL module entry points `vs` and `fs`. Vertex slots 0–4:
+float32x4 positions, float32x3 normals, float32x4 colors, float32x4 weights,
+uint32 bone (internally widened from shared uint16). Group 0 binding 0 uniform:
+mat4 projection, array<mat4,32> bones, vec4 camera, array<vec4,4> light positions,
+array<vec4,4> light colors, vec4 light count (x). Total 2272 bytes. Uniform projection remains canonical; vertex entry point
+(including a custom `vs`) converts `clip.z = (clip.z + clip.w) * 0.5`.
+
+```wgsl
+struct State {
+  projection: mat4x4<f32>, bones: array<mat4x4<f32>,32>, camera: vec4<f32>,
+  lightPositions: array<vec4<f32>,4>, lightColors: array<vec4<f32>,4>,
+  count: vec4<f32>,
+}
+@group(0) @binding(0) var<uniform> state: State;
+// @location(0) position: vec4<f32>, (1) normal: vec3<f32>,
+// (2) color: vec4<f32>, (3) weight: vec4<f32>, (4) bone: u32.
+// fs returns @location(0) vec4<f32> (straight RGBA).
+```
+
+## Semantics
+
+GPU bindings, error scopes and readback follow the
+[WebGPU standard](https://www.w3.org/TR/webgpu/).
+
+Request navigator.gpu adapter/device; own the device exclusively. Configure canvas
+rgba8unorm with premultiplied presentation, while capture returns straight RGBA.
+Render straight RGBA offscreen, then present using a texture-load fullscreen
+pass that multiplies RGB by alpha for the premultiplied canvas. Custom shaders
+also return straight RGBA. Use rgba8unorm offscreen and depth24plus depth targets, depth compare less-equal,
+CCW front faces, no culling/blending. Preview and capture use the same geometry pipeline; presentation adds the premultiplying pass.
+Asynchronous GPU validation cannot be synchronously thrown from submissions:
+validate host inputs/limits synchronously, and treat uncaptured GPU validation or
+OOM as device unavailability; initialization and capture additionally await error
+scopes. Keep accepted CPU state when device becomes unavailable. Recovery requires
+an explicitly created replacement backend on a compatible canvas. No scene time
+advance. Raster captures use one finite pass, not progressive samples.
+
+## IR Mapping
+
+No IR changes. Shared GeometryBuffers/RenderFrame in, pixels out; CPU STL unchanged.
+
+## Errors and Edge Cases
+
+RND-E004 bones, RND-E005 capture, RND-E006 unsupported selection/language,
+RND-E007 initialization, RND-E008 malformed data/resize, RND-E002 WGSL/pipeline
+validation. Validation errors during async device operations follow Semantics.
+
+## Acceptance Criteria
+
+```gherkin
+Given supported WebGPU and a valid canvas
+When the factory resolves
+Then the backend is ready for synchronous modeler injection
+
+Given canonical overlapping green and red triangles
+When a top-down capture is read
+Then the near green triangle occludes red with the canonical orientation
+
+Given an outstanding capture
+When geometry, frame and size are replaced or the backend is disposed
+Then the capture retains its starting pixels or rejects RND-E005 on disposal
+```
+
+## Test Plan
+
+| Requirement | Test |
+| --- | --- |
+| RND-R027 | `test/conformance/webgpu/backend.test.ts` — initialization/options failures |
+| RND-R028 | `test/conformance/webgpu/backend.test.ts` — snapshots/validation/bones |
+| RND-R029 | `test/conformance/webgpu/browser.test.ts` — actual raster pixels/WGSL |
+| RND-R030 | `test/conformance/webgpu/backend.test.ts` — atomic sizing/limits |
+| RND-R031 | `test/conformance/webgpu/backend.test.ts` — padded asynchronous capture |
+| RND-R032 | `test/conformance/webgpu/backend.test.ts` — loss/disposal/error lifecycle |
+| RND-R033 | `test/conformance/webgpu/browser.test.ts` — real API conformance |
+
+Implement tagged failing tests, shared host validators, WGSL/pipeline, lifecycle,
+capture, then browser verification. Browser integration opt-in MODELER_WEBGPU_BROWSER=1.
+
+## Parity Notes
+
+WebGL2 remains the default. WebGPU is explicitly injected after awaiting creation.
+Minor raster arithmetic differences allow 2 byte channel tolerance; no HDR/tone
+mapping is added. Physical GPU performance is not implied by software GPU tests.
+
+## Open Questions
+
+Effects and progressive modes require separate specifications. No blocking questions.
+
+## Changelog
+
+- 2026-11-18 — Implemented and Verified after independent conformance-reviewer
+  PASS. Full check with both browser integrations: 668 tests / 186 files pass;
+  231 requirements / 225 covered (six superseded); builds and all nine webapp
+  browser tests pass. Real Chromium WebGPU on google/swiftshader verifies
+  orientation, occlusion, lights/normals/winding/weights, canonical matrices,
+  straight RGBA capture, premultiplied presentation, concurrent replacements,
+  empty geometry, and invalid WGSL diagnostics. Physical GPU performance remains
+  unmeasured. Backends separated into webgl2.ts/webgpu.ts per owner request.
+
+- 2026-11-18 — Approved under ADR-0009 after independent spec-reviewer approval
+  and self-review of interfaces, determinism, errors, acceptance and test mapping.
+  Concrete backends live in webgl2.ts/webgpu.ts; index.ts is the export facade,
+  per owner request.
+
+- 2026-11-18 — Created for owner-requested WebGPU raster implementation.

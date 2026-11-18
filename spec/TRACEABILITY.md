@@ -145,12 +145,12 @@
 | RND-R011 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/boundary.test.ts` |
 | RND-R012 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/capabilities.test.ts` |
 | RND-R013 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/selection.test.ts` |
-| RND-R014 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/initialization.test.ts` |
+| RND-R014 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/initialization.test.ts`<br>`test/conformance/webgpu/backend.test.ts` |
 | RND-R015 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/geometry.test.ts` |
 | RND-R016 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/frames.test.ts` |
 | RND-R017 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/sizing.test.ts` |
 | RND-R018 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/submission.test.ts` |
-| RND-R019 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/invalidation.test.ts` |
+| RND-R019 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/invalidation.test.ts`<br>`test/conformance/webgpu/backend.test.ts` |
 | RND-R020 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/lifecycle.test.ts` |
 | RND-R021 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/capture.test.ts` |
 | RND-R022 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/progressive.test.ts` |
@@ -158,3 +158,10 @@
 | RND-R024 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/shaders.test.ts` |
 | RND-R025 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/parity.test.ts` |
 | RND-R026 | 0130-rendering-backend-contract.md | Verified | `test/conformance/render-contract/conformance.test.ts` |
+| RND-R027 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/backend.test.ts` |
+| RND-R028 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/backend.test.ts` |
+| RND-R029 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/backend.test.ts`<br>`test/conformance/webgpu/browser.test.ts` |
+| RND-R030 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/backend.test.ts` |
+| RND-R031 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/backend.test.ts` |
+| RND-R032 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/backend.test.ts` |
+| RND-R033 | 0140-renderer-webgpu.md | Verified | `test/conformance/webgpu/browser.test.ts` |
