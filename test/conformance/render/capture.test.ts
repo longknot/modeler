@@ -166,13 +166,13 @@ describe('offscreen PNG capture', () => {
     expect(gl.createdFramebuffers).toBe(0);
   });
 
-  it('[RND-R010] maps oversized capture allocation to RND-E005', async () => {
+  it('[RND-R010] rejects oversized capture dimensions before allocating resources', async () => {
     const gl = new FakeGL();
     const backend = createWebGL2Backend(fakeCanvas(gl).asCanvas());
     await expectCode(() => backend.capturePixels(2 ** 40, 1), 'RND-E005');
-    expect(gl.createdFramebuffers).toBe(1);
-    expect(gl.deletedFramebuffers).toBe(1);
-    expect(gl.deletedRenderbuffers).toBe(2);
+    expect(gl.createdFramebuffers).toBe(0);
+    expect(gl.deletedFramebuffers).toBe(0);
+    expect(gl.deletedRenderbuffers).toBe(0);
   });
 
   it('[RND-R010] rejects capture on a lost context with RND-E005', async () => {

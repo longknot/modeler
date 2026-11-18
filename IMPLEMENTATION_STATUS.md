@@ -8,94 +8,116 @@
 
 ### Snapshot
 
-- Iteration: 12 (`LOOP_ITERATION=12`)
-- Objective: implement and verify the camera/orbit interaction and close the
-  remaining `0080` verification question.
-- Requirement IDs/status: `SPEC-0110` is new and `Verified` (`CAM-R001`–`R010`);
-  `SPEC-0100` is `Verified` again including `API-R018` and amended
-  `API-R013`/`API-R015`; `SPEC-0080` is `Verified`. All non-deferred
-  requirements are implemented and verified.
+- Session: interactive implementation; background loop remains stopped at 12.
+- Objective completed: adapt the existing WebGL2 renderer to SPEC-0130.
+- SPEC-0130 is Verified for the WebGL2 raster profile (`RND-R011`–`RND-R026`);
+  SPEC-0060 remains Verified (`RND-R001`–`RND-R010`). ADR-0014 is Accepted.
+  Independent specification and conformance reviews both returned PASS.
+- Existing iteration/animation/light/camera/profile work remains Verified in
+  SPEC-0010/0030/0035/0040/0070/0100/0115/0120/0125/0126. No new language,
+  evaluator, geometry, or webapp implementation was needed for this task.
 
-### Completed
+### Completed work and evidence
 
-- **`0110` camera/orbit implemented end-to-end**:
-  - `src/camera/` adds pure camera math (`createDefaultCamera`, orbit/zoom
-    clamps, `lookAt`/`perspective`/`viewProjection`, `cameraFrame`), a DOM-safe
-    `attachOrbitControls` (Pointer Events, capture, `touch-action`, wheel
-    `preventDefault`), and `CameraError` `CAM-E001`.
-  - `ModelerView` adds `getCamera`/`orbit`/`zoom`/`resetCamera`/`resize`; root
-    exports `CameraView`, `OrbitControlsOptions`, `CameraError`,
-    `attachOrbitControls`, and `Vec3`.
-  - Compile, camera changes, and `exportPNG` now render the camera frame
-    (`viewProjection` + `cameraPosition`) with an identity bone matrix.
-    `exportPNG` uses the requested aspect per call and restores the view aspect;
-    STL remains camera-independent.
-  - 30 tagged camera tests in `test/conformance/camera/`; `API-R018` is tagged
-    in state/controls/lifecycle tests. Updated `API-R013`/`API-R015` tests away
-    from the old identity frame.
-- **`0080` verification closed**: the watertight primitive test now also asserts
-  every emitted triangle has a strictly positive squared cross product, and the
-  spec documents the zero-area clause as defensive/unreachable for the
-  fixed non-degenerate subdivision. No requirement was weakened.
-- **Spec governance**: added the `CAM` area to `SPEC-0000`; `0100` camera
-  defaults reconciled with `0110` (`near = 0.01`, `far = 20000`); independent
-  `spec-reviewer` and `conformance-reviewer` rounds both returned PASS after
-  fixes.
-- Verification: `npm run check` green — 119 files / 450 tests, spec-lint 15
-  specs / 138 requirement IDs, traceability 138 requirements / 127 covered (the
-  11 uncovered are `Deferred`/`Superseded`), build + declarations pass.
-- Code/verification commit: `d3c4c81` (`Implement and verify camera interaction;
-  close isosurface verification`).
+- Shared exports through `./render`: BackendOptions/BackendCapabilities,
+  RenderTechnology/RenderMode/RenderFeature, DescribedRenderBackend, and optional
+  RenderBackend.getCapabilities (six-method injected backends stay compatible).
+- WebGL2 factory returns a ready described raster backend. Explicit unsupported
+  modes/features/languages reject RND-E006 before acquiring a context;
+  malformed options reject RND-E008. GLSL overrides and the fixed ABI remain.
+- Geometry/frame validation and owned value snapshots preserve accepted state
+  through caller reuse/mutation, rejected submissions, capture, and recovery.
+  Sparse vectors/light slots are rejected. Unchanged geometry values reuse GPU
+  buffers, while changed values in the same object are detected.
+- DPR sizing validates rounding, overflow, safe integer and device limits;
+  failure restores accepted backing size/viewport. Initial canvas size is kept.
+- Capture validates sizes before allocation, reads isolated offscreen straight
+  RGBA8/top-down snapshots, restores viewport/target, checks GL/loss failures,
+  and cleans partial resources. Zero normals avoid normalize(0).
+- Actual Chromium exposed INVALID_OPERATION during recovery because old handles
+  were deleted against the new context. Loss now releases/forgets handles while
+  retaining CPU snapshots, and recovery creates only new-generation handles.
+  A tagged stale-handle regression reproduces the original failure.
+- Added 16 mapped contract files (65 cases, including one browser integration),
+  plus a reusable browser fixture and shared Chromium harness. The browser
+  runner waits for real asynchronous context events and closes Chromium
+  gracefully before deleting its temporary profile.
+- Final `MODELER_RENDER_BROWSER=1 npm run check` passed: all 650 tests / 184
+  files, including the real browser integration. Default CPU-only checks pass
+  649 tests and explicitly skip that integration. Typecheck, lint, spec lint, traceability, ESM/UMD
+  build and declaration generation pass. 224 requirements, 218 covered; six
+  superseded requirements, no uncovered active requirements or orphan tags.
+- `npm run test:render-contract` PASS on ANGLE Vulkan SwiftShader (Subzero):
+  orientation, occlusion, front winding, normals, lights, weights, channel/row
+  layout, opaque and fractional alpha, matrix/bone translation, capture resize
+  isolation, no-frame/empty geometry black, loss and restoration. Pixel probes:
+  top green [0,13,0,255], bottom blue [0,0,13,255]; recovered capture identical.
+- Existing `test:browser` shape/sphere canvas+PNG smoke passes. Webapp `npm test`
+  passes all nine browser tests after the final renderer change.
+- Commands: `npm run build`, `npm run test:render-contract`; or set
+  `MODELER_RENDER_BROWSER=1` for the tagged Vitest integration (requires built
+  dist and Chromium). Standalone runner explicitly SKIPs if unavailable; never
+  claim visual conformance from such a skip. This is real WebGL2 API evidence
+  on a software GPU, not physical GPU performance evidence.
+
+### Earlier completed work to preserve
+
+- Webapp `public/samples/primitives.mdg` places pyramid, cylinder, sphere, cube,
+  and ring on a silvery disc using a closed/capped circular line profile for
+  cylinder/disc. It includes a 12-second/24-fps camera orbit (289 keyframes),
+  duration/fps/maxiter, camerarule and cameratarget so Play is enabled.
+- Wrapper shader alpha uses clamp(1 + color.a), avoiding transparent interiors.
+- API-R022 reuses static geometry per successful compile during camera/light-only
+  seek/playback. The complete geometry key preserves signed zero; all compiles
+  rebuild geometry and camera/lights always refresh. Reuse was measured around
+  7–62 ms per seek versus roughly 1 s rebuilds before this renderer validation.
+  Current owned-value validation adds scans; no new physical GPU benchmark.
+- Named profiles use LINETO(PROFILE)/ALINETO(PROFILE); global linerule remains
+  the default. Profiles are independent per-t templates, selected for geometry
+  only. Caps require closed profiles and one effective profile per path.
+- Scene cameras are free poses with local +Z forward/+Y up; optional look-at
+  target uses pose up to preserve roll. Scene camera overrides host orbit for
+  rendering/PNG. Fov and mouse precedence need a future amendment.
+- Rule-defined lights/cameras have independent pass-local selector/RNG state.
+  Auxiliary geometry drawables/HASH/isosurfaces are inert including frame
+  effects. Shared rules may still emit geometry in the geometry pass.
 
 ### Next task
 
-- No non-deferred specification requirement remains. The only outstanding items
-  are explicitly deferred/out-of-spec P3 work:
-  - legacy parity harness (`scripts/parity.ts` is still a stub);
-  - separate editor wrapper application (ADR-0007; not part of the library);
-  - `0070-animation` stays `Deferred`.
-- If the owner un-parks P3, start with the parity harness: read the
-  `legacy-parity` skill, define the comparison contract in a spec/ADR if needed,
-  then implement `npm run parity` with tagged evidence. Do not implement `0070`
-  without un-deferring it first.
+- This adaptation is complete. Choose a separate approved effect/backend spec
+  for shadows/ambient occlusion, WebGPU, or progressive/ray-traced rendering.
+  Do not advertise these features in the current WebGL2 capability arrays.
+- Other possible work: physical GPU playback/lighting measurements, camera fov
+  and host-orbit interaction, independent track sampling (ADR-0010), or P3
+  parity harness (scripts/parity.ts is still a stub).
 
-### Decisions
+### Decisions and open questions
 
-- `0110` approved/verified under ADR-0009 after self-review plus independent
-  spec and conformance reviews; the `CAM` area was added to `0000`.
-- `orbit(dx, dy)` takes fractional canvas-extent deltas; `attachOrbitControls`
-  normalizes pointer pixels. `resize` supplies aspect for injected backends;
-  host canvases use their backing size. `exportPNG` uses the requested aspect
-  per call and restores the view frame afterward.
-- Camera defaults: `distance = 10`, `fov = 40°`, `near = 0.01`,
-  `far = 20000`, distance `[0.1, 10000]`, pitch `±(π/2 − 0.01)`.
-- `ISO-R006`'s zero-area clause is defensive; evidence is the positive-area
-  assertion in the watertight test plus the documented geometry argument.
-- Local commits only; never push or rewrite history.
+- No implicit DSL t; time remains an evaluator/API input. fps is a scene/track
+  rate, not an accumulating transform. Preserve repeat rounding, [] zero pass,
+  iterator-index sampling, track recursion/depth/maxiter guards and deterministic
+  seek tests. Non-FRAME track drawables remain inert.
+- Keep the existing WebGL2 Phong/hue image, 32 zero-filled bone slots, non-indexed
+  tuples, GLSL override ABI and synchronous createModeler. Factories for future
+  async technologies finish preparation before injection. Metadata is fixed per
+  instance; no runtime mode switch or fallback.
+- Progressive checks are conditional on enabling that feature. The raster
+  profile rejects progressive requests; it does not implement accumulation.
+- WebGPU bindings/recovery and progressive materials/sampling/capture quality
+  require their own approved specifications. There are no blocking questions
+  for this adaptation.
 
-### Open questions / blockers
+### Repo state and cautions
 
-- None blocking spec compliance.
-- Real WebGL2 was previously verified with headless Chromium/SwiftShader, not a
-  physical GPU.
-- P3 parity/editor work has no approved spec yet; do not write library code for
-  it without one.
-
-### Repo state
-
-- Branch: `main`
-- Last code/verification commit: `d3c4c81`
-- Verification: `npm run check` green (119 files / 450 tests; 138 requirements,
-  127 covered; 11 deferred/superseded); build passes.
-- Worktree: clean apart from this handover commit.
-
-### Cautions
-
-- Do not redo the camera or `0080` verification work.
-- Do not reintroduce an identity render frame for `compile`/`exportPNG`; the
-  camera frame and `cameraPosition` are required.
-- Keep `attachOrbitControls` DOM-free until called (duck-typed canvas check);
-  importing the root must stay side-effect free.
-- Do not weaken `ISO-R006` or remove the positive-area assertion.
-- Do not implement `0070` or P3 work without an approved spec/un-deferral.
-- Verify claims before acting; update this Handover before `TASK_PROGRESS`.
+- Branch main. Before this task HEAD was 7892a02 (Draft shared contract/ADR);
+  implementation baseline was 98f3e63. A local renderer adoption checkpoint is
+  made after verification; never push, reset, or rewrite history.
+- Large verified iteration/animation/light/camera/profile/API changes were
+  already dirty/untracked at task start. Keep them; do not fold them into the
+  renderer checkpoint. Root webapp and .opencode skill updates are outside the
+  nested modeler-v2 git repository. Root /projects/modeler.js is not a git repo.
+- Preserve template profile evaluation, reachable path ids, independent named
+  passes, cap self-intersection/mixed-profile suppression, cap direction and
+  side winding aligned with normals. Preserve API-R022 geometry key coverage.
+- modeler/ is read-only. Control-plane files remain untouched. Verify claims
+  against the working tree and update this handover before TASK_PROGRESS.

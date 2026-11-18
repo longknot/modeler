@@ -39,6 +39,7 @@
     "traceability": "tsx scripts/traceability.ts",
     "parity": "tsx scripts/parity.ts",
     "test:browser": "tsx scripts/browser-smoke.ts",
+    "test:render-contract": "tsx scripts/render-contract-browser.ts",
     "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test && npm run build"
   },
   "devDependencies": {

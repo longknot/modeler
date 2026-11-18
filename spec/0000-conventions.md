@@ -4,7 +4,7 @@ title: Conventions and Governance
 status: Approved
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-11-18
 ---
 
 # SPEC-0000 — Conventions and Governance
@@ -56,7 +56,7 @@ that anchor mechanical rather than aspirational.
 | `IR` | Intermediate representation |
 | `EVAL` | Rule expansion, selection, recursion |
 | `GEO` | Geometry drawables and buffers |
-| `RND` | WebGL2 renderer |
+| `RND` | Rendering backend contracts and implementations |
 | `CAM` | View camera and orbit/zoom interaction |
 | `ANIM` | Timeline, playback, seeking |
 | `ISO` | Isosurfaces, expressions, marching cubes |
@@ -152,6 +152,9 @@ None.
 - Whether to add a dedicated `GOV` test suite for the tooling.
 
 ## Changelog
+
+- 2026-11-18 — Broadened the RND area description to cover the shared
+  rendering contract and future backends; existing RND IDs retain their owners.
 
 - 2026-11-15 — Added the `CAM` area for the view camera and orbit/zoom
   interaction (`spec/0110`).

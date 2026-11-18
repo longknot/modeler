@@ -20,7 +20,25 @@ export interface RenderFrame {
   readonly lights?: readonly RenderLight[];
 }
 
-export interface WebGL2BackendOptions {
+export type RenderTechnology = 'webgl2' | 'webgpu' | 'custom';
+export type RenderMode = 'raster' | 'hybrid' | 'path-traced' | 'custom';
+export type RenderFeature = 'shadows' | 'ambient-occlusion' | 'reflections' | 'progressive';
+
+export interface BackendCapabilities {
+  readonly contractVersion: 1;
+  readonly technology: RenderTechnology;
+  readonly mode: RenderMode;
+  readonly supportedFeatures: readonly RenderFeature[];
+  readonly enabledFeatures: readonly RenderFeature[];
+}
+
+export interface BackendOptions {
+  readonly mode?: RenderMode;
+  readonly features?: readonly RenderFeature[];
+}
+
+export interface WebGL2BackendOptions extends BackendOptions {
+  readonly shaderLanguage?: 'glsl-es-300';
   readonly shaders?: ShaderSources;
 }
 
@@ -37,10 +55,15 @@ export class RenderError extends Error {
 }
 
 export interface RenderBackend {
+  getCapabilities?(): BackendCapabilities;
   resize(width: number, height: number, dpr: number): void;
   upload(buffers: GeometryBuffers): void;
   render(frame: RenderFrame): void;
   isAvailable(): boolean;
   capturePixels(width: number, height: number): Promise<Uint8Array>;
   dispose(): void;
+}
+
+export interface DescribedRenderBackend extends RenderBackend {
+  getCapabilities(): BackendCapabilities;
 }

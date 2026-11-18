@@ -53,7 +53,8 @@ vec3 hsv2rgb(vec3 c) {
 
 void main() {
   // Phong shading with a weight-driven hue rotation.
-  vec3 normal = normalize(vNormal);
+  float normalLength = length(vNormal);
+  vec3 normal = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
   if (!gl_FrontFacing) {
     normal = -normal;
   }

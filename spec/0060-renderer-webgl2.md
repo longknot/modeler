@@ -4,7 +4,7 @@ title: WebGL2 Renderer
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-11-18
 ---
 
 # SPEC-0060 — WebGL2 Renderer
@@ -13,6 +13,10 @@ updated: 2026-11-15
 
 Defines the WebGL2 rendering backend: context creation, programs, buffers, the
 bone matrix stack, drawing, sizing, resource disposal, and context-loss handling.
+
+[SPEC-0130](0130-rendering-backend-contract.md) defines the shared backend
+contract; this spec defines its concrete WebGL2 raster profile. Existing
+RND-R001–RND-R010 requirements and the GLSL ABI remain in force.
 
 ## Motivation
 
@@ -105,8 +109,9 @@ export interface RenderFrame {
   readonly lights?: readonly RenderLight[];
 }
 
-export interface WebGL2BackendOptions {
+export interface WebGL2BackendOptions extends BackendOptions {
   readonly shaders?: ShaderSources;
+  readonly shaderLanguage?: 'glsl-es-300';
 }
 
 export class RenderError extends Error {
@@ -115,6 +120,7 @@ export class RenderError extends Error {
 }
 
 export interface RenderBackend {
+  getCapabilities?(): BackendCapabilities;
   resize(width: number, height: number, dpr: number): void;
   upload(buffers: GeometryBuffers): void;
   render(frame: RenderFrame): void;
@@ -133,7 +139,7 @@ export const DEFAULT_SHADERS: ShaderSources;
 export function createWebGL2Backend(
   canvas: HTMLCanvasElement,
   options?: WebGL2BackendOptions,
-): RenderBackend;
+): DescribedRenderBackend;
 ```
 
 Fixed shader contract:
@@ -150,6 +156,41 @@ Fixed shader contract:
   (`base * 0.15`) keeps unlit geometry visible when no lights are supplied.
 
 ## Semantics
+
+- Shared options/types are exported through `./render` as in `SPEC-0130`.
+  Default and sole supported mode is `raster`; supported/enabled feature sets
+  are empty. Explicit other modes/features/shader languages throw `RND-E006`
+  before acquiring a context. Omitted features mean none; duplicate feature
+  requests have set semantics. Shader language is `glsl-es-300`, retaining the
+  fixed ABI above. Malformed options (non-object, non-string mode/language,
+  non-array features, non-string feature entries, non-string shader sources)
+  throw `RND-E008`. Capability queries are side-effect-free and return isolated
+  metadata, including after loss/disposal. Shader sources are snapshotted at
+  construction so recovery uses the same settings.
+- Shared input validation precedes state replacement. Geometry uses exactly
+  the finite typed attribute layouts in `SPEC-0130`; position W must be 1.
+  Frame view-projection is a finite Float32Array mat4; optional camera and
+  consumed light position/color tuples contain exactly three finite numbers.
+  Only the first four lights are consumed, validated, and snapshotted. Bones
+  retain `RND-E004` for index/count/mat4 shape; non-finite matrices are
+  `RND-E008`. Accepted geometry and frames are value snapshots. Rejected
+  submissions preserve them, including through context restoration.
+- Resize rounds each positive finite CSS dimension times DPR once. A target
+  rounding to zero is ignored. Overflow, unsafe dimensions, device limits
+  (`MAX_VIEWPORT_DIMS` and `MAX_RENDERBUFFER_SIZE`), or allocation/submission
+  failure throw `RND-E008` without committing a new accepted size. Prior size
+  and viewport are restored on failure; context loss still follows the shared
+  unavailable/recovery rules. Before any resize the canvas backing size is
+  authoritative. Recovery restores accepted size, geometry, and frame before
+  reporting availability. No automatic visible draw is required on recovery.
+- Raster capture uses a finite render/readback with no sampling history or
+  refinement. Background is opaque black. It preserves Phong/hue shading and
+  coverage alpha; no tone mapping is added. Normal transformation normalizes
+  nonzero vectors and leaves zero vectors zero. Capture rejects dimensions
+  above `0x7fffffff`, device limits, allocation/readback GL errors, or loss/
+  disposal with `RND-E005`, releasing partial resources. Impossible dimensions
+  are rejected before allocating GL objects. A capture snapshots the accepted
+  frame/geometry/settings at invocation and never rolls back a newer resize.
 
 - `createWebGL2Backend` requests exactly one context via
   `canvas.getContext('webgl2')`. A null context is `RND-E001`; there is no
@@ -189,10 +230,13 @@ Fixed shader contract:
 - Context loss sets the backend unavailable, prevents the default loss action,
   and makes `render`/`upload`/`resize` no-ops without throwing. Context restore
   makes it available again and recreates the program, VAO, and buffers (and
-  re-uploads the last geometry).
+  re-uploads the last geometry). Handles invalidated by loss are released or
+  forgotten during loss, never deleted against the restored context; WebGL
+  rejects handles from the prior context generation.
 - `dispose()` deletes every GL object owned by the backend, removes context
   listeners, and is idempotent. After disposal `isAvailable()` is false and the
-  other methods are no-ops.
+  submission methods (`upload`, `render`, `resize`) are no-ops; capture rejects
+  `RND-E005` and capability metadata remains readable.
 - `render(frame)` stores a deep snapshot of the frame it drew (view-projection,
   bones, camera, lights), so later caller mutation cannot change a subsequent
   capture.
@@ -202,8 +246,10 @@ Fixed shader contract:
   `width × height`, clears and re-renders the last `render(frame)` frame (if any)
   with the current uploaded geometry, reads RGBA/UNSIGNED_BYTE pixels, flips the
   rows into top-down order, and returns them. In a `finally` path it deletes the
-  offscreen resources, rebinds the saved framebuffer, and restores the saved
-  viewport. It rejects with `RND-E005` when the backend
+  offscreen resources, rebinds the visible target, and restores the saved
+  viewport unless a newer accepted resize requires its current viewport.
+  Geometry and frame values come from the invocation-time accepted snapshot;
+  completion must not roll back newer submissions. It rejects with `RND-E005` when the backend
   is unavailable, an offscreen resource cannot be created, or the framebuffer is
   incomplete. It never depends on the visible canvas dimensions.
 - The backend targets WebGL2 only; there is no WebGL1 fallback.
@@ -287,9 +333,10 @@ and restores the prior framebuffer binding and viewport
 
 The renderer tests run against a deterministic fake `WebGL2RenderingContext`
 that models the GL call contract (creation/deletion accounting, context-loss
-events, uniform and draw calls). Real-GPU integration is not part of the CI test
-suite; the fake is sufficient to verify the backend's observable behavior and
-resource lifecycle without a browser.
+events, uniform and draw calls). A separate real-WebGL2 browser runner exercises canonical
+orientation, occlusion, color/alpha transport, capture isolation, and context
+recovery. It reports an explicit skip if unavailable; a passing run is required
+for the shared raster profile to be Verified (RND-R026).
 
 ## Parity Notes
 
@@ -310,6 +357,36 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-11-18 — Implemented and Verified for the WebGL2 raster profile after
+  independent conformance-reviewer PASS. Full `npm run check`: 649 CPU tests
+  pass; the opt-in real-WebGL2 test passes separately (650 total), with 224
+  requirements / 218 covered and six superseded. Real Chromium/ANGLE SwiftShader
+  verifies orientation, depth, winding, normals, lights, nonzero weights,
+  straight RGBA including fractional alpha, matrix conventions, isolated
+  capture, empty geometry, and context loss/recovery. All nine webapp browser
+  tests and existing canvas/PNG smoke scenarios pass. Effects, WebGPU, and
+  progressive accumulation are not implemented by this raster profile.
+
+- 2026-11-18 — Clarified RND-R002/RND-R004 recovery ownership after real-WebGL2
+  evidence: stale handles must not be deleted against a restored context.
+  Self-reviewed under ADR-0009; accepted geometry/frame/size remain retained.
+
+- 2026-11-18 — Approved for WebGL2 adoption under ADR-0009 following independent
+  spec-reviewer PASS and self-review of structure, stable IDs, interfaces,
+  deterministic semantics, acceptance criteria, traceability, and parity.
+  The owner requested adapting WebGL2; scope is the raster contract and its
+  tagged suite, with effects and other technologies deferred.
+
+- 2026-11-18 — WebGL2 adoption of SPEC-0130: described raster capabilities,
+  explicit mode/feature/GLSL language options, atomic validation and sizing,
+  accepted-value recovery/capture snapshots, and real-WebGL2 conformance plan.
+  Capture size bounds now reject impossible allocations before creating GL
+  objects; allocation-failure cleanup remains independently tested.
+
+- 2026-11-18 — Linked the Draft shared backend contract (`SPEC-0130`) and
+  clarified this spec's continuing WebGL2 implementation scope. No requirement,
+  GLSL ABI, test obligation, or runtime behavior was changed.
 
 - 2026-11-15 — Fixed blank real-WebGL2 output: `RND-R007` now requires the
   default fragment shader to write legacy coverage alpha `1.0 + vColor.a`

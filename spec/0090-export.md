@@ -4,7 +4,7 @@ title: Export (STL and PNG)
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-11-18
 ---
 
 # SPEC-0090 — Export (STL and PNG)
@@ -13,6 +13,13 @@ updated: 2026-11-15
 
 Defines binary STL and PNG export: byte layout, normals, determinism, and size
 handling.
+
+The capture-source interface already separates PNG encoding from the graphics
+implementation. [SPEC-0130](0130-rendering-backend-contract.md) defines portable
+capture snapshots, adopted by WebGL2, and conditional progressive-quality rules
+for future backends.
+The framebuffer/readback requirements here continue to describe the existing
+WebGL2 implementation; no export behavior or byte format changes in this update.
 
 ## Motivation
 
@@ -191,6 +198,14 @@ and 50-byte facet layout. Intentional divergences:
 - Whether to expose configurable capture formats (e.g. WebP) later.
 
 ## Changelog
+
+- 2026-11-18 — Adopted SPEC-0130 for the default WebGL2 backend. Legacy
+  six-method injection, synchronous modeler creation, GLSL overrides, PNG
+  wrapping, and CPU geometry/STL behavior are preserved; capability discovery
+  is optional for existing injected backends.
+
+- 2026-11-18 — Linked the proposed common capture/refinement contract in Draft
+  `SPEC-0130`. Existing WebGL2 readback and EXP requirements remain unchanged.
 
 - 2026-11-15 — Verified: independent `conformance-reviewer` returned PASS after
   two fix rounds. Round 1 added CRC/IHDR validation, forced encoding failure,

@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-11-18
 ---
 
 # SPEC-0100 — Public API
@@ -14,6 +14,14 @@ updated: 2026-11-15
 Defines the library's public surface: version export, the `createModeler` factory
 and lifecycle, parameter/preset access, the synchronous compile pipeline, and
 export methods.
+
+[SPEC-0130](0130-rendering-backend-contract.md) defines optional backend
+capability discovery and the shared conformance boundary, exported by `./render`.
+Existing six-method backend
+injection, synchronous `createModeler`/`compile`, GLSL convenience options, and
+default WebGL2 construction remain unchanged. Future asynchronous backend
+factories prepare ready instances before injection; WebGPU/mode-specific
+factory signatures require their own approved specs.
 
 ## Motivation
 
@@ -582,6 +590,11 @@ Legacy `View` methods are the reference. Intentional v1 divergences:
   `spec/0110`).
 
 ## Changelog
+
+- 2026-11-18 — Adopted SPEC-0130 for the default WebGL2 backend. Legacy
+  six-method injection, synchronous modeler creation, GLSL overrides, PNG
+  wrapping, and CPU geometry/STL behavior are preserved; capability discovery
+  is optional for existing injected backends.
 
 - 2026-11-15 — Re-verified after implementing `SPEC-0110`: `API-R018` has
   tagged camera tests, `API-R013`/`API-R015` assert the camera frame, and the

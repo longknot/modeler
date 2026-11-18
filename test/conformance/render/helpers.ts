@@ -37,6 +37,10 @@ export class FakeGL {
   readonly FRAMEBUFFER_COMPLETE = 0x8cd5;
   readonly FRAMEBUFFER_BINDING = 0x8ca6;
   readonly VIEWPORT = 0x0ba2;
+  readonly MAX_VIEWPORT_DIMS = 0x0d3a;
+  readonly MAX_RENDERBUFFER_SIZE = 0x84e8;
+  readonly NO_ERROR = 0;
+  error = 0;
   readonly RGBA = 0x1908;
   readonly UNSIGNED_BYTE = 0x1401;
 
@@ -364,9 +368,18 @@ export class FakeGL {
 
   getParameter(pname: number): unknown {
     this.record('getParameter', pname);
+    if (pname === this.MAX_VIEWPORT_DIMS) return new Int32Array([16384, 16384]);
+    if (pname === this.MAX_RENDERBUFFER_SIZE) return 16384;
     if (pname === this.FRAMEBUFFER_BINDING) return this.boundFramebuffer;
     if (pname === this.VIEWPORT) return Int32Array.from(this.viewportValue);
     return null;
+  }
+
+  getError(): number {
+    this.record('getError');
+    const error = this.error;
+    this.error = 0;
+    return error;
   }
 
   readPixels(

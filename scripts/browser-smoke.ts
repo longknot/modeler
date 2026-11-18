@@ -1,12 +1,6 @@
-import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { homedir } from 'node:os';
-import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = join(root, 'dist');
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { browsers, dist, runBrowser, startServer } from './browser-harness.js';
 
 const SHAPES = [
   'startshape SCENE',
@@ -106,109 +100,6 @@ function harnessHtml(): string {
   ].join('\n');
 }
 
-const MIME: Record<string, string> = {
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.html': 'text/html',
-  '.map': 'application/json',
-};
-
-function isInside(parent: string, child: string): boolean {
-  const relative = normalize(child).slice(normalize(parent).length);
-  return relative.startsWith(sep) || relative === '';
-}
-
-function startServer(): Promise<{ readonly url: string; readonly close: () => Promise<void> }> {
-  const html = harnessHtml();
-  return new Promise((resolvePromise, reject) => {
-    const server = createServer((request, response) => {
-      const path = (request.url ?? '/').split('?')[0] ?? '/';
-      if (process.env.BROWSER_SMOKE_DEBUG !== undefined) {
-        process.stderr.write(`[browser-smoke] request ${path}\n`);
-      }
-      if (path === '/' || path === '/index.html') {
-        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-        response.end(html);
-        return;
-      }
-      const file = resolve(dist, `.${path}`);
-      if (!isInside(dist, file) || !existsSync(file) || statSync(file).isDirectory()) {
-        response.writeHead(404);
-        response.end('not found');
-        return;
-      }
-      response.writeHead(200, {
-        'content-type': MIME[extname(file)] ?? 'application/octet-stream',
-      });
-      response.end(readFileSync(file));
-    });
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (address === null || typeof address === 'string') {
-        reject(new Error('unable to determine harness port'));
-        return;
-      }
-      resolvePromise({
-        url: `http://127.0.0.1:${address.port}/`,
-        close: () =>
-          new Promise<void>((done, fail) =>
-            server.close((error) => (error === undefined ? done() : fail(error))),
-          ),
-      });
-    });
-  });
-}
-
-function browsers(): string[] {
-  const cache = join(homedir(), '.cache', 'ms-playwright');
-  const cached: string[] = [];
-  if (existsSync(cache)) {
-    for (const entry of readdirSync(cache)) {
-      for (const executable of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
-        const candidate = join(cache, entry, executable);
-        if (existsSync(candidate)) cached.push(candidate);
-      }
-    }
-  }
-  return [
-    process.env.CHROME_PATH ?? '',
-    ...cached,
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ].filter((candidate) => candidate.length > 0 && existsSync(candidate));
-}
-
-function runBrowser(
-  executable: string,
-  args: readonly string[],
-): Promise<{ readonly status: number | null; readonly stdout: string; readonly stderr: string }> {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    const stdout: Buffer[] = [];
-    const stderr: Buffer[] = [];
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      reject(new Error('browser timed out after 90s'));
-    }, 90_000);
-    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk));
-    child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk));
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.on('close', (status) => {
-      clearTimeout(timer);
-      resolvePromise({
-        status,
-        stdout: Buffer.concat(stdout).toString('utf8'),
-        stderr: Buffer.concat(stderr).toString('utf8'),
-      });
-    });
-  });
-}
-
 async function main(): Promise<void> {
   if (!existsSync(join(dist, 'modeler.es.js'))) {
     process.stdout.write('[browser-smoke] SKIP: run `npm run build` first (dist is missing).\n');
@@ -222,7 +113,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const server = await startServer();
+  const server = await startServer(harnessHtml());
   try {
     const run = await runBrowser(executable, [
       '--headless=new',

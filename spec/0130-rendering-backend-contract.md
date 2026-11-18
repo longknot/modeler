@@ -1,7 +1,7 @@
 ---
 id: SPEC-0130
 title: Rendering Backend Contract
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-18
 updated: 2026-11-18
@@ -13,9 +13,9 @@ updated: 2026-11-18
 
 Defines the common boundary between model evaluation and rendering, independent
 of graphics API and rendering technique. It preserves the existing six-method
-`RenderBackend` interface and proposes optional capability discovery for hosts,
+`RenderBackend` interface and defines optional capability discovery for hosts,
 plus a conformance contract for future described backends. The shipped WebGL2
-implementation remains governed by `SPEC-0060`; this Draft is not a claim that
+implementation is adapted under `SPEC-0060`; this contract is not a claim that
 capability discovery, WebGPU, or ray tracing is implemented.
 
 ## Motivation
@@ -155,8 +155,7 @@ DSL evaluation, time, or STL export into graphics code.
 
 ## Grammar and Interface
 
-No language or IR grammar changes. This is the proposed shared TypeScript
-surface; introducing its new exports is a later implementation task.
+No language or IR grammar changes. The shared TypeScript surface is:
 
 ```ts
 export type RenderTechnology = 'webgl2' | 'webgpu' | 'custom';
@@ -216,8 +215,9 @@ explicit backend factory; injecting a backend does not reinterpret this field.
 
 ### Adoption and compatibility
 
-`SPEC-0060` remains the authority for the shipped WebGL2 implementation until
-this contract is implemented and its shared suite passes. Existing RND IDs are
+`SPEC-0060` defines the concrete WebGL2 raster implementation of this contract.
+Its adoption adds described capabilities, explicit options, validation, and
+value snapshots while preserving its established GLSL ABI and default image. Existing RND IDs are
 not renumbered or removed. Its WebGL2-only requirement scopes that factory; it
 does not require a future explicit WebGPU factory to emulate WebGL2.
 
@@ -325,7 +325,8 @@ configuration and do not become scene parameters or affect STL generation.
 | `RND-E007` | Backend initialization failure; no ready instance is returned. |
 | `RND-E008` | Malformed shared input/options, or unrepresentable/unsupported/failed resize target allocation. |
 
-`RND-E006`–`RND-E008` are reserved by this Draft; they are not implemented.
+`RND-E006` and `RND-E008` are adopted by the WebGL2 implementation.
+`RND-E007` remains reserved for future backend initialization.
 Existing WebGL2 `RND-E001` (missing context) and `RND-E003` (program/resource
 contract failure) remain unchanged. A future factory spec must state which
 initialization diagnostics refine `RND-E007`; existing WebGL2 factories keep
@@ -385,11 +386,16 @@ Then capture rejects RND-E005 and returns no partial bytes
 
 ## Test Plan
 
-These are planned tests, not claims of existing coverage. Shared fixture
-adapters exercise each backend factory; legacy injection cases use the public
-API. Real-device suites explicitly report unavailable adapters.
+The following suite exercises the WebGL2 raster profile; future backends must
+run equivalent shared fixtures through their own factory adapters. Legacy
+injection cases use the public API. Real-device suites explicitly report
+unavailable adapters. The browser case is opt-in with
+`MODELER_RENDER_BROWSER=1`; a standalone run is available through
+`npm run test:render-contract` after building.
+Default CPU test runs explicitly skip that integration, not its verification
+obligation.
 
-| Requirement | Planned test file and tagged case |
+| Requirement | Test file and tagged case |
 | --- | --- |
 | RND-R011 | `test/conformance/render-contract/boundary.test.ts` — `[RND-R011] consumes shared inputs without evaluation or import side effects` |
 | RND-R012 | `test/conformance/render-contract/capabilities.test.ts` — `[RND-R012] reports isolated mode-specific capabilities` |
@@ -402,7 +408,7 @@ API. Real-device suites explicitly report unavailable adapters.
 | RND-R019 | `test/conformance/render-contract/invalidation.test.ts` — `[RND-R019] detects changed values in reused objects` |
 | RND-R020 | `test/conformance/render-contract/lifecycle.test.ts` — `[RND-R020] handles loss, recovery, and permanent disposal unavailability without fallback` |
 | RND-R021 | `test/conformance/render-contract/capture.test.ts` — `[RND-R021] returns isolated offscreen top-down RGBA snapshots` |
-| RND-R022 | `test/conformance/render-contract/progressive.test.ts` — `[RND-R022] resets refinement on image changes and fixes capture sampling` |
+| RND-R022 | `test/conformance/render-contract/progressive.test.ts` — `[RND-R022] rejects progressive requests for the finite raster profile`; a progressive backend additionally tests refinement resets and fixed capture sampling |
 | RND-R023 | `test/conformance/render-contract/errors.test.ts` — `[RND-R023] preserves typed failures and export wrapping` |
 | RND-R024 | `test/conformance/render-contract/shaders.test.ts` — `[RND-R024] keeps shader languages and bindings backend-specific` |
 | RND-R025 | `test/conformance/render-contract/parity.test.ts` — `[RND-R025] preserves CPU geometry and STL across backend choices` |
@@ -411,7 +417,13 @@ API. Real-device suites explicitly report unavailable adapters.
 Implementation order: shared types/fixtures and failing tagged tests; WebGL2
 adapter conformance without altering its legacy path; lifecycle/capture tests;
 public API forwarding/documentation; then a separately specified WebGPU backend.
-No algorithms or implementation are authorized by the Draft itself.
+WebGL2 adoption implements the finite raster profile only. Unsupported feature
+requests are tested as rejections; progressive accumulation checks are not
+applicable until an approved mode enables that feature. Real WebGL2 API
+conformance is exercised in Chromium (software GPU implementations such as
+SwiftShader qualify for correctness, not hardware performance). The browser
+runner records its renderer and reports an explicit skip when unavailable;
+visual conformance cannot be marked Verified on a skipped run.
 
 ## Parity Notes
 
@@ -430,6 +442,32 @@ No capability metadata is inferred for old hosts or silently added to the DSL.
 - Runtime backend/mode switching and automatic fallback remain future API work.
 
 ## Changelog
+
+- 2026-11-18 — Implemented and Verified for the WebGL2 raster profile after
+  independent conformance-reviewer PASS. Full `npm run check`: 649 CPU tests
+  pass; the opt-in real-WebGL2 test passes separately (650 total), with 224
+  requirements / 218 covered and six superseded. Real Chromium/ANGLE SwiftShader
+  verifies orientation, depth, winding, normals, lights, nonzero weights,
+  straight RGBA including fractional alpha, matrix conventions, isolated
+  capture, empty geometry, and context loss/recovery. All nine webapp browser
+  tests and existing canvas/PNG smoke scenarios pass. Effects, WebGPU, and
+  progressive accumulation are not implemented by this raster profile.
+
+- 2026-11-18 — Implemented the WebGL2 raster profile and all sixteen mapped
+  requirement tests; progressive accumulation remains conditional and is not
+  claimed. Documented the real-browser opt-in separately from CPU checks.
+
+- 2026-11-18 — Approved for WebGL2 adoption under ADR-0009 following independent
+  spec-reviewer PASS and self-review of structure, stable IDs, interfaces,
+  deterministic semantics, acceptance criteria, traceability, and parity.
+  The owner requested adapting WebGL2; scope is the raster contract and its
+  tagged suite, with effects and other technologies deferred.
+
+- 2026-11-18 — WebGL2 adoption review: retain all existing IDs and the six-method
+  injection interface; implement described raster capabilities and shared input,
+  sizing, capture, and lifecycle rules. Progressive requirements apply only to
+  modes enabling that feature. Added real WebGL2 browser correctness evidence
+  alongside deterministic fake-context tests.
 
 - 2026-11-18 — Independent spec review passed after resolving lifecycle,
   sizing, ownership, and initialization findings. Retained Draft status and

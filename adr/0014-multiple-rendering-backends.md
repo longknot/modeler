@@ -1,6 +1,6 @@
 # 0014 — Shared rendering contract and explicit backend construction
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-18
 - **Deciders:** owner, core
 - **Related specs:** `spec/0130-rendering-backend-contract.md`,
@@ -18,7 +18,7 @@ The existing synchronous API and injected backends should remain usable.
 
 ## Decision
 
-Propose a separate shared contract (`SPEC-0130`) and retain `SPEC-0060` as the
+Adopt a separate shared contract (`SPEC-0130`) and retain `SPEC-0060` as the
 WebGL2 implementation contract, preserving all existing requirement IDs/tests.
 Backend-specific shaders and initialization live in concrete factory specs.
 Asynchronous factories finish before their result is injected into synchronous
@@ -36,9 +36,10 @@ fixed quality/sampling settings supplied by a future mode spec. Shared tests
 check data/camera/lifecycle/capture semantics; mode-specific tests define image
 tolerances instead of demanding pixel identity between rasterization and tracing.
 
-This proposal extends the future architecture beyond ADR-0006's v1 WebGL2-only
+This decision extends the future architecture beyond ADR-0006's v1 WebGL2-only
 decision; it does not withdraw that implementation guarantee or approve WebGPU,
-effects, or ray-tracing code. Acceptance follows review of `SPEC-0130`.
+effects, or ray-tracing code. Accepted under ADR-0009 after independent SPEC-0130 review and owner authorization
+to adapt WebGL2 on 2026-11-18.
 
 ## Alternatives considered
 
@@ -65,12 +66,13 @@ effects, or ray-tracing code. Acceptance follows review of `SPEC-0130`.
 **Negative**
 
 - Supporting two implementations adds shader, lifecycle, and GPU-test work.
-- Shared types and WebGL2 capability discovery still need implementation.
+- Each additional backend must satisfy the shared suite and its own visual tests.
 - Future ray-tracing modes need separate material/sampling/performance decisions.
 
 ## Follow-ups
 
-- Review and approve the shared contract before implementation.
-- Implement its tagged shared suite and WebGL2 capability adapter.
+- Shared contract approved for WebGL2 adoption on 2026-11-18.
+- WebGL2 described raster adapter and tagged/shared browser suite verified on
+  2026-11-18; use them when adding separately specified backends.
 - Draft backend-specific WebGPU and progressive/ray-tracing specifications.
 - Amend the public API/package surface before adding new factories or subpaths.

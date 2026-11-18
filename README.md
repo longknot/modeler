@@ -24,6 +24,30 @@ Renderer/API scope (ADR-0006/0007): WebGL2 only, 32 bones, non-indexed geometry,
 built-in shaders with host override. The editor is a separate wrapper
 application, not part of the library package.
 
+The [Rendering Backend Contract](spec/0130-rendering-backend-contract.md) and
+[ADR-0014](adr/0014-multiple-rendering-backends.md) separate technology from mode.
+WebGL2 implements the described raster profile. Existing injected backends may
+keep the six-method interface; capability discovery is optional for those hosts.
+WebGPU, shadows, ambient occlusion, and ray tracing need separate specifications.
+
+```ts
+import { createWebGL2Backend } from 'modeler-v2/render';
+
+const backend = createWebGL2Backend(canvas, {
+  mode: 'raster', features: [], shaderLanguage: 'glsl-es-300',
+});
+backend.getCapabilities(); // webgl2, raster, no optional effects
+// Pass the ready instance to createModeler({ element: canvas, backend }).
+```
+
+Unsupported explicit modes/effects/languages throw `RND-E006`. Shared input and
+resize failures use `RND-E008`; existing shader, bone, and capture codes remain.
+Run the real WebGL2 contract integration after `npm run build`:
+`npm run test:render-contract` (or opt into the tagged Vitest case using
+`MODELER_RENDER_BROWSER=1`).
+The default test run explicitly skips this browser integration; a passing real
+browser run is required before marking the renderer verified.
+
 ## Principles
 
 - **Spec before code.** Only `Approved` requirements may be implemented.
