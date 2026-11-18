@@ -8,7 +8,29 @@
 
 ### Current objective and status
 
-- Latest objective completed: test WebGPU in the separate webapp. Added a
+- Latest objective completed: comparable legacy-inspired tendrils webapp sample,
+  authored as ../webapp/public/samples/tendrils.mdg and registered in SAMPLES.
+  Original modeler/models/tendrils.mdg was read only and remains untouched.
+- Seven original arm orientations, bounded tapering growth, weighted seeded side
+  branches, closed/capped 12-point circular profile, green-to-warm color drift,
+  a scene light and 16s/24fps full camera orbit. Bounded repeats replace legacy
+  recursive termination/implicit spinning track and old shader uniforms.
+- Sample geometry probe: 2,250 segments / 43 paths / 54,860 triangles, finite
+  buffers and zero disconnected consecutive segments within a path. Main repeat
+  transforms advance isolated STEP invocations; side branches use 55*{} LINETO
+  because the drawable itself advances the local frame (avoid double stepping).
+- New wrapper browser case checks both backends, filled opaque/framed preview
+  and PNG, backend-independent seeded STL bytes, camera quarter turn/playback.
+  Final REQUIRE_WEBGPU=1 npm test: all 12 cases pass, none skipped. Final library
+  check with both real backend suites: all 668 tests / 186 files, builds/lint/
+  specs/traceability pass; 231 IDs / 225 covered, six superseded. No engine/API
+  changes or new requirement IDs. Inspected screenshots at
+  /tmp/modeler-tendrils-webgl2.png and /tmp/modeler-tendrils-webgpu.png.
+- Wrapper files for this task are outside the nested git repo: new sample,
+  src/main.ts registration, README.md and test/browser.test.mjs. Wrapper remains
+  outside the library specification-driven implementation flow.
+
+- Previous objective completed: test WebGPU in the separate webapp. Added a
   Preview renderer selector and ?backend=webgpu deep link; matching studio WGSL
   shader; generation-safe async initialization and fresh canvas on switching.
   Source/parameter values persist; playback pauses and restarts at zero.
@@ -102,7 +124,8 @@
 
 ### Repo state and cautions
 
-- Branch main; backend checkpoint 40aeaf7 (WebGPU), previous ff7d32c (WebGL2).
+- Branch main; backend checkpoint 40aeaf7 (WebGPU), wrapper evidence 9e94ca5;
+  previous ff7d32c (WebGL2).
   Latest wrapper verification is recorded in this handover; UI files live outside
   this nested repository. Never push or rewrite.
 - Large earlier verified animation/camera/light/profile changes were already
