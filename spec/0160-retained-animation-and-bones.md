@@ -1,0 +1,480 @@
+---
+id: SPEC-0160
+title: Retained Animation and Hierarchical Bones
+status: Approved
+owners: [core]
+created: 2026-11-18
+updated: 2026-11-18
+---
+
+# SPEC-0160 — Retained Animation and Hierarchical Bones
+
+## Summary
+
+Separate animation sampling from procedural mesh generation. Retain geometry
+for camera/light animation and eligible hierarchical `:` transforms; preserve
+the CPU evaluation path for shape deformation and changing topology. A solar
+system with planetary orbits, satellite orbits and independent axial spins is
+the primary bone-animation acceptance case. The current tendrils camera orbit
+requires no scene edits. This is a planned extension, not implemented behavior.
+The execution-strategy decision is recorded in
+[ADR-0015](../adr/0015-retained-animation-plans.md).
+
+## Motivation
+
+The legacy renderer generated vertex buffers once, then sampled hierarchical
+bone transforms during playback. V2 already transports a bone index per vertex
+and matrices in both raster backends, but its DSL evaluation currently bakes
+animation into geometry. Even camera-only playback expands the grammar,
+serializes a geometry key and submits unchanged buffers for value comparison.
+Those costs scale with mesh size and explain much of the choppy tendrils
+playback. Conversely, the breathing-ring example genuinely changes a profile:
+retaining a CPU geometry path is necessary to keep that capability.
+
+## Goals and Non-goals
+
+**Goals**
+
+- Compile time dependencies once per successful compile, with conservative
+  eligibility decisions rather than per-frame mesh equality tests.
+- Restore nested transform animation through existing `rulename : TRACK`
+  notation, including several instances of the same rule.
+- Keep camera, light, bone, export and seek results consistent.
+- Define structural performance criteria that tests can enforce independently
+  of GPU speed or machine load.
+
+**Non-goals**
+
+- A new animation DSL, implicit `t`, loop/wrap modes or changed interpolation.
+- Blended skeletal skinning: each vertex still has exactly one bone index;
+  generic four-component weights retain their existing meaning.
+- Increasing the shared 32-matrix limit, draw batching, instancing, GPU morphs
+  or compute deformation, or requiring partial buffer updates.
+- Guaranteeing a hardware-independent frame rate, or migrating legacy models.
+
+## Terminology
+
+| Term | Meaning |
+| --- | --- |
+| Reference path | Existing pure `evaluate(scene, options)` plus `buildGeometry` at explicit `t`, with the current sampling, selectors and pruning semantics. |
+| Animation plan | View-owned compiled dependency data and cached tracks for one scene/params/seed/options configuration. Not public serialized IR. |
+| Uniform plan | Geometry is invariant; only camera/light frame inputs vary. |
+| Bone plan | Geometry and vertex attributes are invariant in a proven binding space; pose matrices vary. |
+| Dynamic plan | The reference CPU path evaluates geometry at the requested time. Covers deformation and topology changes. |
+| Scope node | A concrete animated invocation occurrence with its placement operations, ancestor scope and track context. |
+| Render binding | A mesh group proven to share one affine world transform, assigned one nonidentity palette index. A scope node may require zero, one or several render bindings. |
+| Bind geometry | Immutable CPU buffers uploaded for a uniform or bone plan. |
+| Pose | Absolute world-space matrices supplied to the renderer, not incremental rotations accumulated across ticks. |
+| Geometry work | Geometry-pass rule expansion, profile generation, isosurface extraction, mesh building, geometry fingerprinting or scanning mesh arrays for equality. |
+
+## Requirements
+
+- **ANIM-R010** (MUST) Each successful view compile MUST create a dependency
+  plan selecting uniform, bone or dynamic execution, conservatively using the
+  dynamic path whenever retained execution cannot be established as equivalent
+  under the eligibility rules below.
+- **ANIM-R011** (MUST) For uniform-plan playback and seeks, the view MUST reuse
+  the initially uploaded mesh without geometry work or backend `upload` calls;
+  camera and lights MUST still reflect the requested scene time.
+- **ANIM-R012** (MUST) Distinct animated invocation instances MUST have
+  independent scope identities even when they share a rule or track name, with
+  parent scope following invocation and iterator-clause order rather than names.
+- **ANIM-R013** (MUST) Bone poses MUST preserve invocation-body placement,
+  source-ordered transforms, attachment order and ancestor inheritance as
+  defined by the reference evaluator, including an independent sibling scope
+  for a planet's spin and its satellites' orbits.
+- **ANIM-R014** (MUST) For bone-plan playback and seeks, the view MUST sample
+  cached tracks and update pose/frame inputs without geometry work, rule
+  expansion, track generation or backend `upload` calls.
+- **ANIM-R015** (MUST) A retained bone plan MUST render the same posed surface
+  and transported attributes as the reference path within the numeric rules
+  below; it MUST NOT change interpolation or normalize sampled quaternions as
+  a side effect of choosing the fast path.
+- **ANIM-R016** (MUST) An attachment sampled by an enclosing `*` iterator MUST
+  remain iteration-indexed and compile-time geometry placement, rather than
+  becoming a time-driven bone merely because it uses `:` notation.
+- **ANIM-R017** (MUST) An unproven or ineligible dependency MUST use the
+  reference dynamic path without freezing topology, pruning, profile, color,
+  weight or selector results to their compile-time values.
+- **ANIM-R018** (MUST) Plans needing more than 31 nonidentity render bindings in
+  addition to identity bone zero MUST fall back to CPU geometry with identity
+  bone zero, without truncating, merging unrelated instances, or rejecting an
+  otherwise valid DSL scene solely for this reason.
+- **ANIM-R019** (MUST) An animated line profile MUST continue to change the
+  generated surface at explicit `t` through the dynamic path, including named
+  profiles and caps, without being misclassified as a whole-object transform.
+- **ANIM-R020** (MUST) Cached tracks and selection state MUST preserve their
+  complete invocation/pass context and deterministic RNG effects; caching by
+  rule name alone MUST NOT change reference results or pass isolation.
+- **ANIM-R021** (MUST) A direct seek and playback to the same time MUST produce
+  byte-identical pose/frame submissions and STL output within the same plan,
+  given identical host camera/view inputs, independently of previous seek
+  order or paused/resumed playback.
+- **ANIM-R022** (MUST) View STL export MUST bake the current world pose into
+  a temporary CPU mesh before binary encoding, recompute facet normals using
+  existing EXP semantics, and leave retained buffers and bindings unchanged.
+- **ANIM-R023** (MUST) PNG capture MUST use the current pose, camera and lights
+  under the existing capture-snapshot contract, without advancing scene time
+  or re-uploading retained geometry solely to capture it.
+- **ANIM-R024** (MUST) Recompile, failed compile and disposal MUST invalidate
+  plan-owned data under existing API lifecycle rules; plan caches MUST NOT
+  cross view or compile boundaries, even for identical source text.
+- **ANIM-R025** (MUST) Retained execution MUST preserve the public renderer's
+  accepted-value upload/mutation/recovery contract; geometry identity MUST NOT
+  replace value validation for explicit host `upload` calls.
+- **ANIM-R026** (MUST) Both WebGL2 and WebGPU MUST execute the eligible solar
+  hierarchy through the bone path under the unchanged shared raster ABI.
+- **ANIM-R027** (MUST) Uniform plans with fixed camera/light invocation graphs
+  and time-independent track generation MUST sample cached auxiliary tracks
+  without auxiliary rule expansion or track generation on playback and seeks.
+
+## Grammar and Interface
+
+No new syntax or exported public symbols. Existing `:`, `*`, `FRAME`, track
+`fps`, `duration`, `seek`, `play`, `pause`, `exportSTL` and `exportPNG` remain
+the authoring/host interface. No public bone allocation is required of authors.
+
+The following illustrates scopes, not a new scene format:
+
+```text
+SCENE
+  SUN mesh
+  PLANET_ORBIT : ORBIT_TRACK
+    PLANET_POSITION { x orbitalRadius }
+      PLANET_SPIN : SPIN_TRACK -> planet mesh
+      MOON_ORBIT : MOON_TRACK
+        MOON_POSITION { x satelliteRadius }
+          MOON_SPIN : MOON_SPIN_TRACK -> satellite mesh
+```
+
+A translated child under an orbit attachment revolves about the parent's
+origin. Putting spin on the mesh's child rule leaves the satellite branch
+outside that spin's scope. Tracks have independently authored rates and keys;
+their existing endpoint clamping remains in force.
+
+The implementation may use private plan/pose types. Such types do not change
+`SceneDef`, `CommandStream`, `irVersion`, or package export paths. Public
+`evaluate` remains the reference path and does not silently start returning
+bind-space geometry in place of world-space evaluated commands.
+
+### Companion-contract transition
+
+SPEC-0070 remains the sampling/timeline contract; SPEC-0160 adds a compiled
+execution strategy. This spec authorizes a future API implementation extension
+to API-R013/R014/R015/R022: compiled state may contain bind geometry plus a pose;
+eligible animated geometry reuses its mesh despite changing reference world
+commands; reuse requires no repeated `upload`. Identity bone zero remains
+present. SPEC-0100's current identity-only, world-buffer reuse descriptions and
+their tests must be amended before implementing that extension, including
+API-R015's PNG re-upload prose and SPEC-0070's baseline GPU-skinning non-goal.
+SPEC-0030, SPEC-0050, SPEC-0060, SPEC-0090, SPEC-0130 and SPEC-0140 retain their existing
+public layouts, low-level validation, encoding and backend responsibilities.
+Approval of this spec does not mark those future API changes implemented.
+
+## Semantics
+
+### Plan compilation and dependency boundary
+
+Plan construction uses the same lowered scene, parameters, seed, traversal
+mode, limits, selector state and pass isolation as reference evaluation.
+Compile-time work may expand the grammar, generate tracks/profiles/isosurfaces,
+build buffers, and inspect arrays. Ordinary playback, seeking, camera rerender
+and capture reuse the resulting plan until recompilation.
+
+The mandatory retained subset comprises:
+
+1. Time-invariant geometry with camera/target tracks and a fixed invocation
+   graph of lights whose tracks can be generated independently of time. This
+   includes the existing tendrils scene without changes to its authoring.
+2. A fixed, finite hierarchy of time-attached transform rules and independent
+   rigid leaf meshes, with fixed attributes and expansion decisions, no
+   geometry spanning different animated scopes, no animated profiles, no
+   time-sensitive selectors, and no time-dependent size pruning. This includes
+   the solar fixture described below, not only a single rotating object. The
+   mandatory bone path applies when its affine mesh groups fit the palette;
+   the explicit budget fallback applies otherwise.
+
+Outside this subset the implementation may prove additional safe cases, but
+must otherwise choose dynamic execution. Classifying the required fixtures as
+dynamic merely to satisfy output comparisons fails ANIM-R011/R014/R026/R027.
+Admission must be based on dependencies across all supported times, not on
+two sampled times, a matching hash, or a mesh that happens to match at `t=0`.
+For unbounded seeking without scene duration, proof must cover all admitted
+seek times, including the track clamping regions.
+
+Whole-scene dynamic fallback is sufficient for this first implementation.
+Partitioning a mixed bone/deformation scene into independently updated meshes
+is a later optimization, not a new semantic category or a prerequisite here.
+
+### Binding, placement and pose
+
+Bone zero is identity. Nonidentity render bindings use indices 1 through 31.
+Logical scope nodes form the dependency hierarchy; multiple source-ordered
+attachments can form nested scopes. A scope identity is the invocation
+occurrence (including repeat/iteration context), not the text of the rule name.
+An ancestor that only places children needs no palette slot of its own. One
+invocation whose geometry needs several distinct affine transforms needs
+several render bindings. The palette budget counts these actual nonidentity
+render bindings, not rule names, track names or logical scope nodes. Static
+geometry uses bone zero. An empty track contributes no transform and needs no
+animated scope or render binding solely for that empty attachment.
+
+Each retained scope node stores the static placement operations between its
+ancestor and attachment and its cached track context. Its affected geometry is
+partitioned into proven affine mesh groups with their own render bindings.
+Invocation-body transforms happen before that invocation's rule clauses, as
+in SPEC-0040. Sibling rule calls start with their specified caller state; a
+child-only spin must not leak into a sibling satellite orbit. `PUSH`/`POP` and
+`RESET`, if admitted, must preserve the same scope effects as the reference
+path; otherwise those cases use the dynamic path.
+
+At time `t`, sample each time-driven track using SPEC-0070, then resolve the
+hierarchy from ancestors to children using the reference frame-composition
+operations. Construct absolute world-space pose matrices for the renderer.
+For unit-quaternion rigid transforms this is equivalent to parent-by-local
+matrix multiplication. Do not assume that equivalence for the current
+unnormalized component-wise quaternion interpolation: the implementation must
+preserve the reference frame operations and prove affine equivalence for each
+bound mesh rather than silently changing the interpolation to obtain it.
+Preserve the geometry builder's existing normalization of the final resolved
+orientation where that builder already performs it. In particular, leaf
+isosurface pose construction uses that normalized final orientation, while
+intermediate turtle translations still use the raw interpolated orientation
+exactly as the evaluator does. Geometry-boundary normalization is distinct
+from changing track interpolation or ancestor frame composition.
+
+For a leaf whose local mesh is fixed, write its reference world transform as
+`W_b(t)`. If bind vertices are stored in the world coordinates of an invertible
+bind transform `B_b`, the submitted matrix is `W_b(t) * inverse(B_b)`; if they
+are stored in the fixed local coordinates, submit `W_b(t)`. These are
+alternative internal representations with the same observable pose. A
+singular bind transform cannot be inverted; choose a valid local binding
+representation or use the reference fallback. Do not divide by zero.
+
+The affine-equivalence check covers positions, normals and attributes across
+the entire affected mesh, not only the turtle origin. A profile tube, blended
+line or polygon crossing animated scopes is not automatically a rigid mesh.
+No extra smoothing or multi-bone weights are introduced by this spec.
+
+### Eligibility hazards and dynamic behavior
+
+Dependencies that require a proof or conservative fallback include:
+
+- `hash`/`autohash` or track selection dependent on animated position/state;
+- scale animation affecting SPEC-0150 minsize pruning, recursion or limits;
+- time-varying profile geometry, caps, colors or generic weights;
+- context-sensitive nested tracks or selection/RNG order;
+- geometry bridging bindings, singular placement and non-factorable frame math.
+
+The compiler must not detach a transform from those effects simply because its
+source spelling is `:`. The dynamic path retains the existing profile,
+selector, error and geometry-reuse behavior; full reevaluation/rebuild is
+allowed when dependencies change. A scene exceeding the compiled bone budget
+also takes that path, with posed world vertices and bone zero. Direct callers
+of the low-level renderer/geometry APIs still receive their existing errors
+for explicit out-of-range bone inputs.
+
+### Determinism, numeric comparison and failures
+
+Sampling and hierarchy resolution start from retained base state for every
+time request. Never accumulate rotations or mutate bind vertices per tick.
+Direct seek and playback at identical `t` must produce identical Float32 pose
+arrays and identical exports on the same execution path. Seeded selection is
+unchanged by tick count or renderer choice.
+
+Comparison between the reference CPU path and posed bind geometry allows
+absolute error `1e-5 * max(1, abs(reference component))` per world-position
+component and `1e-5` per normalized nonzero normal component. Colors, generic
+weights, triangle count and triangle/vertex order remain exact. This tolerance
+allows matrix/Float32 rounding, not changed interpolation, branch choices or
+surface shape. PNG validation uses projected landmarks, visibility and opaque
+coverage rather than cross-backend pixel identity. Byte identity is still
+required for repeated exports/seek at the same time within one plan.
+
+Existing duration/clamping, invalid-time, callback, compile-failure and
+resource-limit diagnostics remain authoritative. Dependency analysis must
+preserve an error that reference evaluation would produce at the requested
+time; uncertainty means dynamic fallback, not suppressed diagnostics. If a
+reference-path geometry/track error is time-dependent, the scene is not
+eligible for a retained plan. Backend unavailability does not advance time or
+invalidate valid CPU plan state; existing recovery may re-upload its accepted
+snapshot, which is outside ordinary playback's zero-upload requirement.
+
+### Export and ownership
+
+View STL export evaluates the current pose against immutable CPU bind vertices
+into temporary positions, then uses the existing binary STL encoder and
+geometric facet-normal computation. It does not export the unposed bind mesh
+or bake the pose into retained arrays. The low-level `exportSTL(buffers)`
+function stays a raw CPU-buffer encoder with its current signature.
+
+PNG uses the same pose/frame as on-screen rendering at the selected time and
+the requested output aspect. Existing snapshot isolation governs asynchronous
+capture; a later seek cannot roll an earlier capture forward. Export-time
+per-vertex work and accepted-snapshot context recovery are permitted, distinct
+from ordinary playback. Host mutations followed by explicit backend uploads
+still require full accepted-value validation under SPEC-0130.
+
+## IR Mapping
+
+`SceneDef` and `RuleIterator` supply dependency and scope information. Cached
+tracks, placement operations, scope hierarchy, render bindings and plan choice are private
+derived data. The reference `CommandStream` stays world-evaluated. A compiled
+bind stream may use the existing optional `Frame.bone` to build the unchanged
+`GeometryBuffers` layout. `RenderFrame.bones` contains the resulting absolute
+world/bind-correction matrices, with identity at zero. Camera and light frame
+inputs remain world-space; the backend neither expands grammar nor knows DSL
+rule names. No serialized IR version bump is needed for private derived data.
+
+## Errors and Edge Cases
+
+No new user error codes. Unsupported optimization cases fall back, not fail.
+Keep ANIM-E001/E002 for timeline validation; EVAL codes for evaluation guards,
+unknown rules, invalid input and track cycles; GEO codes for malformed/nonfinite
+geometry; RND codes for explicit renderer validation/device failure; EXP codes
+for export failures. No malformed user source may throw through compile's
+diagnostic result boundary. Zero/signed scale, empty tracks/scenes, reverse seek,
+duration endpoints, shared rule instances and the 31/32-binding boundary are
+explicit test cases. Dynamic fallback must not hide later reference errors.
+
+## Acceptance Criteria
+
+```gherkin
+Given the existing tendrils scene with its camera orbit and following light
+When a successful compile is followed by seeks and scheduled playback ticks
+Then camera/light frame inputs change without geometry work or upload calls
+
+Given two planets with different orbital radii and spin rates
+And one satellite for each planet, with independently authored orbit/spin tracks
+When fractional times between keys are played and directly sought
+Then each planet orbits the sun and each satellite follows its own planet
+And changing one planet's spin track leaves its satellite's orbit unchanged
+And no grammar expansion, track generation, geometry work or upload occurs
+
+Given multiple invocations of the same animated planet rule
+When their distinct parent placements are evaluated at the same time
+Then they retain independent scopes and match reference world positions/normals
+
+Given the breathing-ring profile animation
+When seeking from thin to thick and then to the duration endpoint
+Then vertices change with 1728 triangles and return to identical starting STL
+And this geometry deformation is not classified as a whole-object bone pose
+
+Given a scene requiring 32 nonidentity render bindings besides bone zero
+When compiled and played
+Then the CPU fallback produces the reference scene without dropped objects
+
+Given more than 31 logical scope nodes but only two required render bindings
+When affine eligibility is proven and the scene is compiled
+Then logical node count alone does not force palette-budget fallback
+
+Given a planet with nonidentity spin and an independently orbiting satellite
+When STL and PNG are exported at the current time
+Then both artifacts represent the current pose without modifying bind geometry
+```
+
+### Required fixtures and instrumentation
+
+Author isolated fixtures under `test/fixtures/models/`; do not import the legacy
+solar-system model. Planned files are `anim-solar-hierarchy.mdg`,
+`anim-camera-lights-static.mdg`, `anim-profile-breathing.mdg` and
+`anim-bone-budget.mdg`. The solar fixture has a sun, two planets and at least one
+satellite per planet, with distinct orbit/spin tracks and repeated leaf-rule
+instances. Use fixed attributes, deterministic position-independent expansion,
+no minsize pruning and independent leaf meshes (e.g. one isosurface command per
+body). Off-center landmarks or asymmetric bodies must make axial spin
+observable; a uniformly colored sphere alone cannot test it. Compare the
+reference at keyframes, fractional times and endpoints, including non-unit
+interpolated quaternions. Changing a spin track must not move satellite orbit
+centers, though changing the planetary orbit must move both planet and moon.
+
+Use a fake scheduler/backend and spies at evaluation, track collection,
+profile/isosurface generation, geometry construction, key construction and
+upload boundaries. Reset counters after compile. Retained-path tests must
+assert zero forbidden calls and unchanged bind-array bytes, not merely stable
+triangle counts or backend write suppression. Renderer upload skips after
+large value comparisons do not satisfy these tests. Browser tests exercise
+both real raster backends; report explicit unavailable skips and require a
+passing run for verification. Record timings as supporting evidence, not a
+flaky wall-clock FPS gate. A bounded tendrils camera/light fixture may be used
+in CI alongside a manual full-sample run.
+
+## Test Plan
+
+These are planned tests, not claims of current coverage. Titles include the
+listed stable tags; requirements remain Approved until implemented and tested.
+
+| Requirement | Planned test |
+| --- | --- |
+| ANIM-R010 | `test/conformance/animation/plan.test.ts` — `[ANIM-R010] selects retained plans only for proven dependencies` |
+| ANIM-R011 | `test/conformance/api/retained-playback.test.ts` — `[ANIM-R011] animates camera and light without geometry work or uploads` |
+| ANIM-R012 | `test/conformance/animation/bindings.test.ts` — `[ANIM-R012] retains independent invocation scopes` |
+| ANIM-R013 | `test/conformance/animation/solar-system.test.ts` — `[ANIM-R013] composes orbit placement and independent spin scopes` |
+| ANIM-R014 | `test/conformance/api/retained-playback.test.ts` — `[ANIM-R014] plays and seeks nested bones without mesh or grammar work` |
+| ANIM-R015 | `test/conformance/animation/bone-parity.test.ts` — `[ANIM-R015] matches reference positions normals and attributes between keys` |
+| ANIM-R016 | `test/conformance/animation/bindings.test.ts` — `[ANIM-R016] keeps iteration-indexed attachments static` |
+| ANIM-R017 | `test/conformance/animation/fallback.test.ts` — `[ANIM-R017] preserves pruning selectors attribute changes and later errors` |
+| ANIM-R018 | `test/conformance/animation/bone-budget.test.ts` — `[ANIM-R018] retains all objects at and beyond the binding budget` |
+| ANIM-R019 | `test/conformance/api/deformation-playback.test.ts` — `[ANIM-R019] animates default named and capped profiles through CPU geometry` |
+| ANIM-R020 | `test/conformance/animation/track-cache.test.ts` — `[ANIM-R020] preserves invocation RNG selector context and pass isolation` |
+| ANIM-R021 | `test/conformance/animation/retained-seek.test.ts` — `[ANIM-R021] reproduces pose bytes and exports after arbitrary seek order` |
+| ANIM-R022 | `test/conformance/api/posed-export.test.ts` — `[ANIM-R022] bakes the current pose into STL without mutating retained buffers` |
+| ANIM-R023 | `test/conformance/api/posed-export.test.ts` — `[ANIM-R023] captures the selected pose without advancing or uploading` |
+| ANIM-R024 | `test/conformance/api/animation-lifecycle.test.ts` — `[ANIM-R024] isolates and invalidates plans across views compile failure and disposal` |
+| ANIM-R025 | `test/conformance/render-contract/animation-reuse.test.ts` — `[ANIM-R025] preserves explicit same-object mutation validation and recovery snapshots` |
+| ANIM-R026 | `test/conformance/animation/solar-browser.test.ts` — `[ANIM-R026] renders orbital and spin landmarks on WebGL2 and WebGPU` |
+| ANIM-R027 | `test/conformance/api/retained-playback.test.ts` — `[ANIM-R027] samples fixed camera and light graphs without auxiliary expansion` |
+
+### Implementation sequence
+
+1. Amend the companion API clauses/tests before implementation. Add isolated
+   fixtures, private dependency/plan types and failing tests for uniform reuse,
+   lifecycle and contextual track caching (ANIM-R010/R011/R020/R024/R025/R027).
+   Implement camera/light retention first; verify tendrils unchanged.
+2. Add failing hierarchy, placement, reference-parity and iterator tests;
+   implement bindings and absolute poses using existing geometry/render fields
+   (ANIM-R012–R016). Resolve quaternion factorization by preserving reference
+   frame math, not changing its interpolation contract.
+3. Add fallback, profile, budget and deterministic-seek tests, then integrate
+   conservative admission and CPU fallback (ANIM-R017–R021).
+4. Add posed STL/capture tests before export integration (ANIM-R022/R023).
+   Run both browser backends with solar landmarks and the full tendrils sample
+   (ANIM-R026). Update wrapper documentation and optionally add a solar sample.
+5. Run full `npm run check`, both browser conformance suites, independent
+   conformance review and coverage reporting before Implemented/Verified.
+
+## Parity Notes
+
+Legacy `TCFDGRule.AddBones` in `modeler/src/CFDGParser.pas` allocates hierarchical
+attachments; iteration-indexed attachments are static placements. Its
+`TWebGLView.CreateBuffers`/`Render` in `modeler/src/WebGLView.pas` retain vertex
+buffers and update bone/camera matrices. These are architectural evidence.
+V2 retains its own explicit time, interpolation, seeded selection, scale-aware
+movement, minsize pruning, shared raster ABI and CPU export semantics. It does
+not adopt legacy mutable global timers, exact RNG output or shader syntax.
+Conservative CPU fallback beyond 31 nonidentity render bindings is an explicit v2
+policy, preserving valid procedural scenes without expanding renderer limits.
+
+## Open Questions
+
+None blocking. Recorded decisions:
+whole-scene CPU fallback is sufficient initially; bone zero reserves one of
+32 slots; excess render bindings fall back; no new public API/DSL; interpolation
+is preserved; mixed-scene partitioning and larger palettes require later specs.
+
+## Changelog
+
+- 2026-11-18 — Approved under ADR-0009 after independent spec-reviewer PASS
+  and self-review against the spec-authoring/review checklist: structure,
+  stable IDs, observable requirements, deterministic frame/sampling semantics,
+  error/fallback policy, executable acceptance cases, test mappings and parity.
+  Rationale: the owner agreed the retained camera/light and hierarchical
+  orbit/spin direction; conservative eligibility preserves deformation and
+  existing evaluation results. Review resolved logical-scope versus palette
+  binding allocation and retained existing geometry-boundary normalization.
+  Full check with both renderer browser suites passes (686 tests / 187 files).
+  All 18 new requirements have planned tests; implementation remains pending.
+
+- 2026-11-18 — Created for the owner's agreed retained-animation direction:
+  tendrils camera/light caching, nested solar-system orbit/spin bones and
+  preserved geometry deformation. Implementation and tagged tests are pending.
