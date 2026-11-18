@@ -152,6 +152,13 @@ Then the capture retains its starting pixels or rejects RND-E005 on disposal
 Implement tagged failing tests, shared host validators, WGSL/pipeline, lifecycle,
 capture, then browser verification. Browser integration opt-in MODELER_WEBGPU_BROWSER=1.
 
+Additional host integration evidence lives in the separate wrapper's
+`../webapp/test/browser.test.mjs`: `REQUIRE_WEBGPU=1 npm test` from webapp
+requires actual WebGPU and checks sphere/ring/primitives preview/capture,
+playback/seek, backend-independent STL, explicit selection/failure, and async
+startup/source/parameter preservation. This wrapper UI remains outside the
+library package and does not add library requirements.
+
 ## Parity Notes
 
 WebGL2 remains the default. WebGPU is explicitly injected after awaiting creation.
@@ -163,6 +170,10 @@ mapping is added. Physical GPU performance is not implied by software GPU tests.
 Effects and progressive modes require separate specifications. No blocking questions.
 
 ## Changelog
+
+- 2026-11-18 — Added separate webapp integration evidence: 11 browser cases
+  pass with WebGPU required; all 668 library tests still pass. Wrapper lifecycle
+  and WGSL studio-lighting review PASS. No library semantics/API changes.
 
 - 2026-11-18 — Implemented and Verified after independent conformance-reviewer
   PASS. Full check with both browser integrations: 668 tests / 186 files pass;

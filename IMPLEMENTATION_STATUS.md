@@ -8,6 +8,25 @@
 
 ### Current objective and status
 
+- Latest objective completed: test WebGPU in the separate webapp. Added a
+  Preview renderer selector and ?backend=webgpu deep link; matching studio WGSL
+  shader; generation-safe async initialization and fresh canvas on switching.
+  Source/parameter values persist; playback pauses and restarts at zero.
+- Verified REQUIRE_WEBGPU=1 npm test in webapp: all 11 cases pass, none skipped.
+  Sphere/ring/primitives have filled opaque preview/export surfaces, PNG/STL
+  exports work, STL bytes agree across backends, and orbit playback/seek works.
+  Failure/pending-switch cases preserve source and parameter count=4. Metadata
+  controls disable during startup and reappear enabled after compilation.
+  Independent wrapper conformance review PASS after closing that parameter race.
+- Webapp changes are outside the nested git repo: index.html, src/main.ts,
+  src/shaders-webgpu.ts, test/browser.test.mjs, README.md. The wrapper README
+  explicitly keeps its UI outside the library spec-driven implementation flow;
+  no library runtime/API/requirements were changed by this integration task.
+- Final library check with both real backend suites: all 668 tests / 186 files
+  pass; 231 IDs / 225 covered, six superseded. Real Chromium SwiftShader/Vulkan
+  evidence, no physical GPU performance claim. Inspected WebGPU primitives
+  screenshot at /tmp/modeler-webgpu-webapp.png.
+
 - Completed: explicit WebGPU raster backend (SPEC-0140, RND-R027–RND-R033) and
   owner-requested separation into src/render/webgl2.ts and webgpu.ts. index.ts
   is now a 22-line export facade. WebGL2 remains the default.
@@ -16,7 +35,7 @@
   atomic errors versus deferred GPU validation/OOM (unavailable lifecycle).
 - Explicit usage: await createWebGPUBackend(canvas), then pass the ready backend
   to synchronous createModeler({element:canvas,backend}). Use a fresh compatible
-  canvas before a context is created. No automatic fallback/backend UI.
+  canvas before a context is created. No automatic fallback. The separate webapp now offers explicit selection.
 
 ### Completed work and evidence
 
@@ -76,16 +95,16 @@
 
 - Current objective complete. Shadows, ambient occlusion, ray tracing and
   progressive refinement need separate approved specs; both current backends
-  honestly advertise empty optional feature sets. Webapp backend selector is
-  separate work; current app still uses default WebGL2.
+  honestly advertise empty optional feature sets. The webapp selector is implemented; WebGL2 remains its default.
 - Other candidates: physical GPU performance/visual testing, scene camera fov
   and host-orbit precedence, independent track sampling, P3 parity harness.
 - No blocking questions. No claims of hardware ray tracing or automatic recovery.
 
 ### Repo state and cautions
 
-- Branch main; previous checkpoint ff7d32c (WebGL2 shared-contract adoption).
-  Save a local WebGPU checkpoint after verification. Never push or rewrite.
+- Branch main; backend checkpoint 40aeaf7 (WebGPU), previous ff7d32c (WebGL2).
+  Latest wrapper verification is recorded in this handover; UI files live outside
+  this nested repository. Never push or rewrite.
 - Large earlier verified animation/camera/light/profile changes were already
   dirty/untracked. Preserve them and exclude from the backend checkpoint.
   Root webapp/.opencode are outside the nested modeler-v2 git repository.
