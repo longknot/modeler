@@ -4,7 +4,7 @@ title: Conventions and Governance
 status: Approved
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # SPEC-0000 — Conventions and Governance
@@ -56,6 +56,7 @@ that anchor mechanical rather than aspirational.
 | `IR` | Intermediate representation |
 | `EVAL` | Rule expansion, selection, recursion |
 | `GEO` | Geometry drawables and buffers |
+| `MAT` | Surface material authoring, properties and transport |
 | `RND` | Rendering backend contracts and implementations |
 | `CAM` | View camera and orbit/zoom interaction |
 | `ANIM` | Timeline, playback, seeking |
@@ -152,6 +153,9 @@ None.
 - Whether to add a dedicated `GOV` test suite for the tooling.
 
 ## Changelog
+
+- 2026-11-19 — Registered MAT for the separate Draft surface-material model
+  in SPEC-0200. Registration does not approve its proposed language/API changes.
 
 - 2026-11-18 — Broadened the RND area description to cover the shared
   rendering contract and future backends; existing RND IDs retain their owners.

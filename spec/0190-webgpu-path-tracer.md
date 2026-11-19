@@ -4,7 +4,7 @@ title: WebGPU Progressive Path Tracer
 status: Draft
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-11-19
 ---
 
 # SPEC-0190 — WebGPU Progressive Path Tracer
@@ -18,6 +18,11 @@ raster backends. Its identity is technology `webgpu`, mode `path-traced`.
 SPEC-0140 remains the WebGPU raster implementation. This document is a design
 draft, not authorization to implement; the compatibility decisions listed below
 must be reviewed before approval.
+
+[SPEC-0200](0200-surface-materials.md) separately drafts shared base color,
+roughness, metallic and emission. This document's initial diffuse-only profile
+has not yet been expanded to consume that model; reflective/emissive transport
+requires an explicit integrator amendment and review.
 
 ## Motivation
 
@@ -485,8 +490,10 @@ STL are shared. No legacy files are edited or migrated.
 
 Approval blockers to resolve with the owner/review before implementation:
 
-1. Confirm this diffuse-only first profile versus including a separately
-   specified material model for glossy reflections in the initial scope.
+1. Confirm this diffuse-only first profile versus adopting the related
+   SPEC-0200 material model for reflective surfaces and emission. Its data
+   contract does not itself define a microfacet integrator or approve changing
+   this profile; review that implementation scope separately.
 2. Accept inverse-square point lights and the proposed display transform, or
    select a compatibility lighting profile. Do not silently reinterpret raster
    shaders or add studio lights. Existing wrapper shader overrides do not apply.
@@ -515,6 +522,11 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-19 — Linked the owner's separately requested SPEC-0200 material
+  draft. Base color, roughness, metallic and emission are now specified as a
+  related proposal; the existing diffuse-only integrator scope is unchanged
+  pending an explicit renderer-profile decision.
 
 - 2026-11-18 — Drafted at the owner's request. Recommends a separate WebGPU
   compute implementation behind RenderBackend, with shared utilities rather than

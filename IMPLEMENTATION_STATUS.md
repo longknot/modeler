@@ -7,6 +7,50 @@
 
 ### Current objective and status
 
+- Completed owner-requested separate related material specification. New
+  SPEC-0200 Backend-Independent Surface Materials remains Draft; new MAT area
+  is registered in conventions. Related SPEC-0190 remains Draft and links to
+  SPEC-0200 without changing its diffuse-only integrator or claiming adoption.
+- Initial material semantics: baseColor, roughness, metallic and HDR emission;
+  dielectric IOR fixed at1.5/F0.04. Transmission/configurable IOR, volume/glass,
+  texture/normal maps and extra coating models are deferred. Existing RGBA and
+  u/v/H/L remain unchanged; explicit materials are an opt-in surface model.
+- Draft proposes named inline MATERIAL properties with absolute assignment,
+  inherited sparse frame patches, live RGB fallback when baseColor is not
+  assigned, default roughness.5/metallic0/emission0, independent snapshots,
+  explicit unsupported-backend rejection, and material-only shading invalidation.
+  Syntax is illustrative/proposed until reservation/context policies are fixed.
+- Independent spec-reviewer: suitable as Draft, no remaining draft-publication
+  blockers, no implementation approval. Corrected MAT-R013 after review: exact
+  buffers/STL only within same execution plan; material-animation fallback uses
+  SPEC-0160 posed-surface tolerances. Named roughness mapping and emission-sidedness
+  among renderer-profile decisions. All14 IDs MAT-R001–R014 have planned tests.
+- Approval decisions: final syntax/reservations; optional geometry layout and
+  model capability/preflight; model boundaries/profile/cap/track composition;
+  first renderer BRDF/profile, image oracles and numerical behavior. Current
+  approved grammar/API/render contracts have not been silently expanded.
+
+### Current verification / next task / repo state
+
+- npm run check PASS: typecheck/lint, 27-spec lint, traceability, 733 passing
+  tests / 189 passing files, three explicitly skipped real-browser suites, and
+  builds/declarations. Log: /tmp/material-spec-check.log. Docs-only work; no new
+  material rendering or raytracer implementation/conformance is claimed.
+- Traceability: 295 IDs / 257 covered, six superseded and32 Draft requirements
+  with expected no-test warnings. No active Implemented/Verified coverage gaps
+  or orphan tags. Final spec-lint/traceability/diff checks pass after review.
+- Next: owner review of SPEC-0200 and remaining related SPEC-0190 decisions;
+  resolve first-delivery scope, amend dependencies and independently review/
+  approve before implementation. User requested this specification, not runtime
+  material support or promotion to Approved.
+- Preserve the large earlier dirty/untracked baseline and prior checkpoints.
+  Task checkpoint contains the new spec, its related0190 links, handover and
+  only the new MAT-area conventions changes. README link and generated matrix
+  remain alongside previous working-tree changes; do not stage them wholesale.
+- Legacy modeler/, added raytracer/ and loop control-plane files are untouched.
+
+### Earlier path-tracer draft (preserve)
+
 - Completed the owner's request to draft the WebGPU raytracer specification and
   recommend its backend boundary. New SPEC-0190 is Draft; ADR-0017 is Proposed.
   No implementation or implementation approval was requested or performed.
@@ -30,7 +74,7 @@
 - Public/common contract amendments are prerequisites before implementation;
   SPEC-0100/0130 have not been changed to claim these proposals are approved.
 
-### Current verification / next task / repo state
+### Path-tracer draft checkpoint context
 
 - npm run check PASS: typecheck, lint, 26-spec lint, traceability, 733 passing
   tests / 189 passing files, three explicit browser integration skips, and
