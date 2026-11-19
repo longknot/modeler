@@ -7,6 +7,13 @@
 
 ### Current objective and status
 
+- Latest owner adjustment: the spike Samples selector now includes 256, 512
+  and 1024 alongside 8, 32 and 128. configure validates integer budgets 1..1024;
+  default 32 and sampling/reset behavior are unchanged. Dedicated spike strict
+  typecheck/Biome and git diff checks pass. Full-check evidence is recorded in
+  /tmp/pathtracer-sample-options-check.log. No new requirement IDs or runtime
+  library changes.
+
 - Completed owner-requested spherical-light soft shadows in the existing
   spikes/webgpu-pathtracer/ experiment. Radius slider 0..1 defaults to 0.5 world
   units; zero preserves the point-light branch. This remains throwaway code;

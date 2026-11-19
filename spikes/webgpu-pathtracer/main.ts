@@ -149,8 +149,8 @@ class TracingExperiment implements RenderBackend {
 
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
-    if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 128)
-      throw new Error('Samples must be an integer in 1..128');
+    if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
+      throw new Error('Samples must be an integer in 1..1024');
     if (![1, 3].includes(next.bounces)) throw new Error('Surface budget must be 1 or 3');
     if (!Number.isInteger(next.seed) || next.seed < 0 || next.seed > 0xffffffff)
       throw new Error('Seed must be uint32');

@@ -15,7 +15,8 @@ WebGPU-capable browser. Drag/scroll uses the existing quaternion camera controls
 Use the controls to compare one surface interaction (direct lighting) with
 three (diffuse indirect light), toggle shadows and restart sampling. Light radius
 defaults to 0.5 world units; zero gives the original point light, while larger
-values (up to 1) produce a broader penumbra. Use 128 samples for cleaner soft edges.
+values (up to 1) produce a broader penumbra. Sample budgets are 8, 32, 128, 256, 512
+and 1024; higher counts produce cleaner soft edges.
 
 The scene is compiled by the existing modeler through an injected experimental
 adapter. It emits 28 static triangles. Each compute invocation traces a pixel
