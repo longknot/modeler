@@ -2,7 +2,7 @@
 struct Vertex { position: vec4<f32>, normal: vec4<f32>, color: vec4<f32> }
 struct Triangle { a: Vertex, b: Vertex, c: Vertex }
 struct State {
-  inverseViewProjection: mat4x4<f32>, lightPosition: vec4<f32>, lightColor: vec4<f32>,
+  inverseViewProjection: mat4x4<f32>, lightPosition: vec4<f32>, lightColor: vec4<f32>, // position.w = radius
   size: vec4<u32>, // width, height, triangle count, sample index
   options: vec4<u32>, // surface budget, shadows, seed, unused
 }
@@ -69,6 +69,33 @@ fn sampleDiffuse(surface: Surface, u: f32, v: f32) -> Scatter {
   // Lambertian f*cos/pdf simplifies to albedo. Retain pdf/event explicitly.
   return Scatter(direction,surface.albedo,cosine/PI,0u);
 }
+struct LightSample { direction: vec3<f32>, distance: f32, radianceOverPdf: vec3<f32> }
+fn sampleLight(position: vec3<f32>, u: f32, v: f32) -> LightSample {
+  let delta=state.lightPosition.xyz-position; let distanceSquared=dot(delta,delta);
+  let distance=sqrt(distanceSquared); let radius=state.lightPosition.w;
+  if (distance<=radius+EPSILON) {
+    // Outward-only emitter: no direct illumination on/inside its surface.
+    return LightSample(vec3<f32>(0,1,0),0.0,vec3<f32>(0));
+  }
+  let axis=delta/distance;
+  if (radius==0.0) { return LightSample(axis,distance,state.lightColor.rgb/distanceSquared); }
+  // Uniform solid-angle sampling of the visible sphere. Stable 1-cos(thetaMax).
+  let sinSquaredMax=min(radius*radius/distanceSquared,1.0);
+  let cosMax=sqrt(1.0-sinSquaredMax);
+  let oneMinusCosMax=sinSquaredMax/(1.0+cosMax);
+  let oneMinusCos=u*oneMinusCosMax;
+  let cosine=1.0-oneMinusCos;
+  let sine=sqrt(oneMinusCos*(2.0-oneMinusCos)); let angle=2.0*PI*v;
+  let helper=select(vec3<f32>(0,1,0),vec3<f32>(1,0,0),abs(axis.y)>0.9);
+  let tangent=normalize(cross(helper,axis)); let bitangent=cross(axis,tangent);
+  let direction=normalize(axis*cosine+(tangent*cos(angle)+bitangent*sin(angle))*sine);
+  let perpendicular=cross(delta,direction);
+  let targetDistance=dot(delta,direction)-sqrt(max(0.0,radius*radius-dot(perpendicular,perpendicular)));
+  // Preserve point total power: Phi=4*pi*I; sphere Le=I/(pi*r^2).
+  // Le/pdf = Le*2*pi*(1-cosMax) = 2*I/(d^2*(1+cosMax)).
+  let weight=2.0*state.lightColor.rgb/(distanceSquared*(1.0+cosMax));
+  return LightSample(direction,targetDistance,weight);
+}
 fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32) -> vec3<f32> {
   var origin=originIn; var direction=directionIn; var limit=farLimit;
   var throughput=vec3<f32>(1); var radiance=vec3<f32>(0);
@@ -76,14 +103,14 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
     let hit=closest(origin,direction,limit);
     if (hit.triangle==0xffffffffu) { radiance+=throughput*ENVIRONMENT; break; }
     let surface=surfaceAt(hit,origin,direction);
-    let toLight=state.lightPosition.xyz-surface.position; let distance=length(toLight);
-    let lightDirection=toLight/distance; let cosine=max(dot(surface.normal,lightDirection),0.0);
-    if (cosine>0.0) {
+    let light=sampleLight(surface.position,random(pixel,state.size.w,bounce,4u),random(pixel,state.size.w,bounce,5u));
+    let cosine=max(dot(surface.normal,light.direction),0.0);
+    if (cosine>0.0 && light.distance>2.0*EPSILON) {
       var visible=true;
       if (state.options.y!=0u) {
-        visible=closest(offsetOrigin(surface,lightDirection),lightDirection,distance-2.0*EPSILON).triangle==0xffffffffu;
+        visible=closest(offsetOrigin(surface,light.direction),light.direction,light.distance-2.0*EPSILON).triangle==0xffffffffu;
       }
-      if (visible) { radiance+=throughput*surface.albedo/PI*state.lightColor.rgb*cosine/(distance*distance); }
+      if (visible) { radiance+=throughput*surface.albedo/PI*light.radianceOverPdf*cosine; }
     }
     if (bounce+1u==state.options.x) { break; }
     let scatter=sampleDiffuse(surface,random(pixel,state.size.w,bounce,2u),random(pixel,state.size.w,bounce,3u));

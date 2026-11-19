@@ -486,7 +486,11 @@ This establishes feasibility for a tiny scene, not RND conformance, approval,
 physical-GPU performance or completion of the draft's open decisions. No src/
 module depends on the experiment. Scattering samples retain a direction,
 contribution weight, PDF and event type; original geometric normal/front-facing
-state is kept for potential reflection/refraction extensions.
+state is kept for potential reflection/refraction extensions. An additional
+spike-only radius control samples a spherical emitter with fixed total power;
+its real WebGPU checks verify a wider penumbra and the zero-radius point limit.
+This does not amend the production draft's point-light-only profile or its
+separately specified shared light interface.
 
 ## Parity Notes
 
@@ -536,6 +540,10 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-19 — Recorded the owner-requested spherical soft-shadow experiment:
+  visible-solid-angle sampling, a radius slider and fixed-total-power weighting
+  live only in spikes/. Production area-light semantics remain deferred.
 
 - 2026-11-19 — Recorded an isolated diffuse proof of concept under spikes/ at
   the owner's suggestion. It renders existing DSL triangles on WebGPU with

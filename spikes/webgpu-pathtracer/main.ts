@@ -11,6 +11,7 @@ interface Settings {
   bounces: number;
   shadows: boolean;
   seed: number;
+  lightRadius: number;
 }
 
 // Small Gauss-Jordan inverse for canonical camera matrices; no second camera model.
@@ -154,6 +155,8 @@ class TracingExperiment implements RenderBackend {
     if (!Number.isInteger(next.seed) || next.seed < 0 || next.seed > 0xffffffff)
       throw new Error('Seed must be uint32');
     if (typeof next.shadows !== 'boolean') throw new Error('Shadows must be boolean');
+    if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
+      throw new Error('Light radius must be finite and in 0..1');
     this.settings = next;
     this.restart();
   }
@@ -233,6 +236,7 @@ class TracingExperiment implements RenderBackend {
         const integers = new Uint32Array(data);
         floats.set(inverseMatrix(frame.viewProjection), 0);
         floats.set(frame.lights?.[0]?.position ?? [0, 1, 0], 16);
+        floats[19] = this.settings.lightRadius;
         floats.set(frame.lights?.[0]?.color ?? [0, 0, 0], 20);
         integers.set([this.canvas.width, this.canvas.height, this.triangles, this.samples], 24);
         integers.set([this.settings.bounces, +this.settings.shadows, this.settings.seed, 0], 28);
@@ -324,6 +328,7 @@ async function start() {
       bounces: 3,
       shadows: true,
       seed: 0,
+      lightRadius: 0.5,
     });
     const view = createModeler({ backend: experiment });
     view.resize(canvas.width, canvas.height, 1);
@@ -339,6 +344,11 @@ async function start() {
         }),
       );
     }
+    element('#light-radius').addEventListener('input', () => {
+      const lightRadius = Number(element<HTMLInputElement>('#light-radius').value);
+      element('#light-radius-value').textContent = lightRadius.toFixed(2);
+      experiment.configure({ lightRadius });
+    });
     element('#restart').addEventListener('click', () => experiment.configure({}));
     element('#reset').addEventListener('click', () => view.resetCamera());
     element<HTMLFieldSetElement>('#controls').disabled = false;

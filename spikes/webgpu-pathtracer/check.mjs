@@ -46,7 +46,13 @@ try {
   const difference = (a, b) =>
     a.reduce((max, value, i) => Math.max(max, Math.abs(value - b[i])), 0);
 
-  const directStats = await render({ samples: 16, bounces: 1, shadows: true, seed: 7 });
+  const directStats = await render({
+    samples: 16,
+    bounces: 1,
+    shadows: true,
+    seed: 7,
+    lightRadius: 0,
+  });
   const direct = await read();
   assert.equal(directStats.triangles, 28, 'the existing DSL produces the triangle scene');
   assert.equal(directStats.completedSamples, 16, 'bounded sample budget completes');
@@ -96,7 +102,60 @@ try {
   const final = await page.evaluate(() => window.spike.stats());
   assert.equal(final.completedSamples, 8, 'replacement revision has its own sample count');
   assert.equal(final.uploads, 1, 'sampling and lighting controls retain the geometry');
-  await render({ samples: 32 });
+
+  // Measure partial visibility, not just an image difference or brighter lighting.
+  const partialPixels = (shadowed, lit) => {
+    let count = 0;
+    for (let pixel = 128 * 48; pixel < 128 * 96; pixel++) {
+      const p = pixel * 4;
+      const denominator = lit[p] + lit[p + 1] + lit[p + 2];
+      const ratio = (shadowed[p] + shadowed[p + 1] + shadowed[p + 2]) / denominator;
+      if (denominator > 0.05 && ratio > 0.1 && ratio < 0.9) count++;
+    }
+    return count;
+  };
+  await render({ samples: 128, bounces: 1, shadows: true, lightRadius: 0.8 });
+  const soft = await read();
+  assert.ok(
+    soft.every((value) => Number.isFinite(value) && value >= 0),
+    'finite sphere-light radiance',
+  );
+  await render({ shadows: false });
+  const softLit = await read();
+  const pointPartial = partialPixels(direct, unshadowed);
+  const softPartial = partialPixels(soft, softLit);
+  assert.ok(
+    softPartial > pointPartial + 10,
+    `sphere light broadens penumbra: ${pointPartial} -> ${softPartial}`,
+  );
+  await render({ shadows: true });
+  assert.ok(
+    difference(await read(), soft) <= 1e-6,
+    'sphere-light samples reproduce with the same seed',
+  );
+
+  await render({ samples: 16, lightRadius: 0.0001 });
+  const tiny = await read();
+  assert.ok(difference(tiny, direct) < 0.01, 'tiny emitter approaches the point-light result');
+  const beforeInvalid = await page.evaluate(() => window.spike.stats());
+  await assert.rejects(render({ lightRadius: -1 }), /Light radius/);
+  await assert.rejects(render({ lightRadius: Number.NaN }), /Light radius/);
+  assert.deepEqual(
+    await page.evaluate(() => window.spike.stats()),
+    beforeInvalid,
+    'invalid radius preserves accepted settings and accumulation',
+  );
+
+  // Exercise the real range input: changing radius creates a new image revision.
+  await page.locator('#light-radius').focus();
+  await page.keyboard.press('End');
+  await page.evaluate(() => window.spike.idle());
+  assert.equal(await page.locator('#light-radius-value').textContent(), '1.00');
+  const sliderStats = await page.evaluate(() => window.spike.stats());
+  assert.equal(sliderStats.lightRadius, 1);
+  assert.ok(sliderStats.revision > beforeInvalid.revision);
+  assert.equal(sliderStats.uploads, 1, 'radius changes retain uploaded geometry');
+  await render({ samples: 32, bounces: 3 });
   const screenshot = '/tmp/modeler-pathtracer-spike.png';
   await page.screenshot({ path: screenshot });
   const info = await page.evaluate(() => ({
@@ -120,11 +179,17 @@ try {
           'orbit/reset',
           'one geometry upload',
           'revision replacement',
+          'sphere penumbra',
+          'sphere repeatability',
+          'point-light limit',
+          'radius validation and slider',
           'dispose',
         ],
         directEnergy: energy(direct),
         indirectEnergy: energy(indirect),
         unshadowedEnergy: energy(unshadowed),
+        pointPartialPixels: pointPartial,
+        spherePartialPixels: softPartial,
         directStats,
         indirectStats,
         screenshot,

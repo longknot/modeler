@@ -7,6 +7,51 @@
 
 ### Current objective and status
 
+- Completed owner-requested spherical-light soft shadows in the existing
+  spikes/webgpu-pathtracer/ experiment. Radius slider 0..1 defaults to 0.5 world
+  units; zero preserves the point-light branch. This remains throwaway code;
+  production source/API/light DSL and Draft SPEC-0190/0200 are unchanged in scope.
+- sampleLight uniformly samples the visible solid angle of an outward-emitting
+  sphere. Shadow segments end at the sampled sphere surface. Independent seeded
+  dimensions 4/5 separate light samples from pixel jitter and diffuse bounces.
+  Sphere receiver points on/inside its radius receive no direct illumination.
+  The emitter is sampled illumination, not visible/intersectable scene geometry.
+- Fixed-total-power policy: point intensity I means power 4*pi*I, sphere radiance
+  I/(pi*r^2). Combined Le/pdf uses 2*I/(d^2*(1+cosThetaMax)), avoiding tiny-radius
+  division and converging to point intensity/d^2. Uniform packing reuses the
+  previously unused lightPosition.w; no production ABI change.
+- Radius input is validated before state mutation; changing it resets revision/
+  sample count and retains the one geometry upload. All prior camera/reset,
+  sampling, shadow toggle and disposal behavior remains exercised.
+
+### Current verification / next task / repo state
+
+- Dedicated spike strict typecheck and Biome PASS. Full npm run check PASS:
+  733 tests / 189 files, three explicit real-browser suite skips, specs,
+  traceability, builds/declarations. Log: /tmp/pathtracer-soft-shadows-check.log.
+- Actual WebGPU browser spike PASS: 13 groups on Chromium google/swiftshader,
+  including broader penumbra, fixed-seed sphere repeatability, tiny-radius
+  convergence, invalid-radius atomicity, native range input and one upload.
+  Log: /tmp/pathtracer-soft-shadows-browser.log. Software correctness evidence
+  does not measure physical GPU performance or production renderer conformance.
+- Fixed 128x96 diagnostic: lower-half pixels with 10–90% direct-light visibility
+  increased 62 -> 271 between point and radius 0.8. Full repeated captures are
+  deterministic within 1e-6. Existing point fixture energies remain unchanged
+  within ordinary Float32 rounding. Screenshot inspected directly:
+  /tmp/modeler-pathtracer-spike.png; shows visible broader penumbra and slider.
+- Run from modeler-v2: npm run dev -- --host 127.0.0.1 --port 5175 --strictPort;
+  open http://127.0.0.1:5175/spikes/webgpu-pathtracer/. No persistent server was
+  left running by checks. README documents the power convention and limits.
+- Next: owner reviews the slider/appearance. No remaining work for this request.
+  Production spherical-light fields, emitter visibility, other light types,
+  full material transport and acceleration still require approved specification
+  changes; do not promote this experiment into src/ as though conforming.
+- Task checkpoint contains only edited spike files, related0190 experiment
+  evidence and this handover. Preserve the earlier large dirty/untracked core
+  baseline. Legacy modeler/ and raytracer/ and control-plane files untouched.
+
+### Earlier diffuse proof of concept (preserve)
+
 - Completed owner-suggested minimal proof of concept as an isolated experiment
   in spikes/webgpu-pathtracer/. No production src/, public API, package settings,
   webapp integration or legacy code changed. SPEC-0190/0200 remain Draft;
@@ -29,7 +74,7 @@
   dimensions; no BVH/refit, live topology, production capture, recovery, material
   DSL or renderer conformance claim. Sequential readback hook is experimental.
 
-### Current verification / next task / repo state
+### Diffuse proof-of-concept checkpoint context
 
 - Strict dedicated typecheck: tsc -p spikes/webgpu-pathtracer/tsconfig.json PASS.
   Spike Biome checks PASS. Full npm run check PASS: 733 tests / 189 files, three
