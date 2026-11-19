@@ -251,6 +251,109 @@ try {
     difference(await read(), direct) <= 1e-6,
     'returning to boxes reproduces the original scene',
   );
+
+  await render({ samples: 1 });
+  await page.evaluate(async () => {
+    window.spike.orbit(0.05, 0.025);
+    await window.spike.idle();
+  });
+  const beforeResize = await read();
+  const resizeStats = await page.evaluate(() => window.spike.stats());
+  assert.deepEqual(
+    await page
+      .locator('#resolution option')
+      .evaluateAll((options) => options.map((option) => option.value)),
+    ['128', '256', '512', '768', '1024'],
+  );
+  for (const width of [512, 768, 1024, 128]) {
+    await page.selectOption('#resolution', String(width));
+    await page.waitForFunction(
+      (size) =>
+        window.spike.stats().width === size && !document.querySelector('#controls').disabled,
+      width,
+    );
+    await page.evaluate(() => window.spike.idle());
+    const stats = await page.evaluate(() => window.spike.stats());
+    assert.equal(stats.height, (width * 3) / 4);
+    assert.equal(
+      stats.completedSamples,
+      1,
+      'resize restarts and completes the selected sample budget',
+    );
+    assert.equal(stats.uploads, resizeStats.uploads, 'resize retains uploaded geometry');
+    assert.equal(stats.bvhBuilds, resizeStats.bvhBuilds, 'resize retains the BVH');
+    const pixels = await read();
+    assert.equal(
+      pixels.length,
+      ((width * width * 3) / 4) * 4,
+      'readback uses the selected dimensions',
+    );
+    assert.ok(pixels.every(Number.isFinite), 'resized render has finite radiance');
+  }
+  assert.ok(
+    difference(await read(), beforeResize) <= 1e-6,
+    'resolution round trip preserves the rotated camera',
+  );
+  const beforeInvalidSize = await page.evaluate(() => window.spike.stats());
+  await assert.rejects(
+    page.evaluate(() => window.spike.setResolution(1025)),
+    /Width/,
+  );
+  assert.deepEqual(
+    await page.evaluate(() => window.spike.stats()),
+    beforeInvalidSize,
+    'invalid resolution preserves state',
+  );
+
+  await page.evaluate(async () => {
+    const old = window.spike.render({ samples: 128 });
+    await Promise.all([old, window.spike.setResolution(512), window.spike.setResolution(256)]);
+    await window.spike.idle();
+  });
+  assert.equal(
+    await page.evaluate(() => window.spike.stats().width),
+    256,
+    'latest rapid resolution request wins',
+  );
+  await render({ samples: 1 });
+  await page.evaluate(async () => {
+    await Promise.all([
+      window.spike.selectScene('tendrils-preview'),
+      window.spike.setResolution(128),
+    ]);
+    await window.spike.idle();
+  });
+  const combined = await page.evaluate(() => window.spike.stats());
+  assert.equal(combined.scene, 'tendrils-preview', 'combined requests retain desired scene');
+  assert.equal(combined.width, 128, 'combined requests retain desired resolution');
+  assert.equal(combined.uploads, 5);
+  assert.equal(combined.bvhBuilds, 5);
+  assert.equal(
+    await page.locator('#error').textContent(),
+    '',
+    'target replacement causes no WebGPU errors',
+  );
+
+  const defaultPage = await browser.newPage();
+  await defaultPage.goto(`http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/`);
+  await defaultPage.waitForFunction(
+    () => window.spike || document.querySelector('#error').textContent,
+  );
+  assert.equal(await defaultPage.locator('#error').textContent(), '');
+  await defaultPage.evaluate(() => window.spike.render({ samples: 1, bounces: 1 }));
+  assert.equal(
+    await defaultPage.evaluate(() => window.spike.stats().width),
+    512,
+    'default resolution is higher',
+  );
+  assert.equal(await defaultPage.locator('#resolution').inputValue(), '512');
+  assert.match(
+    await defaultPage.locator('#status').textContent(),
+    /512 × 384/,
+    'status reports real pixel dimensions',
+  );
+  await defaultPage.evaluate(() => window.spike.dispose());
+  await defaultPage.close();
   await page.evaluate(() => window.spike.dispose());
   assert.equal(await page.evaluate(() => window.spike.stats().available), false);
   assert.deepEqual(errors, [], 'no uncaught page errors');
@@ -276,6 +379,9 @@ try {
           'scene selector and tendrils preview',
           'full tendrils with studio',
           'BVH reuse and scene replacement',
+          'resolution selection and BVH reuse',
+          'concurrent scene and resolution replacement',
+          'higher default resolution',
           'dispose',
         ],
         directEnergy: energy(direct),

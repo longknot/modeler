@@ -27,6 +27,22 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one sample is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Rendering resolution
+
+Resolution selects actual pixel dimensions, independently of the canvas's CSS
+size and display DPR: 128x96, 256x192, 512x384 (default), 768x576 or 1024x768. Changing
+it pauses refinement until the current GPU sample finishes, replaces only the
+accumulation buffer/image/presentation binding and starts a fresh sample sequence.
+The camera, scene, triangle upload and BVH are retained. The status reports the
+actual pixel dimensions alongside sample progress and elapsed time.
+
+Scene and resolution requests share one replacement path: quick changes keep
+the newest desired scene and size without freeing in-flight GPU resources.
+`?width=128` still sets the initial size; integer widths 64..1024 are accepted,
+with height rounded to 3/4 of width. A custom query size appears in the selector.
+Higher resolution increases per-pixel work: 512x384 has four times the pixels of
+the previous 256x192 default. Choose a lower size for quick experiments.
+
 ## Scenes and BVH
 
 The Scene selector offers Boxes (28 triangles), Tendrils · preview (18,388
@@ -130,14 +146,20 @@ replacement, reproducible resets and BVH reuse. Full tendrils plus studio uses
 wall times do not establish physical-GPU speedups. The full-detail screenshot
 was inspected: `/tmp/modeler-pathtracer-tendrils.png`.
 
+Resolution extension adds browser checks for higher sizes through 1024x768,
+native selection, finite readback at the chosen dimensions, camera-preserving
+round trips, unchanged upload/BVH counts, invalid-size rejection and rapid
+scene/resolution replacement. The default page is checked at 512x384 separately
+from the low-resolution numerical fixtures.
+
 ## Limits and questions to measure next
 
 - BVH construction is CPU-only and synchronous. No SAH, GPU construction,
   near-first traversal, persistent scene cache or BVH refit is implemented.
 - No retained-bone animation/refit, dynamic topology, material system, glass,
-  mesh-emitter sampling, denoising, production capture, recovery or resize API.
+  mesh-emitter sampling, denoising, production capture or recovery.
 - Only bone-zero static geometry and the first authored light are used;
-  dimensions are fixed per load (`?width=128`, integer 64..512).
+  render dimensions follow the explicit selector rather than automatic DOM resizing.
 - The asynchronous readback hook is for sequential experiment checks, not the
   concurrent snapshot-safe capture required by SPEC-0130.
 - Elapsed times include scheduling, submission/fences and the chosen browser

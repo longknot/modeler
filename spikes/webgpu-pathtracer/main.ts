@@ -16,6 +16,13 @@ interface Settings {
   traversal: 'bvh' | 'brute-force';
 }
 
+const RESOLUTION_WIDTHS = [128, 256, 512, 768, 1024];
+function resolutionHeight(width: number): number {
+  if (!Number.isInteger(width) || width < 64 || width > 1024)
+    throw new Error('Width must be an integer in 64..1024');
+  return Math.round(width * 0.75);
+}
+
 // Small Gauss-Jordan inverse for canonical camera matrices; no second camera model.
 function inverseMatrix(matrix: Float32Array): Float32Array {
   const rows = Array.from({ length: 4 }, (_, r) =>
@@ -68,10 +75,10 @@ class TracingExperiment implements RenderBackend {
   private work: Promise<void> = Promise.resolve();
   private started = 0;
   private elapsed = 0;
-  private readonly sums: GPUBuffer;
+  private sums: GPUBuffer;
   private readonly uniform: GPUBuffer;
-  private readonly image: GPUTexture;
-  private readonly presentation: GPUBindGroup;
+  private image: GPUTexture;
+  private presentation: GPUBindGroup;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -81,22 +88,13 @@ class TracingExperiment implements RenderBackend {
     private readonly present: GPURenderPipeline,
     private settings: Settings,
   ) {
-    this.sums = device.createBuffer({
-      size: canvas.width * canvas.height * 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
-    });
+    const targets = this.createTargets(canvas.width, canvas.height);
+    this.sums = targets.sums;
+    this.image = targets.image;
+    this.presentation = targets.presentation;
     this.uniform = device.createBuffer({
       size: 128,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    this.image = device.createTexture({
-      size: [canvas.width, canvas.height],
-      format: 'rgba8unorm',
-      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    this.presentation = device.createBindGroup({
-      layout: present.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: this.image.createView() }],
     });
     device.addEventListener('uncapturederror', (event) => this.fail(event.error.message));
     void device.lost.then((info) => {
@@ -109,11 +107,51 @@ class TracingExperiment implements RenderBackend {
   }
 
   resize(width: number, height: number, dpr: number): void {
+    const backingWidth = Math.round(width * dpr);
+    const backingHeight = Math.round(height * dpr);
+    if (backingWidth === this.canvas.width && backingHeight === this.canvas.height) return;
+    if (!this.suspended) throw new Error('Pause the experiment before resizing');
+    const targets = this.createTargets(backingWidth, backingHeight);
+    this.sums.destroy();
+    this.image.destroy();
+    this.sums = targets.sums;
+    this.image = targets.image;
+    this.presentation = targets.presentation;
+    this.canvas.width = backingWidth;
+    this.canvas.height = backingHeight;
+    this.restart();
+  }
+
+  private createTargets(width: number, height: number) {
     if (
-      Math.round(width * dpr) !== this.canvas.width ||
-      Math.round(height * dpr) !== this.canvas.height
+      height !== resolutionHeight(width) ||
+      width > this.device.limits.maxTextureDimension2D ||
+      height > this.device.limits.maxTextureDimension2D ||
+      width * height * 16 >
+        Math.min(this.device.limits.maxBufferSize, this.device.limits.maxStorageBufferBindingSize)
     )
-      throw new Error('This experiment uses a fixed target; reload to change resolution');
+      throw new Error('Unsupported render dimensions');
+    const sums = this.device.createBuffer({
+      size: width * height * 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    });
+    let image: GPUTexture | undefined;
+    try {
+      image = this.device.createTexture({
+        size: [width, height],
+        format: 'rgba8unorm',
+        usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+      });
+      const presentation = this.device.createBindGroup({
+        layout: this.present.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: image.createView() }],
+      });
+      return { sums, image, presentation };
+    } catch (error) {
+      sums.destroy();
+      image?.destroy();
+      throw error;
+    }
   }
 
   upload(input: GeometryBuffers): void {
@@ -356,7 +394,7 @@ class TracingExperiment implements RenderBackend {
           this.samples++;
           this.elapsed = performance.now() - this.started;
           element('#status').textContent =
-            `${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed`;
+            `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed`;
         }
         // Bounded queue: one sample in flight; yield so interaction can replace it.
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -376,11 +414,9 @@ async function start() {
   try {
     const canvas = element<HTMLCanvasElement>('#canvas');
     const query = new URLSearchParams(location.search);
-    const width = Number(query.get('width') ?? 256);
-    if (!Number.isInteger(width) || width < 64 || width > 512)
-      throw new Error('Width must be 64..512');
+    const width = Number(query.get('width') ?? 512);
     canvas.width = width;
-    canvas.height = Math.round(width * 0.75);
+    canvas.height = resolutionHeight(width);
     const context = canvas.getContext('webgpu');
     if (!context) throw new Error('WebGPU canvas unavailable');
     const format = gpu.getPreferredCanvasFormat();
@@ -416,33 +452,57 @@ async function start() {
       option.textContent = preset.label;
       element<HTMLSelectElement>('#scene').append(option);
     }
-    let sceneRequest = 0;
-    const selectScene = async (name: SceneName) => {
-      if (!Object.hasOwn(SCENES, name)) throw new Error('Unknown scene');
-      const request = ++sceneRequest;
+    for (const choice of [...new Set([...RESOLUTION_WIDTHS, width])].sort((a, b) => a - b)) {
+      const option = document.createElement('option');
+      option.value = String(choice);
+      option.textContent = `${choice} × ${resolutionHeight(choice)}`;
+      element<HTMLSelectElement>('#resolution').append(option);
+    }
+    const initialScene = query.get('scene') ?? 'boxes';
+    if (!Object.hasOwn(SCENES, initialScene)) throw new Error('Unknown initial scene');
+    let desiredScene = initialScene as SceneName;
+    let desiredWidth = width;
+    let loadedScene: SceneName | null = null;
+    let viewRequest = 0;
+    const applySelection = async () => {
+      const request = ++viewRequest;
       element<HTMLFieldSetElement>('#controls').disabled = true;
-      element('#status').textContent = `Compiling ${SCENES[name].label} and building BVH…`;
+      element('#status').textContent =
+        `Preparing ${SCENES[desiredScene].label} at ${desiredWidth} × ${resolutionHeight(desiredWidth)}…`;
       await experiment.pause();
       // Let the loading state paint before synchronous scene/BVH construction.
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      if (request !== sceneRequest) return;
+      if (request !== viewRequest) return;
       if (!experiment.isAvailable()) throw new Error('Experiment unavailable');
-      experiment.selectScene(name);
-      const compiled = view.compile(SCENES[name].source);
-      if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
-      view.resetCamera();
-      element<HTMLSelectElement>('#scene').value = name;
-      element<HTMLSelectElement>('#traversal').value = 'bvh';
+      if (loadedScene !== desiredScene) {
+        experiment.selectScene(desiredScene);
+        const compiled = view.compile(SCENES[desiredScene].source);
+        if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
+        view.resetCamera();
+        loadedScene = desiredScene;
+      }
+      view.resize(desiredWidth, resolutionHeight(desiredWidth), 1);
+      element<HTMLSelectElement>('#scene').value = desiredScene;
+      element<HTMLSelectElement>('#resolution').value = String(desiredWidth);
       const stats = experiment.stats();
+      element<HTMLSelectElement>('#traversal').value = stats.traversal;
       element<HTMLOptionElement>('#brute-option').disabled = stats.triangles > 20000;
       element('#scene-info').textContent =
-        `${SCENES[name].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build`;
+        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build`;
       experiment.resume();
       element<HTMLFieldSetElement>('#controls').disabled = false;
     };
-    const initialScene = query.get('scene') ?? 'boxes';
-    if (!Object.hasOwn(SCENES, initialScene)) throw new Error('Unknown initial scene');
-    await selectScene(initialScene as SceneName);
+    const selectScene = async (name: SceneName) => {
+      if (!Object.hasOwn(SCENES, name)) throw new Error('Unknown scene');
+      desiredScene = name;
+      await applySelection();
+    };
+    const setResolution = async (nextWidth: number) => {
+      resolutionHeight(nextWidth);
+      desiredWidth = nextWidth;
+      await applySelection();
+    };
+    await applySelection();
     const detach = attachOrbitControls(view, canvas, { invertY: true });
     for (const selector of ['#samples', '#bounces', '#shadows']) {
       element(selector).addEventListener('change', () =>
@@ -455,6 +515,14 @@ async function start() {
     }
     element('#scene').addEventListener('change', () => {
       void selectScene(element<HTMLSelectElement>('#scene').value as SceneName).catch(
+        (error: unknown) => {
+          element('#error').textContent = String(error);
+          view.dispose();
+        },
+      );
+    });
+    element('#resolution').addEventListener('change', () => {
+      void setResolution(Number(element<HTMLSelectElement>('#resolution').value)).catch(
         (error: unknown) => {
           element('#error').textContent = String(error);
           view.dispose();
@@ -484,6 +552,7 @@ async function start() {
       idle: () => experiment.idle(),
       readRadiance: () => experiment.readRadiance(),
       selectScene,
+      setResolution,
       orbit: (dx: number, dy: number) => view.orbit(dx, dy),
       reset: () => view.resetCamera(),
       adapter: {

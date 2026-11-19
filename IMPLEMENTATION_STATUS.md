@@ -7,6 +7,47 @@
 
 ### Current objective and status
 
+- Completed owner-requested selectable higher rendering resolution in the spike.
+  Default is 512x384; selector offers 128x96, 256x192, 512x384, 768x576, 1024x768.
+  The status displays actual backing pixel dimensions, independent of CSS/DPR.
+  Initial ?width overrides still work for integer 64..1024, rounded 4:3 height;
+  custom widths appear in the generated selector.
+- TracingExperiment now allocates size-dependent accumulation/image/presentation
+  targets through one helper with host/device limit checks and partial-resource
+  cleanup. Replacements wait for the current GPU sample, then release old targets
+  and restart accumulation. Triangle, node and index buffers, authored scene,
+  light settings, traversal choice and manually rotated camera remain intact.
+- Scene and resolution changes use one request coordinator retaining the newest
+  desired scene and size. A resolution-only change never recompiles the model or
+  rebuilds/uploads its BVH. A scene change still resets the camera. Rapid mixed
+  requests are covered by actual GPU tests. No production src/ or API changed;
+  SPEC-0190/0200 remain Draft and only experiment evidence was amended.
+
+### Current verification / next task / repo state
+
+- Dedicated spike strict tsc and Biome PASS. Full npm run check PASS: 733 tests /
+  189 files, three explicit real-browser suite skips, spec lint/traceability and
+  builds/declarations. Log: /tmp/pathtracer-resolution-check.log.
+- Real Chromium/google SwiftShader experiment PASS: 20 browser groups. Existing
+  ray/shadow/BVH/tendrils cases remain, plus native selector changes through
+  1024x768, finite correctly sized readback, rotated-camera round trip, unchanged
+  geometry-upload/BVH-build counts, invalid size preserving state, rapid resize
+  replacements and combined scene/size requests. A separate no-query page proves
+  the 512x384 default and real-dimension status. Log:
+  /tmp/pathtracer-resolution-browser.log. Screenshot of the updated controls
+  inspected: /tmp/modeler-pathtracer-spike.png.
+- These are prototype correctness results on a software adapter, not physical
+  GPU speedups. Default 512x384 has four times the pixels of the old 256x192 default;
+  users can select lower sizes for quick work. All rendering budgets still work.
+- Run from modeler-v2: npm run dev -- --host 127.0.0.1 --port 5175 --strictPort;
+  open http://127.0.0.1:5175/spikes/webgpu-pathtracer/. No persistent test server
+  remains. Objective complete; owner can evaluate the new Resolution menu.
+- Checkpoint only edited spike files, related0190 experiment notes and this
+  handover. Preserve earlier interleaved dirty/untracked core work. No legacy,
+  webapp sample, control-plane, package/dependency or production source changes.
+
+### Earlier BVH and scene presets (preserve)
+
 - Completed owner-requested BVH and multiple scenes in spikes/webgpu-pathtracer/.
   Scene selector: Boxes 28 triangles, Tendrils preview 18,388 and full 455,048,
   including four added floor/back-wall triangles for each tendrils preset.
@@ -34,7 +75,7 @@
   retained-bone refit, shader materials, production capture or physical-GPU
   performance claim. Everything remains an isolated spike; specs 0190/0200 Draft.
 
-### Current verification / next task / repo state
+### BVH/scene checkpoint context
 
 - Strict dedicated spike tsc and Biome PASS. CPU bvh-check.ts PASS: deterministic
   construction/coverage/escape progress and 1,000 rays through 2,000 triangles

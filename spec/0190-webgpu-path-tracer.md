@@ -486,7 +486,10 @@ scene presets for boxes and tendrils in a studio. The full-detail preset reuses
 the existing tendrils source and appends a floor/wall, totaling 455,048 triangles.
 GPU comparisons against brute force pass for boxes and a coarser 18,388-triangle
 preview. Geometry/BVH resources survive camera movement and are safely replaced
-on scene changes. Bone refit, production capture and new material DSL remain
+on scene changes. A resolution selector replaces size-dependent targets after
+pending GPU work completes, preserving the mesh/BVH and camera; the experiment
+defaults to 512x384 and offers targets through 1024x768. Bone refit, production
+capture and new material DSL remain
 absent. This is experimental feasibility evidence, not RND conformance, approval,
 physical-GPU performance or completion of the draft's open decisions. No src/
 module depends on the experiment. Scattering samples retain a direction,
@@ -545,6 +548,10 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-19 — Recorded selectable experiment resolution with a higher default,
+  safe target replacement and geometry/BVH reuse. This remains spike evidence;
+  production lifecycle/capture conformance is not implied.
 
 - 2026-11-19 — Extended the isolated experiment with BVH/brute-force selection
   and box/preview/full-tendrils studio presets. CPU reference checks and real
