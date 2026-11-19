@@ -21,6 +21,8 @@
   <p>Drag to orbit; scroll to zoom. Compare direct lighting with bounced light, then toggle shadows.
     The image refines while the view stays still.</p>
   <fieldset id="controls" disabled>
+    <label>Scene <select id="scene"></select></label>
+    <label>Traversal <select id="traversal"><option value="bvh">BVH</option><option value="brute-force" id="brute-option">Brute force</option></select></label>
     <label>Surface interactions <select id="bounces"><option value="1">1 · direct only</option><option value="3" selected>3 · diffuse bounces</option></select></label>
     <label>Samples <select id="samples"><option>8</option><option selected>32</option><option>128</option><option>256</option><option>512</option><option>1024</option></select></label>
     <label><input type="checkbox" id="shadows" checked> Shadows</label>
@@ -28,12 +30,14 @@
     <button id="restart" type="button">Restart sampling</button>
     <button id="reset" type="button">Reset view</button>
   </fieldset>
+  <p id="scene-info"></p>
   <canvas id="canvas" width="256" height="192" aria-label="Progressively traced scene"></canvas>
   <output id="status">Preparing WebGPU…</output>
   <pre id="error" role="alert"></pre>
   <p>Light radius zero gives a point light; larger values soften shadows at fixed total power.
     Experimental diffuse surfaces, one spherical light and a dim constant environment.
-    This experiment traces a small DSL mesh without acceleration. It is not a production backend.</p>
+    Switch scenes to compare boxes with tendrils on a floor in front of a wall.
+    This is an experimental renderer.</p>
   <script type="module" src="./main.ts"></script>
 </body>
 </html>

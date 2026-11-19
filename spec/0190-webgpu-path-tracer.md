@@ -481,8 +481,13 @@ uses existing DSL geometry and quaternion camera controls, with direct triangle
 traversal, diffuse bounces, shadows and progressive sampling. On 2026-11-19 its
 real Chromium/SwiftShader checks passed for fixed-seed repeatability, camera
 reset, replacement revisions and one geometry upload during camera movement.
-It deliberately has no BVH, bone refit, production capture or new material DSL.
-This establishes feasibility for a tiny scene, not RND conformance, approval,
+It now includes a CPU-built median-split BVH with stackless GPU traversal and
+scene presets for boxes and tendrils in a studio. The full-detail preset reuses
+the existing tendrils source and appends a floor/wall, totaling 455,048 triangles.
+GPU comparisons against brute force pass for boxes and a coarser 18,388-triangle
+preview. Geometry/BVH resources survive camera movement and are safely replaced
+on scene changes. Bone refit, production capture and new material DSL remain
+absent. This is experimental feasibility evidence, not RND conformance, approval,
 physical-GPU performance or completion of the draft's open decisions. No src/
 module depends on the experiment. Scattering samples retain a direction,
 contribution weight, PDF and event type; original geometric normal/front-facing
@@ -540,6 +545,11 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-19 — Extended the isolated experiment with BVH/brute-force selection
+  and box/preview/full-tendrils studio presets. CPU reference checks and real
+  WebGPU image, reuse and scene-replacement checks pass. No production backend
+  or material specification is promoted by this evidence.
 
 - 2026-11-19 — Recorded the owner-requested spherical soft-shadow experiment:
   visible-solid-angle sampling, a radius slider and fixed-total-power weighting

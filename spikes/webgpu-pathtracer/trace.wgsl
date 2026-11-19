@@ -4,12 +4,15 @@ struct Triangle { a: Vertex, b: Vertex, c: Vertex }
 struct State {
   inverseViewProjection: mat4x4<f32>, lightPosition: vec4<f32>, lightColor: vec4<f32>, // position.w = radius
   size: vec4<u32>, // width, height, triangle count, sample index
-  options: vec4<u32>, // surface budget, shadows, seed, unused
+  options: vec4<u32>, // surface budget, shadows, seed, BVH enabled
 }
+struct BvhNode { lower: vec3<f32>, escape: u32, upper: vec3<f32>, leaf: u32 }
 @group(0) @binding(0) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(1) var<storage, read_write> accumulation: array<vec4<f32>>;
 @group(0) @binding(2) var image: texture_storage_2d<rgba8unorm, write>;
 @group(0) @binding(3) var<uniform> state: State;
+@group(0) @binding(4) var<storage, read> nodes: array<BvhNode>;
+@group(0) @binding(5) var<storage, read> triangleIndices: array<u32>;
 const PI = 3.14159265359;
 const EPSILON = 0.0001;
 const ENVIRONMENT = vec3<f32>(0.025, 0.03, 0.04);
@@ -24,19 +27,54 @@ fn random(pixel: u32, sampleIndex: u32, bounce: u32, dimension: u32) -> f32 {
   return f32(bits >> 8u) * (1.0 / 16777216.0);
 }
 struct Hit { distance: f32, triangle: u32, barycentric: vec2<f32> }
-fn closest(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> Hit {
-  var hit = Hit(limit, 0xffffffffu, vec2<f32>(0.0));
-  for (var i = 0u; i < state.size.z; i++) {
+fn intersectTriangle(i: u32, origin: vec3<f32>, direction: vec3<f32>, previous: Hit) -> Hit {
+    var hit = previous;
     let tri = triangles[i]; let edge1 = tri.b.position.xyz - tri.a.position.xyz;
     let edge2 = tri.c.position.xyz - tri.a.position.xyz;
     let p = cross(direction, edge2); let determinant = dot(edge1, p);
-    if (abs(determinant) < 1e-8) { continue; }
+    if (abs(determinant) < 1e-8) { return hit; }
     let inverse = 1.0 / determinant; let t = origin - tri.a.position.xyz;
-    let u = dot(t, p) * inverse; if (u < 0.0 || u > 1.0) { continue; }
+    let u = dot(t, p) * inverse; if (u < 0.0 || u > 1.0) { return hit; }
     let q = cross(t, edge1); let v = dot(direction, q) * inverse;
-    if (v < 0.0 || u + v > 1.0) { continue; }
+    if (v < 0.0 || u + v > 1.0) { return hit; }
     let distance = dot(edge2, q) * inverse;
-    if (distance > EPSILON && distance < hit.distance) { hit = Hit(distance, i, vec2<f32>(u,v)); }
+    if (distance > EPSILON && (distance < hit.distance || (distance == hit.distance && i < hit.triangle && hit.triangle != 0xffffffffu))) {
+      hit = Hit(distance, i, vec2<f32>(u,v));
+    }
+    return hit;
+}
+fn intersectsBox(node: BvhNode, origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> bool {
+  var near = EPSILON; var far = limit;
+  for (var axis = 0u; axis < 3u; axis++) {
+    if (direction[axis] == 0.0) {
+      if (origin[axis] < node.lower[axis] || origin[axis] > node.upper[axis]) { return false; }
+    } else {
+      let a = (node.lower[axis]-origin[axis])/direction[axis];
+      let b = (node.upper[axis]-origin[axis])/direction[axis];
+      near=max(near,min(a,b)); far=min(far,max(a,b));
+      if (near>far) { return false; }
+    }
+  }
+  return true;
+}
+fn closest(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> Hit {
+  var hit = Hit(limit, 0xffffffffu, vec2<f32>(0.0));
+  if (state.options.w == 0u) {
+    for (var i = 0u; i < state.size.z; i++) { hit=intersectTriangle(i,origin,direction,hit); }
+    return hit;
+  }
+  var index=0u;
+  // Every node either advances to its child or escapes its entire subtree.
+  while (index<arrayLength(&nodes)) {
+    let node=nodes[index];
+    if (!intersectsBox(node,origin,direction,hit.distance)) { index=node.escape; continue; }
+    let count=node.leaf & 7u;
+    if (count==0u) { index++; continue; }
+    let first=node.leaf >> 3u;
+    for (var offset=0u; offset<count; offset++) {
+      hit=intersectTriangle(triangleIndices[first+offset],origin,direction,hit);
+    }
+    index=node.escape;
   }
   return hit;
 }

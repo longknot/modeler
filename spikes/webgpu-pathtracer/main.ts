@@ -3,7 +3,8 @@ import { attachOrbitControls } from '../../src/camera/index.js';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
 import { PRESENT_SHADER } from '../../src/render/webgpu-shaders.js';
-import scene from './scene.mdg?raw';
+import { buildBvh } from './bvh.js';
+import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import traceShader from './trace.wgsl?raw';
 
 interface Settings {
@@ -12,6 +13,7 @@ interface Settings {
   shadows: boolean;
   seed: number;
   lightRadius: number;
+  traversal: 'bvh' | 'brute-force';
 }
 
 // Small Gauss-Jordan inverse for canonical camera matrices; no second camera model.
@@ -46,6 +48,15 @@ function element<T extends HTMLElement>(selector: string): T {
 
 class TracingExperiment implements RenderBackend {
   private geometry: GPUBuffer | null = null;
+  private bvhNodes: GPUBuffer | null = null;
+  private bvhIndices: GPUBuffer | null = null;
+  private nodeCount = 0;
+  private buildMs = 0;
+  private builds = 0;
+  private sceneName: SceneName = 'boxes';
+  private scale = 1;
+  private offset: readonly [number, number, number] = [0, 0, 0];
+  private suspended = false;
   private triangles = 0;
   private frame: RenderFrame | null = null;
   private key = '';
@@ -105,10 +116,21 @@ class TracingExperiment implements RenderBackend {
       throw new Error('This experiment uses a fixed target; reload to change resolution');
   }
 
-  upload(buffers: GeometryBuffers): void {
-    if (Array.from(buffers.bones).some((bone) => bone !== 0))
+  upload(input: GeometryBuffers): void {
+    if (input.bones.some((bone) => bone !== 0))
       throw new Error('This experiment accepts static bone-zero geometry only');
+    const prepared = prepareStudio(input, SCENES[this.sceneName].studio);
+    const buffers = prepared.buffers;
+    this.scale = prepared.scale;
+    this.offset = prepared.offset;
+    const start = performance.now();
+    const bvh = buildBvh(buffers.positions);
+    this.buildMs = performance.now() - start;
+    this.nodeCount = bvh.nodeCount;
+    this.builds++;
     this.geometry?.destroy();
+    this.bvhNodes?.destroy();
+    this.bvhIndices?.destroy();
     this.triangles = Math.floor(buffers.positions.length / 12);
     if (!this.triangles) throw new Error('The experiment needs at least one triangle');
     // Three vertices per triangle, each with three vec4s: position, normal, RGB.
@@ -123,6 +145,16 @@ class TracingExperiment implements RenderBackend {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     this.device.queue.writeBuffer(this.geometry, 0, packed);
+    this.bvhNodes = this.device.createBuffer({
+      size: bvh.nodes.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.bvhIndices = this.device.createBuffer({
+      size: bvh.indices.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(this.bvhNodes, 0, bvh.nodes);
+    this.device.queue.writeBuffer(this.bvhIndices, 0, bvh.indices);
     this.uploads++;
     this.restart();
   }
@@ -157,6 +189,10 @@ class TracingExperiment implements RenderBackend {
     if (typeof next.shadows !== 'boolean') throw new Error('Shadows must be boolean');
     if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
       throw new Error('Light radius must be finite and in 0..1');
+    if (next.traversal !== 'bvh' && next.traversal !== 'brute-force')
+      throw new Error('Unknown traversal mode');
+    if (next.traversal === 'brute-force' && this.triangles > 20000)
+      throw new Error('Brute force is limited to 20000 triangles; select a smaller scene');
     this.settings = next;
     this.restart();
   }
@@ -167,6 +203,10 @@ class TracingExperiment implements RenderBackend {
       completedSamples: this.samples,
       revision: this.revision,
       uploads: this.uploads,
+      scene: this.sceneName,
+      bvhNodes: this.nodeCount,
+      bvhBuilds: this.builds,
+      bvhBuildMs: this.buildMs,
       triangles: this.triangles,
       available: this.available,
       elapsedMs: this.elapsed,
@@ -178,6 +218,24 @@ class TracingExperiment implements RenderBackend {
   async idle(): Promise<void> {
     await this.work;
     if (!this.available) throw new Error('Experiment unavailable');
+  }
+
+  async pause(): Promise<void> {
+    this.suspended = true;
+    this.revision++;
+    await this.work;
+  }
+
+  selectScene(name: SceneName): void {
+    this.sceneName = name;
+    this.frame = null;
+    this.key = '';
+    this.settings = { ...this.settings, traversal: 'bvh' };
+  }
+
+  resume(): void {
+    this.suspended = false;
+    this.restart();
   }
 
   async readRadiance(): Promise<number[]> {
@@ -201,6 +259,8 @@ class TracingExperiment implements RenderBackend {
     if (!this.available) return;
     this.available = false;
     this.geometry?.destroy();
+    this.bvhNodes?.destroy();
+    this.bvhIndices?.destroy();
     this.sums.destroy();
     this.uniform.destroy();
     this.image.destroy();
@@ -220,26 +280,41 @@ class TracingExperiment implements RenderBackend {
     this.samples = 0;
     this.elapsed = 0;
     this.started = performance.now();
-    if (this.running || !this.frame || !this.geometry || !this.available) return;
+    if (this.running || this.suspended || !this.frame || !this.geometry || !this.available) return;
     this.running = true;
     this.work = this.pump().catch((error: unknown) => this.fail(String(error)));
   }
 
   private async pump(): Promise<void> {
     try {
-      while (this.available && this.samples < this.settings.samples) {
+      while (this.available && !this.suspended && this.samples < this.settings.samples) {
         const revision = this.revision;
         const frame = this.frame;
-        if (!frame || !this.geometry) break;
+        if (!frame || !this.geometry || !this.bvhNodes || !this.bvhIndices) break;
         const data = new ArrayBuffer(128);
         const floats = new Float32Array(data);
         const integers = new Uint32Array(data);
-        floats.set(inverseMatrix(frame.viewProjection), 0);
-        floats.set(frame.lights?.[0]?.position ?? [0, 1, 0], 16);
+        const inverse = inverseMatrix(frame.viewProjection);
+        for (let column = 0; column < 4; column++)
+          for (let axis = 0; axis < 3; axis++)
+            inverse[column * 4 + axis] =
+              (inverse[column * 4 + axis] as number) * this.scale +
+              (this.offset[axis] as number) * (inverse[column * 4 + 3] as number);
+        floats.set(inverse, 0);
+        const studio = SCENES[this.sceneName].studio;
+        floats.set(studio ? [-3, 7, -4] : (frame.lights?.[0]?.position ?? [0, 1, 0]), 16);
         floats[19] = this.settings.lightRadius;
-        floats.set(frame.lights?.[0]?.color ?? [0, 0, 0], 20);
+        floats.set(studio ? [60, 56, 50] : (frame.lights?.[0]?.color ?? [0, 0, 0]), 20);
         integers.set([this.canvas.width, this.canvas.height, this.triangles, this.samples], 24);
-        integers.set([this.settings.bounces, +this.settings.shadows, this.settings.seed, 0], 28);
+        integers.set(
+          [
+            this.settings.bounces,
+            +this.settings.shadows,
+            this.settings.seed,
+            +(this.settings.traversal === 'bvh'),
+          ],
+          28,
+        );
         this.device.queue.writeBuffer(this.uniform, 0, data);
         const group = this.device.createBindGroup({
           layout: this.compute.getBindGroupLayout(0),
@@ -248,6 +323,8 @@ class TracingExperiment implements RenderBackend {
             { binding: 1, resource: { buffer: this.sums } },
             { binding: 2, resource: this.image.createView() },
             { binding: 3, resource: { buffer: this.uniform } },
+            { binding: 4, resource: { buffer: this.bvhNodes } },
+            { binding: 5, resource: { buffer: this.bvhIndices } },
           ],
         });
         const encoder = this.device.createCommandEncoder();
@@ -279,7 +356,7 @@ class TracingExperiment implements RenderBackend {
           this.samples++;
           this.elapsed = performance.now() - this.started;
           element('#status').textContent =
-            `${this.samples}/${this.settings.samples} samples · ${this.triangles} triangles · ${this.elapsed.toFixed(0)} ms elapsed`;
+            `${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed`;
         }
         // Bounded queue: one sample in flight; yield so interaction can replace it.
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -329,11 +406,43 @@ async function start() {
       shadows: true,
       seed: 0,
       lightRadius: 0.5,
+      traversal: 'bvh',
     });
     const view = createModeler({ backend: experiment });
     view.resize(canvas.width, canvas.height, 1);
-    const compiled = view.compile(scene);
-    if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
+    for (const [name, preset] of Object.entries(SCENES)) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = preset.label;
+      element<HTMLSelectElement>('#scene').append(option);
+    }
+    let sceneRequest = 0;
+    const selectScene = async (name: SceneName) => {
+      if (!Object.hasOwn(SCENES, name)) throw new Error('Unknown scene');
+      const request = ++sceneRequest;
+      element<HTMLFieldSetElement>('#controls').disabled = true;
+      element('#status').textContent = `Compiling ${SCENES[name].label} and building BVH…`;
+      await experiment.pause();
+      // Let the loading state paint before synchronous scene/BVH construction.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (request !== sceneRequest) return;
+      if (!experiment.isAvailable()) throw new Error('Experiment unavailable');
+      experiment.selectScene(name);
+      const compiled = view.compile(SCENES[name].source);
+      if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
+      view.resetCamera();
+      element<HTMLSelectElement>('#scene').value = name;
+      element<HTMLSelectElement>('#traversal').value = 'bvh';
+      const stats = experiment.stats();
+      element<HTMLOptionElement>('#brute-option').disabled = stats.triangles > 20000;
+      element('#scene-info').textContent =
+        `${SCENES[name].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build`;
+      experiment.resume();
+      element<HTMLFieldSetElement>('#controls').disabled = false;
+    };
+    const initialScene = query.get('scene') ?? 'boxes';
+    if (!Object.hasOwn(SCENES, initialScene)) throw new Error('Unknown initial scene');
+    await selectScene(initialScene as SceneName);
     const detach = attachOrbitControls(view, canvas, { invertY: true });
     for (const selector of ['#samples', '#bounces', '#shadows']) {
       element(selector).addEventListener('change', () =>
@@ -344,6 +453,19 @@ async function start() {
         }),
       );
     }
+    element('#scene').addEventListener('change', () => {
+      void selectScene(element<HTMLSelectElement>('#scene').value as SceneName).catch(
+        (error: unknown) => {
+          element('#error').textContent = String(error);
+          view.dispose();
+        },
+      );
+    });
+    element('#traversal').addEventListener('change', () =>
+      experiment.configure({
+        traversal: element<HTMLSelectElement>('#traversal').value as Settings['traversal'],
+      }),
+    );
     element('#light-radius').addEventListener('input', () => {
       const lightRadius = Number(element<HTMLInputElement>('#light-radius').value);
       element('#light-radius-value').textContent = lightRadius.toFixed(2);
@@ -361,6 +483,7 @@ async function start() {
       },
       idle: () => experiment.idle(),
       readRadiance: () => experiment.readRadiance(),
+      selectScene,
       orbit: (dx: number, dy: number) => view.orbit(dx, dy),
       reset: () => view.resetCamera(),
       adapter: {

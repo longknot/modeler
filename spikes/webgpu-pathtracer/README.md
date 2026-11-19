@@ -19,12 +19,43 @@ values (up to 1) produce a broader penumbra. Sample budgets are 8, 32, 128, 256,
 and 1024; higher counts produce cleaner soft edges.
 
 The scene is compiled by the existing modeler through an injected experimental
-adapter. It emits 28 static triangles. Each compute invocation traces a pixel
-sample through the triangle list. Samples accumulate in linear RGB; exponential
+adapter. The box fixture emits 28 static triangles; the presets below add denser
+meshes. Each compute invocation traces a pixel sample using the chosen traversal.
+Samples accumulate in linear RGB; exponential
 exposure and the piecewise sRGB transfer are applied only for display. A seeded
 integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one sample is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
+
+## Scenes and BVH
+
+The Scene selector offers Boxes (28 triangles), Tendrils · preview (18,388
+triangles including the studio) and Tendrils · full detail (455,048 triangles).
+Tendrils uses the existing webapp sample source unchanged in full-detail mode.
+Preview appends the existing DSL minsize override 0.3; the coarser cutoff can
+change seeded branch selection, so it is not an exact subset of the full mesh.
+The shared registry in scenes.ts supplies both the sources and selector labels.
+
+For tendrils, the experiment normalizes the mesh uniformly so its longest extent
+is 4 world units, places its lowest point just above a floor, and adds a back
+wall. The authored camera undergoes the same transform. A fixed studio light
+replaces that sample's distant headlight for this experiment. Normals and original
+triangle order are preserved, with four studio triangles appended. No webapp
+sample or engine source is edited, and model rules are not duplicated here.
+
+BVH is the default traversal mode. The CPU builds a deterministic median-split
+tree with at most four triangles per leaf. GPU nodes use 32-byte records and
+preorder escape links for stackless traversal. Leaves reference original triangle
+IDs through an index buffer, so equal-distance hit selection can stay consistent
+with brute force. Conservative bounds and parallel-ray slab handling avoid
+dropping edge hits. This is a simple baseline, not an optimized SAH builder.
+
+Brute force remains selectable up to 20,000 triangles for correctness comparison;
+the full-detail model disables it. Neither changing traversal mode nor orbiting
+rebuilds/uploads geometry. Scene switching waits for pending GPU work before
+replacing buffers, resets the camera and sampling, and ignores superseded scene
+requests. The scene information shows triangle/node counts and CPU BVH-build
+time. Full-detail compilation/build can pause the main thread for a few seconds.
 
 `sampleDiffuse` is a deliberately small scattering boundary returning direction,
 path weight, probability density and event type. Surface records retain original
@@ -62,6 +93,7 @@ With existing library and wrapper dependencies installed:
 
 ```sh
 npx tsc -p spikes/webgpu-pathtracer/tsconfig.json
+node --import tsx spikes/webgpu-pathtracer/bvh-check.ts
 node spikes/webgpu-pathtracer/check.mjs
 ```
 
@@ -88,10 +120,20 @@ visibility increased from 62 for the point light to 271 for radius 0.8. These co
 are diagnostic evidence for this scene, not general shadow-width promises.
 The updated screenshot was inspected for the broader shadow and working slider.
 
+BVH/scene extension: the CPU reference check compares 1,000 rays through 2,000
+triangles, including degenerate triangles, parallel directions and finite shadow
+segments; it also verifies deterministic construction, coverage and forward
+escape links. All 17 WebGPU browser groups pass, including matched BVH/brute-force
+pixels on boxes and the preview tendrils, full-detail rendering, rapid scene
+replacement, reproducible resets and BVH reuse. Full tendrils plus studio uses
+262,143 nodes. Chromium/SwiftShader is correctness evidence only; build/render
+wall times do not establish physical-GPU speedups. The full-detail screenshot
+was inspected: `/tmp/modeler-pathtracer-tendrils.png`.
+
 ## Limits and questions to measure next
 
-- Brute-force intersection is intentionally limited to this tiny scene; a BVH
-  is needed before attempting tendrils or representative large meshes.
+- BVH construction is CPU-only and synchronous. No SAH, GPU construction,
+  near-first traversal, persistent scene cache or BVH refit is implemented.
 - No retained-bone animation/refit, dynamic topology, material system, glass,
   mesh-emitter sampling, denoising, production capture, recovery or resize API.
 - Only bone-zero static geometry and the first authored light are used;

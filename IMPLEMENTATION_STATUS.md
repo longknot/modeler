@@ -7,6 +7,65 @@
 
 ### Current objective and status
 
+- Completed owner-requested BVH and multiple scenes in spikes/webgpu-pathtracer/.
+  Scene selector: Boxes 28 triangles, Tendrils preview 18,388 and full 455,048,
+  including four added floor/back-wall triangles for each tendrils preset.
+  BVH is default; brute force remains a reference below 20,000 triangles.
+- scenes.ts imports the existing webapp tendrils.mdg source directly. Full detail
+  preserves its growth/settings; preview appends the supported minsize 0.3 override
+  and can change seeded branch selection, not just remove a subset of branches.
+  Shared registry generates the selector; no duplicate model grammar was added.
+- prepareStudio uniformly scales tendrils to longest extent 4, centers X/Z and
+  places its minimum Y just above a floor. A back wall and fixed studio light
+  replace the model's distant-headlight presentation. Camera inverse matrices
+  receive the same scale/offset. Original model normal directions/triangle order
+  survive; studio geometry is appended only inside the experimental adapter.
+- bvh.ts builds a deterministic median-split object hierarchy on the CPU, leaf
+  cap 4. 32-byte GPU nodes have preorder escape links for stackless traversal;
+  separate original-triangle indices preserve deterministic equal-distance ties.
+  CPU/GPU bounds tests include parallel rays and conservative f32 bounds.
+- upload builds/owns triangle, node and index buffers once. Camera/traversal/
+  lighting changes reuse them. Scene replacement suspends refinement, waits for
+  in-flight GPU completion, then replaces resources and resets camera/sampling.
+  Superseded queued scene requests are ignored. Full scene uses 262,143 nodes.
+- Status adds traversal mode; scene info shows triangle/node counts and CPU BVH
+  build time. Median sorting/full compile is synchronous and can block the main
+  thread for a few seconds. No SAH, GPU construction, near-first traversal,
+  retained-bone refit, shader materials, production capture or physical-GPU
+  performance claim. Everything remains an isolated spike; specs 0190/0200 Draft.
+
+### Current verification / next task / repo state
+
+- Strict dedicated spike tsc and Biome PASS. CPU bvh-check.ts PASS: deterministic
+  construction/coverage/escape progress and 1,000 rays through 2,000 triangles
+  versus brute force, including degenerate triangles and parallel/finite rays.
+- Real Chromium/SwiftShader browser check PASS: 17 groups, retaining every earlier
+  image/shadow/sampling check, plus BVH/brute pixel agreement on boxes and the
+  preview mesh, full-detail rendering, scene transitions under refinement,
+  latest-request selection, camera reset/reuse and safe disposal. Log:
+  /tmp/pathtracer-bvh-scenes-browser.log. A final focused browser smoke also
+  verified the registry-generated selector and preview after HTML deduplication.
+- Full npm run check PASS: 733 tests / 189 files, three explicit real-browser
+  suite skips, typecheck/lint/specs/traceability/build/declarations. Log:
+  /tmp/pathtracer-bvh-scenes-check.log. Dedicated spike browser tests above are
+  additional evidence, not production renderer conformance or approval.
+- Full-detail screenshot inspected directly: /tmp/modeler-pathtracer-tendrils.png;
+  model, floor, wall and soft shadows visible at 8 samples. Boxes screenshot:
+  /tmp/modeler-pathtracer-spike.png. Software-adapter timing is wall time only;
+  sample log CPU build 3494 ms is not a physical-GPU benchmark or FPS prediction.
+- Run unchanged from modeler-v2: npm run dev -- --host 127.0.0.1 --port 5175
+  --strictPort; open http://127.0.0.1:5175/spikes/webgpu-pathtracer/. Select a model
+  from Scene. Checks close their own servers; no persistent server was started.
+- Objective complete. Next: owner evaluates the presets and BVH; further work
+  may measure physical GPUs, improve builder/traversal, add bone refit or settle
+  the production spec decisions. Do not promote this experiment into src/.
+- Task checkpoint contains edited/new spike files, related0190 experiment
+  evidence and this handover only. Preserve earlier interleaved uncommitted core
+  work. No src/, package dependencies, webapp samples, modeler/, raytracer/ or
+  loop control-plane changes; no push or history rewrite.
+
+### Earlier spherical soft shadows and sample budgets (preserve)
+
 - Latest owner adjustment: the spike Samples selector now includes 256, 512
   and 1024 alongside 8, 32 and 128. configure validates integer budgets 1..1024;
   default 32 and sampling/reset behavior are unchanged. Dedicated spike strict
@@ -31,7 +90,7 @@
   sample count and retains the one geometry upload. All prior camera/reset,
   sampling, shadow toggle and disposal behavior remains exercised.
 
-### Current verification / next task / repo state
+### Soft-shadow checkpoint context
 
 - Dedicated spike strict typecheck and Biome PASS. Full npm run check PASS:
   733 tests / 189 files, three explicit real-browser suite skips, specs,

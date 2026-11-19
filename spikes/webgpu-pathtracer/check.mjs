@@ -61,6 +61,12 @@ try {
     'finite linear radiance',
   );
   assert.ok(energy(direct) > 100, 'the image is illuminated');
+  await render({ traversal: 'brute-force' });
+  assert.ok(
+    difference(await read(), direct) <= 1e-6,
+    'BVH matches brute-force pixels with original triangle IDs',
+  );
+  await render({ traversal: 'bvh' });
 
   await render({ samples: 16, bounces: 1, shadows: false });
   const unshadowed = await read();
@@ -162,6 +168,89 @@ try {
     adapter: window.spike.adapter,
     stats: window.spike.stats(),
   }));
+
+  // A preset change must replace geometry only after the old sample completes.
+  await render({ samples: 1, bounces: 1 });
+  await page.selectOption('#scene', 'tendrils-preview');
+  await page.waitForFunction(
+    () =>
+      window.spike.stats().scene === 'tendrils-preview' &&
+      !document.querySelector('#controls').disabled,
+  );
+  await page.evaluate(() => window.spike.idle());
+  const previewStats = await page.evaluate(() => window.spike.stats());
+  assert.equal(
+    previewStats.triangles,
+    18388,
+    'preview includes coarser tendrils and four studio triangles',
+  );
+  assert.equal(previewStats.uploads, 2);
+  assert.equal(previewStats.bvhBuilds, 2);
+  const previewBvh = await read();
+  await render({ traversal: 'brute-force' });
+  assert.ok(
+    difference(await read(), previewBvh) <= 1e-5,
+    'BVH matches brute force on the detailed preview mesh',
+  );
+  await render({ traversal: 'bvh' });
+
+  await page.evaluate(async () => {
+    await window.spike.selectScene('tendrils');
+    await window.spike.idle();
+  });
+  const tendrilsStats = await page.evaluate(() => window.spike.stats());
+  assert.equal(
+    tendrilsStats.triangles,
+    455048,
+    'the full original tendrils is present with floor and back wall',
+  );
+  assert.equal(tendrilsStats.uploads, 3);
+  assert.equal(tendrilsStats.bvhBuilds, 3);
+  const tendrilsImage = await read();
+  assert.ok(tendrilsImage.every(Number.isFinite), 'large-scene traversal returns finite radiance');
+  assert.ok(energy(tendrilsImage) > 100, 'tendrils studio is illuminated');
+  await assert.rejects(render({ traversal: 'brute-force' }), /20000 triangles/);
+  await page.evaluate(async () => {
+    window.spike.orbit(0.04, 0);
+    await window.spike.idle();
+  });
+  assert.equal(
+    await page.evaluate(() => window.spike.stats().bvhBuilds),
+    3,
+    'large-scene camera movement reuses BVH',
+  );
+  await page.evaluate(async () => {
+    window.spike.reset();
+    await window.spike.idle();
+  });
+  assert.ok(
+    difference(await read(), tendrilsImage) <= 1e-6,
+    'full-detail scene resets reproducibly',
+  );
+  await render({ samples: 8, bounces: 3 });
+  const tendrilsScreenshot = '/tmp/modeler-pathtracer-tendrils.png';
+  await page.screenshot({ path: tendrilsScreenshot });
+
+  // Request replacements while refinement is active, and keep the newest selection.
+  await page.evaluate(async () => {
+    const old = window.spike.render({ samples: 32 });
+    await Promise.all([
+      window.spike.selectScene('tendrils-preview'),
+      window.spike.selectScene('boxes'),
+      old,
+    ]);
+    await window.spike.idle();
+  });
+  const restored = await page.evaluate(() => window.spike.stats());
+  assert.equal(restored.scene, 'boxes');
+  assert.equal(restored.triangles, 28, 'switching back does not retain tendril triangles');
+  assert.equal(restored.bvhBuilds, 4, 'superseded scene requests do not build geometry');
+  assert.equal(restored.uploads, 4);
+  await render({ samples: 16, bounces: 1, shadows: true, seed: 7, lightRadius: 0 });
+  assert.ok(
+    difference(await read(), direct) <= 1e-6,
+    'returning to boxes reproduces the original scene',
+  );
   await page.evaluate(() => window.spike.dispose());
   assert.equal(await page.evaluate(() => window.spike.stats().available), false);
   assert.deepEqual(errors, [], 'no uncaught page errors');
@@ -183,6 +272,10 @@ try {
           'sphere repeatability',
           'point-light limit',
           'radius validation and slider',
+          'BVH/brute-force equivalence',
+          'scene selector and tendrils preview',
+          'full tendrils with studio',
+          'BVH reuse and scene replacement',
           'dispose',
         ],
         directEnergy: energy(direct),
@@ -193,6 +286,9 @@ try {
         directStats,
         indirectStats,
         screenshot,
+        tendrilsScreenshot,
+        previewStats,
+        tendrilsStats,
         ...info,
       },
       null,
