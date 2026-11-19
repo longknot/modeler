@@ -474,6 +474,20 @@ and solar fixtures without a hardware-FPS claim. Tendrils compile/traversal and
 animated solar refit costs must be measured on physical GPUs separately from
 software-adapter correctness tests.
 
+### Isolated proof of concept
+
+The throwaway [diffuse tracing experiment](../spikes/webgpu-pathtracer/README.md)
+uses existing DSL geometry and quaternion camera controls, with direct triangle
+traversal, diffuse bounces, shadows and progressive sampling. On 2026-11-19 its
+real Chromium/SwiftShader checks passed for fixed-seed repeatability, camera
+reset, replacement revisions and one geometry upload during camera movement.
+It deliberately has no BVH, bone refit, production capture or new material DSL.
+This establishes feasibility for a tiny scene, not RND conformance, approval,
+physical-GPU performance or completion of the draft's open decisions. No src/
+module depends on the experiment. Scattering samples retain a direction,
+contribution weight, PDF and event type; original geometric normal/front-facing
+state is kept for potential reflection/refraction extensions.
+
 ## Parity Notes
 
 The original renderer is a camera/scene reference, not a path-tracing reference.
@@ -522,6 +536,11 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-19 — Recorded an isolated diffuse proof of concept under spikes/ at
+  the owner's suggestion. It renders existing DSL triangles on WebGPU with
+  bounded progressive sampling and shadows; browser evidence is experimental,
+  not implementation approval or production backend/material conformance.
 
 - 2026-11-19 — Linked the owner's separately requested SPEC-0200 material
   draft. Base color, roughness, metallic and emission are now specified as a

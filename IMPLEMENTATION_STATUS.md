@@ -7,6 +7,56 @@
 
 ### Current objective and status
 
+- Completed owner-suggested minimal proof of concept as an isolated experiment
+  in spikes/webgpu-pathtracer/. No production src/, public API, package settings,
+  webapp integration or legacy code changed. SPEC-0190/0200 remain Draft;
+  the spike uses the existing explicit exception for throwaway experiments.
+- The existing modeler compiles a local 28-triangle .mdg fixture through an
+  injected experimental adapter. WebGPU compute traces triangles directly,
+  shades one authored point light with hard shadows, samples up to 3 diffuse
+  surface interactions and progressively accumulates seeded linear radiance.
+  Output uses exponential exposure plus piecewise sRGB. Raw RGB is deliberately
+  albedo for the spike; no proposed MATERIAL syntax or metallic profile exists.
+- Existing quaternion orbit/wheel controls drive canonical camera matrices;
+  near/far points come from inverse viewProjection. Fixed view/settings reproduce
+  results. One sample is in flight; replacement revisions reset sample indices
+  and obsolete completions cannot increment the new count. Camera movement and
+  sampling/light settings reuse the one geometry upload.
+- sampleDiffuse returns direction, contribution weight, PDF and event type;
+  original geometric normal/front-facing state survives shading-normal orientation.
+  This is an extension boundary, not reflection/refraction implementation.
+- Deliberate limits: brute-force tiny static bone-zero mesh; one light; fixed
+  dimensions; no BVH/refit, live topology, production capture, recovery, material
+  DSL or renderer conformance claim. Sequential readback hook is experimental.
+
+### Current verification / next task / repo state
+
+- Strict dedicated typecheck: tsc -p spikes/webgpu-pathtracer/tsconfig.json PASS.
+  Spike Biome checks PASS. Full npm run check PASS: 733 tests / 189 files, three
+  explicit browser-suite skips, build/declarations and specs/traceability.
+  Log: /tmp/pathtracer-spike-full-check.log. No library requirements added.
+- Real-device-code browser experiment PASS on Chromium google/swiftshader:
+  DSL triangle count, finite compute/readback output, shadows, diffuse bounce
+  contribution, deterministic restart, orbit/reset, one upload, obsolete revision
+  replacement and disposal. Log: /tmp/pathtracer-spike-browser-final.log.
+  The software adapter exercises WebGPU, not physical-GPU performance.
+- Fixed 16-sample, seed 7 summed linear RGB: direct shadowed 6053.37,
+  unshadowed 6189.72, three-interaction 7186.17. These diagnostics are not approved
+  image oracles. Final screenshot directly inspected:
+  /tmp/modeler-pathtracer-spike.png. Elapsed time is scheduling/submission/fence
+  wall time; do not present it as isolated GPU cost or an FPS guarantee.
+- Run from modeler-v2: npm run dev -- --host 127.0.0.1 --port 5175 --strictPort. Open
+  http://127.0.0.1:5175/spikes/webgpu-pathtracer/. The browser check starts/stops
+  its own Vite server; no persistent preview server was left running.
+- Next: review the experiment; add a BVH and physical-GPU measurements if needed
+  within spike scope, or settle/approve production spec decisions before src/
+  implementation. Do not copy the experimental adapter into the library.
+- Task checkpoint contains only new spike files, related0190 evidence and this
+  handover. Preserve earlier interleaved dirty/untracked work; no push/history
+  rewrite. Generated matrix remains alongside earlier uncommitted changes.
+
+### Earlier surface-material draft (preserve)
+
 - Completed owner-requested separate related material specification. New
   SPEC-0200 Backend-Independent Surface Materials remains Draft; new MAT area
   is registered in conventions. Related SPEC-0190 remains Draft and links to
@@ -30,7 +80,7 @@
   first renderer BRDF/profile, image oracles and numerical behavior. Current
   approved grammar/API/render contracts have not been silently expanded.
 
-### Current verification / next task / repo state
+### Surface-material draft checkpoint context
 
 - npm run check PASS: typecheck/lint, 27-spec lint, traceability, 733 passing
   tests / 189 passing files, three explicitly skipped real-browser suites, and

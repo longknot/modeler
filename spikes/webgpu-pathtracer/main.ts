@@ -1,0 +1,379 @@
+import { createModeler } from '../../src/api/index.js';
+import { attachOrbitControls } from '../../src/camera/index.js';
+import type { GeometryBuffers } from '../../src/geometry/types.js';
+import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
+import { PRESENT_SHADER } from '../../src/render/webgpu-shaders.js';
+import scene from './scene.mdg?raw';
+import traceShader from './trace.wgsl?raw';
+
+interface Settings {
+  samples: number;
+  bounces: number;
+  shadows: boolean;
+  seed: number;
+}
+
+// Small Gauss-Jordan inverse for canonical camera matrices; no second camera model.
+function inverseMatrix(matrix: Float32Array): Float32Array {
+  const rows = Array.from({ length: 4 }, (_, r) =>
+    Array.from({ length: 8 }, (_, c) => (c < 4 ? (matrix[c * 4 + r] ?? 0) : +(c - 4 === r))),
+  );
+  for (let c = 0; c < 4; c++) {
+    let pivot = c;
+    for (let r = c + 1; r < 4; r++)
+      if (Math.abs(rows[r]?.[c] ?? 0) > Math.abs(rows[pivot]?.[c] ?? 0)) pivot = r;
+    [rows[c], rows[pivot]] = [rows[pivot] as number[], rows[c] as number[]];
+    const row = rows[c] as number[];
+    const divisor = row[c] ?? 0;
+    if (Math.abs(divisor) < 1e-15) throw new Error('Singular camera matrix');
+    for (let k = 0; k < 8; k++) row[k] = (row[k] ?? 0) / divisor;
+    for (let r = 0; r < 4; r++) {
+      if (r === c) continue;
+      const other = rows[r] as number[];
+      const factor = other[c] ?? 0;
+      for (let k = 0; k < 8; k++) other[k] = (other[k] ?? 0) - factor * (row[k] ?? 0);
+    }
+  }
+  return Float32Array.from({ length: 16 }, (_, i) => rows[i % 4]?.[4 + Math.floor(i / 4)] ?? 0);
+}
+
+function element<T extends HTMLElement>(selector: string): T {
+  const result = document.querySelector<T>(selector);
+  if (!result) throw new Error(`Missing ${selector}`);
+  return result;
+}
+
+class TracingExperiment implements RenderBackend {
+  private geometry: GPUBuffer | null = null;
+  private triangles = 0;
+  private frame: RenderFrame | null = null;
+  private key = '';
+  private samples = 0;
+  private revision = 0;
+  private uploads = 0;
+  private available = true;
+  private running = false;
+  private work: Promise<void> = Promise.resolve();
+  private started = 0;
+  private elapsed = 0;
+  private readonly sums: GPUBuffer;
+  private readonly uniform: GPUBuffer;
+  private readonly image: GPUTexture;
+  private readonly presentation: GPUBindGroup;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly device: GPUDevice,
+    private readonly context: GPUCanvasContext,
+    private readonly compute: GPUComputePipeline,
+    private readonly present: GPURenderPipeline,
+    private settings: Settings,
+  ) {
+    this.sums = device.createBuffer({
+      size: canvas.width * canvas.height * 16,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+    });
+    this.uniform = device.createBuffer({
+      size: 128,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.image = device.createTexture({
+      size: [canvas.width, canvas.height],
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    this.presentation = device.createBindGroup({
+      layout: present.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: this.image.createView() }],
+    });
+    device.addEventListener('uncapturederror', (event) => this.fail(event.error.message));
+    void device.lost.then((info) => {
+      if (this.available) this.fail(`WebGPU lost: ${info.message}`);
+    });
+  }
+
+  isAvailable(): boolean {
+    return this.available;
+  }
+
+  resize(width: number, height: number, dpr: number): void {
+    if (
+      Math.round(width * dpr) !== this.canvas.width ||
+      Math.round(height * dpr) !== this.canvas.height
+    )
+      throw new Error('This experiment uses a fixed target; reload to change resolution');
+  }
+
+  upload(buffers: GeometryBuffers): void {
+    if (Array.from(buffers.bones).some((bone) => bone !== 0))
+      throw new Error('This experiment accepts static bone-zero geometry only');
+    this.geometry?.destroy();
+    this.triangles = Math.floor(buffers.positions.length / 12);
+    if (!this.triangles) throw new Error('The experiment needs at least one triangle');
+    // Three vertices per triangle, each with three vec4s: position, normal, RGB.
+    const packed = new Float32Array(this.triangles * 36);
+    for (let vertex = 0; vertex < this.triangles * 3; vertex++) {
+      packed.set(buffers.positions.subarray(vertex * 4, vertex * 4 + 4), vertex * 12);
+      packed.set(buffers.normals.subarray(vertex * 3, vertex * 3 + 3), vertex * 12 + 4);
+      packed.set(buffers.colors.subarray(vertex * 4, vertex * 4 + 4), vertex * 12 + 8);
+    }
+    this.geometry = this.device.createBuffer({
+      size: packed.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(this.geometry, 0, packed);
+    this.uploads++;
+    this.restart();
+  }
+
+  render(frame: RenderFrame): void {
+    if (!this.available) return;
+    const light = frame.lights?.[0];
+    const key = JSON.stringify([Array.from(frame.viewProjection), light]);
+    if (key === this.key) return;
+    this.key = key;
+    this.frame = {
+      viewProjection: frame.viewProjection.slice(),
+      lights: light ? [{ position: [...light.position], color: [...light.color] }] : [],
+    };
+    this.restart();
+  }
+
+  // Production snapshot/capture semantics deliberately remain outside this spike.
+  capturePixels(): Promise<Uint8Array> {
+    return Promise.reject(
+      new Error('Use the experiment readback; production PNG capture is deferred'),
+    );
+  }
+
+  configure(patch: Partial<Settings>): void {
+    const next = { ...this.settings, ...patch };
+    if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 128)
+      throw new Error('Samples must be an integer in 1..128');
+    if (![1, 3].includes(next.bounces)) throw new Error('Surface budget must be 1 or 3');
+    if (!Number.isInteger(next.seed) || next.seed < 0 || next.seed > 0xffffffff)
+      throw new Error('Seed must be uint32');
+    if (typeof next.shadows !== 'boolean') throw new Error('Shadows must be boolean');
+    this.settings = next;
+    this.restart();
+  }
+
+  stats() {
+    return {
+      ...this.settings,
+      completedSamples: this.samples,
+      revision: this.revision,
+      uploads: this.uploads,
+      triangles: this.triangles,
+      available: this.available,
+      elapsedMs: this.elapsed,
+      width: this.canvas.width,
+      height: this.canvas.height,
+    };
+  }
+
+  async idle(): Promise<void> {
+    await this.work;
+    if (!this.available) throw new Error('Experiment unavailable');
+  }
+
+  async readRadiance(): Promise<number[]> {
+    await this.idle();
+    const buffer = this.device.createBuffer({
+      size: this.sums.size,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    try {
+      const encoder = this.device.createCommandEncoder();
+      encoder.copyBufferToBuffer(this.sums, 0, buffer, 0, this.sums.size);
+      this.device.queue.submit([encoder.finish()]);
+      await buffer.mapAsync(GPUMapMode.READ);
+      return Array.from(new Float32Array(buffer.getMappedRange()), (value) => value / this.samples);
+    } finally {
+      buffer.destroy();
+    }
+  }
+
+  dispose(): void {
+    if (!this.available) return;
+    this.available = false;
+    this.geometry?.destroy();
+    this.sums.destroy();
+    this.uniform.destroy();
+    this.image.destroy();
+    this.context.unconfigure();
+    this.device.destroy();
+  }
+
+  private fail(message: string): void {
+    if (!this.available) return;
+    element('#error').textContent = message;
+    // Dispose resources even when failure, rather than leaving a running loop.
+    this.dispose();
+  }
+
+  private restart(): void {
+    this.revision++;
+    this.samples = 0;
+    this.elapsed = 0;
+    this.started = performance.now();
+    if (this.running || !this.frame || !this.geometry || !this.available) return;
+    this.running = true;
+    this.work = this.pump().catch((error: unknown) => this.fail(String(error)));
+  }
+
+  private async pump(): Promise<void> {
+    try {
+      while (this.available && this.samples < this.settings.samples) {
+        const revision = this.revision;
+        const frame = this.frame;
+        if (!frame || !this.geometry) break;
+        const data = new ArrayBuffer(128);
+        const floats = new Float32Array(data);
+        const integers = new Uint32Array(data);
+        floats.set(inverseMatrix(frame.viewProjection), 0);
+        floats.set(frame.lights?.[0]?.position ?? [0, 1, 0], 16);
+        floats.set(frame.lights?.[0]?.color ?? [0, 0, 0], 20);
+        integers.set([this.canvas.width, this.canvas.height, this.triangles, this.samples], 24);
+        integers.set([this.settings.bounces, +this.settings.shadows, this.settings.seed, 0], 28);
+        this.device.queue.writeBuffer(this.uniform, 0, data);
+        const group = this.device.createBindGroup({
+          layout: this.compute.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: this.geometry } },
+            { binding: 1, resource: { buffer: this.sums } },
+            { binding: 2, resource: this.image.createView() },
+            { binding: 3, resource: { buffer: this.uniform } },
+          ],
+        });
+        const encoder = this.device.createCommandEncoder();
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(this.compute);
+        pass.setBindGroup(0, group);
+        pass.dispatchWorkgroups(
+          Math.ceil(this.canvas.width / 8),
+          Math.ceil(this.canvas.height / 8),
+        );
+        pass.end();
+        const screen = encoder.beginRenderPass({
+          colorAttachments: [
+            {
+              view: this.context.getCurrentTexture().createView(),
+              loadOp: 'clear',
+              storeOp: 'store',
+              clearValue: [0, 0, 0, 1],
+            },
+          ],
+        });
+        screen.setPipeline(this.present);
+        screen.setBindGroup(0, this.presentation);
+        screen.draw(3);
+        screen.end();
+        this.device.queue.submit([encoder.finish()]);
+        await this.device.queue.onSubmittedWorkDone();
+        if (revision === this.revision && this.available) {
+          this.samples++;
+          this.elapsed = performance.now() - this.started;
+          element('#status').textContent =
+            `${this.samples}/${this.settings.samples} samples · ${this.triangles} triangles · ${this.elapsed.toFixed(0)} ms elapsed`;
+        }
+        // Bounded queue: one sample in flight; yield so interaction can replace it.
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+}
+
+async function start() {
+  const gpu = navigator.gpu;
+  if (!gpu) throw new Error('WebGPU unavailable. Use a supporting browser on localhost or HTTPS.');
+  const adapter = await gpu.requestAdapter();
+  if (!adapter) throw new Error('No WebGPU adapter available');
+  const device = await adapter.requestDevice();
+  try {
+    const canvas = element<HTMLCanvasElement>('#canvas');
+    const query = new URLSearchParams(location.search);
+    const width = Number(query.get('width') ?? 256);
+    if (!Number.isInteger(width) || width < 64 || width > 512)
+      throw new Error('Width must be 64..512');
+    canvas.width = width;
+    canvas.height = Math.round(width * 0.75);
+    const context = canvas.getContext('webgpu');
+    if (!context) throw new Error('WebGPU canvas unavailable');
+    const format = gpu.getPreferredCanvasFormat();
+    const module = device.createShaderModule({ code: traceShader });
+    const compilation = await module.getCompilationInfo();
+    const errors = compilation.messages.filter((message) => message.type === 'error');
+    if (errors.length) throw new Error(errors.map((error) => error.message).join('\n'));
+    const compute = await device.createComputePipelineAsync({
+      layout: 'auto',
+      compute: { module, entryPoint: 'main' },
+    });
+    const displayModule = device.createShaderModule({ code: PRESENT_SHADER });
+    const present = await device.createRenderPipelineAsync({
+      layout: 'auto',
+      vertex: { module: displayModule, entryPoint: 'vs' },
+      fragment: { module: displayModule, entryPoint: 'fs', targets: [{ format }] },
+      primitive: { topology: 'triangle-list' },
+    });
+    context.configure({ device, format, alphaMode: 'opaque' });
+    const experiment = new TracingExperiment(canvas, device, context, compute, present, {
+      samples: 32,
+      bounces: 3,
+      shadows: true,
+      seed: 0,
+    });
+    const view = createModeler({ backend: experiment });
+    view.resize(canvas.width, canvas.height, 1);
+    const compiled = view.compile(scene);
+    if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
+    const detach = attachOrbitControls(view, canvas, { invertY: true });
+    for (const selector of ['#samples', '#bounces', '#shadows']) {
+      element(selector).addEventListener('change', () =>
+        experiment.configure({
+          samples: Number(element<HTMLSelectElement>('#samples').value),
+          bounces: Number(element<HTMLSelectElement>('#bounces').value),
+          shadows: element<HTMLInputElement>('#shadows').checked,
+        }),
+      );
+    }
+    element('#restart').addEventListener('click', () => experiment.configure({}));
+    element('#reset').addEventListener('click', () => view.resetCamera());
+    element<HTMLFieldSetElement>('#controls').disabled = false;
+    const api = {
+      stats: () => experiment.stats(),
+      render: async (settings: Partial<Settings>) => {
+        experiment.configure(settings);
+        await experiment.idle();
+        return experiment.stats();
+      },
+      idle: () => experiment.idle(),
+      readRadiance: () => experiment.readRadiance(),
+      orbit: (dx: number, dy: number) => view.orbit(dx, dy),
+      reset: () => view.resetCamera(),
+      adapter: {
+        vendor: adapter.info.vendor,
+        architecture: adapter.info.architecture,
+        description: adapter.info.description,
+        device: adapter.info.device,
+      },
+      dispose: () => {
+        detach();
+        view.dispose();
+      },
+    };
+    Object.assign(window, { spike: api });
+    window.addEventListener('pagehide', () => api.dispose(), { once: true });
+    return api;
+  } catch (error) {
+    device.destroy();
+    throw error;
+  }
+}
+
+void start().catch((error: unknown) => {
+  element('#error').textContent = String(error);
+  element('#status').textContent = 'WebGPU experiment could not start';
+});

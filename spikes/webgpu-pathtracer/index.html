@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diffuse WebGPU tracing experiment</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #141820; color: #e5e9ef; }
+    body { max-width: 900px; margin: 36px auto; padding: 0 20px; }
+    h1 { font-size: 1.5rem; } p { line-height: 1.5; color: #bbc5d3; }
+    fieldset { border: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; margin: 22px 0; }
+    label { display: flex; align-items: center; gap: 8px; }
+    select, button { font: inherit; padding: 7px 12px; border: 1px solid #526176; border-radius: 5px; background: #232c39; color: inherit; }
+    canvas { display: block; width: 100%; aspect-ratio: 4/3; background: black; border-radius: 6px; }
+    output { display: block; margin-top: 14px; font-variant-numeric: tabular-nums; }
+    #error { color: #ffb4aa; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Diffuse WebGPU tracing experiment</h1>
+  <p>Drag to orbit; scroll to zoom. Compare direct lighting with bounced light, then toggle shadows.
+    The image refines while the view stays still.</p>
+  <fieldset id="controls" disabled>
+    <label>Surface interactions <select id="bounces"><option value="1">1 · direct only</option><option value="3" selected>3 · diffuse bounces</option></select></label>
+    <label>Samples <select id="samples"><option>8</option><option selected>32</option><option>128</option></select></label>
+    <label><input type="checkbox" id="shadows" checked> Shadows</label>
+    <button id="restart" type="button">Restart sampling</button>
+    <button id="reset" type="button">Reset view</button>
+  </fieldset>
+  <canvas id="canvas" width="256" height="192" aria-label="Progressively traced scene"></canvas>
+  <output id="status">Preparing WebGPU…</output>
+  <pre id="error" role="alert"></pre>
+  <p>Experimental diffuse surfaces, one point light and a dim constant environment.
+    This experiment traces a small DSL mesh without acceleration. It is not a production backend.</p>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

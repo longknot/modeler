@@ -1,0 +1,115 @@
+// Throwaway single-kernel transport. No production ABI or material promises.
+struct Vertex { position: vec4<f32>, normal: vec4<f32>, color: vec4<f32> }
+struct Triangle { a: Vertex, b: Vertex, c: Vertex }
+struct State {
+  inverseViewProjection: mat4x4<f32>, lightPosition: vec4<f32>, lightColor: vec4<f32>,
+  size: vec4<u32>, // width, height, triangle count, sample index
+  options: vec4<u32>, // surface budget, shadows, seed, unused
+}
+@group(0) @binding(0) var<storage, read> triangles: array<Triangle>;
+@group(0) @binding(1) var<storage, read_write> accumulation: array<vec4<f32>>;
+@group(0) @binding(2) var image: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(3) var<uniform> state: State;
+const PI = 3.14159265359;
+const EPSILON = 0.0001;
+const ENVIRONMENT = vec3<f32>(0.025, 0.03, 0.04);
+
+fn hash(value: u32) -> u32 {
+  var x = value; x ^= x >> 16u; x *= 0x7feb352du;
+  x ^= x >> 15u; x *= 0x846ca68bu; return x ^ (x >> 16u);
+}
+fn random(pixel: u32, sampleIndex: u32, bounce: u32, dimension: u32) -> f32 {
+  let bits = hash(pixel ^ hash(sampleIndex + 0x9e3779b9u) ^
+    hash(bounce + dimension * 17u) ^ hash(state.options.z));
+  return f32(bits >> 8u) * (1.0 / 16777216.0);
+}
+struct Hit { distance: f32, triangle: u32, barycentric: vec2<f32> }
+fn closest(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> Hit {
+  var hit = Hit(limit, 0xffffffffu, vec2<f32>(0.0));
+  for (var i = 0u; i < state.size.z; i++) {
+    let tri = triangles[i]; let edge1 = tri.b.position.xyz - tri.a.position.xyz;
+    let edge2 = tri.c.position.xyz - tri.a.position.xyz;
+    let p = cross(direction, edge2); let determinant = dot(edge1, p);
+    if (abs(determinant) < 1e-8) { continue; }
+    let inverse = 1.0 / determinant; let t = origin - tri.a.position.xyz;
+    let u = dot(t, p) * inverse; if (u < 0.0 || u > 1.0) { continue; }
+    let q = cross(t, edge1); let v = dot(direction, q) * inverse;
+    if (v < 0.0 || u + v > 1.0) { continue; }
+    let distance = dot(edge2, q) * inverse;
+    if (distance > EPSILON && distance < hit.distance) { hit = Hit(distance, i, vec2<f32>(u,v)); }
+  }
+  return hit;
+}
+struct Surface {
+  position: vec3<f32>, normal: vec3<f32>, geometricNormal: vec3<f32>,
+  albedo: vec3<f32>, frontFacing: bool,
+}
+fn surfaceAt(hit: Hit, origin: vec3<f32>, direction: vec3<f32>) -> Surface {
+  let tri = triangles[hit.triangle]; let bary = vec3<f32>(1.0-hit.barycentric.x-hit.barycentric.y, hit.barycentric);
+  let geometric = normalize(cross(tri.b.position.xyz-tri.a.position.xyz, tri.c.position.xyz-tri.a.position.xyz));
+  var normal = tri.a.normal.xyz*bary.x + tri.b.normal.xyz*bary.y + tri.c.normal.xyz*bary.z;
+  if (dot(normal,normal) < 1e-12) { normal=geometric; } else { normal=normalize(normal); }
+  let front = dot(geometric,direction) < 0.0;
+  if (dot(normal,geometric) < 0.0) { normal = -normal; }
+  if (!front) { normal = -normal; }
+  let color = tri.a.color.xyz*bary.x + tri.b.color.xyz*bary.y + tri.c.color.xyz*bary.z;
+  return Surface(origin+direction*hit.distance, normal, geometric, clamp(color,vec3<f32>(0),vec3<f32>(1)), front);
+}
+fn offsetOrigin(surface: Surface, direction: vec3<f32>) -> vec3<f32> {
+  return surface.position + surface.geometricNormal * select(-EPSILON, EPSILON, dot(direction,surface.geometricNormal)>=0.0);
+}
+// Extension boundary: reflection/refraction can supply another scattering sample.
+struct Scatter { direction: vec3<f32>, weight: vec3<f32>, pdf: f32, event: u32 }
+fn sampleDiffuse(surface: Surface, u: f32, v: f32) -> Scatter {
+  let radius=sqrt(u); let angle=2.0*PI*v;
+  let helper=select(vec3<f32>(0,1,0),vec3<f32>(1,0,0),abs(surface.normal.y)>0.9);
+  let tangent=normalize(cross(helper,surface.normal)); let bitangent=cross(surface.normal,tangent);
+  let cosine=sqrt(1.0-u);
+  let direction=normalize(tangent*radius*cos(angle)+bitangent*radius*sin(angle)+surface.normal*cosine);
+  // Lambertian f*cos/pdf simplifies to albedo. Retain pdf/event explicitly.
+  return Scatter(direction,surface.albedo,cosine/PI,0u);
+}
+fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32) -> vec3<f32> {
+  var origin=originIn; var direction=directionIn; var limit=farLimit;
+  var throughput=vec3<f32>(1); var radiance=vec3<f32>(0);
+  for (var bounce=0u; bounce<state.options.x; bounce++) {
+    let hit=closest(origin,direction,limit);
+    if (hit.triangle==0xffffffffu) { radiance+=throughput*ENVIRONMENT; break; }
+    let surface=surfaceAt(hit,origin,direction);
+    let toLight=state.lightPosition.xyz-surface.position; let distance=length(toLight);
+    let lightDirection=toLight/distance; let cosine=max(dot(surface.normal,lightDirection),0.0);
+    if (cosine>0.0) {
+      var visible=true;
+      if (state.options.y!=0u) {
+        visible=closest(offsetOrigin(surface,lightDirection),lightDirection,distance-2.0*EPSILON).triangle==0xffffffffu;
+      }
+      if (visible) { radiance+=throughput*surface.albedo/PI*state.lightColor.rgb*cosine/(distance*distance); }
+    }
+    if (bounce+1u==state.options.x) { break; }
+    let scatter=sampleDiffuse(surface,random(pixel,state.size.w,bounce,2u),random(pixel,state.size.w,bounce,3u));
+    throughput*=scatter.weight; direction=scatter.direction;
+    origin=offsetOrigin(surface,direction); limit=1e20;
+  }
+  return radiance;
+}
+fn display(linear: vec3<f32>) -> vec3<f32> {
+  let mapped=vec3<f32>(1)-exp(-max(linear,vec3<f32>(0)));
+  return select(1.055*pow(mapped,vec3<f32>(1.0/2.4))-0.055,12.92*mapped,mapped<=vec3<f32>(0.0031308));
+}
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x>=state.size.x || id.y>=state.size.y) { return; }
+  let pixel=id.y*state.size.x+id.x;
+  let jitter=vec2<f32>(random(pixel,state.size.w,0u,0u),random(pixel,state.size.w,0u,1u));
+  let uv=(vec2<f32>(id.xy)+jitter)/vec2<f32>(state.size.xy);
+  let ndc=vec2<f32>(2.0*uv.x-1.0,1.0-2.0*uv.y);
+  let nearH=state.inverseViewProjection*vec4<f32>(ndc,-1,1);
+  let farH=state.inverseViewProjection*vec4<f32>(ndc,1,1);
+  let nearPoint=nearH.xyz/nearH.w; let farPoint=farH.xyz/farH.w;
+  let delta=farPoint-nearPoint;
+  let radiance=trace(nearPoint,normalize(delta),length(delta),pixel);
+  var sum=vec4<f32>(radiance,1);
+  if (state.size.w>0u) { sum+=accumulation[pixel]; }
+  accumulation[pixel]=sum;
+  textureStore(image,vec2<i32>(id.xy),vec4<f32>(display(sum.rgb/f32(state.size.w+1u)),1));
+}
