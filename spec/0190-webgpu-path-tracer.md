@@ -584,6 +584,57 @@ without horizontal overflow. This is a layout-only change: preserve control IDs,
 events, rendering dimensions, camera interaction and sampling behavior. Verify
 desktop/mobile layout visually and exercise existing controls in a browser.
 
+An optional spike `shadowMode: 'occlusion-map'` experiment supplements the default
+`'rays'` mode without replacing either shadow traversal reference. It changes
+only direct lighting at primary surface hits for the existing single spherical
+light. Secondary bounces keep the existing ray queries. Disabled shadows and
+radius zero use the unchanged ray pipeline; expose this effective-mode distinction.
+The renderer's map mode requires BVH; reject incompatible API settings atomically
+and switch the UI to BVH when selecting maps. No multiple-light/DSL change is
+implied. Preserve scene/camera/geometry and reset accumulation on mode changes.
+
+Use a specialized trace pass that records primary position, shading/geometric
+normal and albedo while deferring primary direct lighting. Next, 64 invocations
+cooperate on one primary-hit map. One lane traverses the BVH against conservative
+cone/bounding-sphere bounds, broadcasting candidate triangle projections to the
+64 light-direction cells; each cell tests projected coverage and depth. A shared
+remaining-cell count permits stopping after full occlusion. Do not trace 64
+independent scene/BVH shadow rays in this path. Near-apex/edge numerical cases
+may use the existing per-triangle predicate on already selected candidates.
+Bound dispatches to chunks of at most 1024 hit-point workgroups, then combine
+the primary direct-light result into accumulation before presenting/refining.
+
+The logical 8x8 mask partitions uniform solid-angle cone coordinates (radial
+cosine and azimuth); it is not a uniformly spaced perspective image. Use seeded
+stratified offsets in sampler dimensions 6/7, a shared epsilon-offset origin
+toward the light center, and the existing sphere sampler/Le-over-PDF weighting.
+Apply per-cell surface cosine and albedo/pi, averaging all 64 contributions.
+For projected triangles in front of the apex use planar edge tests plus exact
+ray-plane depth; retain a per-triangle fallback for near-plane/edge cases. Clip
+each cell strictly before the sphere's near surface with existing epsilon rules;
+overlapping geometry contributes a union of blocked cells, never repeated darkening.
+The 64-cell estimate is approximate, not proof of continuous light visibility.
+
+Allocate primary-hit/map scratch lazily with device-limit validation, retain it
+across mode/camera changes, rebuild size/geometry bindings safely, and dispose it.
+Provide completion-only inspection of any pixel's last map through the spike
+API, a center-map button and Shift+click inspection in the scene; label the
+selected pixel, 8x8 angular bins and render revision.
+Reject stale/inactive/invalid inspection requests. Keep measurement DOM writes
+completion-only. Add GPU timestamps for the projection/integration and combine
+passes; adaptation must use the whole sample cost, not the tracing pass alone.
+
+Verification: compare maps/contributions to 64 independent any-hit queries using
+identical cell directions in controlled clear/full/partial/overlapping/behind-
+light/degenerate/near-plane cases, with BVH and brute-force fixture traversal.
+Use test-only ray/triangle counters to show candidate traversal is shared; these
+do not enter the renderer. A per-map candidate count may be inspector metadata.
+Check finite images, deterministic restart, exact fallback
+equivalence, both reference modes retained, inspection, no geometry/BVH rebuilds
+on mode/camera changes, resize/scene replacement and disposal during map work.
+Record real GPU cost without promising that maps outperform one shadow ray per
+hit. This is throwaway spike work; the production tracer/material specs remain Draft.
+
 ## Parity Notes
 
 The original renderer is a camera/scene reference, not a path-tracing reference.
@@ -632,6 +683,15 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned the owner-requested optional primary-hit occlusion-map
+  experiment: cooperative cone/BVH projection, 64 angular cells, ray references,
+  inspector, bounded dispatches and separate GPU timings with directed reference
+  tests. Verified: 22 directed GPU cases, 12 focused browser groups and all 30
+  existing regression groups pass, along with full repository checks. Native
+  NVIDIA fixtures/all three scenes pass; full-detail projection is currently
+  more expensive than the ray baseline. README records costs/quality limits.
+  No production backend/material/DSL authorization or promotion.
 
 - 2026-11-20 — Planned the owner-requested spike controls sidebar with responsive
   stacking and browser visual/interaction verification. No renderer/API changes.

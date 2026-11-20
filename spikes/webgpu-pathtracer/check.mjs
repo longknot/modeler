@@ -1,39 +1,11 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
-import { createServer } from 'vite';
+import { withBrowser } from './browser-harness.mjs';
 
-// Reuse the wrapper's installed browser tooling; do not add a library dependency.
-const { chromium } = await import(
-  new URL('../../../webapp/node_modules/playwright/index.mjs', import.meta.url).href
-);
-const server = await createServer({
-  configFile: false,
-  root: fileURLToPath(new URL('../../', import.meta.url)),
-  logLevel: 'error',
-  server: { host: '127.0.0.1', port: 0, hmr: false },
-});
-let browser;
-try {
-  await server.listen();
-  const address = server.httpServer.address();
-  assert.ok(address && typeof address !== 'string');
-  browser = await chromium.launch({
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
-    headless: true,
-    args: [
-      '--no-sandbox',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      '--enable-unsafe-webgpu',
-      '--use-vulkan=swiftshader',
-      '--enable-features=Vulkan',
-      '--disable-vulkan-surface',
-    ],
-  });
+await withBrowser(async ({ browser, url }) => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 1100 } });
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/?width=128`);
+  await page.goto(`${url}?width=128`);
   await page.waitForFunction(
     () => window.spike || document.querySelector('#error').textContent,
     undefined,
@@ -520,7 +492,7 @@ try {
   );
 
   const defaultPage = await browser.newPage();
-  await defaultPage.goto(`http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/`);
+  await defaultPage.goto(`${url}`);
   await defaultPage.waitForFunction(
     () => window.spike || document.querySelector('#error').textContent,
   );
@@ -541,9 +513,7 @@ try {
   await defaultPage.close();
   const noTiming = await browser.newPage();
   noTiming.on('pageerror', (error) => errors.push(error.message));
-  await noTiming.goto(
-    `http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/?width=64&timing=off`,
-  );
+  await noTiming.goto(`${url}?width=64&timing=off`);
   await noTiming.waitForFunction(
     () => window.spike || document.querySelector('#error').textContent,
   );
@@ -557,9 +527,7 @@ try {
   await noTiming.close();
   const cheap = await browser.newPage();
   cheap.on('pageerror', (error) => errors.push(error.message));
-  await cheap.goto(
-    `http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/?width=64&timing=off`,
-  );
+  await cheap.goto(`${url}?width=64&timing=off`);
   await cheap.waitForFunction(() => window.spike || document.querySelector('#error').textContent);
   assert.equal(await cheap.locator('#error').textContent(), '');
   // Cadence assertions need a foreground, warmed renderer, as do manual timing
@@ -670,7 +638,4 @@ try {
       2,
     ),
   );
-} finally {
-  await browser?.close();
-  await server.close();
-}
+});

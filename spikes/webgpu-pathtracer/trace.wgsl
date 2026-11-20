@@ -7,11 +7,14 @@ struct State {
   options: vec4<u32>, // surface budget, shadows, seed, flags: bit0 BVH, bit1 any-hit shadows
 }
 struct BvhNode { lower: vec3<f32>, escape: u32, upper: vec3<f32>, leaf: u32 }
+struct PrimaryHit { position: vec4<f32>, normal: vec4<f32>, geometric: vec4<f32>, albedo: vec4<f32> }
+override DEFER_PRIMARY: bool = false;
 @group(0) @binding(0) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(1) var<storage, read_write> accumulation: array<vec4<f32>>;
 @group(0) @binding(3) var<uniform> state: State;
 @group(0) @binding(4) var<storage, read> nodes: array<BvhNode>;
 @group(0) @binding(5) var<storage, read> triangleIndices: array<u32>;
+@group(0) @binding(6) var<storage, read_write> primaryHits: array<PrimaryHit>;
 const PI = 3.14159265359;
 const EPSILON = 0.0001;
 const ENVIRONMENT = vec3<f32>(0.025, 0.03, 0.04);
@@ -150,6 +153,11 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
     let hit=closest(origin,direction,limit);
     if (hit.triangle==0xffffffffu) { radiance+=throughput*ENVIRONMENT; break; }
     let surface=surfaceAt(hit,origin,direction);
+    if (DEFER_PRIMARY && bounce==0u) {
+      primaryHits[pixel]=PrimaryHit(vec4<f32>(surface.position,1),vec4<f32>(surface.normal,0),
+        vec4<f32>(surface.geometricNormal,0),vec4<f32>(surface.albedo,0));
+    }
+    if (!DEFER_PRIMARY || bounce>0u) {
     let light=sampleLight(surface.position,random(pixel,state.size.w,bounce,4u),random(pixel,state.size.w,bounce,5u));
     let cosine=max(dot(surface.normal,light.direction),0.0);
     if (cosine>0.0 && light.distance>2.0*EPSILON) {
@@ -158,6 +166,7 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
         visible=!occluded(offsetOrigin(surface,light.direction),light.direction,light.distance-2.0*EPSILON);
       }
       if (visible) { radiance+=throughput*surface.albedo/PI*light.radianceOverPdf*cosine; }
+    }
     }
     if (bounce+1u==state.options.x) { break; }
     let scatter=sampleDiffuse(surface,random(pixel,state.size.w,bounce,2u),random(pixel,state.size.w,bounce,3u));
@@ -170,6 +179,7 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x>=state.size.x || id.y>=state.size.y) { return; }
   let pixel=id.y*state.size.x+id.x;
+  if (DEFER_PRIMARY) { primaryHits[pixel].position.w=0.0; }
   let jitter=vec2<f32>(random(pixel,state.size.w,0u,0u),random(pixel,state.size.w,0u,1u));
   let uv=(vec2<f32>(id.xy)+jitter)/vec2<f32>(state.size.xy);
   let ndc=vec2<f32>(2.0*uv.x-1.0,1.0-2.0*uv.y);

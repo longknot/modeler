@@ -53,7 +53,7 @@ the previous 256x192 default. Choose a lower size for quick experiments.
 **Batch samples** is enabled by default. The first sample is submitted and
 presented alone. Later submissions contain 1..8 consecutive sample dispatches,
 targeting approximately 50 ms of GPU work with at most twofold growth per batch.
-GPU trace timestamps guide the estimate when available; completion wall time is
+GPU whole-sample timestamps guide the estimate when available; completion wall time is
 the conservative fallback. Unknown/slow costs use one sample. Work batches also
 stop at the next 32-sample timestamp boundary or the exact final sample budget.
 This budget is a target: one slow dispatch cannot be interrupted.
@@ -94,13 +94,16 @@ for a small diagnostic render). Timestamp precision is browser-dependent; a
 reported zero can mean work shorter than the timer's precision.
 
 The timing panel reports totals and mean/min/p95/max with explicit units:
-GPU trace per sample, presentation per refresh, and GPU span/CPU encoding/
+GPU trace, occlusion-map projection and map combination per sample, presentation
+per refresh, and GPU span/CPU encoding/
 completion wait per work batch. Yield/readback totals are shown separately;
 their programmatic summaries are per yield/readback batch respectively.
 
 | Measurement | Includes |
 | --- | --- |
 | GPU trace | One sample compute pass: ray traversal, shading and accumulation. |
+| GPU occlusion map | Cone/BVH traversal, candidate projection and 64-cell lighting integration, including gaps between map chunks. |
+| GPU map combine | Adds primary direct lighting to accumulation. |
 | GPU presentation | Fullscreen draw with exposure/sRGB conversion, excluding browser compositing/display. |
 | GPU span | First trace start through the last trace/presentation end in a work batch, including gaps. |
 | CPU encode/submit | Camera/uniform preparation, bindings, command encoding and queue submission. |
@@ -115,9 +118,9 @@ browser display work are outside the measured GPU passes. The existing elapsed
 time covers refinement, including profiling overhead, but excludes scene setup.
 CPU BVH build time remains in the scene information.
 
-Two trace timestamps are recorded per sample, plus two presentation timestamps
-only on refresh. Four query slots remain reserved per sample; unused presentation
-slots are ignored when reading results. A fixed query set and two 1 KiB buffers
+Eight query slots are reserved per sample: trace, optional map projection, optional
+map combination and presentation pairs. Unused map/presentation slots are ignored
+when reading results. A fixed query set and two 2 KiB buffers
 are reused; results are resolved/read once per 32 samples or at the final partial
 batch, after the work-batch GPU completion wait. Mapping adds a bounded pause per
 readback batch. The panel updates once on render completion. Every image
@@ -127,6 +130,9 @@ intervals are retained. Min/max/p95 describe individual samples in this revision
 not confidence intervals or a hardware benchmark. `window.spike.stats().timings`
 exposes the same measurements as independent snapshots, with `null` for metrics
 without observations and explicit measured/invalid sample counts.
+`occlusionMap`/`mapCombine` expose the optional stage summaries;
+`measuredMapSamples` counts their observations. Adaptive scheduling uses the span
+from trace start through map combination when maps are active.
 `measuredBatches`/`measuredPresentations` report the corresponding GPU metric
 observation counts; `cpuSamples` and `cpuBatches` distinguish completed work
 from host timing observations. GPU timing observations can lag refinement until
@@ -207,6 +213,53 @@ not new LIGHT syntax. It does not
 apply the raster hue/Phong profile or implement the proposed MATERIAL syntax.
 It is a lighting experiment, not an image-parity test.
 
+## Experimental projected shadow maps
+
+Select **Shadow mode → Occlusion map 8×8** to try the optional alternative.
+Start at **128×96 or 256×192, 8 samples and one surface interaction**. Each primary
+surface hit gets 64 light directions per progressive sample, so the same sample
+budget costs more work than ordinary shadow rays. **Shadow rays** remains the
+default, with both Any hit and Closest hit reference traversal available.
+
+Maps replace primary direct-light visibility for the existing single spherical
+light. Secondary interactions still use shadow rays. Radius zero and disabled
+shadows use the original ray pipeline exactly; stats expose `mapActive`.
+Selecting maps switches traversal to BVH and disables brute force. Incompatible
+API settings reject before changing the accepted render state.
+
+The specialized trace pass writes primary-hit position, normals and albedo,
+leaving primary direct illumination for the map stage. One 64-thread workgroup
+cooperates on each hit: one lane walks conservative cone/BVH bounds, projects
+candidate triangles once, and broadcasts them to the cells. Cells evaluate
+projected coverage and ray-plane depth before the sphere's nearest surface;
+near-apex/edge cases use the shared per-triangle predicate. They do not perform
+64 separate scene/BVH traversals. Overlapping blockers form a bit union, and a
+fully blocked map permits early exit. A final pass adds the integrated lighting
+to accumulation without changing its sample count.
+
+The logical 8×8 grid uses radial-cosine and azimuth coordinates over the light's
+solid angle, rather than a uniformly spaced perspective image. Every cell has
+equal solid-angle weight; its contribution includes surface cosine, diffuse
+albedo/pi and the existing sphere Le/PDF factor. Seeded stratified offsets in
+dimensions 6/7 change with pixel/sample; all cells share an epsilon-offset origin
+toward the light center. This is a finite visibility estimate, not exact coverage
+of the continuous light source. Small blockers can fall between cells.
+
+Many hit points run concurrently, in dispatch chunks of at most 1024 workgroups.
+All chunks for one sample are submitted together; chunking does not provide a
+host yield within a slow sample. Scratch buffers allocate lazily and reuse across
+camera/mode changes: 64 bytes of hit data plus 32 bytes of results per pixel
+(18 MiB at 512×384; 72 MiB at 1024×768), plus small chunk uniforms. Resolution
+replacement and disposal release the old buffers after pending work finishes.
+
+After rendering completes, **Inspect center map** or **Shift-click the scene**
+to inspect a pixel's last-sample map. White means visible, dark means blocked,
+and blue means inactive/no primary hit. The panel identifies pixel, sample,
+revision and candidate count. `await window.spike.readOcclusionMap(x, y)` returns
+the same data using backing-pixel coordinates. Invalid, inactive or stale requests
+reject. Inspection is on demand; timings and measurement text still update only
+on render completion. Projection and combination have separate GPU timings.
+
 ## Spherical light sampling
 
 For nonzero radius, sample directions uniformly within the sphere's visible
@@ -235,6 +288,7 @@ node --import tsx spikes/webgpu-pathtracer/bvh-check.ts
 node --import tsx spikes/webgpu-pathtracer/timing-check.ts
 node --import tsx spikes/webgpu-pathtracer/scheduling-check.ts
 node spikes/webgpu-pathtracer/check.mjs
+node spikes/webgpu-pathtracer/map-check.mjs
 ```
 
 The browser check reuses the wrapper's installed Playwright and library Vite;
@@ -243,6 +297,44 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Projected-map verification (2026-11-20): 22 directed GPU cases (11 fixtures in
+BVH and brute-force reference modes) match 64 independent any-hit visibility
+queries and their lighting contributions. Cases cover clear/full/partial masks,
+overlap, blockers behind/inside the light, curved sphere endpoints, degenerate
+triangles, near-apex projections, self hits and seeded mixed geometry. Two hit
+points produce distinct maps concurrently. A full blocker uses two shared
+candidate triangles versus 96 independent reference triangle tests; counters are
+test-only. These counts demonstrate sharing, not a rendering speedup.
+
+All 12 focused browser groups and the existing 30 regression groups pass on
+Chromium/SwiftShader. Checks include deterministic finite images, reference
+energy, exact point-light/shadows-off fallback, secondary interactions, inspector
+button/Shift-click, stale inspection rejection, profiling independence, camera/
+geometry reuse, resizing, scene replacement and disposal. Full npm run check
+passes (733 tests, three explicit browser-suite skips), as do dedicated spike
+TypeScript/Biome and CPU timing checks. Logs: `/tmp/pathtracer-maps-browser.log`,
+`/tmp/pathtracer-maps-regression.log`, `/tmp/pathtracer-maps-check.log`.
+Screenshot: `/tmp/modeler-occlusion-map.png`.
+
+Native Windows Chrome/NVIDIA Pascal also passes the 22 directed cases and finite
+map renders of all three scenes. A small diagnostic at 128×96, one interaction,
+radius 0.8 compared 64 ray samples against one map sample (64 light cells):
+
+| Scene | 64 ray samples: GPU trace | One map sample: projection only |
+| --- | ---: | ---: |
+| Boxes | 5.05 ms | 3.47 ms |
+| Tendrils preview | 46.20 ms | 37.03 ms |
+| Tendrils full detail | 60.23 ms | 377.82 ms |
+
+This is not an equal-quality or controlled benchmark: rays get 64 camera samples,
+while a map gets one, and the map column excludes trace/combine costs. It shows
+that dense-scene projection is currently costly; no general performance benefit
+is established. Projection dominated a 256×192 preview too (~107 ms/sample).
+Cone candidate quality, per-candidate synchronization and primary antialiasing
+versus light sampling deserve separate measurement before wider adoption.
+Owned browser/profile/server were closed; native evidence/screenshot:
+`/tmp/modeler-host-chrome-map-result.json`, `/tmp/modeler-map-native.png`.
 
 Sidebar layout (2026-11-20): focused Chromium/WebGPU smoke checks pass at
 1440x1100, 768x1024 and 390x844, covering relative control/canvas placement,

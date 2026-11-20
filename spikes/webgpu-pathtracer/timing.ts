@@ -1,6 +1,6 @@
 // Spike-only profiling. GPU timestamps are nanoseconds, with browser-reduced precision.
 export const TIMING_BATCH_SIZE = 32;
-const QUERY_COUNT = TIMING_BATCH_SIZE * 4;
+const QUERY_COUNT = TIMING_BATCH_SIZE * 8;
 const BUFFER_BYTES = QUERY_COUNT * 8;
 
 export function summarize(values: readonly number[]) {
@@ -22,53 +22,73 @@ export class TimingRun {
   readonly schedulerYield: number[] = [];
   readonly readback: number[] = [];
   readonly sampleCounts: number[] = [];
-  latestTraceMs: number | null = null;
-  private readonly batches: { first: number; count: number; present: boolean }[] = [];
+  latestSampleMs: number | null = null;
+  private readonly batches: { first: number; count: number; present: boolean; map: boolean }[] = [];
   private readonly compute: number[] = [];
   private readonly presentation: number[] = [];
   private readonly span: number[] = [];
+  private readonly maps: number[] = [];
+  private readonly combine: number[] = [];
   private invalid = 0;
 
-  recordBatch(first: number, count: number, present: boolean): void {
-    this.batches.push({ first, count, present });
+  recordBatch(first: number, count: number, present: boolean, map = false): void {
+    this.batches.push({ first, count, present, map });
   }
 
   addGpu(timestamps: BigUint64Array, firstSample = 0): void {
     const batches = this.batches.filter(
       (batch) =>
         batch.first >= firstSample &&
-        batch.first + batch.count <= firstSample + timestamps.length / 4,
+        batch.first + batch.count <= firstSample + timestamps.length / 8,
     );
     const presented = new Set(
       batches.filter((batch) => batch.present).map((batch) => batch.first + batch.count - 1),
     );
+    const mapped = new Set(
+      batches
+        .filter((batch) => batch.map)
+        .flatMap((batch) => Array.from({ length: batch.count }, (_, i) => batch.first + i)),
+    );
     const valid: boolean[] = [];
     const durations: number[] = [];
-    for (let i = 0; i + 3 < timestamps.length; i += 4) {
+    for (let i = 0; i + 7 < timestamps.length; i += 8) {
       const a = timestamps[i] as bigint;
       const b = timestamps[i + 1] as bigint;
-      const c = timestamps[i + 2] as bigint;
-      const d = timestamps[i + 3] as bigint;
-      const hasPresentation = presented.has(firstSample + i / 4);
-      const accepted = a <= b && (!hasPresentation || (b <= c && c <= d));
+      const c = timestamps[i + 6] as bigint;
+      const d = timestamps[i + 7] as bigint;
+      const hasMap = mapped.has(firstSample + i / 8);
+      const m0 = timestamps[i + 2] as bigint;
+      const m1 = timestamps[i + 3] as bigint;
+      const f0 = timestamps[i + 4] as bigint;
+      const f1 = timestamps[i + 5] as bigint;
+      const end = hasMap ? f1 : b;
+      const hasPresentation = presented.has(firstSample + i / 8);
+      const accepted =
+        a <= b &&
+        (!hasMap || (b <= m0 && m0 <= m1 && m1 <= f0 && f0 <= f1)) &&
+        (!hasPresentation || (end <= c && c <= d));
       valid.push(accepted);
       if (!accepted) {
         this.invalid++;
         continue;
       }
       const duration = Number(b - a) / 1e6;
-      durations.push(duration);
+      durations.push(Number(end - a) / 1e6);
+      if (hasMap) {
+        this.maps.push(Number(m1 - m0) / 1e6);
+        this.combine.push(Number(f1 - f0) / 1e6);
+      }
       this.compute.push(duration);
       if (hasPresentation) this.presentation.push(Number(d - c) / 1e6);
     }
     for (const batch of batches) {
       const first = batch.first - firstSample;
       const end = first + batch.count;
-      const a = timestamps[first * 4] as bigint;
-      const b = timestamps[(end - 1) * 4 + (batch.present ? 3 : 1)] as bigint;
+      const a = timestamps[first * 8] as bigint;
+      const b = timestamps[(end - 1) * 8 + (batch.present ? 7 : batch.map ? 5 : 1)] as bigint;
       if (b >= a && valid.slice(first, end).every(Boolean)) this.span.push(Number(b - a) / 1e6);
     }
-    this.latestTraceMs = durations.length
+    this.latestSampleMs = durations.length
       ? durations.reduce((sum, value) => sum + value, 0) / durations.length
       : null;
   }
@@ -86,6 +106,9 @@ export class TimingRun {
       cpuBatches: this.cpuEncode.length,
       readbackBatches: this.readback.length,
       compute: summarize(this.compute),
+      measuredMapSamples: this.maps.length,
+      occlusionMap: summarize(this.maps),
+      mapCombine: summarize(this.combine),
       presentation: summarize(this.presentation),
       gpuSpan: summarize(this.span),
       cpuEncode: summarize(this.cpuEncode),
@@ -115,20 +138,26 @@ export class GpuTimer {
     });
   }
 
-  writes(sample: number, pass: 'compute' | 'presentation'): GPUComputePassTimestampWrites {
-    const index = (sample % TIMING_BATCH_SIZE) * 4 + (pass === 'compute' ? 0 : 2);
+  writes(
+    sample: number,
+    pass: 'compute' | 'presentation' | 'map' | 'combine',
+    begin = true,
+    end = true,
+  ): GPUComputePassTimestampWrites {
+    const index =
+      (sample % TIMING_BATCH_SIZE) * 8 + { compute: 0, map: 2, combine: 4, presentation: 6 }[pass];
     return {
       querySet: this.queries,
-      beginningOfPassWriteIndex: index,
-      endOfPassWriteIndex: index + 1,
+      ...(begin ? { beginningOfPassWriteIndex: index } : {}),
+      ...(end ? { endOfPassWriteIndex: index + 1 } : {}),
     };
   }
 
   resolveBatch(encoder: GPUCommandEncoder, sample: number, target: number): number {
     const count = (sample % TIMING_BATCH_SIZE) + 1;
     if (count !== TIMING_BATCH_SIZE && sample + 1 !== target) return 0;
-    const bytes = count * 4 * 8;
-    encoder.resolveQuerySet(this.queries, 0, count * 4, this.resolve, 0);
+    const bytes = count * 8 * 8;
+    encoder.resolveQuerySet(this.queries, 0, count * 8, this.resolve, 0);
     encoder.copyBufferToBuffer(this.resolve, 0, this.readback, 0, bytes);
     return bytes;
   }

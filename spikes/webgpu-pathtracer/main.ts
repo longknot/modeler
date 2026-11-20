@@ -3,7 +3,9 @@ import { attachOrbitControls } from '../../src/camera/index.js';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
 import { buildBvh } from './bvh.js';
+import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
 import displayShader from './display.wgsl?raw';
+import { OcclusionMaps } from './occlusion-maps.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
@@ -17,6 +19,7 @@ interface Settings {
   lightRadius: number;
   traversal: 'bvh' | 'brute-force';
   shadowTraversal: 'any-hit' | 'closest-hit';
+  shadowMode: 'rays' | 'occlusion-map';
   gpuTiming: boolean;
   batching: boolean;
 }
@@ -86,6 +89,8 @@ class TracingExperiment implements RenderBackend {
   private readonly uniformStride: number;
   private groups: GPUBindGroup[] = [];
   private readonly timer: GpuTimer | null;
+  private readonly dummyHits: GPUBuffer;
+  private readonly dummyMaps: GPUBuffer;
   private timing = new TimingRun();
   private sampleMs = 0;
   private previousBatch = 1;
@@ -98,6 +103,7 @@ class TracingExperiment implements RenderBackend {
     private readonly context: GPUCanvasContext,
     private readonly compute: GPUComputePipeline,
     private readonly present: GPURenderPipeline,
+    private readonly maps: OcclusionMaps,
     private settings: Settings,
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
@@ -109,6 +115,8 @@ class TracingExperiment implements RenderBackend {
       size: this.uniformStride * (MAX_BATCH_SAMPLES + 1),
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
+    this.dummyHits = device.createBuffer({ size: 64, usage: GPUBufferUsage.STORAGE });
+    this.dummyMaps = device.createBuffer({ size: 32, usage: GPUBufferUsage.STORAGE });
     const targets = this.createTargets(canvas.width, canvas.height);
     this.sums = targets.sums;
     this.presentation = targets.presentation;
@@ -131,9 +139,9 @@ class TracingExperiment implements RenderBackend {
     this.sums.destroy();
     this.sums = targets.sums;
     this.presentation = targets.presentation;
-    this.createGroups();
     this.canvas.width = backingWidth;
     this.canvas.height = backingHeight;
+    this.createGroups();
     this.restart();
   }
 
@@ -177,23 +185,64 @@ class TracingExperiment implements RenderBackend {
     }
   }
 
+  private resources(): TraceResources {
+    if (!this.geometry || !this.bvhNodes || !this.bvhIndices) throw new Error('No geometry');
+    return {
+      geometry: this.geometry,
+      sums: this.sums,
+      uniform: this.uniform,
+      nodes: this.bvhNodes,
+      indices: this.bvhIndices,
+      hits: this.dummyHits,
+      maps: this.dummyMaps,
+    };
+  }
+
   private createGroups(): void {
-    if (!this.geometry || !this.bvhNodes || !this.bvhIndices) return;
-    this.groups = Array.from({ length: MAX_BATCH_SAMPLES }, (_, slot) =>
-      this.device.createBindGroup({
-        layout: this.compute.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.geometry as GPUBuffer } },
-          { binding: 1, resource: { buffer: this.sums } },
-          {
-            binding: 3,
-            resource: { buffer: this.uniform, offset: slot * this.uniformStride, size: 128 },
-          },
-          { binding: 4, resource: { buffer: this.bvhNodes as GPUBuffer } },
-          { binding: 5, resource: { buffer: this.bvhIndices as GPUBuffer } },
-        ],
-      }),
+    if (!this.geometry) return;
+    this.groups = traceGroups(
+      this.device,
+      this.compute.getBindGroupLayout(0),
+      this.resources(),
+      this.uniformStride,
+      MAX_BATCH_SAMPLES,
     );
+    if (this.mapActive()) this.ensureMaps();
+  }
+
+  private mapActive(settings = this.settings): boolean {
+    return settings.shadowMode === 'occlusion-map' && settings.shadows && settings.lightRadius > 0;
+  }
+
+  private ensureMaps(): void {
+    this.maps.bind(
+      this.resources(),
+      this.uniformStride,
+      MAX_BATCH_SAMPLES,
+      this.canvas.width,
+      this.canvas.height,
+    );
+  }
+
+  private syncMapControls(): void {
+    element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
+    element<HTMLOptionElement>('#brute-option').disabled =
+      this.settings.shadowMode === 'occlusion-map' || this.triangles > 20000;
+    element('#map-inspector').hidden = !this.mapActive();
+    element('#map-mode-note').hidden = this.settings.shadowMode !== 'occlusion-map';
+  }
+
+  async readOcclusionMap(x: number, y: number) {
+    await this.idle();
+    if (this.running || this.samples !== this.settings.samples)
+      throw new Error('Rendering changed; inspect after completion');
+    if (!this.mapActive() || !this.samples)
+      throw new Error('Enable occlusion maps, shadows and a nonzero light radius first');
+    const revision = this.revision;
+    const result = await this.maps.read(x, y);
+    if (!this.available || revision !== this.revision)
+      throw new Error('Image changed; inspect again');
+    return { ...result, x, y, revision, sample: this.samples - 1, size: 8 };
   }
 
   upload(input: GeometryBuffers): void {
@@ -272,19 +321,27 @@ class TracingExperiment implements RenderBackend {
     if (typeof next.batching !== 'boolean') throw new Error('Batching must be boolean');
     if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
       throw new Error('Light radius must be finite and in 0..1');
+    if (next.shadowMode !== 'rays' && next.shadowMode !== 'occlusion-map')
+      throw new Error('Unknown shadow mode');
+    if (next.shadowMode === 'occlusion-map' && next.traversal !== 'bvh')
+      throw new Error('Occlusion maps require BVH traversal');
     if (next.traversal !== 'bvh' && next.traversal !== 'brute-force')
       throw new Error('Unknown traversal mode');
     if (next.shadowTraversal !== 'any-hit' && next.shadowTraversal !== 'closest-hit')
       throw new Error('Unknown shadow traversal mode');
     if (next.traversal === 'brute-force' && this.triangles > 20000)
       throw new Error('Brute force is limited to 20000 triangles; select a smaller scene');
+    if (this.mapActive(next)) this.ensureMaps();
     this.settings = next;
+    this.syncMapControls();
     this.restart();
   }
 
   stats() {
     return {
       ...this.settings,
+      mapActive: this.mapActive(),
+      mapSize: 8,
       completedSamples: this.samples,
       revision: this.revision,
       uploads: this.uploads,
@@ -353,6 +410,9 @@ class TracingExperiment implements RenderBackend {
     this.bvhIndices?.destroy();
     this.sums.destroy();
     this.uniform.destroy();
+    this.maps.dispose();
+    this.dummyHits.destroy();
+    this.dummyMaps.destroy();
     this.timer?.dispose();
     this.context.unconfigure();
     this.device.destroy();
@@ -402,6 +462,7 @@ class TracingExperiment implements RenderBackend {
         const revision = this.revision;
         const timing = this.timing;
         const timer = this.settings.gpuTiming ? this.timer : null;
+        const mapped = this.mapActive();
         const cpuStart = performance.now();
         const frame = this.frame;
         if (!frame || !this.geometry || !this.bvhNodes || !this.bvhIndices) break;
@@ -456,13 +517,17 @@ class TracingExperiment implements RenderBackend {
           const pass = encoder.beginComputePass(
             timer ? { timestampWrites: timer.writes(first + slot, 'compute') } : {},
           );
-          pass.setPipeline(this.compute);
-          pass.setBindGroup(0, this.groups[slot] as GPUBindGroup);
+          pass.setPipeline(mapped ? this.maps.trace : this.compute);
+          pass.setBindGroup(
+            0,
+            (mapped ? this.maps.groups[slot] : this.groups[slot]) as GPUBindGroup,
+          );
           pass.dispatchWorkgroups(
             Math.ceil(this.canvas.width / 8),
             Math.ceil(this.canvas.height / 8),
           );
           pass.end();
+          if (mapped) this.maps.encode(encoder, first + slot, slot, timer);
         }
         if (refresh) {
           const screen = encoder.beginRenderPass({
@@ -486,7 +551,8 @@ class TracingExperiment implements RenderBackend {
         const submitted = performance.now();
         await this.device.queue.onSubmittedWorkDone();
         const completed = performance.now();
-        if (revision === this.revision && this.available) timing.recordBatch(first, count, refresh);
+        if (revision === this.revision && this.available)
+          timing.recordBatch(first, count, refresh, mapped);
         if (readbackBytes && timer && revision === this.revision && this.available) {
           const timestamps = await timer.read(readbackBytes);
           if (revision === this.revision && this.available) {
@@ -501,8 +567,8 @@ class TracingExperiment implements RenderBackend {
           this.samples += count;
           this.previousBatch = count;
           this.sampleMs =
-            timer && timing.latestTraceMs !== null && timing.latestTraceMs > 0
-              ? timing.latestTraceMs
+            timer && timing.latestSampleMs !== null && timing.latestSampleMs > 0
+              ? timing.latestSampleMs
               : (completed - submitted) / count;
           this.progress.completedBatches++;
           this.progress.maxBatchSamples = Math.max(this.progress.maxBatchSamples, count);
@@ -550,6 +616,12 @@ class TracingExperiment implements RenderBackend {
       ...(stats.enabled
         ? [
             summary('GPU trace', stats.compute, 'sample'),
+            ...(stats.occlusionMap
+              ? [
+                  summary('GPU map projection/integration', stats.occlusionMap, 'sample'),
+                  summary('GPU map accumulation', stats.mapCombine, 'sample'),
+                ]
+              : []),
             summary('GPU presentation + display conversion', stats.presentation, 'refresh'),
             summary('GPU span', stats.gpuSpan, 'batch'),
           ]
@@ -583,10 +655,12 @@ async function start() {
     const compilation = await module.getCompilationInfo();
     const errors = compilation.messages.filter((message) => message.type === 'error');
     if (errors.length) throw new Error(errors.map((error) => error.message).join('\n'));
+    const layout = tracingLayout(device);
     const compute = await device.createComputePipelineAsync({
-      layout: 'auto',
+      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       compute: { module, entryPoint: 'main' },
     });
+    const maps = await OcclusionMaps.create(device, layout, module, traceShader);
     const displayModule = device.createShaderModule({ code: displayShader });
     const present = await device.createRenderPipelineAsync({
       layout: 'auto',
@@ -595,7 +669,7 @@ async function start() {
       primitive: { topology: 'triangle-list' },
     });
     context.configure({ device, format, alphaMode: 'opaque' });
-    const experiment = new TracingExperiment(canvas, device, context, compute, present, {
+    const experiment = new TracingExperiment(canvas, device, context, compute, present, maps, {
       samples: 32,
       bounces: 3,
       shadows: true,
@@ -603,6 +677,7 @@ async function start() {
       lightRadius: 0.5,
       traversal: 'bvh',
       shadowTraversal: 'any-hit',
+      shadowMode: 'rays',
       gpuTiming: timestamps,
       batching: true,
     });
@@ -650,7 +725,8 @@ async function start() {
       element<HTMLSelectElement>('#resolution').value = String(desiredWidth);
       const stats = experiment.stats();
       element<HTMLSelectElement>('#traversal').value = stats.traversal;
-      element<HTMLOptionElement>('#brute-option').disabled = stats.triangles > 20000;
+      element<HTMLOptionElement>('#brute-option').disabled =
+        stats.shadowMode === 'occlusion-map' || stats.triangles > 20000;
       element('#scene-info').textContent =
         `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build`;
       experiment.resume();
@@ -698,6 +774,14 @@ async function start() {
         traversal: element<HTMLSelectElement>('#traversal').value as Settings['traversal'],
       }),
     );
+    element('#shadow-mode').addEventListener('change', () => {
+      const shadowMode = element<HTMLSelectElement>('#shadow-mode').value as Settings['shadowMode'];
+      experiment.configure({
+        shadowMode,
+        ...(shadowMode === 'occlusion-map' ? { traversal: 'bvh' as const } : {}),
+      });
+      element<HTMLSelectElement>('#traversal').value = experiment.stats().traversal;
+    });
     element('#shadow-traversal').addEventListener('change', () =>
       experiment.configure({
         shadowTraversal: element<HTMLSelectElement>('#shadow-traversal')
@@ -727,6 +811,7 @@ async function start() {
       },
       idle: () => experiment.idle(),
       readRadiance: () => experiment.readRadiance(),
+      readOcclusionMap: (x: number, y: number) => experiment.readOcclusionMap(x, y),
       selectScene,
       setResolution,
       orbit: (dx: number, dy: number) => view.orbit(dx, dy),
@@ -742,6 +827,45 @@ async function start() {
         view.dispose();
       },
     };
+    const inspectMap = async (x: number, y: number) => {
+      try {
+        const result = await api.readOcclusionMap(x, y);
+        const preview = element<HTMLCanvasElement>('#map-canvas');
+        const ctx = preview.getContext('2d');
+        if (!ctx) throw new Error('Map preview unavailable');
+        const pixels = ctx.createImageData(8, 8);
+        for (let i = 0; i < 64; i++) {
+          const color = !result.valid
+            ? [80, 100, 130]
+            : result.cells[i]
+              ? [25, 30, 40]
+              : [235, 240, 250];
+          pixels.data.set([...color, 255], i * 4);
+        }
+        ctx.putImageData(pixels, 0, 0);
+        element('#map-info').textContent = result.valid
+          ? `Pixel (${x}, ${y}), last sample ${result.sample + 1}, revision ${result.revision}: ${result.blockedCells}/64 blocked cells; ${result.candidates} candidate triangles.`
+          : `No active primary map at pixel (${x}, ${y}) (revision ${result.revision}).`;
+      } catch (error) {
+        element('#map-info').textContent = String(error);
+      }
+    };
+    element('#map-inspect').addEventListener('click', () => {
+      void inspectMap(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2));
+    });
+    canvas.addEventListener('click', (event) => {
+      if (!event.shiftKey || element('#map-inspector').hidden) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.min(
+        canvas.width - 1,
+        Math.max(0, Math.floor(((event.clientX - rect.left) * canvas.width) / rect.width)),
+      );
+      const y = Math.min(
+        canvas.height - 1,
+        Math.max(0, Math.floor(((event.clientY - rect.top) * canvas.height) / rect.height)),
+      );
+      void inspectMap(x, y);
+    });
     Object.assign(window, { spike: api });
     window.addEventListener('pagehide', () => api.dispose(), { once: true });
     return api;

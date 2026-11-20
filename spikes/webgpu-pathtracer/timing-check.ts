@@ -9,9 +9,20 @@ const run = new TimingRun();
 // Above Number.MAX_SAFE_INTEGER: subtract timestamps as bigint before conversion.
 const origin = 2n ** 60n;
 run.recordBatch(0, 1, true);
-run.addGpu(new BigUint64Array([origin, origin + 2000000n, origin + 2500000n, origin + 3000000n]));
-run.addGpu(new BigUint64Array([7n, 7n, 7n, 7n]));
-run.addGpu(new BigUint64Array([20n, 19n, 22n, 23n]));
+run.addGpu(
+  new BigUint64Array([
+    origin,
+    origin + 2000000n,
+    0n,
+    0n,
+    0n,
+    0n,
+    origin + 2500000n,
+    origin + 3000000n,
+  ]),
+);
+run.addGpu(new BigUint64Array([7n, 7n, 0n, 0n, 0n, 0n, 7n, 7n]));
+run.addGpu(new BigUint64Array([20n, 19n, 0n, 0n, 0n, 0n, 22n, 23n]));
 const snapshot = run.snapshot(true, true);
 assert.equal(snapshot.measuredSamples, 2, 'quantized zero intervals remain valid');
 assert.equal(snapshot.invalidSamples, 1, 'nonmonotonic groups are excluded');
@@ -24,7 +35,34 @@ assert.equal(new TimingRun().snapshot(false, false).compute, null);
 const batched = new TimingRun();
 batched.recordBatch(0, 2, false);
 batched.recordBatch(2, 1, true);
-batched.addGpu(new BigUint64Array([0n, 2n, 99n, 1n, 3n, 5n, 99n, 1n, 6n, 8n, 9n, 10n]));
+batched.addGpu(
+  new BigUint64Array([
+    0n,
+    2n,
+    0n,
+    0n,
+    0n,
+    0n,
+    99n,
+    1n,
+    3n,
+    5n,
+    0n,
+    0n,
+    0n,
+    0n,
+    99n,
+    1n,
+    6n,
+    8n,
+    0n,
+    0n,
+    0n,
+    0n,
+    9n,
+    10n,
+  ]),
+);
 const batches = batched.snapshot(true, true);
 assert.equal(batches.measuredSamples, 3, 'ignore unused presentation query slots');
 assert.equal(batches.measuredPresentations, 1);
@@ -32,10 +70,20 @@ assert.equal(batches.measuredBatches, 2);
 assert.equal(batches.compute?.totalMs, 6e-6);
 assert.equal(batches.gpuSpan?.totalMs, 9e-6);
 batched.recordBatch(32, 1, true);
-batched.addGpu(new BigUint64Array([11n, 13n, 14n, 15n]), 32);
+batched.addGpu(new BigUint64Array([11n, 13n, 0n, 0n, 0n, 0n, 14n, 15n]), 32);
 assert.equal(
   batched.snapshot(true, true).measuredPresentations,
   2,
   'later readback windows retain global sample indices',
 );
 console.log('PASS: timing summaries, bigint deltas, quantization, invalid timestamps, reset');
+
+const maps = new TimingRun();
+maps.recordBatch(0, 1, true, true);
+maps.addGpu(new BigUint64Array([0n, 2n, 3n, 7n, 8n, 9n, 10n, 11n]));
+const mapped = maps.snapshot(true, true);
+assert.equal(mapped.occlusionMap?.totalMs, 4e-6);
+assert.equal(mapped.mapCombine?.totalMs, 1e-6);
+assert.equal(mapped.measuredMapSamples, 1);
+assert.equal(maps.latestSampleMs, 9e-6, 'adaptation includes all compute stages and gaps');
+assert.equal(mapped.gpuSpan?.totalMs, 11e-6);

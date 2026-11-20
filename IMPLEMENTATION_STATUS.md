@@ -7,147 +7,76 @@
 
 ### Current objective and status
 
-- Completed the owner-requested spike controls sidebar (2026-11-20). A desktop
-  grid places existing controls left of the scene; tablet/mobile viewports stack
-  controls above it. Scene info/completion measurements remain with the canvas.
-  Only HTML/CSS changed, with control IDs/events, camera and backing-resolution
-  behavior retained. SPEC-0190 records experimental layout scope before code;
-  it remains Draft, with no production/legacy/webapp changes.
-
-- Completed the owner-requested early-exit shadow baseline in the tracing spike
-  (2026-11-20). One shared intersectScene handles closest-hit primary/diffuse
-  rays and any-hit visibility, in both BVH and brute-force modes. The any-hit
-  path returns immediately inside the triangle loop after the first accepted
-  blocker. Original two-sided predicates, EPSILON/strict endpoint handling,
-  offsets, sampling and nearest-triangle tie semantics are preserved.
-- Shadow traversal defaults to Any hit; the Closest hit reference selector/API
-  setting shadowTraversal permits matched image/timing comparisons. Switching
-  modes resets accumulation without rebuilding/uploading geometry. Uniform
-  options.w now packs bit0=BVH, bit1=any-hit shadows; all other fields unchanged.
-  shadow-check.ts is test-only: its injected triangle counter never enters the
-  renderer shader. No src/, legacy, raytracer or webapp sources changed; Draft
-  SPEC-0190 records the throwaway acceptance scope before implementation.
-
-- Completed the owner-requested completion-only measurement reporting in the
-  tracing spike (2026-11-20). Active renders clear stale measurements once and
-  show a static Rendering message. No progress/timing text writes or sorted
-  summaries occur on intermediate previews/readbacks. The final report is
-  generated once after refinement elapsed time is recorded; timestamp collection
-  and adaptive canvas previews continue. The adaptation mean no longer sorts.
-  Explicit stats() snapshots still summarize current observations on request.
-
-- Completed the owner-requested adaptive work/preview update in the isolated
-  WebGPU tracing spike (2026-11-20). First sample is presented alone; subsequent
-  submissions hold 1..8 consecutive dispatches targeting ~50 ms using GPU trace
-  timings or completion wall time, with at most twofold growth and no crossing
-  a 32-sample query boundary. One batch stays in flight; completion wait/yield
-  occurs once per batch. Reset/replacement discards obsolete completion data.
-- Intermediate canvas previews refresh around every 50 ms; first/final previews
-  always refresh. DOM measurement reports appear only on completion. Display
-  conversion happens only in the fragment
-  shader, directly from linear accumulation. No per-sample display texture.
-  Separate aligned uniform slots preserve each queued sample index; geometry/
-  size-dependent bindings are reused. The Batch samples checkbox provides a
-  one-sample/one-refresh reference. GPU profiling remains independently optional.
-- Stats expose completedBatches/maxBatchSamples/presentations/presentedSamples/
-  firstPresentedSamples. Timing statistics explicitly separate trace per sample,
-  presentation per refresh, GPU span/CPU work per work batch. Readback still uses
-  one query set and two 1 KiB buffers per 32 samples/final partial batch, ignoring
-  unused presentation query slots. timing.readbackBatchSize names that interval.
-- Current spike features retained: BVH/brute-force reference; boxes and studio
-  tendrils preview/full (18,388/455,048 triangles); spherical soft shadows;
-  samples through 1024; default resolution 512x384, selectable through 1024x768;
-  safe scene/size replacement retaining camera/BVH for size-only changes.
-- SPEC-0190 records experiment scope/acceptance before implementation and remains
-  Draft, as does SPEC-0200. The production one-sample callback design remains a
-  proposal. No production library, legacy, raytracer or webapp sources changed.
+- Completed the owner-requested optional projected occlusion-map shadow mode in
+  spikes/webgpu-pathtracer/ (2026-11-20). Shadow rays remains the default, with
+  any-hit/closest-hit references intact. Maps affect primary direct illumination
+  for the existing single spherical light; secondary bounces retain ray shadows.
+  Radius zero or disabled shadows uses the original pipeline exactly.
+- The deferred trace specialization records primary hits; one 64-thread group
+  per point shares cone/BVH traversal and candidate triangle projections across
+  8x8 solid-angle cells. Near-apex/edge cases use per-triangle predicates, not
+  independent scene walks. Strict sphere-front depth, union masks and full-block
+  early exit preserve intended visibility. Equal-solid-angle stratification uses
+  seeded dimensions 6/7 and a shared center-oriented epsilon offset.
+- Projection dispatches contain <=1024 point groups. All chunks of a sample are
+  queued together, so one slow sample can exceed the responsiveness target.
+  Hit/results buffers allocate lazily (96 bytes/pixel), retain across camera/mode
+  changes, rebuild bindings on size/geometry replacement, and dispose explicitly.
+  The renderer requires BVH for maps; API rejects incompatible settings atomically.
+  Selecting maps in the UI switches to BVH. Directed fixtures also test brute force.
+- Inspector button and Shift-click expose any completed pixel's last-sample mask,
+  candidate count, sample and revision. readOcclusionMap rejects stale/inactive/
+  invalid requests. No automatic inspection or intermediate measurement DOM writes.
+- GPU timing now reserves eight query slots/sample, with separate projection/
+  combine metrics and two 2 KiB readback/resolve buffers per 32-sample window.
+  Adaptive batching uses whole-sample trace-through-combine cost when mapped.
+  Explicit uniform slots, seeded order, geometry reuse and completion-only reports
+  remain. Six storage bindings fit the portable eight-buffer minimum.
+- SPEC-0190 records throwaway acceptance scope before code and final evidence;
+  SPEC-0190/0200 remain Draft. No production library/webapp/legacy/raytracer source
+  changed. README documents operation, finite-map approximation and memory costs.
 
 ### Current verification / next task / repo state
 
-- Sidebar verification: full npm run check PASS (733 tests, three explicit
-  browser-suite skips). Focused real Chromium/WebGPU visual/interaction smoke
-  PASS at 1440x1100, 768x1024 and 390x844: sidebar/stacking, no horizontal overflow,
-  resolution/shadow controls, radius slider, mouse orbit/reset, geometry reuse
-  and backing-size retention across CSS viewport changes. Desktop/mobile
-  screenshots inspected: /tmp/modeler-spike-sidebar-desktop.png and
-  /tmp/modeler-spike-sidebar-mobile.png. Logs: /tmp/modeler-sidebar-smoke.log,
-  /tmp/pathtracer-sidebar-check.log. Owned browser/server closed. No new persistent
-  tests for this low-impact CSS change; the full traversal suite was not rerun.
-  Preserve earlier 30-group/native evidence below as historical. The requested
-  layout work is complete; later shader optimizations remain separately scoped.
-
-- Early-exit verification: full npm run check PASS (733 tests, three explicit
-  browser-suite skips); dedicated spike tsc/Biome/spec lint PASS. Actual
-  Chromium/SwiftShader PASS: 30 groups. Directed GPU checks cover 13 segments
-  in BVH/brute-force modes (endpoints, epsilon/self hits, degenerates, both
-  triangle sides, parallel/edge rays and misses). Early-return witnesses: any-hit
-  two triangle tests vs closest-hit four (BVH) / 33 (brute force). New seeded
-  comparisons pass for point/sphere lights, diffuse paths and boxes/preview/full
-  tendrils, along with selector resets, upload/BVH reuse and validation atomicity.
-  Logs: /tmp/pathtracer-any-hit-browser.log, /tmp/pathtracer-any-hit-check.log.
-- Native Windows Chrome 157/NVIDIA Pascal checks pass with the confirmed
-  high-performance flag, including the same directed witnesses and exact
-  reference/any-hit radiance (max delta 0) on all scenes. At 512x384/128 samples,
-  three interactions/radius .5, boxes GPU trace took 349.70–370.21 ms closest
-  vs 332.40–332.66 ms any-hit. Tendrils timings varied substantially, so do not
-  infer reliable speedups or average those trials into a percentage claim.
-  Headless diagnostic only; owned browser/profile/server closed. Evidence:
-  /tmp/modeler-host-chrome-any-hit-result.json (ephemeral). Next useful work:
-  controlled foreground measurements, then ray-box/BVH improvements or a
-  separately scoped conservative cone-culling experiment. Early-exit is complete.
-
-- Completion-only reporting verification: full npm run check PASS (733 tests,
-  three explicit browser-suite skips), spike tsc/Biome and CPU timing checks
-  PASS. Real Chromium/SwiftShader PASS: 27 groups. MutationObserver verifies no
-  measurement writes during refinement, one final write per output, and stale
-  text cleared at restart. Logs: /tmp/pathtracer-final-report-check.log and
-  /tmp/pathtracer-final-report-browser.log. The cheap-scene cadence comparison
-  now uses an explicit foreground warmup with its original assertions intact;
-  an initial timing-sensitive run used only single-sample batches,
-  while isolated foreground runs used 8–10 batches for 35 samples. No scheduling
-  budget was relaxed. No new native hardware benchmark was needed/made for this
-  reporting change. Preserve prior batching/native evidence below as historical.
-
 - Full npm run check PASS: 733 tests / 189 files, three explicit browser-suite
-  skips, spec lint/traceability, typecheck/lint, builds/declarations. Log:
-  /tmp/pathtracer-batching-check.log. Dedicated spike tsc/Biome and CPU timing/
-  scheduling checks PASS (bounds/growth, query boundaries, first/final refresh,
-  bigint deltas, quantization, invalid/unused slots, later readback windows).
-- Real Chromium/SwiftShader PASS: 26 browser groups. New checks cover displayed
-  compositor pixels versus CPU exposure/sRGB mapping, adaptive/reference radiance
-  and display equivalence, fewer submissions/previews, partial/final budgets,
-  replacement during active batching, geometry reuse and disposal rejection.
-  The cheap 35-sample fixture used eight batches/four previews; camera replacement
-  completed exactly 17 samples in its own revision. Log:
-  /tmp/pathtracer-batching-browser.log. Screenshot inspected:
-  /tmp/modeler-pathtracer-spike.png. Direct WebGPU -> 2D drawImage returned empty
-  pixels here despite a correct composited preview, so tests decode screenshots
-  at backing resolution. Disposal tests explicitly await the render rejection;
-  discarding that promise previously caused a test-side uncaught rejection.
+  skips, typecheck/lint/specs/traceability/build/declarations. Dedicated spike
+  strict TypeScript/Biome and CPU timing checks PASS, including eight-slot unused
+  queries and whole-map-sample adaptation. No production requirement IDs added.
+- Actual Chromium/SwiftShader PASS: 22 directed map cases (11 fixtures in BVH and
+  brute-force) against 64 independent any-hit reference queries. Clear/full/
+  partial/overlapping/behind-light/inside-light/curved-endpoint/degenerate/near-apex/
+  self/seeded fixtures exercise bits and lighting; distinct simultaneous maps,
+  independent Lambert normalization, accumulation count and stale-hit clearing
+  are checked. Full blocker: two shared candidates versus 96 reference triangle
+  tests. Test-only triangle counters never enter the renderer.
+- All 12 focused map browser groups and existing 30 regression groups PASS:
+  finite/seeded images, energy, exact fallback, secondary paths, UI/API validation,
+  inspector button/Shift-click/stale rejection, profile on/off, camera/resize/
+  scene reuse and replacement, disposal during work. Logs (ephemeral):
+  /tmp/pathtracer-maps-browser.log, /tmp/pathtracer-maps-regression.log,
+  /tmp/pathtracer-maps-check.log. Screenshots inspected for scene/map UI:
+  /tmp/modeler-occlusion-map.png, /tmp/modeler-map-native.png.
 - Native Windows Chrome 157 with --force-high-performance-gpu selected NVIDIA
-  Pascal (GTX 1050 Ti Max-Q). At 512x384/128 samples/three interactions/radius .5,
-  two adaptive runs each used boxes 22 batches/seven previews, preview tendrils
-  65/33, full tendrils 128/128; reference uses 128/128. Radiance delta was exactly
-  zero for every scene and GPU timestamp groups were valid. Boxes elapsed
-  678–764 ms reference vs 396–398 ms adaptive. Tendrils GPU times varied heavily;
-  do not infer a reliable speedup there. Full-detail adaptive cost exceeded the
-  50 ms target, correctly keeping one sample per submission. Headless diagnostic
-  only; owned Chrome/temp profile/server closed. Ephemeral evidence:
-  /tmp/modeler-host-chrome-batching-result.json. Old /tmp files may disappear.
-- Host testing uses Windows PowerShell/.NET CDP and unique temporary profiles.
-  Chrome executable: C:\Program Files (x86)\Google\Chrome\Application\chrome.exe.
-  Windows interop needs authorized elevated tools here; Windows Node was absent.
-  The default/hint-only native probes selected Intel UHD 630; the confirmed Chrome
-  flag selects NVIDIA. Existing check.mjs explicitly uses SwiftShader even with
-  CHROME_PATH, so changing the executable alone is not a hardware test.
-- Next useful work: controlled repeated foreground NVIDIA measurements, then
-  investigate traversal/shader improvements (timestamps cannot split traversal
-  from shading) and tune batch/refresh budgets based on interaction latency.
-  One uninterruptible dispatch can exceed the work budget; this is a target,
-  not a hard latency guarantee. No further optimization is required by this task.
+  Pascal/GTX 1050 Ti Max-Q. Same 22 fixtures pass, all three scenes render finite
+  maps, inspector/timestamps work. At 128x96/one interaction/radius .8, 64 ray
+  samples GPU trace vs one map sample projection: boxes 5.05 vs 3.47 ms, preview
+  46.20 vs 37.03 ms, full detail 60.23 vs 377.82 ms. Unequal camera sampling and
+  excluded map trace/combine mean these are NOT equal-quality speed comparisons.
+  Dense full-detail maps are currently expensive. 256x192 preview projection
+  averaged ~107 ms/sample. Native screenshot inspected; owned Chrome/temp
+  profile/server closed. Evidence: /tmp/modeler-host-chrome-map-result.json.
+- User entry: same spike URL through npm run dev; choose Shadow mode -> Occlusion
+  map 8x8. Start at 128x96 or 256x192, eight samples, one interaction; Shift-click
+  after completion inspects any backing pixel. Rays is still the default.
+- Task complete. Next optional experiment: profile cone candidate quality and
+  per-candidate synchronization, compare equal-quality sampling budgets, then
+  consider improved BVH/cone pruning or tiled/reused visibility. No general
+  speedup is established; do not promote into src/ without approved production
+  specification/tagged conformance tests. Multiple lights remain future work.
 - Preserve pre-existing dirty/untracked core work. Only this spike, SPEC-0190
-  experiment notes and handover belong to this checkpoint. Do not stage or edit
-  unrelated core files. Earlier implementation decisions/evidence follow below.
+  experiment notes and handover belong to this checkpoint. No dependencies added.
+  Local checkpoint commit follows final review; never push. Earlier context below
+  is historical and retains its own verification dates/cautions.
 
 ### Earlier BVH and scene presets (preserve)
 
