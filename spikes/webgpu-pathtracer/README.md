@@ -178,6 +178,16 @@ were changed by either probe. The second ephemeral result was
 /tmp/modeler-host-chrome-high-performance-result.json. Which policy/driver choice
 prevented NVIDIA selection was not established.
 
+A third native probe explicitly launched Chrome with
+`--force-high-performance-gpu`, matching the owner's enabled chrome://flags
+option in the isolated temporary profile. WebGPU selected nvidia/pascal with
+isFallbackAdapter=false; SystemInfo identified NVIDIA GeForce GTX 1050 Ti with
+Max-Q Design. The same eight-sample 128x96 boxes render completed with finite
+nonzero radiance. This verifies hardware selection with the flag, without
+inspecting the owner's personal browser session or changing OS preferences.
+The owned browser/server were closed; ephemeral evidence is
+/tmp/modeler-host-chrome-forced-result.json. No comparative benchmark was run.
+
 ## Limits and questions to measure next
 
 - BVH construction is CPU-only and synchronous. No SAH, GPU construction,

@@ -7,6 +7,17 @@
 
 ### Current objective and status
 
+- Forced-GPU follow-up (2026-11-20): launching isolated native Windows Chrome
+  with --force-high-performance-gpu selected nvidia/pascal, fallback=false.
+  SystemInfo identified NVIDIA GeForce GTX 1050 Ti with Max-Q Design as the
+  first device. The boxes smoke render completed eight samples at 128x96 with
+  finite nonzero readback. This reproduces the owner's chrome://flags option
+  in our temporary profile; it does not inspect their personal browser session.
+  Ephemeral evidence: /tmp/modeler-host-chrome-forced-result.json. Owned browser
+  and server closed. No runtime/OS preference changes; notes-only diff checked.
+  Full checks were not rerun. Future hardware probes should pass this flag when
+  targeting NVIDIA; the older default/hint-only results below remain historical.
+
 - Follow-up host probe (2026-11-20): injecting a high-performance WebGPU
   powerPreference before adapter acquisition still selected Intel gen-9, with
   isFallbackAdapter=false and correct finite eight-sample output. NVIDIA was
