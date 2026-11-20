@@ -5,7 +5,8 @@ import mapSource from './occlusion-map.wgsl?raw';
 import { OcclusionMaps } from './occlusion-maps.js';
 import traceSource from './trace.wgsl?raw';
 
-export async function checkProjectedMaps() {
+export async function checkProjectedMaps(size: 4 | 8 = 8) {
+  const cells = size * size;
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Map fixtures require WebGPU');
   const device = await adapter.requestDevice();
@@ -38,11 +39,11 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
   let pixel=id.x; let h=primaryHits[pixel];
   let origin=mapOrigin(h); var bits=vec2<u32>(0); var sum=vec3<f32>(0);
   triangleTests=0u;
-  for(var cell=0u;cell<64u;cell++) {
+  for(var cell=0u;cell<${cells}u;cell++) {
     let light=mapCell(origin,pixel,cell);
     let blocked=occluded(origin,light.direction,light.distance-2.0*EPSILON);
     if(blocked) { bits[cell/32u] |= 1u << (cell%32u); }
-    else { sum+=h.albedo.xyz/PI*light.radianceOverPdf*max(dot(h.normal.xyz,light.direction),0.0)/64.0; }
+    else { sum+=h.albedo.xyz/PI*light.radianceOverPdf*max(dot(h.normal.xyz,light.direction),0.0)/${cells}.0; }
   }
   mapResults[pixel]=MapResult(vec4<f32>(sum,0),vec4<u32>(bits,1u,triangleTests));
 }`;
@@ -51,6 +52,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       compute: {
         module: device.createShaderModule({ code: referenceCode }),
         entryPoint: 'referenceMap',
+        constants: { MAP_EDGE: size },
       },
     });
     const uniformData = new ArrayBuffer(128);
@@ -105,7 +107,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
     }
     const fixtures = [
       { name: 'clear', vertices: quad(2, 10, 12), blocked: 0 },
-      { name: 'full', vertices: quad(2, -2, 2), blocked: 64 },
+      { name: 'full', vertices: quad(2, -2, 2), blocked: cells },
       { name: 'partial', vertices: half },
       { name: 'overlapping', vertices: [...half, ...half] },
       { name: 'behind sphere', vertices: quad(6, -2, 2), blocked: 0 },
@@ -115,6 +117,11 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       { name: 'near apex', vertices: [-1, -1, -1, 1, -1, 2, 0, 1, 2] },
       { name: 'self plane', vertices: quad(0, -2, 2), blocked: 0 },
       { name: 'mixed triangles', vertices: mixed },
+      {
+        name: 'thin blocker',
+        vertices: quad(2, -0.375, -0.355),
+        blocked: size === 4 ? 0 : undefined,
+      },
     ];
     const results = [];
     let partial: number[] | undefined;
@@ -132,7 +139,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       const nodes = upload(new Uint32Array(bvh.nodes), GPUBufferUsage.STORAGE);
       const indices = upload(bvh.indices, GPUBufferUsage.STORAGE);
       integers[26] = count;
-      maps.bind({ geometry, nodes, indices, sums, uniform }, 128, 1, 2, 1);
+      maps.bind({ geometry, nodes, indices, sums, uniform }, 128, 1, 2, 1, 1, size);
       device.queue.writeBuffer(maps.hits, 0, hitData);
       for (const mode of ['bvh', 'brute-force']) {
         device.queue.writeBuffer(sums, 0, new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]));
@@ -179,7 +186,9 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
           const r = refs[pixel];
           if (!r) throw new Error('Missing reference pixel');
           if (p.bits[0] !== r.bits[0] || p.bits[1] !== r.bits[1])
-            throw new Error(`${fixture.name}/${mode}/${pixel}: map differs from 64 any-hit rays`);
+            throw new Error(
+              `${fixture.name}/${mode}/${pixel}: map differs from ${cells} any-hit rays`,
+            );
           if (p.radiance.some((v, i) => Math.abs(v - (r.radiance[i] as number)) > 1e-5))
             throw new Error(`${fixture.name}: lighting mismatch`);
         }
@@ -194,14 +203,14 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         )
           throw new Error('Unoccluded Lambertian sphere-light energy is incorrect');
         if (fixture.name === 'partial') {
-          if (!(p.blockedCells > 0 && p.blockedCells < 64)) throw new Error('No penumbra');
+          if (!(p.blockedCells > 0 && p.blockedCells < cells)) throw new Error('No penumbra');
           partial = p.bits;
           if (p.bits.join() === projected[1]?.bits.join())
             throw new Error('Different hit points share the same mask');
         }
         if (
           fixture.name === 'curved sphere endpoint' &&
-          !(p.blockedCells > 0 && p.blockedCells < 64)
+          !(p.blockedCells > 0 && p.blockedCells < cells)
         )
           throw new Error('Sphere endpoint fixture did not exercise curved depth clipping');
         if (fixture.name === 'overlapping' && partial?.join() !== p.bits.join())
@@ -248,7 +257,18 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
           integers[27] = 0;
           device.queue.writeBuffer(uniform, 0, integers);
         }
+        if (fixture.name === 'thin blocker' && size === 8 && p.blockedCells === 0)
+          throw new Error('8x8 failed to witness the fixed thin blocker');
+        if (
+          projected.some(
+            (point) =>
+              point.cells.length !== cells ||
+              (size === 4 && (point.bits[1] !== 0 || (point.bits[0] as number) >>> 16 !== 0)),
+          )
+        )
+          throw new Error('Wrong map cell count or stale unused mask bits');
         results.push({
+          size,
           fixture: fixture.name,
           mode,
           blocked: p.blockedCells,

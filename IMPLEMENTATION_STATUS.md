@@ -7,78 +7,73 @@
 
 ### Completed objective and implementation
 
-- Completed owner-requested adaptive shadow-map preparation in the isolated
-  tracing spike (2026-11-21). Consecutive existing <=1024-hit dispatches now share
-  submissions targeting 20 ms, capped at 16 chunks and twofold growth. Each
-  camera/shadow pass starts with one chunk; query windows (32 chunks), final
-  partial work, unknown/slow costs and one-in-flight discipline remain bounded.
-  GPU chunk timestamps guide cost; batch submit/completion wall time per chunk
-  is the fallback. Estimates reset per camera/shadow pass. Await/yield/revision/
-  suspension/disposal checks happen between batches; this is a latency target,
-  not a guarantee for pathological GPU work. No shader/sampler math changed.
-- New mapBatching boolean defaults true, independent of diffuse batching. UI
-  Batch shadow preparation supplies the original one-chunk reference when off.
-  Changing it deliberately invalidates maps for fresh comparisons with identical
-  samples/images. Other diffuse/profiling settings keep normal cache reuse.
-- MapPreparation adds chunks, batches, firstBatchChunks and maxBatchChunks;
-  submissions counts capture plus projection batches. Reuse reports zero new
-  work. All measurement DOM writes remain completion-only, and timestamp buffers
-  stay fixed (two 2 KiB buffers). Uniforms stay unchanged throughout each camera/
-  shadow pass. Chunk order, direct-light averaging and cache ownership unchanged.
-- Scheduling policy is shared with diffuse batching through boundedBatchSize;
-  existing 50 ms/eight-sample diffuse defaults are unchanged. Map helper uses
-  20 ms/16 chunks. CPU checks preserve all old cases and add map-policy cases.
-- Existing maps retain independent cameraSamples (1/4/9/16, default 4),
-  shadowSamples (1..16, default 1) and diffuse/path samples. Per-camera hit/cache
-  buffers and complete linear resolve remain; scratch is 96 bytes/pixel/camera,
-  geometry/BVH/pipelines shared. Ray/fallback output and camera jitter retained.
-- SPEC-0190 amended before code, updated 2026-11-21 with evidence. It and
-  SPEC-0200 remain Draft; all runtime work stays under spikes/. No production,
-  webapp, legacy, raytracer or dependency changes. Preserve unrelated core work.
+- Completed owner-requested 4x4 occlusion-map experiment (2026-11-21). New mapSize
+  setting 4|8, default 8, UI Map resolution 4x4/16 directions or 8x8/64. Shadow
+  mode label is now Occlusion maps. Camera/shadow/diffuse/image-resolution budgets
+  remain independent. Map-size changes rebuild caches, retain geometry/BVH and
+  disable the selector in ray/fallback modes; invalid sizes reject atomically.
+- One shared WGSL source specializes projectMap with MAP_EDGE=4/8 and actual
+  16/64-invocation workgroups. Cell coordinates, remaining count, integration and
+  normalization use size². Geometry/epsilon/union/sphere weighting logic and the
+  8x8 cell sequence remain unchanged. Pipelines compile once and are shared by
+  camera layers. No new GPU limits/features required.
+- Layer/manager cache identity includes size, as does the host key. Inspector
+  preview dimensions, aria/text labels and readback cell count track size;
+  changing size clears the old preview. 4x4 clears all unused upper 48 mask bits.
+  Readback remains the same 32-byte result ABI and hit/result scratch remains
+  96 bytes/pixel/camera; map size does not reduce per-hit cache memory.
+- Stats expose mapSize/mapCells and completion reports show selected grid. Old
+  cameraSamples (1/4/9/16), shadowSamples (1..16), diffuse samples and adaptive
+  preparation (20 ms/<=16 existing chunks) keep their meanings. Cached shadows
+  still are not recomputed during diffuse sampling. Secondary paths still use
+  ordinary shadow rays. Ray/fallback renderers ignore selected map size.
+- SPEC-0190 acceptance amended before implementation, with evidence afterward;
+  SPEC-0190/0200 remain Draft. Only isolated spike/runtime notes/handover changed.
+  No src/, webapp, legacy, raytracer or dependency changes. Preserve unrelated
+  dirty/untracked core work.
 
 ### Verification / next task / repo state
 
 - Full npm run check PASS: 733 tests / 189 files, three explicit browser-suite
-  skips, typecheck/lint/spec lint/traceability and builds/declarations. Dedicated
-  spike strict tsc/Biome and CPU timing/scheduling checks PASS. No new production
-  IDs. Log /tmp/pathtracer-prep-check.log.
-- Actual Chromium/SwiftShader PASS: six new preparation groups, 22 map fixtures/
-  16 map-browser groups and eight camera coverage cases/nine camera-browser
-  groups. Lit images match every linear float; per-camera masks/RGB/candidates
-  match. UI toggle forces fresh preparation; cache reuse, invalid settings,
-  interruption and disposal remain correct. Existing exact submission witnesses
-  explicitly select mapBatching=false; adaptive tests are separate.
-  Logs /tmp/pathtracer-prep-browser.log, /tmp/pathtracer-prep-maps.log,
-  /tmp/pathtracer-prep-camera.log. Shared scheduling CPU cases cover all original
-  ray batching behavior; the old 30-group ray suite is historical, not rerun here.
-- SwiftShader's cheapest 1024-point miss dispatch takes ~45–50 ms, correctly
-  retaining one chunk at the 20 ms target. Portable tests report this fallback
-  explicitly. Native tests require observed multi-chunk work/fewer submissions
-  rather than raising the budget or substituting a shader to force passing.
-- Native Windows Chrome 157 with forced high-performance flag selects NVIDIA
-  Pascal/GTX 1050 Ti Max-Q. Required missed-surface fixture with/without timestamp
-  feature: 97 -> 21 submissions, max batch 16. At 512x384/four cameras/one shadow
-  pass/direct-only, alternating reference/adaptive runs after warmup give:
-  boxes 772 -> 92 submissions, 2.61–2.63 -> 0.40–0.46 s setup wall;
-  preview 772 -> 124–127, 2.76–3.07 -> 1.24–1.38 s;
-  full 772 -> 390–391, 14.57–22.47 -> 12.64–14.52 s.
-  All runs keep exactly 768 projection dispatches, radiance delta 0 and valid
-  chunk timestamps. Full GPU projection varies widely (12.22–20.26 s reference,
-  11.47–12.88 s adaptive); no reliable full-scene speedup is established.
-  Headless diagnostic only, not controlled foreground benchmarking. Evidence
-  /tmp/modeler-host-chrome-prep-result.json; screenshot inspected
-  /tmp/modeler-prep-native.png. Owned Chrome/profile/server closed after probing.
-- Task complete. User entry: same spike URL, Batch shadow preparation enabled
-  by default; uncheck for reference. Separate Batch samples controls diffuse
-  rounds. Existing camera/shadow/diffuse budgets keep their earlier meaning.
-- Owner also asked about 4x4 occlusion maps during implementation. Explained
-  that 16 instead of 64 directions is a useful next quality/performance comparison,
-  with thin-blocker/penumbra sampling tradeoffs and no fourfold speed guarantee.
-  Map resolution remains 8x8 in this checkpoint. Optional next work: 4x4/8x8
-  selector/quality checks, tighter cone/BVH pruning, or controlled GPU profiling.
-- Stage only this spike, SPEC-0190 experiment notes and handover; never stage
-  pre-existing dirty/untracked core work. Local verified commit follows review;
-  never push. Earlier retained context below is historical.
+  skips, typecheck/lint/specs/traceability and builds/declarations. Dedicated
+  spike strict tsc/Biome/spec lint PASS. No new production requirement IDs.
+  Log /tmp/pathtracer-map-size-check.log.
+- Actual Chromium/SwiftShader PASS: 12 fixtures x BVH/brute x two sizes = 48
+  directed cases. Each compares masks and direct RGB to independent selected-
+  size shadow rays. Clear/full/partial/overlap/depth/degenerate/near-apex/self/
+  mixed cases plus two-pass mean, last mask, fixed thin blocker and unused-bit
+  clearing. A narrow strip blocks one 8x8 direction and zero 4x4 directions,
+  recording the finite-sampling quality tradeoff explicitly.
+- Nine new size-browser groups PASS: selector/inspector, invalid settings,
+  cache reuse/invalidation, 8x8 exact round trip, multi-camera/shadow budgets,
+  reference batching/profiling equivalence, no-feature mode, resize/scene,
+  fallback, interruption and disposal. Existing 24-case default-map/16 browser
+  groups and eight camera fixtures/nine camera-browser groups also PASS.
+  Logs /tmp/pathtracer-map-size-browser.log, /tmp/pathtracer-map-size-maps.log,
+  /tmp/pathtracer-map-size-camera.log. Old ray/preparation suites are historical;
+  scheduling/shader ray math did not change in this task.
+- Native Windows Chrome 157/NVIDIA Pascal with forced high-performance flag
+  passes all 48 directed cases and finite renders on boxes/preview/full tendrils.
+  Repeated-size round trips are bit-exact. At 512x384/four camera samples/one
+  shadow pass/direct-only, alternating 8/4/8/4 comparisons after warmup show GPU
+  projection ranges: boxes 180–191 vs 105–106 ms; preview 1.26–1.46 vs
+  0.80–0.97 s; full 12.90–17.17 vs 8.18–8.41 s. Full setup wall 13.96–18.41
+  vs 9.21–9.47 s. Headless diagnostic only, not controlled benchmarking or a
+  fourfold speed claim. Local missing shadows remain possible despite low global
+  RMSE (~0.0006/0.0008/0.0010). Scratch stays 72 MiB at both sizes.
+  Result /tmp/modeler-host-chrome-map-size-result.json; screenshot inspected
+  /tmp/modeler-map-size-native.png. Owned Chrome/profile/server closed.
+- Task complete. User entry: Shadow mode -> Occlusion maps; Map resolution ->
+  4x4 to experiment, or 8x8 for prior quality/default. Try one shadow pass first;
+  more passes may improve thin-shadow sampling but repeat BVH/candidate work.
+  Inspector reads window.spike.readOcclusionMap(x,y,camera=0), now sized 4/8.
+- Next optional work: assess quality/performance across practical settings,
+  optimize cone/BVH candidate pruning or prototype diffuse hemisphere gathering.
+  Do not infer continuous light visibility from an empty finite map. Keep all
+  future experiments separate from unapproved production tracer/material specs.
+- Stage only this spike, SPEC-0190 experiment notes and handover. Do not stage
+  pre-existing core work. Local verified commit follows review; never push.
+  Earlier retained context below is historical.
 
 ### Earlier BVH and scene presets (preserve)
 

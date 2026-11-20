@@ -617,7 +617,7 @@ individual storage bindings stay within device limits without requesting larger
 GPU limits. Scratch cost is 96 bytes times pixels times camera samples.
 
 Expose an independent `shadowSamples` integer budget 1..16 (UI: Shadow passes,
-1/2/4/8/16, default 1). Each pass projects 64 stratified light directions at the
+1/2/4/8/16, default 1). Each pass projects size² stratified light directions at the
 fixed camera hits; cache the mean direct-light RGB and retain the last pass's
 mask/candidate metadata for inspection. Diffuse `samples` remains 1..1024 and
 controls secondary paths, never the number of map projections. Every diffuse
@@ -635,11 +635,23 @@ matches. Interrupted preparation never publishes a complete cache. Statistics
 expose cumulative builds/passes, completed passes, cache generation, reuse and
 per-render actual projection count, separately from diffuse sample counts.
 
-For projection, 64 invocations cooperate on one primary-hit map. One lane
+Expose spike `mapSize: 4 | 8`, default 8, through a Map resolution selector.
+The selected edge length defines 16 or 64 angular cells and actual workgroup
+invocations. Specialize one shared projection shader for each size; keep the
+existing geometry/epsilon/weighting logic and the 8x8 sample sequence unchanged.
+Changing size invalidates maps without rebuilding geometry/BVH; diffuse, camera
+and shadow-pass budgets keep their own meanings. Ray/fallback modes ignore size
+and disable its control. Reject other sizes atomically. Include size/cell count
+in stats, cache identity, completion report and inspector. The preview's backing
+size and labels must match the selected map; readback returns exactly size² cells.
+Clear unused mask bits (upper 48 bits for 4x4), retaining the existing fixed
+32-byte per-hit result ABI, hence no per-hit scratch-memory reduction.
+
+For projection, size² invocations cooperate on one primary-hit map. One lane
 traverses BVH conservative cone/bounding-sphere bounds and broadcasts candidate
 triangle projections. Each cell tests coverage and depth; a shared remaining-cell
-count permits stopping at full occlusion. Do not trace 64 independent scene/BVH
-shadow rays. Near-apex/edge numerical cases may use the existing per-triangle
+count permits stopping at full occlusion. Do not trace independent scene/BVH
+shadow rays per cell. Near-apex/edge numerical cases may use the existing per-triangle
 predicate on already selected candidates. Keep each projection dispatch at most
 1024 hit-point workgroups. Schedule consecutive dispatches in adaptive preparation
 batches targeting 20 ms, capped at 16 chunks and at most twofold growth. Each
@@ -669,12 +681,12 @@ may legitimately retain one chunk: report that measured fallback explicitly.
 Require the multi-chunk/fewer-submission witness in native hardware verification;
 do not increase the renderer budget merely to force batching in a slow adapter.
 
-The logical 8x8 mask partitions uniform solid-angle cone coordinates (radial
+The logical size-by-size mask partitions uniform solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
 offsets in dimensions 6/7 use the shadow-pass index independently of diffuse
 samples. Use a shared epsilon-offset origin toward the light center and existing
 sphere sampler/Le-over-PDF weighting. Apply per-cell cosine and albedo/pi, averaging
-64 contributions per pass, then averaging passes. Project front-of-apex triangles
+size² contributions per pass, then averaging passes. Project front-of-apex triangles
 with planar edge tests and exact ray-plane depth; retain near-plane/edge fallback.
 Clip strictly before the sphere's near surface with existing epsilon rules;
 overlapping geometry is a union of blocked cells. The finite estimate is not
@@ -691,9 +703,15 @@ only. Report preparation capture/projection GPU timings separately from diffuse
 trace/combine timings and adaptation. Cache reuse reports zero new projection
 work rather than attributing historical preparation to the current render.
 
-Verification: compare masks/contributions to 64 independent any-hit queries in
+Verification: compare masks/contributions to size² independent any-hit queries in
 clear/full/partial/overlapping/behind-light/degenerate/near-plane cases with BVH
-and brute-force fixture traversal. Test-only ray/triangle counters establish
+and brute-force fixture traversal at both sizes. Include a fixed thin blocker
+hit by the 8x8 sample set and missed by 4x4 to demonstrate the finite-sampling
+tradeoff rather than promising cross-size image equivalence. Verify clear-light
+energy, full occlusion, exact per-size reference masks/RGB, shadow-pass averaging,
+size round trips, cache reuse/invalidation, camera inspection, fallback, batch
+reference equivalence, resize/scene replacement and interrupted/disposed size
+changes. Test-only ray/triangle counters establish
 sharing; per-map candidate count may be inspector metadata. Check independent
 camera/shadow/diffuse budgets, actual dispatch witnesses, mean direct-light integration,
 analytical subpixel coverage, distinct surface ownership and environment misses,
@@ -751,6 +769,18 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Planned owner-requested 4x4/8x8 map-resolution experiment:
+  shared shader specializations with 16/64 actual invocations, equal-angle
+  normalization, sized inspector/cache identity, unused-mask-bit clearing and
+  per-size GPU references including a thin-blocker quality witness. Keep 8x8
+  default and fixed per-hit result storage; no production spec promotion.
+  Verified: 48 directed GPU references and nine new browser groups pass, plus
+  existing map/camera suites and full repository checks. Native NVIDIA passes
+  both sizes/all scenes; repeated-size images match exactly. Full-detail map GPU
+  time is 8.18–8.41 s at 4x4 versus 12.90–17.17 s at 8x8 in headless diagnostics.
+  The thin-blocker witness explicitly records lost detail at 4x4.
+
 
 - 2026-11-21 — Verified adaptive preparation: CPU policy checks, six new browser
   groups, existing map/camera suites and full repository checks pass. Native

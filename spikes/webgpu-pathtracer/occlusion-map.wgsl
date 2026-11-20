@@ -1,4 +1,5 @@
-// Appended to trace.wgsl. One 64-thread workgroup builds one angular visibility map.
+// Appended to trace.wgsl. One specialized workgroup builds one angular map.
+override MAP_EDGE: u32 = 8u;
 struct MapResult { radiance: vec4<f32>, bits: vec4<u32> }
 @group(0) @binding(7) var<storage, read_write> mapResults: array<MapResult>;
 @group(1) @binding(0) var<uniform> mapRange: vec4<u32>;
@@ -8,8 +9,8 @@ fn mapOrigin(h: PrimaryHit) -> vec3<f32> {
   return h.position.xyz+h.geometric.xyz*select(-EPSILON,EPSILON,dot(h.geometric.xyz,direction)>=0.0);
 }
 fn mapCell(origin: vec3<f32>, pixel: u32, cell: u32) -> LightSample {
-  let u=(f32(cell%8u)+random(pixel,state.size.w,0u,6u))/8.0;
-  let v=(f32(cell/8u)+random(pixel,state.size.w,0u,7u))/8.0;
+  let u=(f32(cell%MAP_EDGE)+random(pixel,state.size.w,0u,6u))/f32(MAP_EDGE);
+  let v=(f32(cell/MAP_EDGE)+random(pixel,state.size.w,0u,7u))/f32(MAP_EDGE);
   return sampleLight(origin,u,v);
 }
 fn coneBounds(node: BvhNode, origin: vec3<f32>, axis: vec3<f32>, distance: f32) -> bool {
@@ -71,12 +72,12 @@ fn coveredByProjection(uv: vec2<f32>, light: LightSample, index: u32) -> bool {
   let distance=plane.w/denominator;
   return distance>EPSILON && distance<light.distance-2.0*EPSILON;
 }
-@compute @workgroup_size(8,8)
+@compute @workgroup_size(MAP_EDGE,MAP_EDGE)
 fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
   let pixel=mapRange.x+group.x;
   if (group.x>=mapRange.y) { return; }
   if (lane==0u) {
-    mapHit=primaryHits[pixel]; mapActive=0u; candidateCount=0u; atomicStore(&remaining,64u);
+    mapHit=primaryHits[pixel]; mapActive=0u; candidateCount=0u; atomicStore(&remaining,MAP_EDGE*MAP_EDGE);
     let delta=state.lightPosition.xyz-mapHit.position.xyz;
     if (mapHit.position.w!=0.0 && length(delta)>state.lightPosition.w+EPSILON) {
       origin=mapOrigin(mapHit); let d=state.lightPosition.xyz-origin; centerDistance=length(d);
@@ -121,11 +122,11 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
     workgroupBarrier();
   }
   covered[lane]=u32(blocked);
-  colors[lane]=select(mapHit.albedo.xyz/PI*light.radianceOverPdf*max(dot(mapHit.normal.xyz,light.direction),0.0)/64.0,vec3<f32>(0),blocked);
+  colors[lane]=select(mapHit.albedo.xyz/PI*light.radianceOverPdf*max(dot(mapHit.normal.xyz,light.direction),0.0)/f32(MAP_EDGE*MAP_EDGE),vec3<f32>(0),blocked);
   workgroupBarrier();
   if (lane==0u) {
     var bits=vec2<u32>(0); var sum=vec3<f32>(0);
-    for(var cell=0u;cell<64u;cell++) { bits[cell/32u] |= covered[cell] << (cell%32u); sum+=colors[cell]; }
+    for(var cell=0u;cell<MAP_EDGE*MAP_EDGE;cell++) { bits[cell/32u] |= covered[cell] << (cell%32u); sum+=colors[cell]; }
     var mean=sum;
     if (state.size.w>0u) {
       mean=mapResults[pixel].radiance.xyz+(sum-mapResults[pixel].radiance.xyz)/f32(state.size.w+1u);

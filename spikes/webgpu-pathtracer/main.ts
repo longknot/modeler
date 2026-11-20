@@ -11,7 +11,12 @@ import {
 } from './camera-sampling.js';
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
 import displayShader from './display.wgsl?raw';
-import { OcclusionMaps, emptyPreparation } from './occlusion-maps.js';
+import {
+  type MapSize,
+  OcclusionMaps,
+  emptyPreparation,
+  validateMapSize,
+} from './occlusion-maps.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
@@ -20,6 +25,7 @@ import traceShader from './trace.wgsl?raw';
 interface Settings {
   samples: number;
   shadowSamples: number;
+  mapSize: MapSize;
   cameraSamples: number;
   bounces: number;
   shadows: boolean;
@@ -233,11 +239,23 @@ class TracingExperiment implements RenderBackend {
       this.canvas.width,
       this.canvas.height,
       this.settings.cameraSamples,
+      this.settings.mapSize,
     );
   }
 
   private syncMapControls(): void {
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
+    element<HTMLSelectElement>('#map-size').value = String(this.settings.mapSize);
+    element<HTMLSelectElement>('#map-size').disabled = !this.mapActive();
+    const preview = element<HTMLCanvasElement>('#map-canvas');
+    if (preview.width !== this.settings.mapSize) {
+      preview.width = preview.height = this.settings.mapSize;
+      element('#map-info').textContent = 'Inspect after rendering completes.';
+    }
+    preview.setAttribute(
+      'aria-label',
+      `${this.settings.mapSize} by ${this.settings.mapSize} angular occlusion map`,
+    );
     element<HTMLInputElement>('#map-batching').checked = this.settings.mapBatching;
     element<HTMLInputElement>('#map-batching').disabled = !this.mapActive();
     element<HTMLSelectElement>('#camera-samples').value = String(this.settings.cameraSamples);
@@ -279,7 +297,7 @@ class TracingExperiment implements RenderBackend {
       subpixel: cameraOffset(this.settings.cameraSamples, camera),
       shadowPass: this.maps.shadowSamples,
       cacheGeneration: this.maps.builds,
-      size: 8,
+      size: this.settings.mapSize,
     };
   }
 
@@ -350,6 +368,7 @@ class TracingExperiment implements RenderBackend {
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
     validateCameraSamples(next.cameraSamples);
+    validateMapSize(next.mapSize);
     if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
       throw new Error('Samples must be an integer in 1..1024');
     if (!Number.isInteger(next.shadowSamples) || next.shadowSamples < 1 || next.shadowSamples > 16)
@@ -382,7 +401,7 @@ class TracingExperiment implements RenderBackend {
     return {
       ...this.settings,
       mapActive: this.mapActive(),
-      mapSize: 8,
+      mapCells: this.settings.mapSize * this.settings.mapSize,
       cameraPaths: this.samples * (this.mapActive() ? this.settings.cameraSamples : 1),
       mapCacheBytes: this.maps.cacheBytes,
       mapBuilds: this.maps.builds,
@@ -578,6 +597,7 @@ class TracingExperiment implements RenderBackend {
             this.settings.seed,
             this.settings.lightRadius,
             this.settings.shadowSamples,
+            this.settings.mapSize,
             cameras,
             this.settings.mapBatching,
           ]);
@@ -710,7 +730,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps: ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps: ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(stats.enabled
@@ -781,6 +801,7 @@ async function start() {
     const experiment = new TracingExperiment(canvas, device, context, compute, present, maps, {
       samples: 32,
       shadowSamples: 1,
+      mapSize: 8,
       cameraSamples: 4,
       bounces: 3,
       shadows: true,
@@ -899,6 +920,11 @@ async function start() {
         cameraSamples: Number(element<HTMLSelectElement>('#camera-samples').value),
       }),
     );
+    element('#map-size').addEventListener('change', () =>
+      experiment.configure({
+        mapSize: Number(element<HTMLSelectElement>('#map-size').value) as MapSize,
+      }),
+    );
     element('#shadow-samples').addEventListener('change', () =>
       experiment.configure({
         shadowSamples: Number(element<HTMLSelectElement>('#shadow-samples').value),
@@ -963,8 +989,10 @@ async function start() {
         const preview = element<HTMLCanvasElement>('#map-canvas');
         const ctx = preview.getContext('2d');
         if (!ctx) throw new Error('Map preview unavailable');
-        const pixels = ctx.createImageData(8, 8);
-        for (let i = 0; i < 64; i++) {
+        preview.width = preview.height = result.size;
+        const cells = result.size * result.size;
+        const pixels = ctx.createImageData(result.size, result.size);
+        for (let i = 0; i < cells; i++) {
           const color = !result.valid
             ? [80, 100, 130]
             : result.cells[i]
@@ -974,8 +1002,8 @@ async function start() {
         }
         ctx.putImageData(pixels, 0, 0);
         element('#map-info').textContent = result.valid
-          ? `Pixel (${x}, ${y}), camera ${result.cameraSample + 1}/${result.cameraSamples} at (${result.subpixel.join(', ')}), shadow pass ${result.shadowPass}, cache ${result.cacheGeneration}, revision ${result.revision}: ${result.blockedCells}/64 blocked cells; ${result.candidates} candidate triangles.`
-          : `No active primary map at pixel (${x}, ${y}), camera ${result.cameraSample + 1} (revision ${result.revision}).`;
+          ? `Pixel (${x}, ${y}), camera ${result.cameraSample + 1}/${result.cameraSamples} at (${result.subpixel.join(', ')}), shadow pass ${result.shadowPass}, cache ${result.cacheGeneration}, revision ${result.revision}: ${result.blockedCells}/${cells} blocked cells (${result.size}×${result.size}); ${result.candidates} candidate triangles.`
+          : `No active primary map at pixel (${x}, ${y}), camera ${result.cameraSample + 1} (${result.size}×${result.size}, revision ${result.revision}).`;
       } catch (error) {
         element('#map-info').textContent = String(error);
       }

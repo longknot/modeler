@@ -217,9 +217,23 @@ It is a lighting experiment, not an image-parity test.
 
 ## Experimental projected shadow maps
 
-Select **Shadow mode → Occlusion map 8×8** to try the optional alternative.
+Select **Shadow mode → Occlusion maps** to try the optional alternative.
 Start at **128×96 or 256×192, one Shadow pass**. **Shadow rays** remains the
 default, with both Any hit and Closest hit reference traversal available.
+
+**Map resolution** selects **4×4 (16 directions)** or **8×8 (64 directions,
+default)** per camera hit and shadow pass. This is independent of image resolution.
+4×4 reduces angular sampling and active shader threads, with the same shared
+cone/BVH projection algorithm and per-cell energy normalization. Thin blockers
+and narrow penumbras may be missed more often. More shadow passes refine the
+estimate, but four 4×4 passes repeat candidate traversal four times; they are
+not automatically equivalent in cost/quality to one 8×8 pass.
+
+Changing map size rebuilds cached direct lighting and retains geometry/BVH.
+Camera, shadow-pass and diffuse budgets remain independent. Ray/fallback modes
+ignore map size and disable the control. The 8×8 sampler sequence is preserved.
+Fixed per-hit result/hit buffers remain the same size, so choosing 4×4 does not
+reduce cache memory. Both compute specializations use one shared shader source.
 
 **Camera samples** (1/4/9/16, default 4) controls silhouette and surface-boundary
 antialiasing independently of lighting. The initial pattern is a regular 1×1,
@@ -230,8 +244,8 @@ budget/flag packing and the matching inspector coordinates. Later patterns can
 replace this boundary without redesigning caches or lighting integration.
 
 **Shadow passes** (1/2/4/8/16, default 1) controls map refinement independently of
-**Diffuse / path samples**. One shadow pass evaluates 64 stratified light
-directions per camera hit. Multiple passes average their direct-light RGB;
+**Diffuse / path samples**. One shadow pass evaluates 16 or 64 stratified light
+directions per camera hit, according to map resolution. Multiple passes average their direct-light RGB;
 diffuse sampling subsequently reuses that fixed mean without projecting geometry
 again. For example, one shadow pass and 512 diffuse samples builds one map per
 camera hit, not 512. One interaction isolates direct light; three add diffuse paths.
@@ -249,22 +263,22 @@ control, preserving the original ray-rendering behavior.
 
 Completed maps survive changes to diffuse samples, bounces, profiling, batching,
 shadow-ray traversal and explicit restart. Camera, scene/geometry, size, light,
-radius, seed, camera count or shadow-pass budget changes rebuild before use. A
+radius, seed, camera count, map size or shadow-pass budget changes rebuild before use. A
 matching cache can also survive ray/fallback mode switches. Maps replace primary direct lighting
 for the existing single spherical light; secondary hits still use shadow rays.
 Radius zero and disabled shadows use the original ray pipeline exactly;
 `mapActive` exposes this distinction. Map mode requires BVH; the UI selects it,
 and incompatible API settings reject atomically.
 
-One 64-thread workgroup cooperates on each hit: one lane walks conservative
+One 16- or 64-thread workgroup cooperates on each hit: one lane walks conservative
 cone/BVH bounds, projects candidate triangles once, and broadcasts them to cells.
 Cells evaluate projected coverage and ray-plane depth before the sphere's nearest
 surface. Near-apex/edge cases use the shared per-triangle predicate, rather than
-64 separate scene/BVH traversals. Overlapping blockers form a union; a fully
+separate scene/BVH traversals per cell. Overlapping blockers form a union; a fully
 blocked map permits early exit. Every diffuse pass adds cached direct RGB once
 to accumulation while keeping its sample count correct.
 
-The logical 8×8 grid uses radial-cosine and azimuth coordinates over the light's
+The logical 4×4 or 8×8 grid uses radial-cosine and azimuth coordinates over the light's
 solid angle, rather than uniformly spaced perspective pixels. Equal-solid-angle
 weights include surface cosine, albedo/pi and sphere Le/PDF. Seeded stratified
 offsets in dimensions 6/7 depend on pixel and **shadow-pass index**, independently
@@ -299,19 +313,20 @@ Interrupted builds are never accepted as complete caches.
 After completion, **Inspect center pixel's cached map** or **Shift-click the
 scene** to inspect the last shadow pass. Choose its camera sample in the inspector
 selector. White means visible, dark blocked, blue inactive/no primary hit. Inspector
-labels pixel, camera index/subpixel offset, shadow pass, cache generation,
+labels pixel, map size/cell count, camera index/subpixel offset, shadow pass, cache generation,
 image revision and candidate count; RGB contains the mean of all shadow passes,
 while mask/candidate count describes the last pass. API:
 
 ```js
-await window.spike.render({shadowMode: 'occlusion-map', cameraSamples: 4, shadowSamples: 1, samples: 128});
+await window.spike.render({shadowMode: 'occlusion-map', mapSize: 4, cameraSamples: 4, shadowSamples: 1, samples: 128});
 await window.spike.readOcclusionMap(64, 48, 2); // backing pixel, zero-based camera index (default 0)
 ```
 
 Invalid, inactive or stale inspection requests reject. Inspection is on demand;
 measurement text updates only on completion. `stats().mapBuilds`, `mapPasses`
 and `mapDispatches` are cumulative build/pass/actual projection-submission
-witnesses. `cameraPaths` counts completed paths per output pixel; `mapCacheBytes`
+witnesses. `mapSize`/`mapCells` report the angular grid and direction count.
+`cameraPaths` counts completed paths per output pixel; `mapCacheBytes`
 reports currently allocated hit/result scratch, including retained inactive caches.
 `mapPreparation` reports work performed by the current render:
 `reused`, `passes`, `submissions`, `chunks`, `batches`, `firstBatchChunks`,
@@ -354,6 +369,7 @@ node spikes/webgpu-pathtracer/check.mjs
 node spikes/webgpu-pathtracer/map-check.mjs
 node spikes/webgpu-pathtracer/camera-check.mjs
 node spikes/webgpu-pathtracer/preparation-check.mjs
+node spikes/webgpu-pathtracer/map-size-check.mjs
 ```
 
 The browser check reuses the wrapper's installed Playwright and library Vite;
@@ -362,6 +378,48 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Map-resolution extension (2026-11-21): 4×4 and 8×8 share one projection shader,
+specialized to actual workgroups of 16 and 64 invocations. Cell coordinates,
+remaining-cell count, reduction and radiance normalization use the selected
+size. The 32-byte output ABI keeps two mask words; 4×4 clears the unused upper
+48 bits. Inspector backing dimensions/labels and readback cell count follow size.
+
+Both sizes pass independent any-hit references for 12 directed fixtures in BVH
+and brute force (48 cases total), including multi-pass lighting means, endpoint
+clipping, full/partial occlusion and unused-bit clearing. A fixed thin strip is
+hit by the 8×8 sampling pattern and missed by 4×4, demonstrating the tradeoff.
+Focused browser checks cover selector/inspection, invalid sizes, cache reuse and
+8×8 round trips, camera/shadow budgets, profiling/batching/fallback, resize/scene
+replacement and interruption/disposal. Evidence:
+`/tmp/pathtracer-map-size-browser.log`, `/tmp/pathtracer-map-size-maps.log`,
+`/tmp/pathtracer-map-size-camera.log`, `/tmp/pathtracer-map-size-check.log`.
+
+Native map-size diagnostic (2026-11-21): Windows Chrome 157/NVIDIA Pascal passes
+all 48 directed cases. A thin strip blocks one 8×8 cell and zero 4×4 cells.
+All three scenes render finite at both sizes, with bit-exact repeated-size
+round trips. At 512×384/four cameras/one shadow pass/direct-only, two alternating
+8/4/8/4 runs after warmup measured:
+
+| Scene | 8×8 projection GPU | 4×4 projection GPU | 8×8 setup wall | 4×4 setup wall |
+| --- | ---: | ---: | ---: | ---: |
+| Boxes | 180–191 ms | 105–106 ms | 419–423 ms | 353–360 ms |
+| Tendrils preview | 1.26–1.46 s | 0.80–0.97 s | 1.52–1.77 s | 1.05–1.33 s |
+| Tendrils full detail | 12.90–17.17 s | 8.18–8.41 s | 13.96–18.41 s | 9.21–9.47 s |
+
+These are headless diagnostic ranges, not a controlled benchmark or fourfold
+speedup claim. Whole-image RGB RMSE against the finite 8×8 reference was roughly
+0.00060/0.00080/0.00100 for boxes/preview/full. Low aggregate differences do not
+rule out locally missed thin shadows; 8×8 is not a ground-truth solution either.
+Scratch remained 72 MiB at both sizes. The inspector showed 16 cells at 4×4.
+Owned browser/profile/server closed. Result/screenshot:
+`/tmp/modeler-host-chrome-map-size-result.json`, `/tmp/modeler-map-size-native.png`.
+
+Full npm run check passes (733 tests, three explicit browser-suite skips), as do
+spike strict TypeScript/Biome/spec lint. The nine new size-browser groups, updated
+24-case default-size map fixture/16 map-browser groups and eight camera fixtures/
+nine camera-browser groups pass. The sampling-pattern change is confined to
+selecting 4×4; 8×8 retains the previous cell sequence and round-trip radiance.
 
 Adaptive preparation extension (2026-11-21): CPU policy tests cover growth,
 20 ms budget, 16-chunk cap, first/unknown/slow estimates, query boundaries and

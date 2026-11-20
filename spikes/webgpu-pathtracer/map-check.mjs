@@ -15,7 +15,7 @@ await withBrowser(async ({ browser, url }) => {
     const { checkProjectedMaps } = await import('/spikes/webgpu-pathtracer/map-fixtures.ts');
     return await checkProjectedMaps();
   });
-  assert.equal(fixtures.length, 22);
+  assert.equal(fixtures.length, 24);
   const render = (settings) => page.evaluate((settings) => window.spike.render(settings), settings);
   const read = () => page.evaluate(() => window.spike.readRadiance());
   const difference = (a, b) => a.reduce((max, v, i) => Math.max(max, Math.abs(v - b[i])), 0);

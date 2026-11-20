@@ -4,6 +4,11 @@ import mapShader from './occlusion-map.wgsl?raw';
 import { mapBatchSize } from './scheduling.js';
 import { type GpuTimer, summarize } from './timing.js';
 
+export type MapSize = 4 | 8;
+export function validateMapSize(size: unknown): asserts size is MapSize {
+  if (size !== 4 && size !== 8) throw new Error('Map size must be 4 or 8');
+}
+
 const POINTS_PER_DISPATCH = 1024;
 export interface MapPreparation {
   reused: boolean;
@@ -50,13 +55,14 @@ class OcclusionLayer {
   dispatches = 0;
   passes = 0;
   shadowSamples = 0;
+  private mapSize: MapSize = 8;
 
   private constructor(
     private readonly device: GPUDevice,
     private readonly layout: GPUBindGroupLayout,
     readonly trace: GPUComputePipeline,
     private readonly capture: GPUComputePipeline,
-    private readonly projection: GPUComputePipeline,
+    private readonly projections: Readonly<Record<MapSize, GPUComputePipeline>>,
     private readonly combine: GPUComputePipeline,
     private readonly rangeLayout: GPUBindGroupLayout,
   ) {
@@ -87,7 +93,12 @@ class OcclusionLayer {
     });
     const baseLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
     const mapLayout = device.createPipelineLayout({ bindGroupLayouts: [layout, rangeLayout] });
-    const [trace, capture, projection, combine] = await Promise.all([
+    const project = (size: MapSize) =>
+      device.createComputePipelineAsync({
+        layout: mapLayout,
+        compute: { module, entryPoint: 'projectMap', constants: { MAP_EDGE: size } },
+      });
+    const [trace, capture, projection4, projection8, combine] = await Promise.all([
       device.createComputePipelineAsync({
         layout: baseLayout,
         compute: { module: traceModule, entryPoint: 'main', constants: { DEFER_PRIMARY: 1 } },
@@ -96,16 +107,22 @@ class OcclusionLayer {
         layout: baseLayout,
         compute: { module: traceModule, entryPoint: 'capturePrimary' },
       }),
-      device.createComputePipelineAsync({
-        layout: mapLayout,
-        compute: { module, entryPoint: 'projectMap' },
-      }),
+      project(4),
+      project(8),
       device.createComputePipelineAsync({
         layout: baseLayout,
         compute: { module, entryPoint: 'combineMap' },
       }),
     ]);
-    return new OcclusionLayer(device, layout, trace, capture, projection, combine, rangeLayout);
+    return new OcclusionLayer(
+      device,
+      layout,
+      trace,
+      capture,
+      { 4: projection4, 8: projection8 },
+      combine,
+      rangeLayout,
+    );
   }
 
   fork(): OcclusionLayer {
@@ -114,7 +131,7 @@ class OcclusionLayer {
       this.layout,
       this.trace,
       this.capture,
-      this.projection,
+      this.projections,
       this.combine,
       this.rangeLayout,
     );
@@ -136,7 +153,11 @@ class OcclusionLayer {
     height: number,
     camera = 0,
     cameras = 1,
+    size: MapSize = 8,
   ): void {
+    validateMapSize(size);
+    if (size !== this.mapSize) this.cacheKey = '';
+    this.mapSize = size;
     if (width !== this.width || height !== this.height) {
       this.cacheKey = '';
       const pixels = width * height;
@@ -323,7 +344,7 @@ class OcclusionLayer {
     const pass = encoder.beginComputePass(
       timer ? { timestampWrites: timer.writes(query, 'map') } : {},
     );
-    pass.setPipeline(this.projection);
+    pass.setPipeline(this.projections[this.mapSize]);
     pass.setBindGroup(0, group);
     pass.setBindGroup(1, this.ranges[chunk] as GPUBindGroup);
     pass.dispatchWorkgroups(
@@ -385,7 +406,7 @@ class OcclusionLayer {
       const ints = new Uint32Array(data);
       const bits = [ints[4] as number, ints[5] as number];
       const cells = Array.from(
-        { length: 64 },
+        { length: this.mapSize * this.mapSize },
         (_, i) => (((bits[Math.floor(i / 32)] as number) >>> (i % 32)) & 1) === 1,
       );
       return {
@@ -421,6 +442,7 @@ class OcclusionLayer {
 // Layers share pipelines and geometry, while each camera hit owns its cache.
 export class OcclusionMaps {
   private cacheKey = '';
+  private mapSize: MapSize = 8;
   private width = 0;
   private height = 0;
   get cacheBytes(): number {
@@ -459,10 +481,18 @@ export class OcclusionMaps {
     width: number,
     height: number,
     cameras = 1,
+    size: MapSize = 8,
   ): void {
+    validateMapSize(size);
     cameraFlags(0, cameras, 0);
-    if (this.layers.length !== cameras || this.width !== width || this.height !== height)
+    if (
+      size !== this.mapSize ||
+      this.layers.length !== cameras ||
+      this.width !== width ||
+      this.height !== height
+    )
       this.cacheKey = '';
+    this.mapSize = size;
     this.width = width;
     this.height = height;
     while (this.layers.length < cameras)
@@ -482,6 +512,7 @@ export class OcclusionMaps {
         height,
         camera,
         cameras,
+        size,
       );
     this.groups = [];
     for (let camera = 0; camera < cameras; camera++) {
