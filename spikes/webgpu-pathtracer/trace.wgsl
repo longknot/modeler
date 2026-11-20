@@ -9,7 +9,6 @@ struct State {
 struct BvhNode { lower: vec3<f32>, escape: u32, upper: vec3<f32>, leaf: u32 }
 @group(0) @binding(0) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(1) var<storage, read_write> accumulation: array<vec4<f32>>;
-@group(0) @binding(2) var image: texture_storage_2d<rgba8unorm, write>;
 @group(0) @binding(3) var<uniform> state: State;
 @group(0) @binding(4) var<storage, read> nodes: array<BvhNode>;
 @group(0) @binding(5) var<storage, read> triangleIndices: array<u32>;
@@ -157,10 +156,6 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
   }
   return radiance;
 }
-fn display(linear: vec3<f32>) -> vec3<f32> {
-  let mapped=vec3<f32>(1)-exp(-max(linear,vec3<f32>(0)));
-  return select(1.055*pow(mapped,vec3<f32>(1.0/2.4))-0.055,12.92*mapped,mapped<=vec3<f32>(0.0031308));
-}
 @compute @workgroup_size(8,8)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x>=state.size.x || id.y>=state.size.y) { return; }
@@ -176,5 +171,4 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   var sum=vec4<f32>(radiance,1);
   if (state.size.w>0u) { sum+=accumulation[pixel]; }
   accumulation[pixel]=sum;
-  textureStore(image,vec2<i32>(id.xy),vec4<f32>(display(sum.rgb/f32(state.size.w+1u)),1));
 }

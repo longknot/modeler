@@ -500,14 +500,14 @@ its real WebGPU checks verify a wider penumbra and the zero-radius point limit.
 This does not amend the production draft's point-light-only profile or its
 separately specified shared light interface.
 
-The next spike measurement step adds optional WebGPU `timestamp-query` timing
-around the existing compute and presentation passes. It reports per-revision
-totals and per-sample mean/min/max/p95 for compute, presentation and their GPU
-span; CPU encoding/submission, submission-to-completion wait, scheduler yield
-and timing-readback wall durations remain separate measurements. GPU span is
-not end-to-end wall time, and queue wait overlaps GPU execution. The compute
-kernel still combines traversal, shading, accumulation and display encoding;
-these costs cannot be individually attributed by pass timestamps.
+The spike adds optional WebGPU `timestamp-query` timing around compute and
+presentation. Trace statistics are per sample; presentation statistics are per
+refresh; GPU spans and CPU encoding/submission/completion waits are per work
+batch. Totals remain comparable, with explicit sample/batch/refresh counts.
+GPU span is not end-to-end wall time, and queue wait overlaps GPU execution.
+The trace kernel combines traversal, shading and accumulation; display encoding
+moves to the presentation fragment shader. Traversal/shading costs cannot be
+individually attributed by pass timestamps.
 
 Request the feature only when supported, preserve rendering without it, and
 offer a profiling toggle plus a feature-disabled browser test. Resolve/read back
@@ -518,6 +518,34 @@ valid; reject nonmonotonic timestamp groups rather than displaying bad deltas.
 Checks compare profiling-on/off radiance, partial/full batches, replacement
 revisions, resize/scene reuse, and disposal. These are throwaway experiment
 acceptance criteria, not new production requirements or approval of this Draft.
+
+The next spike scheduling step submits 1..8 consecutive sample dispatches with
+one queue-completion wait/yield per work batch, retaining at most one batch in
+flight. The first sample is always submitted/presented alone; subsequent batch
+sizes target approximately 50 ms of work using GPU timestamps when available
+and submission-to-completion measurements otherwise. Grow by at most a factor
+of two per batch, clamp to the remaining sample budget and the next 32-sample
+timestamp boundary, and fall back to one sample when its cost is unknown/slow.
+This is a responsiveness target, not a hard deadline for an uninterruptible GPU
+dispatch. Reset adaptation and all counters on image revisions.
+
+Present the first and final samples, and intermediate results approximately
+every 50 ms, based on elapsed time and predicted batch cost. Update DOM progress
+and timing summaries at those refreshes. Present directly from linear
+accumulation, applying the same exposure/sRGB mapping only on refresh; do not
+write an intermediate display texture per traced sample. Reuse bindings and
+aligned per-dispatch uniform slots so queued samples cannot read the last
+sample's overwritten uniforms. Preserve sample order/seed mapping and final
+radiance across batch sizes; reject obsolete completions, await work before
+replacing targets/geometry, and always present the exact final sample count.
+
+A spike-only batching toggle keeps a one-sample/one-refresh reference path.
+CPU policy checks cover bounds, growth, first/final refresh and slow/unknown
+estimates. GPU checks compare adaptive/reference radiance and displayed pixels,
+exact final/partial budgets, reduced submission/refresh counts on a cheap scene,
+profiled/unprofiled runs, and camera/scene/resize/disposal during active work.
+Timestamp queries may be resolved for unused presentation slots, but statistics
+must ignore them and distinguish samples from actual refreshes/work batches.
 
 ## Parity Notes
 
@@ -567,6 +595,15 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned adaptive bounded sample batches, throttled first/final-safe
+  preview refreshes and display conversion in presentation only. Added explicit
+  revised timing units and equivalence/replacement checks for the throwaway spike.
+  The production one-callback/one-sample draft is unchanged pending review.
+  Experiment verification: 26 real WebGPU browser groups and full library checks
+  pass. Native NVIDIA reference/adaptive radiance matches exactly across boxes
+  and both tendrils presets; adaptive boxes use 22 submissions/seven previews for
+  128 samples. Variable GPU costs preclude a general performance-speedup claim.
 
 - 2026-11-20 — Planned optional, batched GPU pass timestamps and separate CPU/
   wall measurements in the isolated spike, with profiling-off equivalence and

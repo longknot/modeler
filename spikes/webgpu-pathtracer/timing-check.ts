@@ -8,6 +8,7 @@ assert.equal(values[0], 20, 'summaries do not mutate recorded samples');
 const run = new TimingRun();
 // Above Number.MAX_SAFE_INTEGER: subtract timestamps as bigint before conversion.
 const origin = 2n ** 60n;
+run.recordBatch(0, 1, true);
 run.addGpu(new BigUint64Array([origin, origin + 2000000n, origin + 2500000n, origin + 3000000n]));
 run.addGpu(new BigUint64Array([7n, 7n, 7n, 7n]));
 run.addGpu(new BigUint64Array([20n, 19n, 22n, 23n]));
@@ -20,4 +21,21 @@ assert.equal(snapshot.gpuSpan?.totalMs, 3, 'span includes the inter-pass gap');
 assert.equal(snapshot.compute?.meanMs, 1);
 assert.equal(new TimingRun().snapshot(true, true).measuredSamples, 0, 'new revisions start empty');
 assert.equal(new TimingRun().snapshot(false, false).compute, null);
+const batched = new TimingRun();
+batched.recordBatch(0, 2, false);
+batched.recordBatch(2, 1, true);
+batched.addGpu(new BigUint64Array([0n, 2n, 99n, 1n, 3n, 5n, 99n, 1n, 6n, 8n, 9n, 10n]));
+const batches = batched.snapshot(true, true);
+assert.equal(batches.measuredSamples, 3, 'ignore unused presentation query slots');
+assert.equal(batches.measuredPresentations, 1);
+assert.equal(batches.measuredBatches, 2);
+assert.equal(batches.compute?.totalMs, 6e-6);
+assert.equal(batches.gpuSpan?.totalMs, 9e-6);
+batched.recordBatch(32, 1, true);
+batched.addGpu(new BigUint64Array([11n, 13n, 14n, 15n]), 32);
+assert.equal(
+  batched.snapshot(true, true).measuredPresentations,
+  2,
+  'later readback windows retain global sample indices',
+);
 console.log('PASS: timing summaries, bigint deltas, quantization, invalid timestamps, reset');

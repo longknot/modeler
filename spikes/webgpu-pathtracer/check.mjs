@@ -57,6 +57,10 @@ try {
   const checkTimings = (stats, count) => {
     const timing = stats.timings;
     assert.equal(timing.cpuSamples, count, 'CPU timing belongs to this revision');
+    assert.equal(timing.cpuBatches, stats.completedBatches);
+    assert.equal(stats.presentedSamples, count, 'the final preview contains every sample');
+    assert.equal(stats.firstPresentedSamples, 1, 'first preview is immediate');
+    assert.ok(stats.maxBatchSamples >= 1 && stats.maxBatchSamples <= 8);
     for (const metric of ['cpuEncode', 'queueWait']) {
       assert.ok(timing[metric].totalMs >= 0);
       assert.ok(timing[metric].maxMs >= timing[metric].meanMs);
@@ -65,6 +69,12 @@ try {
       assert.equal(timing.measuredSamples + timing.invalidSamples, count);
       assert.equal(timing.readbackBatches, Math.ceil(count / 32));
       assert.ok(timing.compute && timing.presentation && timing.gpuSpan);
+      assert.ok(timing.measuredPresentations <= stats.presentations);
+      assert.ok(timing.measuredBatches <= stats.completedBatches);
+      if (!timing.invalidSamples) {
+        assert.equal(timing.measuredPresentations, stats.presentations);
+        assert.equal(timing.measuredBatches, stats.completedBatches);
+      }
       assert.ok(
         timing.gpuSpan.totalMs + 1e-6 >= timing.compute.totalMs + timing.presentation.totalMs,
       );
@@ -74,6 +84,70 @@ try {
     }
   };
   checkTimings(directStats, 16);
+  // Chromium's direct WebGPU -> 2D drawImage gives transparent pixels here,
+  // although screenshots show the retained canvas correctly. Read the actual
+  // composited preview at 1 CSS pixel per backing pixel, without a PNG dependency.
+  const displayPixels = async () => {
+    const style = await page.locator('#canvas').getAttribute('style');
+    try {
+      await page.evaluate(() => {
+        const canvas = document.querySelector('#canvas');
+        canvas.style.width = `${canvas.width}px`;
+        canvas.style.height = `${canvas.height}px`;
+        Object.assign(canvas.style, {
+          position: 'fixed',
+          left: '0px',
+          top: '0px',
+          borderRadius: '0px',
+          zIndex: '10000',
+        });
+      });
+      const png = await page.locator('#canvas').screenshot({ scale: 'css' });
+      return await page.evaluate(async (base64) => {
+        const bytes = Uint8Array.from(atob(base64), (value) => value.charCodeAt(0));
+        const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        try {
+          const target = new OffscreenCanvas(image.width, image.height);
+          const context = target.getContext('2d');
+          context.drawImage(image, 0, 0);
+          return Array.from(context.getImageData(0, 0, image.width, image.height).data);
+        } finally {
+          image.close();
+        }
+      }, png.toString('base64'));
+    } finally {
+      await page.evaluate((previous) => {
+        const canvas = document.querySelector('#canvas');
+        if (previous === null) canvas.removeAttribute('style');
+        else canvas.setAttribute('style', previous);
+      }, style);
+    }
+  };
+  const displayed = await displayPixels();
+  assert.equal(displayed.length, direct.length);
+  const srgb = (radiance) => {
+    const mapped = 1 - Math.exp(-Math.max(radiance, 0));
+    return Math.round(
+      255 * (mapped <= 0.0031308 ? 12.92 * mapped : 1.055 * mapped ** (1 / 2.4) - 0.055),
+    );
+  };
+  for (let i = 0; i < displayed.length; i++)
+    assert.ok(
+      Math.abs(displayed[i] - (i % 4 === 3 ? 255 : srgb(direct[i]))) <= 1,
+      `presentation maps final radiance at channel ${i}: actual ${displayed[i]}, expected ${i % 4 === 3 ? 255 : srgb(direct[i])}`,
+    );
+  await page.locator('#batching').uncheck();
+  await page.evaluate(() => window.spike.idle());
+  const reference = await page.evaluate(() => window.spike.stats());
+  assert.equal(reference.completedBatches, 16);
+  assert.equal(reference.presentations, 16);
+  assert.ok(difference(await read(), direct) <= 1e-6, 'batching preserves sample order/uniforms');
+  assert.ok(
+    difference(await displayPixels(), displayed) <= 1,
+    'batching preserves displayed pixels',
+  );
+  await page.locator('#batching').check();
+  await page.evaluate(() => window.spike.idle());
   if (directStats.timings.supported) {
     await page.locator('#gpu-timing').uncheck();
     await page.evaluate(() => window.spike.idle());
@@ -405,11 +479,50 @@ try {
   assert.match(await noTiming.locator('#timing-status').textContent(), /unavailable/i);
   await noTiming.evaluate(() => window.spike.dispose());
   await noTiming.close();
-  await page.evaluate(() => window.spike.render({ samples: 128 }));
-  await page.evaluate(() => {
-    void window.spike.render({ samples: 128 });
-    window.spike.dispose();
+  const cheap = await browser.newPage();
+  cheap.on('pageerror', (error) => errors.push(error.message));
+  await cheap.goto(
+    `http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/?width=64&timing=off`,
+  );
+  await cheap.waitForFunction(() => window.spike || document.querySelector('#error').textContent);
+  assert.equal(await cheap.locator('#error').textContent(), '');
+  const cheapStats = await cheap.evaluate(() => window.spike.render({ samples: 35, bounces: 1 }));
+  checkTimings(cheapStats, 35);
+  assert.ok(cheapStats.completedBatches < 35, 'cheap samples share submissions/completion waits');
+  assert.ok(cheapStats.presentations < 35, 'preview refresh is throttled');
+  assert.ok(cheapStats.maxBatchSamples > 1, 'adaptive batch growth is exercised');
+  await cheap.evaluate(() => {
+    void window.spike.render({ samples: 1024 });
   });
+  await cheap.waitForFunction(() => {
+    const stats = window.spike.stats();
+    return stats.maxBatchSamples > 1 && stats.completedSamples < 1024;
+  });
+  const replacedBatch = await cheap.evaluate(async () => {
+    window.spike.orbit(0.1, -0.05);
+    return await window.spike.render({ samples: 17 });
+  });
+  checkTimings(replacedBatch, 17);
+  assert.equal(
+    replacedBatch.uploads,
+    cheapStats.uploads,
+    'camera replacement during batching retains geometry',
+  );
+  assert.ok(replacedBatch.revision > cheapStats.revision);
+  await cheap.evaluate(() => window.spike.dispose());
+  await cheap.close();
+  await page.evaluate(() => window.spike.render({ samples: 128 }));
+  const disposedRender = await page.evaluate(async () => {
+    const pending = window.spike.render({ samples: 128 });
+    window.spike.dispose();
+    try {
+      await pending;
+      return 'unexpected completion';
+    } catch (error) {
+      return String(error);
+    }
+  });
+  assert.match(disposedRender, /Experiment unavailable/, 'active render rejects after disposal');
   await page.waitForTimeout(100);
   await page.evaluate(() => window.spike.dispose());
   assert.equal(await page.evaluate(() => window.spike.stats().available), false);
@@ -445,6 +558,9 @@ try {
           'GPU timestamps and full/partial batches',
           'profiling on/off radiance equivalence and revision reset',
           'timestamp feature unavailable',
+          'adaptive/reference radiance and displayed pixel equivalence',
+          'bounded batching and fewer submissions/previews',
+          'camera replacement during adaptive batching',
           'dispose',
         ],
         directEnergy: energy(direct),
@@ -458,6 +574,8 @@ try {
         tendrilsScreenshot,
         previewStats,
         tendrilsStats,
+        cheapStats,
+        replacedBatch,
         ...info,
       },
       null,

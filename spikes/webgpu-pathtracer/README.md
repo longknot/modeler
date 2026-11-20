@@ -24,15 +24,15 @@ meshes. Each compute invocation traces a pixel sample using the chosen traversal
 Samples accumulate in linear RGB; exponential
 exposure and the piecewise sRGB transfer are applied only for display. A seeded
 integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
-Only one sample is in flight; changing the view/settings restarts accumulation.
+Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
 ## Rendering resolution
 
 Resolution selects actual pixel dimensions, independently of the canvas's CSS
 size and display DPR: 128x96, 256x192, 512x384 (default), 768x576 or 1024x768. Changing
-it pauses refinement until the current GPU sample finishes, replaces only the
-accumulation buffer/image/presentation binding and starts a fresh sample sequence.
+it pauses refinement until the current GPU work batch finishes, replaces only the
+accumulation buffer/presentation binding and starts a fresh sample sequence.
 The camera, scene, triangle upload and BVH are retained. The status reports the
 actual pixel dimensions alongside sample progress and elapsed time.
 
@@ -43,6 +43,35 @@ with height rounded to 3/4 of width. A custom query size appears in the selector
 Higher resolution increases per-pixel work: 512x384 has four times the pixels of
 the previous 256x192 default. Choose a lower size for quick experiments.
 
+## Adaptive work and preview updates
+
+**Batch samples** is enabled by default. The first sample is submitted and
+presented alone. Later submissions contain 1..8 consecutive sample dispatches,
+targeting approximately 50 ms of GPU work with at most twofold growth per batch.
+GPU trace timestamps guide the estimate when available; completion wall time is
+the conservative fallback. Unknown/slow costs use one sample. Work batches also
+stop at the next 32-sample timestamp boundary or the exact final sample budget.
+This budget is a target: one slow dispatch cannot be interrupted.
+
+Each work batch has one queue-completion wait and one yield before the next
+batch, keeping camera interaction bounded without building a deep GPU queue.
+Intermediate previews refresh approximately every 50 ms based on elapsed time
+plus predicted batch cost; the first and final previews always refresh. CPU
+progress/timing text updates at those refreshes. A camera/settings restart resets
+the estimate/counters, and obsolete completions cannot count toward the new image.
+
+The trace shader writes only linear accumulation. The presentation fragment
+shader reads it directly and applies exposure/sRGB conversion on refresh;
+there is no per-sample intermediate display texture. Uniforms use separate
+aligned slots for queued dispatches, and bindings are reused until geometry or
+resolution changes. Sample indices/order and final radiance are unchanged.
+
+Uncheck **Batch samples** for the one-sample/one-refresh reference path. This
+still uses the new display shader, so comparing the toggle isolates scheduling
+and refresh cadence, not the old display conversion implementation. Stats expose
+`completedBatches`, `maxBatchSamples`, `presentations`, `presentedSamples` and
+`firstPresentedSamples`; the final two prove first/final preview sample counts.
+
 ## GPU and host timings
 
 GPU profiling starts enabled when the device supports `timestamp-query`.
@@ -52,15 +81,16 @@ the geometry/BVH. Unsupported devices still render and report CPU/wall timings.
 for a small diagnostic render). Timestamp precision is browser-dependent; a
 reported zero can mean work shorter than the timer's precision.
 
-The timing panel reports totals and mean/min/p95/max per completed sample for
-the GPU passes, CPU encoding and completion wait. Yield/readback totals are
-shown separately; their programmatic summaries are per yield/batch respectively.
+The timing panel reports totals and mean/min/p95/max with explicit units:
+GPU trace per sample, presentation per refresh, and GPU span/CPU encoding/
+completion wait per work batch. Yield/readback totals are shown separately;
+their programmatic summaries are per yield/readback batch respectively.
 
 | Measurement | Includes |
 | --- | --- |
-| GPU trace | The compute pass: ray traversal, shading, accumulation and display encoding. |
-| GPU presentation | The fullscreen draw into the canvas texture, excluding browser compositing/display. |
-| GPU span | Trace start through presentation end, including the gap between passes. |
+| GPU trace | One sample compute pass: ray traversal, shading and accumulation. |
+| GPU presentation | Fullscreen draw with exposure/sRGB conversion, excluding browser compositing/display. |
+| GPU span | First trace start through the last trace/presentation end in a work batch, including gaps. |
 | CPU encode/submit | Camera/uniform preparation, bindings, command encoding and queue submission. |
 | Submit → completion | Host wall time waiting for submitted work; overlaps the GPU measurements and includes callback latency. |
 | Scheduler yield | Host wall time yielded between samples, including timer throttling or other work. |
@@ -73,21 +103,27 @@ browser display work are outside the measured GPU passes. The existing elapsed
 time covers refinement, including profiling overhead, but excludes scene setup.
 CPU BVH build time remains in the scene information.
 
-Four pass-boundary timestamps are recorded per sample. A fixed query set and two
-1 KiB buffers are reused; results are resolved/read once per 32 samples or at the
-final partial batch, after the existing GPU completion wait. Mapping adds a
-bounded pause per batch. The panel updates at those boundaries. Every image
+Two trace timestamps are recorded per sample, plus two presentation timestamps
+only on refresh. Four query slots remain reserved per sample; unused presentation
+slots are ignored when reading results. A fixed query set and two 1 KiB buffers
+are reused; results are resolved/read once per 32 samples or at the final partial
+batch, after the work-batch GPU completion wait. Mapping adds a bounded pause per
+readback batch. The panel updates on preview refreshes. Every image
 revision resets all measurements, and obsolete completion data is discarded.
 Invalid nonmonotonic timestamp groups are counted/excluded; valid quantized zero
 intervals are retained. Min/max/p95 describe individual samples in this revision,
 not confidence intervals or a hardware benchmark. `window.spike.stats().timings`
 exposes the same measurements as independent snapshots, with `null` for metrics
 without observations and explicit measured/invalid sample counts.
+`measuredBatches`/`measuredPresentations` report the corresponding GPU metric
+observation counts; `cpuSamples` and `cpuBatches` distinguish completed work
+from host timing observations. GPU timing observations can lag refinement until
+the next readback boundary.
 
 For comparisons, keep scene, camera, dimensions, samples, bounces, light and
 adapter fixed; warm up and repeat runs in a visible foreground tab. Compare GPU
 profiling on/off to assess instrumentation overhead. A large scheduler/queue
-gap suggests sample batching or less frequent presentation/completion waits;
+gap suggests tuning batch budgets or preview/completion cadence;
 dominant GPU trace time suggests investigating traversal and shader work. Pass
 timestamps cannot isolate BVH traversal from shading inside this single kernel.
 
@@ -159,6 +195,7 @@ With existing library and wrapper dependencies installed:
 npx tsc -p spikes/webgpu-pathtracer/tsconfig.json
 node --import tsx spikes/webgpu-pathtracer/bvh-check.ts
 node --import tsx spikes/webgpu-pathtracer/timing-check.ts
+node --import tsx spikes/webgpu-pathtracer/scheduling-check.ts
 node spikes/webgpu-pathtracer/check.mjs
 ```
 
@@ -169,7 +206,41 @@ It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
 
-Timing extension (2026-11-20): all 23 browser groups pass on Chromium/SwiftShader,
+Adaptive preview extension (2026-11-20): all 26 browser groups pass, including
+native-resolution compositor pixels against the CPU exposure/sRGB mapping,
+adaptive/reference radiance and display equivalence, exact partial budgets,
+fewer submissions/refreshes on a cheap scene, camera replacement during active
+batching, scene/resize reuse and explicit rejection when disposing an active
+render. The cheap 35-sample software fixture completed in eight work batches
+and four previews; its replacement revision completed exactly 17 samples.
+CPU scheduling/timing checks, dedicated spike tsc/Biome and full npm run check
+pass (733 tests, three explicit browser-suite skips). The direct WebGPU-to-2D
+canvas copy in this Chromium returned empty pixels despite a correct screenshot;
+display tests therefore read actual compositor screenshots at backing resolution.
+
+Native NVIDIA comparison: Windows Chrome 157, forced high-performance flag,
+512x384, 128 samples, three interactions, radius 0.5, GPU profiling enabled.
+After short warmups, modes ran in the order reference/adaptive/adaptive/reference.
+All three scenes had exactly matching reference/adaptive radiance (max delta 0)
+and no invalid GPU timing groups. Counts for the two adaptive runs were:
+
+| Scene | Reference submissions/previews | Adaptive submissions/previews | Largest adaptive work batch |
+| --- | ---: | ---: | ---: |
+| Boxes | 128 / 128 | 22 / 7 | 8 |
+| Tendrils preview | 128 / 128 | 65 / 33 | 2 |
+| Tendrils full detail | 128 / 128 | 128 / 128 | 1 |
+
+Boxes elapsed times were 678–764 ms reference versus 396–398 ms adaptive.
+Preview/full-detail GPU trace times varied substantially between runs, so these
+results do not establish a reliable speedup for either tendrils scene. The full
+scene's adaptive sample cost exceeded the 50 ms work/refresh target, correctly
+retaining one sample per submission/preview. This is a headless diagnostic,
+not a controlled foreground benchmark. Owned browser/server were closed.
+Ephemeral evidence: `/tmp/modeler-host-chrome-batching-result.json`,
+`/tmp/pathtracer-batching-browser.log`, `/tmp/pathtracer-batching-check.log`.
+
+Initial timing extension, before adaptive batching (2026-11-20): all 23 browser
+groups passed on Chromium/SwiftShader,
 including GPU timestamps, a 35-sample full/partial batch sequence, profiling
 on/off pixel equivalence, revision reset, resize retention, feature-disabled
 rendering and disposal during refinement. The CPU timing check covers percentile
@@ -180,7 +251,8 @@ correctness evidence only.
 
 Native Windows Chrome 157 with `--force-high-performance-gpu` selected
 nvidia/pascal (GTX 1050 Ti Max-Q) and measured all samples with no invalid groups.
-At 512x384, 128 samples, three surface interactions and radius 0.5:
+Before adaptive batching/display separation, at 512x384, 128 samples, three
+surface interactions and radius 0.5:
 
 | Scene | GPU trace total | GPU presentation total | Refinement elapsed |
 | --- | ---: | ---: | ---: |

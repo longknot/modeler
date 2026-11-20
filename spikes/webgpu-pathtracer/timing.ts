@@ -21,35 +21,67 @@ export class TimingRun {
   readonly queueWait: number[] = [];
   readonly schedulerYield: number[] = [];
   readonly readback: number[] = [];
+  readonly sampleCounts: number[] = [];
+  latestTraceMs: number | null = null;
+  private readonly batches: { first: number; count: number; present: boolean }[] = [];
   private readonly compute: number[] = [];
   private readonly presentation: number[] = [];
   private readonly span: number[] = [];
   private invalid = 0;
 
-  addGpu(timestamps: BigUint64Array): void {
+  recordBatch(first: number, count: number, present: boolean): void {
+    this.batches.push({ first, count, present });
+  }
+
+  addGpu(timestamps: BigUint64Array, firstSample = 0): void {
+    const batches = this.batches.filter(
+      (batch) =>
+        batch.first >= firstSample &&
+        batch.first + batch.count <= firstSample + timestamps.length / 4,
+    );
+    const presented = new Set(
+      batches.filter((batch) => batch.present).map((batch) => batch.first + batch.count - 1),
+    );
+    const valid: boolean[] = [];
+    const durations: number[] = [];
     for (let i = 0; i + 3 < timestamps.length; i += 4) {
       const a = timestamps[i] as bigint;
       const b = timestamps[i + 1] as bigint;
       const c = timestamps[i + 2] as bigint;
       const d = timestamps[i + 3] as bigint;
-      if (a > b || b > c || c > d) {
+      const hasPresentation = presented.has(firstSample + i / 4);
+      const accepted = a <= b && (!hasPresentation || (b <= c && c <= d));
+      valid.push(accepted);
+      if (!accepted) {
         this.invalid++;
         continue;
       }
-      this.compute.push(Number(b - a) / 1e6);
-      this.presentation.push(Number(d - c) / 1e6);
-      this.span.push(Number(d - a) / 1e6);
+      const duration = Number(b - a) / 1e6;
+      durations.push(duration);
+      this.compute.push(duration);
+      if (hasPresentation) this.presentation.push(Number(d - c) / 1e6);
     }
+    for (const batch of batches) {
+      const first = batch.first - firstSample;
+      const end = first + batch.count;
+      const a = timestamps[first * 4] as bigint;
+      const b = timestamps[(end - 1) * 4 + (batch.present ? 3 : 1)] as bigint;
+      if (b >= a && valid.slice(first, end).every(Boolean)) this.span.push(Number(b - a) / 1e6);
+    }
+    this.latestTraceMs = summarize(durations)?.meanMs ?? null;
   }
 
   snapshot(supported: boolean, enabled: boolean) {
     return {
       supported,
       enabled,
-      batchSize: TIMING_BATCH_SIZE,
+      readbackBatchSize: TIMING_BATCH_SIZE,
       measuredSamples: this.compute.length,
       invalidSamples: this.invalid,
-      cpuSamples: this.cpuEncode.length,
+      measuredPresentations: this.presentation.length,
+      measuredBatches: this.span.length,
+      cpuSamples: this.sampleCounts.reduce((sum, count) => sum + count, 0),
+      cpuBatches: this.cpuEncode.length,
       readbackBatches: this.readback.length,
       compute: summarize(this.compute),
       presentation: summarize(this.presentation),
@@ -63,7 +95,7 @@ export class TimingRun {
 }
 
 // One query set and two fixed-size buffers, reused only by the serial sample pump.
-// Mapping happens once per batch after the existing queue completion wait.
+// Mapping happens once per 32-sample readback batch after a work-batch completion wait.
 export class GpuTimer {
   private readonly queries: GPUQuerySet;
   private readonly resolve: GPUBuffer;

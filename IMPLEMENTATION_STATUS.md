@@ -7,114 +7,73 @@
 
 ### Current objective and status
 
-- Completed owner-requested additional GPU/host timings in the isolated tracing
-  spike (2026-11-20). Optional timestamp-query measures compute, presentation
-  and their span; per-revision snapshots include totals/mean/min/max/p95,
-  measured/invalid counts and separate CPU encode/submit, completion wait,
-  scheduler yield and timing-readback durations. One query set and two 1 KiB
-  buffers are reused, with one readback per 32 samples/final partial batch.
-  Profiling toggle preserves geometry/BVH; ?timing=off omits the feature.
-  Revisions discard stale metrics; unsupported devices retain CPU timings.
-- Evidence: timing-check.ts PASS (bigint deltas, percentiles, quantization,
-  invalid groups/reset); dedicated spike tsc/Biome PASS; full npm run check PASS
-  (733 tests, three explicit browser-suite skips, builds/specs/traceability).
-  Actual Chromium/SwiftShader PASS: 23 groups, including timing batches, pixel
-  equivalence on/off, replacement/resize reset, absent feature and active dispose.
-  Logs: /tmp/pathtracer-timing-check.log, /tmp/pathtracer-timing-browser.log.
-- Native Windows Chrome 157 with forced high-performance flag selected NVIDIA
-  Pascal and measured every sample without invalid timestamps. At 512x384,
-  128 samples, three interactions: preview trace 2346.98 ms / elapsed 2743.90 ms;
-  full tendrils trace 5082.64 ms / elapsed 5833.60 ms. Presentation <2 ms total
-  each. Readback mapping/copying totals 1.7/2.9 ms. This was one headless diagnostic
-  sequence with the software suite also running, not a controlled benchmark.
-  Ephemeral evidence: /tmp/modeler-host-chrome-timing-result.json.
-- Next useful work: controlled repeated foreground NVIDIA measurements, then
-  investigate traversal/shader improvements (pass timing cannot split those),
-  or sample/presentation batching where wall overhead dominates. No new
-  optimization beyond omitting the final unnecessary scheduler yield was made.
-  Draft SPEC-0190 records experiment scope/acceptance before code; production
-  SPEC-0190/0200 remain Draft. No library, legacy or webapp code changed. Preserve
-  the pre-existing dirty/untracked core work; commit only these spike/docs files.
-
-- Forced-GPU follow-up (2026-11-20): launching isolated native Windows Chrome
-  with --force-high-performance-gpu selected nvidia/pascal, fallback=false.
-  SystemInfo identified NVIDIA GeForce GTX 1050 Ti with Max-Q Design as the
-  first device. The boxes smoke render completed eight samples at 128x96 with
-  finite nonzero readback. This reproduces the owner's chrome://flags option
-  in our temporary profile; it does not inspect their personal browser session.
-  Ephemeral evidence: /tmp/modeler-host-chrome-forced-result.json. Owned browser
-  and server closed. No runtime/OS preference changes; notes-only diff checked.
-  Full checks were not rerun. Future hardware probes should pass this flag when
-  targeting NVIDIA; the older default/hint-only results below remain historical.
-
-- Follow-up host probe (2026-11-20): injecting a high-performance WebGPU
-  powerPreference before adapter acquisition still selected Intel gen-9, with
-  isFallbackAdapter=false and correct finite eight-sample output. NVIDIA was
-  not selected by the hint alone. No OS/NVIDIA graphics preferences or spike
-  runtime code changed. Windows per-application Graphics preference is the next
-  user-controlled option; do not claim its outcome was verified. Ephemeral
-  evidence: /tmp/modeler-host-chrome-high-performance-result.json. Owned browser/
-  server closed; only README/handover notes updated, with diff check.
-
-- Latest investigation (2026-11-20): host Windows Chrome testing is verified.
-  chrome.exe exists at C:\Program Files (x86)\Google\Chrome\Application\chrome.exe.
-  WSL Windows-process interop needs elevated execution here; a sandbox attempt
-  failed with UtilBindVsockAnyPort/socket failed 1, then the authorized elevated
-  Windows invocation succeeded. Windows Node was not on PATH.
-- A task-owned Windows PowerShell/CDP probe launched Chrome 157.0.8103.79 with a
-  unique temporary Windows profile and no SwiftShader flags. Windows Chrome
-  loaded the WSL Vite spike URL, completed eight samples/three interactions at
-  128x96 and read back finite nonzero radiance. WebGPU adapter intel/gen-9,
-  isFallbackAdapter=false; Chrome SystemInfo listed Intel UHD Graphics 630 plus
-  NVIDIA GTX 1050 Ti Max-Q and Microsoft Basic Render Driver. The selected
-  adapter was Intel, not NVIDIA or software. This was a smoke test only, not
-  the full 20-case suite or a controlled hardware benchmark. Result:
-  /tmp/modeler-host-chrome-result.json (ephemeral; previous-day /tmp logs may
-  disappear across environment resets). Browser and owned Vite server closed.
-- The existing check.mjs still forces SwiftShader regardless of CHROME_PATH.
-  Hardware automation can use the verified native Windows/CDP path; Linux
-  Playwright launching Windows Chrome directly has not been established. No
-  production/spike runtime changes were made for this investigation; only these
-  notes and README are updated. Full checks were not rerun for notes-only work.
-
-- Completed owner-requested selectable higher rendering resolution in the spike.
-  Default is 512x384; selector offers 128x96, 256x192, 512x384, 768x576, 1024x768.
-  The status displays actual backing pixel dimensions, independent of CSS/DPR.
-  Initial ?width overrides still work for integer 64..1024, rounded 4:3 height;
-  custom widths appear in the generated selector.
-- TracingExperiment now allocates size-dependent accumulation/image/presentation
-  targets through one helper with host/device limit checks and partial-resource
-  cleanup. Replacements wait for the current GPU sample, then release old targets
-  and restart accumulation. Triangle, node and index buffers, authored scene,
-  light settings, traversal choice and manually rotated camera remain intact.
-- Scene and resolution changes use one request coordinator retaining the newest
-  desired scene and size. A resolution-only change never recompiles the model or
-  rebuilds/uploads its BVH. A scene change still resets the camera. Rapid mixed
-  requests are covered by actual GPU tests. No production src/ or API changed;
-  SPEC-0190/0200 remain Draft and only experiment evidence was amended.
+- Completed the owner-requested adaptive work/preview update in the isolated
+  WebGPU tracing spike (2026-11-20). First sample is presented alone; subsequent
+  submissions hold 1..8 consecutive dispatches targeting ~50 ms using GPU trace
+  timings or completion wall time, with at most twofold growth and no crossing
+  a 32-sample query boundary. One batch stays in flight; completion wait/yield
+  occurs once per batch. Reset/replacement discards obsolete completion data.
+- Intermediate previews/DOM progress refresh around every 50 ms; first/final
+  previews always refresh. Display conversion now happens only in the fragment
+  shader, directly from linear accumulation. No per-sample display texture.
+  Separate aligned uniform slots preserve each queued sample index; geometry/
+  size-dependent bindings are reused. The Batch samples checkbox provides a
+  one-sample/one-refresh reference. GPU profiling remains independently optional.
+- Stats expose completedBatches/maxBatchSamples/presentations/presentedSamples/
+  firstPresentedSamples. Timing statistics explicitly separate trace per sample,
+  presentation per refresh, GPU span/CPU work per work batch. Readback still uses
+  one query set and two 1 KiB buffers per 32 samples/final partial batch, ignoring
+  unused presentation query slots. timing.readbackBatchSize names that interval.
+- Current spike features retained: BVH/brute-force reference; boxes and studio
+  tendrils preview/full (18,388/455,048 triangles); spherical soft shadows;
+  samples through 1024; default resolution 512x384, selectable through 1024x768;
+  safe scene/size replacement retaining camera/BVH for size-only changes.
+- SPEC-0190 records experiment scope/acceptance before implementation and remains
+  Draft, as does SPEC-0200. The production one-sample callback design remains a
+  proposal. No production library, legacy, raytracer or webapp sources changed.
 
 ### Current verification / next task / repo state
 
-- Dedicated spike strict tsc and Biome PASS. Full npm run check PASS: 733 tests /
-  189 files, three explicit real-browser suite skips, spec lint/traceability and
-  builds/declarations. Log: /tmp/pathtracer-resolution-check.log.
-- Real Chromium/google SwiftShader experiment PASS: 20 browser groups. Existing
-  ray/shadow/BVH/tendrils cases remain, plus native selector changes through
-  1024x768, finite correctly sized readback, rotated-camera round trip, unchanged
-  geometry-upload/BVH-build counts, invalid size preserving state, rapid resize
-  replacements and combined scene/size requests. A separate no-query page proves
-  the 512x384 default and real-dimension status. Log:
-  /tmp/pathtracer-resolution-browser.log. Screenshot of the updated controls
-  inspected: /tmp/modeler-pathtracer-spike.png.
-- These are prototype correctness results on a software adapter, not physical
-  GPU speedups. Default 512x384 has four times the pixels of the old 256x192 default;
-  users can select lower sizes for quick work. All rendering budgets still work.
-- Run from modeler-v2: npm run dev -- --host 127.0.0.1 --port 5175 --strictPort;
-  open http://127.0.0.1:5175/spikes/webgpu-pathtracer/. No persistent test server
-  remains. Objective complete; owner can evaluate the new Resolution menu.
-- Checkpoint only edited spike files, related0190 experiment notes and this
-  handover. Preserve earlier interleaved dirty/untracked core work. No legacy,
-  webapp sample, control-plane, package/dependency or production source changes.
+- Full npm run check PASS: 733 tests / 189 files, three explicit browser-suite
+  skips, spec lint/traceability, typecheck/lint, builds/declarations. Log:
+  /tmp/pathtracer-batching-check.log. Dedicated spike tsc/Biome and CPU timing/
+  scheduling checks PASS (bounds/growth, query boundaries, first/final refresh,
+  bigint deltas, quantization, invalid/unused slots, later readback windows).
+- Real Chromium/SwiftShader PASS: 26 browser groups. New checks cover displayed
+  compositor pixels versus CPU exposure/sRGB mapping, adaptive/reference radiance
+  and display equivalence, fewer submissions/previews, partial/final budgets,
+  replacement during active batching, geometry reuse and disposal rejection.
+  The cheap 35-sample fixture used eight batches/four previews; camera replacement
+  completed exactly 17 samples in its own revision. Log:
+  /tmp/pathtracer-batching-browser.log. Screenshot inspected:
+  /tmp/modeler-pathtracer-spike.png. Direct WebGPU -> 2D drawImage returned empty
+  pixels here despite a correct composited preview, so tests decode screenshots
+  at backing resolution. Disposal tests explicitly await the render rejection;
+  discarding that promise previously caused a test-side uncaught rejection.
+- Native Windows Chrome 157 with --force-high-performance-gpu selected NVIDIA
+  Pascal (GTX 1050 Ti Max-Q). At 512x384/128 samples/three interactions/radius .5,
+  two adaptive runs each used boxes 22 batches/seven previews, preview tendrils
+  65/33, full tendrils 128/128; reference uses 128/128. Radiance delta was exactly
+  zero for every scene and GPU timestamp groups were valid. Boxes elapsed
+  678–764 ms reference vs 396–398 ms adaptive. Tendrils GPU times varied heavily;
+  do not infer a reliable speedup there. Full-detail adaptive cost exceeded the
+  50 ms target, correctly keeping one sample per submission. Headless diagnostic
+  only; owned Chrome/temp profile/server closed. Ephemeral evidence:
+  /tmp/modeler-host-chrome-batching-result.json. Old /tmp files may disappear.
+- Host testing uses Windows PowerShell/.NET CDP and unique temporary profiles.
+  Chrome executable: C:\Program Files (x86)\Google\Chrome\Application\chrome.exe.
+  Windows interop needs authorized elevated tools here; Windows Node was absent.
+  The default/hint-only native probes selected Intel UHD 630; the confirmed Chrome
+  flag selects NVIDIA. Existing check.mjs explicitly uses SwiftShader even with
+  CHROME_PATH, so changing the executable alone is not a hardware test.
+- Next useful work: controlled repeated foreground NVIDIA measurements, then
+  investigate traversal/shader improvements (timestamps cannot split traversal
+  from shading) and tune batch/refresh budgets based on interaction latency.
+  One uninterruptible dispatch can exceed the work budget; this is a target,
+  not a hard latency guarantee. No further optimization is required by this task.
+- Preserve pre-existing dirty/untracked core work. Only this spike, SPEC-0190
+  experiment notes and handover belong to this checkpoint. Do not stage or edit
+  unrelated core files. Earlier implementation decisions/evidence follow below.
 
 ### Earlier BVH and scene presets (preserve)
 
