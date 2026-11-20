@@ -169,6 +169,15 @@ The existing check.mjs still forces SwiftShader, even with CHROME_PATH set;
 host hardware testing needs the native launch/CDP path rather than only changing
 the executable. The ephemeral result was /tmp/modeler-host-chrome-result.json.
 
+A second isolated native probe requested powerPreference='high-performance'
+before the spike acquired its adapter. It still selected Intel gen-9 with
+isFallbackAdapter=false and produced the same finite smoke-test radiance.
+The preference is a hint, not selection by GPU model. Windows Graphics Settings
+can assign a high-performance GPU to chrome.exe; no Windows/NVIDIA preferences
+were changed by either probe. The second ephemeral result was
+/tmp/modeler-host-chrome-high-performance-result.json. Which policy/driver choice
+prevented NVIDIA selection was not established.
+
 ## Limits and questions to measure next
 
 - BVH construction is CPU-only and synchronous. No SAH, GPU construction,

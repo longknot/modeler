@@ -7,6 +7,15 @@
 
 ### Current objective and status
 
+- Follow-up host probe (2026-11-20): injecting a high-performance WebGPU
+  powerPreference before adapter acquisition still selected Intel gen-9, with
+  isFallbackAdapter=false and correct finite eight-sample output. NVIDIA was
+  not selected by the hint alone. No OS/NVIDIA graphics preferences or spike
+  runtime code changed. Windows per-application Graphics preference is the next
+  user-controlled option; do not claim its outcome was verified. Ephemeral
+  evidence: /tmp/modeler-host-chrome-high-performance-result.json. Owned browser/
+  server closed; only README/handover notes updated, with diff check.
+
 - Latest investigation (2026-11-20): host Windows Chrome testing is verified.
   chrome.exe exists at C:\Program Files (x86)\Google\Chrome\Application\chrome.exe.
   WSL Windows-process interop needs elevated execution here; a sandbox attempt
