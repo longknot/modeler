@@ -30,6 +30,7 @@ interface Settings {
   shadowMode: 'rays' | 'occlusion-map';
   gpuTiming: boolean;
   batching: boolean;
+  mapBatching: boolean;
 }
 
 const UNIFORM_SLOTS = MAX_BATCH_SAMPLES * MAX_CAMERA_SAMPLES;
@@ -237,6 +238,8 @@ class TracingExperiment implements RenderBackend {
 
   private syncMapControls(): void {
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
+    element<HTMLInputElement>('#map-batching').checked = this.settings.mapBatching;
+    element<HTMLInputElement>('#map-batching').disabled = !this.mapActive();
     element<HTMLSelectElement>('#camera-samples').value = String(this.settings.cameraSamples);
     element<HTMLSelectElement>('#camera-samples').disabled = !this.mapActive();
     const inspector = element<HTMLSelectElement>('#map-camera');
@@ -356,6 +359,7 @@ class TracingExperiment implements RenderBackend {
       throw new Error('Seed must be uint32');
     if (typeof next.shadows !== 'boolean') throw new Error('Shadows must be boolean');
     if (typeof next.gpuTiming !== 'boolean') throw new Error('GPU timing must be boolean');
+    if (typeof next.mapBatching !== 'boolean') throw new Error('Map batching must be boolean');
     if (typeof next.batching !== 'boolean') throw new Error('Batching must be boolean');
     if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
       throw new Error('Light radius must be finite and in 0..1');
@@ -575,6 +579,7 @@ class TracingExperiment implements RenderBackend {
             this.settings.lightRadius,
             this.settings.shadowSamples,
             cameras,
+            this.settings.mapBatching,
           ]);
           const preparation = await this.maps.prepare(
             key,
@@ -582,6 +587,7 @@ class TracingExperiment implements RenderBackend {
             this.settings.shadowSamples,
             timer,
             () => this.available && !this.suspended && revision === this.revision,
+            this.settings.mapBatching,
           );
           if (!preparation || !this.available || this.suspended || revision !== this.revision)
             continue;
@@ -704,7 +710,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps: ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps: ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(stats.enabled
@@ -785,6 +791,7 @@ async function start() {
       shadowMode: 'rays',
       gpuTiming: timestamps,
       batching: true,
+      mapBatching: true,
     });
     element<HTMLInputElement>('#gpu-timing').checked = timestamps;
     element<HTMLInputElement>('#gpu-timing').disabled = !timestamps;
@@ -911,6 +918,9 @@ async function start() {
     element('#restart').addEventListener('click', () => experiment.configure({}));
     element('#gpu-timing').addEventListener('change', () =>
       experiment.configure({ gpuTiming: element<HTMLInputElement>('#gpu-timing').checked }),
+    );
+    element('#map-batching').addEventListener('change', () =>
+      experiment.configure({ mapBatching: element<HTMLInputElement>('#map-batching').checked }),
     );
     element('#batching').addEventListener('change', () =>
       experiment.configure({ batching: element<HTMLInputElement>('#batching').checked }),

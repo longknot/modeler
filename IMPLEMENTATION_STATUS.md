@@ -7,82 +7,78 @@
 
 ### Completed objective and implementation
 
-- Owner requested camera antialiasing with per-surface-hit shadow passes in the
-  tracing spike (2026-11-20). Implemented cameraSamples 1/4/9/16, default 4 in map
-  mode, using regular row-major strata centers. cameraSampleOffset in trace.wgsl
-  is the rendering pattern seam; camera-sampling.ts owns budget/flag validation
-  and matching inspector coordinates. A 1x1 grid uses center sampling instead of
-  the prior fixed seeded jitter. Ray/fallback modes ignore this setting and keep
-  their existing progressive jitter. UI Camera samples is disabled there.
-- Every camera sample owns an independent primary-hit/direct-light cache and
-  diffuse paths. Complete contributions are equally averaged in linear RGB;
-  environment misses contribute correctly. Accumulation alpha counts completed
-  diffuse rounds, not camera rays. Four camera samples x one shadow pass builds
-  four maps per output pixel, then reuses them during diffuse refinement.
-- OcclusionMaps coordinates per-camera layers sharing GPU pipelines, layouts,
-  geometry/BVH and accumulation. Each layer uses separate hit/result storage
-  buffers, keeping individual bindings within device limits. Cost is 96 bytes
-  times pixels times camera samples (72 MiB at 512x384/four; 288 MiB at
-  1024x768/four; 1152 MiB at 1024x768/sixteen). Scratch remains lazy/reused.
-- Immutable uniforms now reserve 8*16 dispatch slots plus presentation. Flags
-  pack grid width and camera index above original traversal bits. Each camera
-  has a deterministic independent lighting/path RNG stream. Trace/combine pass
-  timestamps bracket the camera passes per diffuse round; middle passes omit
-  timestamp descriptors. Setup timings remain separate and sum actual chunks.
-- Camera count joins camera/light/geometry/dimensions/seed/radius/shadow budget
-  in cache identity. Diffuse count, bounces, profiling, batching and shadow-ray
-  traversal changes reuse matching caches. Layer-count changes are deferred
-  until old GPU work finishes; preparation still submits <=1024 hit-point groups
-  and checks cancellation between chunks. Interrupted sets never publish a valid
-  complete cache; matching completed individual layers may be reused safely.
-- Inspector has a camera selector. readOcclusionMap(x,y,camera=0) validates the
-  zero-based index and reports cameraSample/cameraSamples/subpixel along with
-  shadowPass/cacheGeneration/revision. Stats include completed cameraPaths per
-  output pixel and actual retained mapCacheBytes (also in inactive modes).
-- SPEC-0190 amended before implementation; SPEC-0190/0200 remain Draft because
-  work is isolated to spikes/. No production library/webapp/legacy/raytracer
-  sources or dependencies changed. Preserve unrelated dirty/untracked core work.
+- Completed owner-requested adaptive shadow-map preparation in the isolated
+  tracing spike (2026-11-21). Consecutive existing <=1024-hit dispatches now share
+  submissions targeting 20 ms, capped at 16 chunks and twofold growth. Each
+  camera/shadow pass starts with one chunk; query windows (32 chunks), final
+  partial work, unknown/slow costs and one-in-flight discipline remain bounded.
+  GPU chunk timestamps guide cost; batch submit/completion wall time per chunk
+  is the fallback. Estimates reset per camera/shadow pass. Await/yield/revision/
+  suspension/disposal checks happen between batches; this is a latency target,
+  not a guarantee for pathological GPU work. No shader/sampler math changed.
+- New mapBatching boolean defaults true, independent of diffuse batching. UI
+  Batch shadow preparation supplies the original one-chunk reference when off.
+  Changing it deliberately invalidates maps for fresh comparisons with identical
+  samples/images. Other diffuse/profiling settings keep normal cache reuse.
+- MapPreparation adds chunks, batches, firstBatchChunks and maxBatchChunks;
+  submissions counts capture plus projection batches. Reuse reports zero new
+  work. All measurement DOM writes remain completion-only, and timestamp buffers
+  stay fixed (two 2 KiB buffers). Uniforms stay unchanged throughout each camera/
+  shadow pass. Chunk order, direct-light averaging and cache ownership unchanged.
+- Scheduling policy is shared with diffuse batching through boundedBatchSize;
+  existing 50 ms/eight-sample diffuse defaults are unchanged. Map helper uses
+  20 ms/16 chunks. CPU checks preserve all old cases and add map-policy cases.
+- Existing maps retain independent cameraSamples (1/4/9/16, default 4),
+  shadowSamples (1..16, default 1) and diffuse/path samples. Per-camera hit/cache
+  buffers and complete linear resolve remain; scratch is 96 bytes/pixel/camera,
+  geometry/BVH/pipelines shared. Ray/fallback output and camera jitter retained.
+- SPEC-0190 amended before code, updated 2026-11-21 with evidence. It and
+  SPEC-0200 remain Draft; all runtime work stays under spikes/. No production,
+  webapp, legacy, raytracer or dependency changes. Preserve unrelated core work.
 
-### Verification and next task
+### Verification / next task / repo state
 
-- Eight actual WebGPU fixtures pass all grids with surface/environment and
-  foreground/background ownership. Analytical front-hit counts are 0/1/2/4 for
-  1/4/9/16 camera samples in the chosen edge fixture. Independently read direct
-  contributions plus environment match the final linear RGB average across two
-  diffuse rounds; alpha increments exactly once per round.
-- All nine focused camera-browser groups PASS: independent budgets/cache
-  dispatches, valid/invalid grid settings, UI selector and per-camera inspector,
-  indirect refinement, profiling/batching equivalence, resize/fallback, interrupted
-  layer-count replacement and disposal. All 22 directed map fixtures, 16 existing
-  map-browser groups and 30 ray-browser regression groups also PASS. Logs:
-  /tmp/pathtracer-camera-browser.log, /tmp/pathtracer-camera-maps.log,
-  /tmp/pathtracer-camera-regression.log, /tmp/pathtracer-camera-check.log.
-- Native Windows Chrome 157/NVIDIA Pascal passes all eight coverage fixtures,
-  boxes 512x384 one/four camera hits, per-camera inspection and diffuse cache
-  reuse. Full-detail tendrils at 512x384/four cameras/one shadow pass/eight diffuse
-  samples completes finite with zero invalid GPU timestamps and no device loss:
-  772 preparation submissions, ~13.50 s setup wall / 8.82 s summed projection
-  GPU, ~0.98 s trace GPU across eight rounds. Single headless diagnostic under
-  concurrent CPU/software tests; no controlled speed comparison or guarantee
-  against GPU timeouts. Screenshot inspected: /tmp/modeler-camera-native.png;
-  result /tmp/modeler-host-chrome-camera-result.json. Owned browser/profile closes
-  after probing; task-owned Vite server also closed.
 - Full npm run check PASS: 733 tests / 189 files, three explicit browser-suite
-  skips, typecheck/lint/specs/traceability and both builds/declarations. Dedicated
-  spike strict TypeScript/Biome and CPU timing checks PASS. An earlier concurrent
-  run ended after tests before build; the final full command exited zero. No new
-  production requirement IDs or changed production/legacy files in this task.
-- User entry: same spike, select Occlusion map 8x8 and Camera samples 4 (2x2),
-  Shadow passes 1; diffuse samples independently refine each hit's indirect paths.
-  Increasing camera count costs proportionally more cache memory and preparation/
-  path work. Higher grids improve coverage but regular grids can still alias.
-- Task complete. Next optional work: alternate subpixel patterns/adaptive edge sampling, memory
-  management at high resolutions/grids, diffuse hemisphere gathering, cone/BVH
-  pruning or controlled foreground GPU profiling. Keep the three budgets separate;
-  do not reuse one surface's shadow result for another subpixel hit.
-- Only spike files, SPEC-0190 experiment notes and handover belong to this task.
-  Do not stage any of the pre-existing core changes. Never push. Earlier retained
-  context below is historical.
+  skips, typecheck/lint/spec lint/traceability and builds/declarations. Dedicated
+  spike strict tsc/Biome and CPU timing/scheduling checks PASS. No new production
+  IDs. Log /tmp/pathtracer-prep-check.log.
+- Actual Chromium/SwiftShader PASS: six new preparation groups, 22 map fixtures/
+  16 map-browser groups and eight camera coverage cases/nine camera-browser
+  groups. Lit images match every linear float; per-camera masks/RGB/candidates
+  match. UI toggle forces fresh preparation; cache reuse, invalid settings,
+  interruption and disposal remain correct. Existing exact submission witnesses
+  explicitly select mapBatching=false; adaptive tests are separate.
+  Logs /tmp/pathtracer-prep-browser.log, /tmp/pathtracer-prep-maps.log,
+  /tmp/pathtracer-prep-camera.log. Shared scheduling CPU cases cover all original
+  ray batching behavior; the old 30-group ray suite is historical, not rerun here.
+- SwiftShader's cheapest 1024-point miss dispatch takes ~45–50 ms, correctly
+  retaining one chunk at the 20 ms target. Portable tests report this fallback
+  explicitly. Native tests require observed multi-chunk work/fewer submissions
+  rather than raising the budget or substituting a shader to force passing.
+- Native Windows Chrome 157 with forced high-performance flag selects NVIDIA
+  Pascal/GTX 1050 Ti Max-Q. Required missed-surface fixture with/without timestamp
+  feature: 97 -> 21 submissions, max batch 16. At 512x384/four cameras/one shadow
+  pass/direct-only, alternating reference/adaptive runs after warmup give:
+  boxes 772 -> 92 submissions, 2.61–2.63 -> 0.40–0.46 s setup wall;
+  preview 772 -> 124–127, 2.76–3.07 -> 1.24–1.38 s;
+  full 772 -> 390–391, 14.57–22.47 -> 12.64–14.52 s.
+  All runs keep exactly 768 projection dispatches, radiance delta 0 and valid
+  chunk timestamps. Full GPU projection varies widely (12.22–20.26 s reference,
+  11.47–12.88 s adaptive); no reliable full-scene speedup is established.
+  Headless diagnostic only, not controlled foreground benchmarking. Evidence
+  /tmp/modeler-host-chrome-prep-result.json; screenshot inspected
+  /tmp/modeler-prep-native.png. Owned Chrome/profile/server closed after probing.
+- Task complete. User entry: same spike URL, Batch shadow preparation enabled
+  by default; uncheck for reference. Separate Batch samples controls diffuse
+  rounds. Existing camera/shadow/diffuse budgets keep their earlier meaning.
+- Owner also asked about 4x4 occlusion maps during implementation. Explained
+  that 16 instead of 64 directions is a useful next quality/performance comparison,
+  with thin-blocker/penumbra sampling tradeoffs and no fourfold speed guarantee.
+  Map resolution remains 8x8 in this checkpoint. Optional next work: 4x4/8x8
+  selector/quality checks, tighter cone/BVH pruning, or controlled GPU profiling.
+- Stage only this spike, SPEC-0190 experiment notes and handover; never stage
+  pre-existing dirty/untracked core work. Local verified commit follows review;
+  never push. Earlier retained context below is historical.
 
 ### Earlier BVH and scene presets (preserve)
 

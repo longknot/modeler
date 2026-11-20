@@ -4,6 +4,30 @@ export const MAX_BATCH_SAMPLES = 8;
 export const WORK_BUDGET_MS = 50;
 export const PREVIEW_INTERVAL_MS = 50;
 
+export const MAP_WORK_BUDGET_MS = 20;
+export const MAX_MAP_BATCH_CHUNKS = 16;
+
+function boundedBatchSize(
+  completed: number,
+  target: number,
+  previous: number,
+  unitMs: number,
+  adaptive: boolean,
+  budgetMs: number,
+  maximum: number,
+): number {
+  const estimated =
+    adaptive && completed > 0 && Number.isFinite(unitMs) && unitMs > 0
+      ? Math.max(1, Math.floor(budgetMs / unitMs))
+      : 1;
+  return Math.min(
+    estimated,
+    previous * 2,
+    maximum,
+    target - completed,
+    TIMING_BATCH_SIZE - (completed % TIMING_BATCH_SIZE),
+  );
+}
 export function batchSize(
   completed: number,
   target: number,
@@ -11,16 +35,31 @@ export function batchSize(
   sampleMs: number,
   adaptive: boolean,
 ): number {
-  const estimated =
-    adaptive && completed > 0 && Number.isFinite(sampleMs) && sampleMs > 0
-      ? Math.max(1, Math.floor(WORK_BUDGET_MS / sampleMs))
-      : 1;
-  return Math.min(
-    estimated,
-    previous * 2,
+  return boundedBatchSize(
+    completed,
+    target,
+    previous,
+    sampleMs,
+    adaptive,
+    WORK_BUDGET_MS,
     MAX_BATCH_SAMPLES,
-    target - completed,
-    TIMING_BATCH_SIZE - (completed % TIMING_BATCH_SIZE),
+  );
+}
+export function mapBatchSize(
+  completed: number,
+  target: number,
+  previous: number,
+  chunkMs: number,
+  adaptive: boolean,
+): number {
+  return boundedBatchSize(
+    completed,
+    target,
+    previous,
+    chunkMs,
+    adaptive,
+    MAP_WORK_BUDGET_MS,
+    MAX_MAP_BATCH_CHUNKS,
   );
 }
 

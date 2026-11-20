@@ -1,6 +1,7 @@
 import { cameraFlags } from './camera-sampling.js';
 import { type TraceResources, traceGroups } from './compute-layout.js';
 import mapShader from './occlusion-map.wgsl?raw';
+import { mapBatchSize } from './scheduling.js';
 import { type GpuTimer, summarize } from './timing.js';
 
 const POINTS_PER_DISPATCH = 1024;
@@ -8,6 +9,10 @@ export interface MapPreparation {
   reused: boolean;
   passes: number;
   submissions: number;
+  chunks: number;
+  batches: number;
+  firstBatchChunks: number;
+  maxBatchChunks: number;
   wallMs: number;
   captureMs: number | null;
   projection: ReturnType<typeof summarize>;
@@ -18,6 +23,10 @@ export function emptyPreparation(reused = false): MapPreparation {
     reused,
     passes: 0,
     submissions: 0,
+    chunks: 0,
+    batches: 0,
+    firstBatchChunks: 0,
+    maxBatchChunks: 0,
     wallMs: 0,
     captureMs: null,
     projection: null,
@@ -208,6 +217,7 @@ class OcclusionLayer {
     budget: number,
     timer: GpuTimer | null,
     current: () => boolean,
+    adaptive = true,
   ): Promise<(MapPreparation & { projectionMs: number[] }) | null> {
     if (key === this.cacheKey) return { ...emptyPreparation(true), projectionMs: [] };
     this.cacheKey = '';
@@ -237,34 +247,58 @@ class OcclusionLayer {
       this.device.queue.writeBuffer(this.prepareUniform, 0, data);
       let nanoseconds = 0n;
       let valid = true;
-      for (let chunk = 0; chunk < this.ranges.length; chunk++) {
+      let chunk = 0;
+      let previous = 1;
+      let chunkMs = 0;
+      let gpuChunkMs: number | null = null;
+      while (chunk < this.ranges.length) {
         if (!current()) return null;
+        const count = mapBatchSize(chunk, this.ranges.length, previous, chunkMs, adaptive);
+        const last = chunk + count - 1;
         const encoder = this.device.createCommandEncoder();
-        this.projectChunk(encoder, group, chunk, timer, chunk);
-        const bytes = timer?.resolveBatch(encoder, chunk, this.ranges.length) ?? 0;
+        for (let index = chunk; index <= last; index++)
+          this.projectChunk(encoder, group, index, timer, index);
+        const bytes = timer?.resolveBatch(encoder, last, this.ranges.length) ?? 0;
         this.device.queue.submit([encoder.finish()]);
+        const submitted = performance.now();
         metrics.submissions++;
-        this.dispatches++;
+        metrics.batches++;
+        metrics.chunks += count;
+        if (!metrics.firstBatchChunks) metrics.firstBatchChunks = count;
+        metrics.maxBatchChunks = Math.max(metrics.maxBatchChunks, count);
+        this.dispatches += count;
         await this.device.queue.onSubmittedWorkDone();
+        const completed = performance.now();
         if (!current()) return null;
         if (bytes && timer) {
           const values = await timer.read(bytes);
           if (!current()) return null;
-          if (shadow === 0 && chunk < 32) {
+          if (shadow === 0 && last < 32) {
             const a = values[0] as bigint;
             const b = values[1] as bigint;
             if (b >= a) metrics.captureMs = Number(b - a) / 1e6;
           }
+          let windowNs = 0n;
+          let windowValid = true;
           for (let i = 0; i < values.length; i += 8) {
             const a = values[i + 2] as bigint;
             const b = values[i + 3] as bigint;
             if (b < a) {
               metrics.invalidChunks++;
               valid = false;
-            } else nanoseconds += b - a;
+              windowValid = false;
+            } else {
+              nanoseconds += b - a;
+              windowNs += b - a;
+            }
           }
+          gpuChunkMs =
+            windowValid && windowNs > 0n ? Number(windowNs) / 1e6 / (values.length / 8) : null;
         }
-        // Let input interrupt preparation; do not queue an entire image of maps.
+        chunkMs = gpuChunkMs ?? (completed - submitted) / count;
+        previous = count;
+        chunk += count;
+        // One bounded batch stays in flight; input can replace it after completion.
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
       if (!current()) return null;
@@ -462,6 +496,7 @@ export class OcclusionMaps {
     budget: number,
     timer: GpuTimer | null,
     current: () => boolean,
+    adaptive = true,
   ): Promise<MapPreparation | null> {
     if (key === this.cacheKey) return emptyPreparation(true);
     this.cacheKey = '';
@@ -479,10 +514,16 @@ export class OcclusionMaps {
         budget,
         timer,
         current,
+        adaptive,
       );
       if (!result || !current()) return null;
       metrics.passes += result.passes;
       metrics.submissions += result.submissions;
+      metrics.chunks += result.chunks;
+      metrics.batches += result.batches;
+      if (!metrics.firstBatchChunks && result.firstBatchChunks)
+        metrics.firstBatchChunks = result.firstBatchChunks;
+      metrics.maxBatchChunks = Math.max(metrics.maxBatchChunks, result.maxBatchChunks);
       metrics.invalidChunks += result.invalidChunks;
       if (result.captureMs !== null)
         metrics.captureMs = (metrics.captureMs ?? 0) + result.captureMs;

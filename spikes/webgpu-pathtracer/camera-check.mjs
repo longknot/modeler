@@ -25,7 +25,13 @@ await withBrowser(async ({ browser, url }) => {
   };
   const read = () => page.evaluate(() => window.spike.readRadiance());
   const delta = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-  await render({ samples: 1, bounces: 1, shadowMode: 'occlusion-map', cameraSamples: 4 });
+  await render({
+    samples: 1,
+    bounces: 1,
+    shadowMode: 'occlusion-map',
+    cameraSamples: 4,
+    mapBatching: false,
+  });
   const initial = await page.evaluate(() => window.spike.stats());
   assert.equal(initial.cameraSamples, 4);
   assert.equal(initial.mapPreparation.passes, 4);

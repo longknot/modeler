@@ -4,7 +4,7 @@ title: WebGPU Progressive Path Tracer
 status: Draft
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-20
+updated: 2026-11-21
 ---
 
 # SPEC-0190 — WebGPU Progressive Path Tracer
@@ -640,10 +640,34 @@ traverses BVH conservative cone/bounding-sphere bounds and broadcasts candidate
 triangle projections. Each cell tests coverage and depth; a shared remaining-cell
 count permits stopping at full occlusion. Do not trace 64 independent scene/BVH
 shadow rays. Near-apex/edge numerical cases may use the existing per-triangle
-predicate on already selected candidates. Submit at most 1024 hit-point workgroups
-per projection chunk, await completion and yield between chunks, checking revision,
-suspension and disposal before continuing. This improves cancellation and bounds
-submission size but cannot guarantee a time limit for one pathological workgroup.
+predicate on already selected candidates. Keep each projection dispatch at most
+1024 hit-point workgroups. Schedule consecutive dispatches in adaptive preparation
+batches targeting 20 ms, capped at 16 chunks and at most twofold growth. Each
+camera/shadow pass starts with one chunk; unknown/nonpositive/nonfinite or slow
+cost estimates use one chunk. Clamp batches to the exact remaining chunks and
+next 32-chunk timestamp window, even without GPU timing. Submit at most one batch
+at a time, await its completion, and yield/check revision, suspension and disposal
+before the next batch. GPU chunk intervals guide cost when available and valid;
+otherwise use batch submit-to-completion wall time per chunk. Zero quantized GPU
+intervals remain valid observations but do not supply a positive cost estimate.
+Reset scheduling estimates per camera/shadow pass; never overwrite its uniforms
+until all batches finish. Unused timestamp slots are ignored. This is a work
+budget target, not a time guarantee for one pathological dispatch/workgroup.
+
+Expose spike `mapBatching: boolean` (default true), UI Batch shadow preparation,
+independent of diffuse Batch samples. False keeps the one-chunk/one-wait/one-yield
+reference. Changing this toggle deliberately invalidates maps for a fresh timing
+comparison; seed/camera/light/cell order and final RGB/masks must remain identical.
+Report current preparation chunks, projection batches, first/max batch chunks,
+submissions (capture plus projection batches), timings and reuse on completion
+only. Reused maps report zero new work. Test policy bounds/query boundaries with
+CPU fixtures, actual multi-chunk/fewer-submission work on a cheap real GPU fixture,
+exact radiance/mask equivalence on lit geometry, profiling/no-feature paths,
+validation atomicity, cache reuse and cancellation/disposal between batches.
+A software adapter whose minimum dispatch consumes over half the 20 ms budget
+may legitimately retain one chunk: report that measured fallback explicitly.
+Require the multi-chunk/fewer-submission witness in native hardware verification;
+do not increase the renderer budget merely to force batching in a slow adapter.
 
 The logical 8x8 mask partitions uniform solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
@@ -727,6 +751,23 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Verified adaptive preparation: CPU policy checks, six new browser
+  groups, existing map/camera suites and full repository checks pass. Native
+  NVIDIA observes multi-chunk batches with/without timestamps and bit-exact
+  images on all scenes. Boxes submissions fall 772 -> 92 and setup ~2.6 s ->
+  0.40–0.46 s; variable full-detail GPU times do not establish its speedup.
+  README records diagnostic methodology and limits; production remains Draft.
+
+
+- 2026-11-20 — Planned owner-requested adaptive shadow-preparation submissions:
+  20 ms target, <=16 existing chunks per batch, twofold growth, bounded query
+  windows, one in flight, independent reference toggle and actual-work counters.
+  Preserve seeded samples and exact images; keep cancellation between batches.
+  Software evidence: even a missed-surface 1024-group dispatch takes ~45 ms,
+  correctly preventing growth. Keep the native performance witness separate.
+  Only the isolated spike changes; production tracer/material specs stay Draft.
+
 
 - 2026-11-20 — Planned owner-requested per-camera-hit cached shadows and diffuse
   refinement, independently controlled regular subpixel grids, linear resolve,

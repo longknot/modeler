@@ -272,10 +272,22 @@ of diffuse samples. Cells share an epsilon-offset origin toward the light center
 This finite estimate can miss small blockers between cells; increasing diffuse
 samples alone will not refine that estimate.
 
-Projection submits at most 1024 hit-point workgroups at a time, awaits GPU
-completion and yields/checks cancellation before the next chunk. It no longer
-queues a whole image of maps in one submission. One pathological workgroup can
-still exceed a time budget; this is not a guarantee against GPU timeouts.
+**Batch shadow preparation** defaults on, independently of **Batch samples**.
+Every projection dispatch still contains at most 1024 hit-point workgroups.
+Consecutive dispatches share a submission, targeting 20 ms, capped at 16 chunks
+and at most twofold growth. Each camera/shadow pass starts with one chunk; batches
+stop at the next 32-chunk timestamp boundary or exact final partial chunk.
+GPU chunk intervals guide adaptation when usable, with submit-to-completion wall
+time per chunk as fallback. Unknown/slow costs stay at one chunk. One submission
+stays in flight; completion wait, yield and cancellation checks occur between
+batches. Uniforms remain unchanged throughout each camera/shadow pass.
+
+Uncheck **Batch shadow preparation** for the original one-chunk/one-wait/one-yield
+reference. Changing this setting (`mapBatching`) deliberately rebuilds maps so
+the next report measures fresh preparation in that mode. It does not change
+camera/light samples, traversal order or output floats/masks. Diffuse settings
+still reuse matching caches. This bounds scheduling growth, not the execution
+time of a pathological dispatch; GPU timeouts are still possible.
 Scratch allocates lazily: 64 bytes of hit data plus 32 bytes of results per pixel
 **per camera sample**, plus small chunk/preparation uniforms. Each camera layer
 uses separate storage buffers and shared pipelines/geometry, keeping individual
@@ -302,9 +314,12 @@ and `mapDispatches` are cumulative build/pass/actual projection-submission
 witnesses. `cameraPaths` counts completed paths per output pixel; `mapCacheBytes`
 reports currently allocated hit/result scratch, including retained inactive caches.
 `mapPreparation` reports work performed by the current render:
-`reused`, `passes`, `submissions`, `wallMs`, `captureMs`, `projection` (GPU summary
+`reused`, `passes`, `submissions`, `chunks`, `batches`, `firstBatchChunks`,
+`maxBatchChunks`, `wallMs`, `captureMs`, `projection` (GPU summary
 per camera/shadow pass) and `invalidChunks`. A reused cache reports zero new setup work,
-not its historical cost. Capture/projection timings are separate from diffuse
+not its historical cost. `chunks` counts projection dispatches; `batches` counts
+projection submissions, while `submissions` also includes camera capture.
+Capture/projection timings are separate from diffuse
 trace/combine timings. Projection GPU time sums individual chunk intervals,
 excluding host waits/yields; diffuse batch adaptation excludes preparation.
 
@@ -338,6 +353,7 @@ node --import tsx spikes/webgpu-pathtracer/scheduling-check.ts
 node spikes/webgpu-pathtracer/check.mjs
 node spikes/webgpu-pathtracer/map-check.mjs
 node spikes/webgpu-pathtracer/camera-check.mjs
+node spikes/webgpu-pathtracer/preparation-check.mjs
 ```
 
 The browser check reuses the wrapper's installed Playwright and library Vite;
@@ -346,6 +362,47 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Adaptive preparation extension (2026-11-21): CPU policy tests cover growth,
+20 ms budget, 16-chunk cap, first/unknown/slow estimates, query boundaries and
+exact partial batches. Real WebGPU checks cover lit-scene bit-exact radiance and
+per-camera masks, fresh UI reference comparisons, cache reuse, input validation,
+interruption and disposal. A cheap missed-surface GPU fixture exercises 48-chunk
+full/partial query windows, with and without timestamp support. SwiftShader's
+minimum dispatch costs ~45–50 ms here, so retaining one chunk is correct;
+native hardware verification separately requires observed multi-chunk batches
+and fewer submissions. Do not increase the renderer budget to force a software
+adapter to batch. Evidence: `/tmp/pathtracer-prep-browser.log`,
+`/tmp/pathtracer-prep-check.log`, `/tmp/pathtracer-prep-maps.log`.
+
+Native preparation diagnostic (2026-11-21): Windows Chrome 157/NVIDIA Pascal
+passes the required real multi-chunk witness with and without GPU timestamps:
+97 reference submissions become 21 adaptive, with 16 chunks at the maximum.
+For all three scenes at 512×384/four cameras/one shadow pass/one direct-only path
+sample, two alternating reference/adaptive comparisons after warmup produce
+bit-exact radiance (max delta 0) and zero invalid chunk timings. All 768 projection
+dispatches remain; only grouping changes:
+
+| Scene | Reference submissions | Adaptive submissions | Reference setup wall | Adaptive setup wall |
+| --- | ---: | ---: | ---: | ---: |
+| Boxes | 772 | 92 | 2.61–2.63 s | 0.40–0.46 s |
+| Tendrils preview | 772 | 124–127 | 2.76–3.07 s | 1.24–1.38 s |
+| Tendrils full detail | 772 | 390–391 | 14.57–22.47 s | 12.64–14.52 s |
+
+These are headless diagnostics, not a controlled foreground benchmark. Full-detail
+GPU projection varied from 12.22–20.26 s reference to 11.47–12.88 s adaptive, so
+its wall-time range does not establish a reliable speedup. Boxes/preview show
+reduced scheduling overhead; full detail remains dominated by projection work.
+Owned browser/profile/server closed. Screenshot inspected:
+`/tmp/modeler-prep-native.png`; result:
+`/tmp/modeler-host-chrome-prep-result.json`.
+
+Verification: full npm run check passes (733 tests, three explicit browser-suite
+skips), dedicated spike tsc/Biome and CPU timing/scheduling checks pass. Six new
+preparation-browser groups, 22 map fixtures/16 map-browser groups and eight camera
+coverage fixtures/nine camera-browser groups pass. The old exact submission
+witnesses explicitly select the one-chunk reference. New checks separately cover
+the adaptive path; no assertion budget was relaxed to force batching.
 
 Camera supersampling extension (2026-11-20): eight actual-GPU fixtures exercise
 all four grids, surface/environment coverage and front/background surface
