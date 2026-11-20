@@ -372,7 +372,12 @@ class TracingExperiment implements RenderBackend {
     this.lastPreview = 0;
     this.progress = this.emptyProgress();
     this.started = performance.now();
-    this.showTimings();
+    if (!this.suspended && this.frame && this.geometry && this.available) {
+      const status = element('#status');
+      const timings = element('#timing-status');
+      if (status.textContent !== 'Rendering…') status.textContent = 'Rendering…';
+      if (timings.textContent) timings.textContent = '';
+    }
     if (this.running || this.suspended || !this.frame || !this.geometry || !this.available) return;
     this.running = true;
     this.work = this.pump().catch((error: unknown) => this.fail(String(error)));
@@ -504,10 +509,8 @@ class TracingExperiment implements RenderBackend {
             if (!this.progress.firstPresentedSamples)
               this.progress.firstPresentedSamples = this.samples;
             this.lastPreview = performance.now();
-            element('#status').textContent =
-              `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed · ${this.progress.completedBatches} batches · ${this.progress.presentations} previews`;
-            this.showTimings();
           }
+          if (this.samples === this.settings.samples) this.showReport();
         }
         // One bounded work batch in flight; yield so interaction can replace it.
         if (this.samples < this.settings.samples) {
@@ -522,7 +525,9 @@ class TracingExperiment implements RenderBackend {
     }
   }
 
-  private showTimings(): void {
+  private showReport(): void {
+    element('#status').textContent =
+      `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed · ${this.progress.completedBatches} batches · ${this.progress.presentations} previews`;
     const stats = this.stats().timings;
     const summary = (
       name: string,

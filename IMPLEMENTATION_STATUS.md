@@ -7,14 +7,23 @@
 
 ### Current objective and status
 
+- Completed the owner-requested completion-only measurement reporting in the
+  tracing spike (2026-11-20). Active renders clear stale measurements once and
+  show a static Rendering message. No progress/timing text writes or sorted
+  summaries occur on intermediate previews/readbacks. The final report is
+  generated once after refinement elapsed time is recorded; timestamp collection
+  and adaptive canvas previews continue. The adaptation mean no longer sorts.
+  Explicit stats() snapshots still summarize current observations on request.
+
 - Completed the owner-requested adaptive work/preview update in the isolated
   WebGPU tracing spike (2026-11-20). First sample is presented alone; subsequent
   submissions hold 1..8 consecutive dispatches targeting ~50 ms using GPU trace
   timings or completion wall time, with at most twofold growth and no crossing
   a 32-sample query boundary. One batch stays in flight; completion wait/yield
   occurs once per batch. Reset/replacement discards obsolete completion data.
-- Intermediate previews/DOM progress refresh around every 50 ms; first/final
-  previews always refresh. Display conversion now happens only in the fragment
+- Intermediate canvas previews refresh around every 50 ms; first/final previews
+  always refresh. DOM measurement reports appear only on completion. Display
+  conversion happens only in the fragment
   shader, directly from linear accumulation. No per-sample display texture.
   Separate aligned uniform slots preserve each queued sample index; geometry/
   size-dependent bindings are reused. The Batch samples checkbox provides a
@@ -33,6 +42,18 @@
   proposal. No production library, legacy, raytracer or webapp sources changed.
 
 ### Current verification / next task / repo state
+
+- Completion-only reporting verification: full npm run check PASS (733 tests,
+  three explicit browser-suite skips), spike tsc/Biome and CPU timing checks
+  PASS. Real Chromium/SwiftShader PASS: 27 groups. MutationObserver verifies no
+  measurement writes during refinement, one final write per output, and stale
+  text cleared at restart. Logs: /tmp/pathtracer-final-report-check.log and
+  /tmp/pathtracer-final-report-browser.log. The cheap-scene cadence comparison
+  now uses an explicit foreground warmup with its original assertions intact;
+  an initial timing-sensitive run used only single-sample batches,
+  while isolated foreground runs used 8–10 batches for 35 samples. No scheduling
+  budget was relaxed. No new native hardware benchmark was needed/made for this
+  reporting change. Preserve prior batching/native evidence below as historical.
 
 - Full npm run check PASS: 733 tests / 189 files, three explicit browser-suite
   skips, spec lint/traceability, typecheck/lint, builds/declarations. Log:

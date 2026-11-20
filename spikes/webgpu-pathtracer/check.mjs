@@ -84,6 +84,43 @@ try {
     }
   };
   checkTimings(directStats, 16);
+  const report = await page.evaluate(async () => {
+    const outputs = [document.querySelector('#status'), document.querySelector('#timing-status')];
+    const updates = [];
+    const observer = new MutationObserver((records) => {
+      const completed = window.spike.stats().completedSamples;
+      for (const record of records) updates.push({ id: record.target.id, completed });
+    });
+    for (const output of outputs)
+      observer.observe(output, { childList: true, subtree: true, characterData: true });
+    try {
+      const pending = window.spike.render({ samples: 35 });
+      await Promise.resolve();
+      const start = outputs.map((output) => output.textContent);
+      updates.length = 0;
+      await pending;
+      await Promise.resolve();
+      return {
+        start,
+        updates,
+        stats: window.spike.stats(),
+        final: outputs.map((output) => output.textContent),
+      };
+    } finally {
+      observer.disconnect();
+    }
+  });
+  assert.match(report.start[0], /Rendering/);
+  assert.equal(report.start[1], '', 'stale measurements are cleared at restart');
+  assert.deepEqual(report.updates.map((update) => update.id).sort(), ['status', 'timing-status']);
+  assert.ok(
+    report.updates.every((update) => update.completed === 35),
+    'measurement outputs mutate only at completion',
+  );
+  assert.match(report.final[0], /35\/35 samples/);
+  assert.match(report.final[1], /CPU encode\/submit/);
+  checkTimings(report.stats, 35);
+  await render({ samples: 16 });
   // Chromium's direct WebGPU -> 2D drawImage gives transparent pixels here,
   // although screenshots show the retained canvas correctly. Read the actual
   // composited preview at 1 CSS pixel per backing pixel, without a PNG dependency.
@@ -486,9 +523,16 @@ try {
   );
   await cheap.waitForFunction(() => window.spike || document.querySelector('#error').textContent);
   assert.equal(await cheap.locator('#error').textContent(), '');
+  // Cadence assertions need a foreground, warmed renderer, as do manual timing
+  // comparisons. Background callback delays must not force the fallback estimate.
+  await cheap.bringToFront();
+  await cheap.evaluate(() => window.spike.render({ samples: 8, bounces: 1 }));
   const cheapStats = await cheap.evaluate(() => window.spike.render({ samples: 35, bounces: 1 }));
   checkTimings(cheapStats, 35);
-  assert.ok(cheapStats.completedBatches < 35, 'cheap samples share submissions/completion waits');
+  assert.ok(
+    cheapStats.completedBatches < 35,
+    `cheap samples share submissions/completion waits: ${JSON.stringify(cheapStats)}`,
+  );
   assert.ok(cheapStats.presentations < 35, 'preview refresh is throttled');
   assert.ok(cheapStats.maxBatchSamples > 1, 'adaptive batch growth is exercised');
   await cheap.evaluate(() => {
@@ -561,6 +605,7 @@ try {
           'adaptive/reference radiance and displayed pixel equivalence',
           'bounded batching and fewer submissions/previews',
           'camera replacement during adaptive batching',
+          'completion-only DOM measurement reporting',
           'dispose',
         ],
         directEnergy: energy(direct),

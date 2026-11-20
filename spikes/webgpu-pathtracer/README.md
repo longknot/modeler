@@ -34,7 +34,7 @@ size and display DPR: 128x96, 256x192, 512x384 (default), 768x576 or 1024x768. C
 it pauses refinement until the current GPU work batch finishes, replaces only the
 accumulation buffer/presentation binding and starts a fresh sample sequence.
 The camera, scene, triangle upload and BVH are retained. The status reports the
-actual pixel dimensions alongside sample progress and elapsed time.
+actual pixel dimensions alongside final sample counts and elapsed time.
 
 Scene and resolution requests share one replacement path: quick changes keep
 the newest desired scene and size without freeing in-flight GPU resources.
@@ -57,8 +57,15 @@ Each work batch has one queue-completion wait and one yield before the next
 batch, keeping camera interaction bounded without building a deep GPU queue.
 Intermediate previews refresh approximately every 50 ms based on elapsed time
 plus predicted batch cost; the first and final previews always refresh. CPU
-progress/timing text updates at those refreshes. A camera/settings restart resets
-the estimate/counters, and obsolete completions cannot count toward the new image.
+progress/timing text is written only when rendering completes. A camera/settings
+restart resets the estimate/counters, and obsolete completions cannot count
+toward the new image.
+
+During refinement the page shows a static "Rendering…" message and clears stale
+measurement text once. Intermediate previews/readbacks do not write measurement
+DOM or sort statistical summaries. The batch estimator computes its mean
+directly; the final report computes min/max/p95 after elapsed time is recorded.
+Explicit calls to `window.spike.stats()` can still summarize current observations.
 
 The trace shader writes only linear accumulation. The presentation fragment
 shader reads it directly and applies exposure/sRGB conversion on refresh;
@@ -108,7 +115,7 @@ only on refresh. Four query slots remain reserved per sample; unused presentatio
 slots are ignored when reading results. A fixed query set and two 1 KiB buffers
 are reused; results are resolved/read once per 32 samples or at the final partial
 batch, after the work-batch GPU completion wait. Mapping adds a bounded pause per
-readback batch. The panel updates on preview refreshes. Every image
+readback batch. The panel updates once on render completion. Every image
 revision resets all measurements, and obsolete completion data is discarded.
 Invalid nonmonotonic timestamp groups are counted/excluded; valid quantized zero
 intervals are retained. Min/max/p95 describe individual samples in this revision,
@@ -205,6 +212,17 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Completion-only reporting (2026-11-20): all 27 browser groups pass. A
+MutationObserver verifies no measurement output mutations during a 35-sample
+render and exactly one final write per output after stale reports are cleared.
+The full repository check passes (733 tests, three explicit browser-suite skips),
+as do spike typecheck/Biome and CPU timing checks. The cadence comparison now
+explicitly brings its renderer to the foreground and warms it before measuring;
+its submission/refresh reduction assertions are unchanged. An initial run hit
+that timing-sensitive assertion, while isolated foreground runs used 8–10
+batches for 35 samples. Logs: `/tmp/pathtracer-final-report-browser.log`,
+`/tmp/pathtracer-final-report-check.log`. No new hardware speedup claim is made.
 
 Adaptive preview extension (2026-11-20): all 26 browser groups pass, including
 native-resolution compositor pixels against the CPU exposure/sRGB mapping,

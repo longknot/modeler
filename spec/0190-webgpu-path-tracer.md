@@ -531,7 +531,15 @@ dispatch. Reset adaptation and all counters on image revisions.
 
 Present the first and final samples, and intermediate results approximately
 every 50 ms, based on elapsed time and predicted batch cost. Update DOM progress
-and timing summaries at those refreshes. Present directly from linear
+and timing summaries only when the current revision completes its exact sample
+budget, after recording refinement elapsed time. On a new active render, show a
+static rendering message and clear stale timing output once. No intermediate
+preview or timestamp readback may format/write measurement text or calculate
+sorted statistical summaries internally; compute the adaptation mean directly.
+An explicitly requested stats snapshot may still summarize current observations.
+Discarded/incomplete revisions must not publish a final report. A browser
+MutationObserver test must observe no measurement text mutations between reset
+and completion and exactly one final update per output. Present directly from linear
 accumulation, applying the same exposure/sRGB mapping only on refresh; do not
 write an intermediate display texture per traced sample. Reuse bindings and
 aligned per-dispatch uniform slots so queued samples cannot read the last
@@ -595,6 +603,11 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — At the owner's request, defer spike DOM measurement reporting and
+  statistical formatting until render completion. Keep progressive canvas updates
+  and timestamp collection; remove sorting from the adaptive timing mean and add
+  browser mutation checks for completion-only reporting. Production scope unchanged.
 
 - 2026-11-20 — Planned adaptive bounded sample batches, throttled first/final-safe
   preview refreshes and display conversion in presentation only. Added explicit

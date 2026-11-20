@@ -68,7 +68,9 @@ export class TimingRun {
       const b = timestamps[(end - 1) * 4 + (batch.present ? 3 : 1)] as bigint;
       if (b >= a && valid.slice(first, end).every(Boolean)) this.span.push(Number(b - a) / 1e6);
     }
-    this.latestTraceMs = summarize(durations)?.meanMs ?? null;
+    this.latestTraceMs = durations.length
+      ? durations.reduce((sum, value) => sum + value, 0) / durations.length
+      : null;
   }
 
   snapshot(supported: boolean, enabled: boolean) {
