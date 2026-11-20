@@ -7,6 +7,27 @@
 
 ### Current objective and status
 
+- Latest investigation (2026-11-20): host Windows Chrome testing is verified.
+  chrome.exe exists at C:\Program Files (x86)\Google\Chrome\Application\chrome.exe.
+  WSL Windows-process interop needs elevated execution here; a sandbox attempt
+  failed with UtilBindVsockAnyPort/socket failed 1, then the authorized elevated
+  Windows invocation succeeded. Windows Node was not on PATH.
+- A task-owned Windows PowerShell/CDP probe launched Chrome 157.0.8103.79 with a
+  unique temporary Windows profile and no SwiftShader flags. Windows Chrome
+  loaded the WSL Vite spike URL, completed eight samples/three interactions at
+  128x96 and read back finite nonzero radiance. WebGPU adapter intel/gen-9,
+  isFallbackAdapter=false; Chrome SystemInfo listed Intel UHD Graphics 630 plus
+  NVIDIA GTX 1050 Ti Max-Q and Microsoft Basic Render Driver. The selected
+  adapter was Intel, not NVIDIA or software. This was a smoke test only, not
+  the full 20-case suite or a controlled hardware benchmark. Result:
+  /tmp/modeler-host-chrome-result.json (ephemeral; previous-day /tmp logs may
+  disappear across environment resets). Browser and owned Vite server closed.
+- The existing check.mjs still forces SwiftShader regardless of CHROME_PATH.
+  Hardware automation can use the verified native Windows/CDP path; Linux
+  Playwright launching Windows Chrome directly has not been established. No
+  production/spike runtime changes were made for this investigation; only these
+  notes and README are updated. Full checks were not rerun for notes-only work.
+
 - Completed owner-requested selectable higher rendering resolution in the spike.
   Default is 512x384; selector offers 128x96, 256x192, 512x384, 768x576, 1024x768.
   The status displays actual backing pixel dimensions, independent of CSS/DPR.

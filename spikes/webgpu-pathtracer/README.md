@@ -152,6 +152,23 @@ round trips, unchanged upload/BVH counts, invalid-size rejection and rapid
 scene/resolution replacement. The default page is checked at 512x384 separately
 from the low-resolution numerical fixtures.
 
+## Host Windows smoke test
+
+Host Windows hardware smoke test (2026-11-20): Windows Chrome 157.0.8103.79
+successfully rendered/read back eight samples of the 128x96 boxes fixture on
+the Intel gen-9 adapter, with isFallbackAdapter=false. Chrome system information
+identified Intel UHD Graphics 630 and also listed NVIDIA GTX 1050 Ti Max-Q; the
+default WebGPU adapter for this run was Intel. This is a native hardware smoke
+test, not a full run of the 20-group browser suite or a comparative benchmark.
+
+The probe used the host chrome.exe through Windows PowerShell/CDP with a unique
+temporary user-data directory, no SwiftShader flags, and a temporary WSL Vite
+server. The owned browser/server were closed afterward. Windows Node was not
+found on PATH; direct Linux Playwright launch of chrome.exe was not established.
+The existing check.mjs still forces SwiftShader, even with CHROME_PATH set;
+host hardware testing needs the native launch/CDP path rather than only changing
+the executable. The ephemeral result was /tmp/modeler-host-chrome-result.json.
+
 ## Limits and questions to measure next
 
 - BVH construction is CPU-only and synchronous. No SAH, GPU construction,
