@@ -7,6 +7,13 @@
 
 ### Current objective and status
 
+- Completed the owner-requested spike controls sidebar (2026-11-20). A desktop
+  grid places existing controls left of the scene; tablet/mobile viewports stack
+  controls above it. Scene info/completion measurements remain with the canvas.
+  Only HTML/CSS changed, with control IDs/events, camera and backing-resolution
+  behavior retained. SPEC-0190 records experimental layout scope before code;
+  it remains Draft, with no production/legacy/webapp changes.
+
 - Completed the owner-requested early-exit shadow baseline in the tracing spike
   (2026-11-20). One shared intersectScene handles closest-hit primary/diffuse
   rays and any-hit visibility, in both BVH and brute-force modes. The any-hit
@@ -56,6 +63,18 @@
   proposal. No production library, legacy, raytracer or webapp sources changed.
 
 ### Current verification / next task / repo state
+
+- Sidebar verification: full npm run check PASS (733 tests, three explicit
+  browser-suite skips). Focused real Chromium/WebGPU visual/interaction smoke
+  PASS at 1440x1100, 768x1024 and 390x844: sidebar/stacking, no horizontal overflow,
+  resolution/shadow controls, radius slider, mouse orbit/reset, geometry reuse
+  and backing-size retention across CSS viewport changes. Desktop/mobile
+  screenshots inspected: /tmp/modeler-spike-sidebar-desktop.png and
+  /tmp/modeler-spike-sidebar-mobile.png. Logs: /tmp/modeler-sidebar-smoke.log,
+  /tmp/pathtracer-sidebar-check.log. Owned browser/server closed. No new persistent
+  tests for this low-impact CSS change; the full traversal suite was not rerun.
+  Preserve earlier 30-group/native evidence below as historical. The requested
+  layout work is complete; later shader optimizations remain separately scoped.
 
 - Early-exit verification: full npm run check PASS (733 tests, three explicit
   browser-suite skips); dedicated spike tsc/Biome/spec lint PASS. Actual

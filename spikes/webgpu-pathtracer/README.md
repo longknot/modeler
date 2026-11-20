@@ -18,6 +18,11 @@ defaults to 0.5 world units; zero gives the original point light, while larger
 values (up to 1) produce a broader penumbra. Sample budgets are 8, 32, 128, 256, 512
 and 1024; higher counts produce cleaner soft edges.
 
+On desktop the controls occupy a left sidebar beside the scene; scene information
+and final measurements stay in the scene column. Tablet/mobile layouts stack the
+controls above the canvas without horizontal overflow. CSS layout does not alter
+the selected rendering resolution or camera interaction.
+
 The scene is compiled by the existing modeler through an injected experimental
 adapter. The box fixture emits 28 static triangles; the presets below add denser
 meshes. Each compute invocation traces a pixel sample using the chosen traversal.
@@ -238,6 +243,16 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Sidebar layout (2026-11-20): focused Chromium/WebGPU smoke checks pass at
+1440x1100, 768x1024 and 390x844, covering relative control/canvas placement,
+overflow, resolution/shadow controls, radius slider, mouse orbit/reset and
+unchanged backing size across CSS viewport changes. Desktop/mobile screenshots
+were inspected: `/tmp/modeler-spike-sidebar-desktop.png` and
+`/tmp/modeler-spike-sidebar-mobile.png`. Full npm run check passes (733 tests,
+three explicit browser-suite skips). Logs: `/tmp/modeler-sidebar-smoke.log`,
+`/tmp/pathtracer-sidebar-check.log`. This HTML/CSS-only change adds no runtime
+or shader behavior; the earlier 30-group traversal evidence follows below.
 
 Early-exit verification (2026-11-20): all 30 Chromium/SwiftShader browser groups
 pass, including directed visibility and early-return witnesses, seeded

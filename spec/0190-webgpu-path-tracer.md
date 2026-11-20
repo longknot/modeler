@@ -577,6 +577,13 @@ scenes, and verify settings validation preserves accepted state. Record native
 GPU timings separately from software correctness results, without a promised
 speedup. This remains a throwaway experiment, not production implementation.
 
+The spike page places its existing controls in a left sidebar beside the scene
+on desktop, with scene information and completion-only measurements alongside
+the canvas in the scene column. Narrow viewports stack controls above the scene
+without horizontal overflow. This is a layout-only change: preserve control IDs,
+events, rendering dimensions, camera interaction and sampling behavior. Verify
+desktop/mobile layout visually and exercise existing controls in a browser.
+
 ## Parity Notes
 
 The original renderer is a camera/scene reference, not a path-tracing reference.
@@ -625,6 +632,11 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned the owner-requested spike controls sidebar with responsive
+  stacking and browser visual/interaction verification. No renderer/API changes.
+  Verified desktop/tablet/mobile placement, no overflow, controls/orbit and
+  retained render dimensions in Chromium; full repository check passes.
 
 - 2026-11-20 — Planned the owner-requested early-exit shadow baseline in the
   spike, sharing traversal/intersection logic with closest-hit rays and retaining
