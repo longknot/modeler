@@ -5,6 +5,7 @@ import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
 import { PRESENT_SHADER } from '../../src/render/webgpu-shaders.js';
 import { buildBvh } from './bvh.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
+import { GpuTimer, TimingRun } from './timing.js';
 import traceShader from './trace.wgsl?raw';
 
 interface Settings {
@@ -14,6 +15,7 @@ interface Settings {
   seed: number;
   lightRadius: number;
   traversal: 'bvh' | 'brute-force';
+  gpuTiming: boolean;
 }
 
 const RESOLUTION_WIDTHS = [128, 256, 512, 768, 1024];
@@ -79,6 +81,8 @@ class TracingExperiment implements RenderBackend {
   private readonly uniform: GPUBuffer;
   private image: GPUTexture;
   private presentation: GPUBindGroup;
+  private readonly timer: GpuTimer | null;
+  private timing = new TimingRun();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -88,6 +92,7 @@ class TracingExperiment implements RenderBackend {
     private readonly present: GPURenderPipeline,
     private settings: Settings,
   ) {
+    this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
     const targets = this.createTargets(canvas.width, canvas.height);
     this.sums = targets.sums;
     this.image = targets.image;
@@ -225,6 +230,7 @@ class TracingExperiment implements RenderBackend {
     if (!Number.isInteger(next.seed) || next.seed < 0 || next.seed > 0xffffffff)
       throw new Error('Seed must be uint32');
     if (typeof next.shadows !== 'boolean') throw new Error('Shadows must be boolean');
+    if (typeof next.gpuTiming !== 'boolean') throw new Error('GPU timing must be boolean');
     if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
       throw new Error('Light radius must be finite and in 0..1');
     if (next.traversal !== 'bvh' && next.traversal !== 'brute-force')
@@ -250,6 +256,10 @@ class TracingExperiment implements RenderBackend {
       elapsedMs: this.elapsed,
       width: this.canvas.width,
       height: this.canvas.height,
+      timings: this.timing.snapshot(
+        this.timer !== null,
+        this.timer !== null && this.settings.gpuTiming,
+      ),
     };
   }
 
@@ -302,6 +312,7 @@ class TracingExperiment implements RenderBackend {
     this.sums.destroy();
     this.uniform.destroy();
     this.image.destroy();
+    this.timer?.dispose();
     this.context.unconfigure();
     this.device.destroy();
   }
@@ -317,7 +328,9 @@ class TracingExperiment implements RenderBackend {
     this.revision++;
     this.samples = 0;
     this.elapsed = 0;
+    this.timing = new TimingRun();
     this.started = performance.now();
+    this.showTimings();
     if (this.running || this.suspended || !this.frame || !this.geometry || !this.available) return;
     this.running = true;
     this.work = this.pump().catch((error: unknown) => this.fail(String(error)));
@@ -327,6 +340,9 @@ class TracingExperiment implements RenderBackend {
     try {
       while (this.available && !this.suspended && this.samples < this.settings.samples) {
         const revision = this.revision;
+        const timing = this.timing;
+        const timer = this.settings.gpuTiming ? this.timer : null;
+        const cpuStart = performance.now();
         const frame = this.frame;
         if (!frame || !this.geometry || !this.bvhNodes || !this.bvhIndices) break;
         const data = new ArrayBuffer(128);
@@ -366,7 +382,9 @@ class TracingExperiment implements RenderBackend {
           ],
         });
         const encoder = this.device.createCommandEncoder();
-        const pass = encoder.beginComputePass();
+        const pass = encoder.beginComputePass(
+          timer ? { timestampWrites: timer.writes(this.samples, 'compute') } : {},
+        );
         pass.setPipeline(this.compute);
         pass.setBindGroup(0, group);
         pass.dispatchWorkgroups(
@@ -375,6 +393,7 @@ class TracingExperiment implements RenderBackend {
         );
         pass.end();
         const screen = encoder.beginRenderPass({
+          ...(timer ? { timestampWrites: timer.writes(this.samples, 'presentation') } : {}),
           colorAttachments: [
             {
               view: this.context.getCurrentTexture().createView(),
@@ -388,20 +407,65 @@ class TracingExperiment implements RenderBackend {
         screen.setBindGroup(0, this.presentation);
         screen.draw(3);
         screen.end();
+        const readbackBytes =
+          timer?.resolveBatch(encoder, this.samples, this.settings.samples) ?? 0;
         this.device.queue.submit([encoder.finish()]);
+        const submitted = performance.now();
         await this.device.queue.onSubmittedWorkDone();
+        const completed = performance.now();
+        if (readbackBytes && timer && revision === this.revision && this.available) {
+          const timestamps = await timer.read(readbackBytes);
+          if (revision === this.revision && this.available) {
+            timing.addGpu(timestamps);
+            timing.readback.push(performance.now() - completed);
+          }
+        }
         if (revision === this.revision && this.available) {
+          timing.cpuEncode.push(submitted - cpuStart);
+          timing.queueWait.push(completed - submitted);
           this.samples++;
           this.elapsed = performance.now() - this.started;
           element('#status').textContent =
             `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed`;
+          // Summaries sort bounded arrays; update at batch boundaries, not every sample.
+          if (readbackBytes || this.samples === this.settings.samples) this.showTimings();
         }
         // Bounded queue: one sample in flight; yield so interaction can replace it.
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        if (this.samples < this.settings.samples) {
+          const yieldStart = performance.now();
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          if (revision === this.revision && this.available)
+            timing.schedulerYield.push(performance.now() - yieldStart);
+        }
       }
     } finally {
       this.running = false;
     }
+  }
+
+  private showTimings(): void {
+    const stats = this.stats().timings;
+    const summary = (name: string, value: ReturnType<TimingRun['snapshot']>['compute']) =>
+      value
+        ? `${name}: ${value.totalMs.toFixed(2)} ms total · ${value.meanMs.toFixed(3)} ms/sample (min ${value.minMs.toFixed(3)}, p95 ${value.p95Ms.toFixed(3)}, max ${value.maxMs.toFixed(3)})`
+        : `${name}: waiting for measurements`;
+    element('#timing-status').textContent = [
+      !stats.supported
+        ? 'GPU timestamps unavailable; CPU/wall measurements only.'
+        : !stats.enabled
+          ? 'GPU profiling off; CPU/wall measurements only.'
+          : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
+      ...(stats.enabled
+        ? [
+            summary('GPU trace', stats.compute),
+            summary('GPU presentation', stats.presentation),
+            summary('GPU span', stats.gpuSpan),
+          ]
+        : []),
+      summary('CPU encode/submit', stats.cpuEncode),
+      summary('Submit → completion (overlaps GPU)', stats.queueWait),
+      `Scheduler yield: ${(stats.schedulerYield?.totalMs ?? 0).toFixed(2)} ms · Timing readback: ${(stats.readback?.totalMs ?? 0).toFixed(2)} ms`,
+    ].join('\n');
   }
 }
 
@@ -410,10 +474,13 @@ async function start() {
   if (!gpu) throw new Error('WebGPU unavailable. Use a supporting browser on localhost or HTTPS.');
   const adapter = await gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter available');
-  const device = await adapter.requestDevice();
+  const query = new URLSearchParams(location.search);
+  const timestamps = adapter.features.has('timestamp-query') && query.get('timing') !== 'off';
+  const device = await adapter.requestDevice({
+    requiredFeatures: timestamps ? ['timestamp-query'] : [],
+  });
   try {
     const canvas = element<HTMLCanvasElement>('#canvas');
-    const query = new URLSearchParams(location.search);
     const width = Number(query.get('width') ?? 512);
     canvas.width = width;
     canvas.height = resolutionHeight(width);
@@ -443,7 +510,10 @@ async function start() {
       seed: 0,
       lightRadius: 0.5,
       traversal: 'bvh',
+      gpuTiming: timestamps,
     });
+    element<HTMLInputElement>('#gpu-timing').checked = timestamps;
+    element<HTMLInputElement>('#gpu-timing').disabled = !timestamps;
     const view = createModeler({ backend: experiment });
     view.resize(canvas.width, canvas.height, 1);
     for (const [name, preset] of Object.entries(SCENES)) {
@@ -540,6 +610,9 @@ async function start() {
       experiment.configure({ lightRadius });
     });
     element('#restart').addEventListener('click', () => experiment.configure({}));
+    element('#gpu-timing').addEventListener('change', () =>
+      experiment.configure({ gpuTiming: element<HTMLInputElement>('#gpu-timing').checked }),
+    );
     element('#reset').addEventListener('click', () => view.resetCamera());
     element<HTMLFieldSetElement>('#controls').disabled = false;
     const api = {

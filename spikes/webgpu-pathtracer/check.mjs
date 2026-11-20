@@ -54,6 +54,39 @@ try {
     lightRadius: 0,
   });
   const direct = await read();
+  const checkTimings = (stats, count) => {
+    const timing = stats.timings;
+    assert.equal(timing.cpuSamples, count, 'CPU timing belongs to this revision');
+    for (const metric of ['cpuEncode', 'queueWait']) {
+      assert.ok(timing[metric].totalMs >= 0);
+      assert.ok(timing[metric].maxMs >= timing[metric].meanMs);
+    }
+    if (timing.enabled) {
+      assert.equal(timing.measuredSamples + timing.invalidSamples, count);
+      assert.equal(timing.readbackBatches, Math.ceil(count / 32));
+      assert.ok(timing.compute && timing.presentation && timing.gpuSpan);
+      assert.ok(
+        timing.gpuSpan.totalMs + 1e-6 >= timing.compute.totalMs + timing.presentation.totalMs,
+      );
+    } else {
+      assert.equal(timing.measuredSamples, 0);
+      assert.equal(timing.compute, null);
+    }
+  };
+  checkTimings(directStats, 16);
+  if (directStats.timings.supported) {
+    await page.locator('#gpu-timing').uncheck();
+    await page.evaluate(() => window.spike.idle());
+    assert.equal((await page.evaluate(() => window.spike.stats())).timings.enabled, false);
+    assert.ok(difference(await read(), direct) <= 1e-6, 'profiling off preserves radiance');
+    await page.locator('#gpu-timing').check();
+    await page.evaluate(() => window.spike.idle());
+    const batchStats = await render({ samples: 35 });
+    checkTimings(batchStats, 35);
+    assert.equal(batchStats.uploads, directStats.uploads, 'profiling toggle retains geometry');
+    await render({ samples: 16 });
+    assert.ok(difference(await read(), direct) <= 1e-6, 'timestamps preserve radiance');
+  }
   assert.equal(directStats.triangles, 28, 'the existing DSL produces the triangle scene');
   assert.equal(directStats.completedSamples, 16, 'bounded sample budget completes');
   assert.ok(
@@ -108,6 +141,7 @@ try {
   const final = await page.evaluate(() => window.spike.stats());
   assert.equal(final.completedSamples, 8, 'replacement revision has its own sample count');
   assert.equal(final.uploads, 1, 'sampling and lighting controls retain the geometry');
+  checkTimings(final, 8);
 
   // Measure partial visibility, not just an image difference or brighter lighting.
   const partialPixels = (shadowed, lit) => {
@@ -289,6 +323,7 @@ try {
       'readback uses the selected dimensions',
     );
     assert.ok(pixels.every(Number.isFinite), 'resized render has finite radiance');
+    checkTimings(stats, 1);
   }
   assert.ok(
     difference(await read(), beforeResize) <= 1e-6,
@@ -354,6 +389,28 @@ try {
   );
   await defaultPage.evaluate(() => window.spike.dispose());
   await defaultPage.close();
+  const noTiming = await browser.newPage();
+  noTiming.on('pageerror', (error) => errors.push(error.message));
+  await noTiming.goto(
+    `http://127.0.0.1:${address.port}/spikes/webgpu-pathtracer/?width=64&timing=off`,
+  );
+  await noTiming.waitForFunction(
+    () => window.spike || document.querySelector('#error').textContent,
+  );
+  assert.equal(await noTiming.locator('#error').textContent(), '');
+  const noTimingStats = await noTiming.evaluate(() => window.spike.render({ samples: 2 }));
+  assert.equal(noTimingStats.timings.supported, false, 'no optional feature requested');
+  checkTimings(noTimingStats, 2);
+  assert.equal(await noTiming.locator('#gpu-timing').isDisabled(), true);
+  assert.match(await noTiming.locator('#timing-status').textContent(), /unavailable/i);
+  await noTiming.evaluate(() => window.spike.dispose());
+  await noTiming.close();
+  await page.evaluate(() => window.spike.render({ samples: 128 }));
+  await page.evaluate(() => {
+    void window.spike.render({ samples: 128 });
+    window.spike.dispose();
+  });
+  await page.waitForTimeout(100);
   await page.evaluate(() => window.spike.dispose());
   assert.equal(await page.evaluate(() => window.spike.stats().available), false);
   assert.deepEqual(errors, [], 'no uncaught page errors');
@@ -362,6 +419,9 @@ try {
     JSON.stringify(
       {
         result: 'PASS',
+        timestampStatus: directStats.timings.supported
+          ? 'PASS'
+          : 'SKIP: timestamp-query unavailable',
         checks: [
           'DSL mesh',
           'real compute pixels',
@@ -382,6 +442,9 @@ try {
           'resolution selection and BVH reuse',
           'concurrent scene and resolution replacement',
           'higher default resolution',
+          'GPU timestamps and full/partial batches',
+          'profiling on/off radiance equivalence and revision reset',
+          'timestamp feature unavailable',
           'dispose',
         ],
         directEnergy: energy(direct),

@@ -43,6 +43,54 @@ with height rounded to 3/4 of width. A custom query size appears in the selector
 Higher resolution increases per-pixel work: 512x384 has four times the pixels of
 the previous 256x192 default. Choose a lower size for quick experiments.
 
+## GPU and host timings
+
+GPU profiling starts enabled when the device supports `timestamp-query`.
+The **GPU profiling** checkbox restarts the same view with timing on/off, keeping
+the geometry/BVH. Unsupported devices still render and report CPU/wall timings.
+`?timing=off` omits the optional device feature entirely (combine with `&width=128`
+for a small diagnostic render). Timestamp precision is browser-dependent; a
+reported zero can mean work shorter than the timer's precision.
+
+The timing panel reports totals and mean/min/p95/max per completed sample for
+the GPU passes, CPU encoding and completion wait. Yield/readback totals are
+shown separately; their programmatic summaries are per yield/batch respectively.
+
+| Measurement | Includes |
+| --- | --- |
+| GPU trace | The compute pass: ray traversal, shading, accumulation and display encoding. |
+| GPU presentation | The fullscreen draw into the canvas texture, excluding browser compositing/display. |
+| GPU span | Trace start through presentation end, including the gap between passes. |
+| CPU encode/submit | Camera/uniform preparation, bindings, command encoding and queue submission. |
+| Submit → completion | Host wall time waiting for submitted work; overlaps the GPU measurements and includes callback latency. |
+| Scheduler yield | Host wall time yielded between samples, including timer throttling or other work. |
+| Timing readback | Host mapping/copying time for timestamp batches after queue completion. |
+
+GPU pass times are nested inside GPU span and overlap submit-to-completion wait;
+do not add these columns to estimate wall time. Compile/CPU BVH construction,
+initial uploads, queue write transfers, timestamp resolution/copy commands and
+browser display work are outside the measured GPU passes. The existing elapsed
+time covers refinement, including profiling overhead, but excludes scene setup.
+CPU BVH build time remains in the scene information.
+
+Four pass-boundary timestamps are recorded per sample. A fixed query set and two
+1 KiB buffers are reused; results are resolved/read once per 32 samples or at the
+final partial batch, after the existing GPU completion wait. Mapping adds a
+bounded pause per batch. The panel updates at those boundaries. Every image
+revision resets all measurements, and obsolete completion data is discarded.
+Invalid nonmonotonic timestamp groups are counted/excluded; valid quantized zero
+intervals are retained. Min/max/p95 describe individual samples in this revision,
+not confidence intervals or a hardware benchmark. `window.spike.stats().timings`
+exposes the same measurements as independent snapshots, with `null` for metrics
+without observations and explicit measured/invalid sample counts.
+
+For comparisons, keep scene, camera, dimensions, samples, bounces, light and
+adapter fixed; warm up and repeat runs in a visible foreground tab. Compare GPU
+profiling on/off to assess instrumentation overhead. A large scheduler/queue
+gap suggests sample batching or less frequent presentation/completion waits;
+dominant GPU trace time suggests investigating traversal and shader work. Pass
+timestamps cannot isolate BVH traversal from shading inside this single kernel.
+
 ## Scenes and BVH
 
 The Scene selector offers Boxes (28 triangles), Tendrils · preview (18,388
@@ -110,6 +158,7 @@ With existing library and wrapper dependencies installed:
 ```sh
 npx tsc -p spikes/webgpu-pathtracer/tsconfig.json
 node --import tsx spikes/webgpu-pathtracer/bvh-check.ts
+node --import tsx spikes/webgpu-pathtracer/timing-check.ts
 node spikes/webgpu-pathtracer/check.mjs
 ```
 
@@ -119,6 +168,32 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Timing extension (2026-11-20): all 23 browser groups pass on Chromium/SwiftShader,
+including GPU timestamps, a 35-sample full/partial batch sequence, profiling
+on/off pixel equivalence, revision reset, resize retention, feature-disabled
+rendering and disposal during refinement. The CPU timing check covers percentile
+math, bigint timestamp subtraction, valid zero intervals and rejected
+nonmonotonic groups. Dedicated spike tsc/Biome and the full library check pass
+(733 tests; three explicit browser-suite skips). Software-adapter timings are
+correctness evidence only.
+
+Native Windows Chrome 157 with `--force-high-performance-gpu` selected
+nvidia/pascal (GTX 1050 Ti Max-Q) and measured all samples with no invalid groups.
+At 512x384, 128 samples, three surface interactions and radius 0.5:
+
+| Scene | GPU trace total | GPU presentation total | Refinement elapsed |
+| --- | ---: | ---: | ---: |
+| Tendrils preview | 2346.98 ms | 1.64 ms | 2743.90 ms |
+| Tendrils full detail | 5082.64 ms | 1.38 ms | 5833.60 ms |
+
+This single headless diagnostic sequence was not an isolated, repeated benchmark;
+the software correctness suite was also running. It suggests investigating the
+tracing kernel before the presentation draw. It does not distinguish traversal
+from shading or establish a speedup. Four timing readbacks took 1.7/2.9 ms total
+host wall time respectively, excluding other instrumentation costs. Ephemeral
+evidence: `/tmp/modeler-host-chrome-timing-result.json` and
+`/tmp/pathtracer-timing-browser.log`.
 
 2026-11-19 initial evidence: strict spike typecheck and all nine browser check groups
 pass on Chromium/SwiftShader, including actual compute output and GPU readback.
@@ -198,8 +273,8 @@ The owned browser/server were closed; ephemeral evidence is
   render dimensions follow the explicit selector rather than automatic DOM resizing.
 - The asynchronous readback hook is for sequential experiment checks, not the
   concurrent snapshot-safe capture required by SPEC-0130.
-- Elapsed times include scheduling, submission/fences and the chosen browser
-  adapter. They are not isolated GPU timings or an interactive FPS promise.
+- Elapsed times include scheduling and submission/fences. Optional GPU pass
+  timestamps measure a narrower interval and do not establish interactive FPS.
 - The single-kernel transport loop is a starting experiment, not a decision
   against staged/wavefront processing. Compare alternatives after BVH work.
 

@@ -4,7 +4,7 @@ title: WebGPU Progressive Path Tracer
 status: Draft
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-19
+updated: 2026-11-20
 ---
 
 # SPEC-0190 — WebGPU Progressive Path Tracer
@@ -500,6 +500,25 @@ its real WebGPU checks verify a wider penumbra and the zero-radius point limit.
 This does not amend the production draft's point-light-only profile or its
 separately specified shared light interface.
 
+The next spike measurement step adds optional WebGPU `timestamp-query` timing
+around the existing compute and presentation passes. It reports per-revision
+totals and per-sample mean/min/max/p95 for compute, presentation and their GPU
+span; CPU encoding/submission, submission-to-completion wait, scheduler yield
+and timing-readback wall durations remain separate measurements. GPU span is
+not end-to-end wall time, and queue wait overlaps GPU execution. The compute
+kernel still combines traversal, shading, accumulation and display encoding;
+these costs cannot be individually attributed by pass timestamps.
+
+Request the feature only when supported, preserve rendering without it, and
+offer a profiling toggle plus a feature-disabled browser test. Resolve/read back
+up to 32 samples per batch (including the final partial batch), with bounded
+reused resources. Reset statistics with image revisions and ignore obsolete
+completion data. Timestamp precision may be reduced, so zero durations are
+valid; reject nonmonotonic timestamp groups rather than displaying bad deltas.
+Checks compare profiling-on/off radiance, partial/full batches, replacement
+revisions, resize/scene reuse, and disposal. These are throwaway experiment
+acceptance criteria, not new production requirements or approval of this Draft.
+
 ## Parity Notes
 
 The original renderer is a camera/scene reference, not a path-tracing reference.
@@ -548,6 +567,10 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned optional, batched GPU pass timestamps and separate CPU/
+  wall measurements in the isolated spike, with profiling-off equivalence and
+  unavailable-feature checks. Production backend/API scope remains unchanged.
 
 - 2026-11-19 — Recorded selectable experiment resolution with a higher default,
   safe target replacement and geometry/BVH reuse. This remains spike evidence;

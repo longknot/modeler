@@ -14,6 +14,7 @@
     canvas { display: block; width: 100%; aspect-ratio: 4/3; background: black; border-radius: 6px; }
     output { display: block; margin-top: 14px; font-variant-numeric: tabular-nums; }
     #error { color: #ffb4aa; white-space: pre-wrap; }
+    #timing-status { white-space: pre-wrap; font-size: 0.85rem; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -27,6 +28,7 @@
     <label>Surface interactions <select id="bounces"><option value="1">1 · direct only</option><option value="3" selected>3 · diffuse bounces</option></select></label>
     <label>Samples <select id="samples"><option>8</option><option selected>32</option><option>128</option><option>256</option><option>512</option><option>1024</option></select></label>
     <label><input type="checkbox" id="shadows" checked> Shadows</label>
+    <label><input type="checkbox" id="gpu-timing"> GPU profiling</label>
     <label>Light radius <input id="light-radius" type="range" min="0" max="1" step="0.05" value="0.5"><span id="light-radius-value">0.50</span></label>
     <button id="restart" type="button">Restart sampling</button>
     <button id="reset" type="button">Reset view</button>
@@ -34,6 +36,7 @@
   <p id="scene-info"></p>
   <canvas id="canvas" width="512" height="384" aria-label="Progressively traced scene"></canvas>
   <output id="status">Preparing WebGPU…</output>
+  <output id="timing-status" aria-label="Rendering timings"></output>
   <pre id="error" role="alert"></pre>
   <p>Light radius zero gives a point light; larger values soften shadows at fixed total power.
     Experimental diffuse surfaces, one spherical light and a dim constant environment.

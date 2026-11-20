@@ -7,6 +7,35 @@
 
 ### Current objective and status
 
+- Completed owner-requested additional GPU/host timings in the isolated tracing
+  spike (2026-11-20). Optional timestamp-query measures compute, presentation
+  and their span; per-revision snapshots include totals/mean/min/max/p95,
+  measured/invalid counts and separate CPU encode/submit, completion wait,
+  scheduler yield and timing-readback durations. One query set and two 1 KiB
+  buffers are reused, with one readback per 32 samples/final partial batch.
+  Profiling toggle preserves geometry/BVH; ?timing=off omits the feature.
+  Revisions discard stale metrics; unsupported devices retain CPU timings.
+- Evidence: timing-check.ts PASS (bigint deltas, percentiles, quantization,
+  invalid groups/reset); dedicated spike tsc/Biome PASS; full npm run check PASS
+  (733 tests, three explicit browser-suite skips, builds/specs/traceability).
+  Actual Chromium/SwiftShader PASS: 23 groups, including timing batches, pixel
+  equivalence on/off, replacement/resize reset, absent feature and active dispose.
+  Logs: /tmp/pathtracer-timing-check.log, /tmp/pathtracer-timing-browser.log.
+- Native Windows Chrome 157 with forced high-performance flag selected NVIDIA
+  Pascal and measured every sample without invalid timestamps. At 512x384,
+  128 samples, three interactions: preview trace 2346.98 ms / elapsed 2743.90 ms;
+  full tendrils trace 5082.64 ms / elapsed 5833.60 ms. Presentation <2 ms total
+  each. Readback mapping/copying totals 1.7/2.9 ms. This was one headless diagnostic
+  sequence with the software suite also running, not a controlled benchmark.
+  Ephemeral evidence: /tmp/modeler-host-chrome-timing-result.json.
+- Next useful work: controlled repeated foreground NVIDIA measurements, then
+  investigate traversal/shader improvements (pass timing cannot split those),
+  or sample/presentation batching where wall overhead dominates. No new
+  optimization beyond omitting the final unnecessary scheduler yield was made.
+  Draft SPEC-0190 records experiment scope/acceptance before code; production
+  SPEC-0190/0200 remain Draft. No library, legacy or webapp code changed. Preserve
+  the pre-existing dirty/untracked core work; commit only these spike/docs files.
+
 - Forced-GPU follow-up (2026-11-20): launching isolated native Windows Chrome
   with --force-high-performance-gpu selected nvidia/pascal, fallback=false.
   SystemInfo identified NVIDIA GeForce GTX 1050 Ti with Max-Q Design as the
