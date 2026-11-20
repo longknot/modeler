@@ -221,24 +221,36 @@ Select **Shadow mode → Occlusion map 8×8** to try the optional alternative.
 Start at **128×96 or 256×192, one Shadow pass**. **Shadow rays** remains the
 default, with both Any hit and Closest hit reference traversal available.
 
+**Camera samples** (1/4/9/16, default 4) controls silhouette and surface-boundary
+antialiasing independently of lighting. The initial pattern is a regular 1×1,
+2×2, 3×3 or 4×4 grid, sampled at each stratum center. A 1×1 grid uses the pixel
+center; it replaces the previous fixed seeded jitter in map mode. The rendering
+pattern lives in `cameraSampleOffset` in trace.wgsl; camera-sampling.ts supplies
+budget/flag packing and the matching inspector coordinates. Later patterns can
+replace this boundary without redesigning caches or lighting integration.
+
 **Shadow passes** (1/2/4/8/16, default 1) controls map refinement independently of
 **Diffuse / path samples**. One shadow pass evaluates 64 stratified light
-directions per primary hit. Multiple passes average their direct-light RGB;
+directions per camera hit. Multiple passes average their direct-light RGB;
 diffuse sampling subsequently reuses that fixed mean without projecting geometry
 again. For example, one shadow pass and 512 diffuse samples builds one map per
-pixel, not 512. One interaction isolates direct light; three add diffuse paths.
+camera hit, not 512. One interaction isolates direct light; three add diffuse paths.
 
-Map mode captures one seeded sample-zero camera hit per pixel and reuses its
-position, normals, front-facing flag and albedo for secondary paths. This keeps
-cached visibility attached to the correct surface, including thin geometry and
-silhouette boundaries. **Diffuse samples do not improve camera antialiasing in
-map mode.** Independent camera supersampling is future work. Ray mode retains
-its progressive camera jitter and original rendering behavior.
+Every camera sample has its own primary hit, normals/albedo, cached shadow
+result and diffuse paths. Camera samples hitting a box, floor or environment are
+kept separate, then their fully shaded contributions are averaged equally in
+linear RGB. With four camera samples and one shadow pass, each output pixel builds
+four maps and reuses them during diffuse refinement; 128 diffuse samples gives
+512 camera paths per pixel without additional map projections. Increasing
+**Camera samples** now improves antialiasing; increasing diffuse samples alone
+still does not. Regular grids can retain aliasing on fine/repeating features.
+Ray/fallback modes retain progressive jitter and ignore/disable this camera
+control, preserving the original ray-rendering behavior.
 
 Completed maps survive changes to diffuse samples, bounces, profiling, batching,
 shadow-ray traversal and explicit restart. Camera, scene/geometry, size, light,
-radius, seed or shadow-pass budget changes rebuild before use. A matching cache
-can also survive ray/fallback mode switches. Maps replace primary direct lighting
+radius, seed, camera count or shadow-pass budget changes rebuild before use. A
+matching cache can also survive ray/fallback mode switches. Maps replace primary direct lighting
 for the existing single spherical light; secondary hits still use shadow rays.
 Radius zero and disabled shadows use the original ray pipeline exactly;
 `mapActive` exposes this distinction. Map mode requires BVH; the UI selects it,
@@ -265,26 +277,33 @@ completion and yields/checks cancellation before the next chunk. It no longer
 queues a whole image of maps in one submission. One pathological workgroup can
 still exceed a time budget; this is not a guarantee against GPU timeouts.
 Scratch allocates lazily: 64 bytes of hit data plus 32 bytes of results per pixel
-(18 MiB at 512×384; 72 MiB at 1024×768), plus small chunk/preparation uniforms.
+**per camera sample**, plus small chunk/preparation uniforms. Each camera layer
+uses separate storage buffers and shared pipelines/geometry, keeping individual
+bindings below device limits. Four camera samples use 72 MiB at 512×384 or
+288 MiB at 1024×768; sixteen at 1024×768 use 1152 MiB. Higher grids increase
+both preparation/path work and memory. Shader/geometry/BVH resources are shared.
 Interrupted builds are never accepted as complete caches.
 
 After completion, **Inspect center pixel's cached map** or **Shift-click the
-scene** to inspect the last shadow pass. White means visible, dark blocked, blue
-inactive/no primary hit. Inspector labels pixel, shadow pass, cache generation,
+scene** to inspect the last shadow pass. Choose its camera sample in the inspector
+selector. White means visible, dark blocked, blue inactive/no primary hit. Inspector
+labels pixel, camera index/subpixel offset, shadow pass, cache generation,
 image revision and candidate count; RGB contains the mean of all shadow passes,
 while mask/candidate count describes the last pass. API:
 
 ```js
-await window.spike.render({shadowMode: 'occlusion-map', shadowSamples: 1, samples: 128});
-await window.spike.readOcclusionMap(64, 48); // backing-pixel coordinates
+await window.spike.render({shadowMode: 'occlusion-map', cameraSamples: 4, shadowSamples: 1, samples: 128});
+await window.spike.readOcclusionMap(64, 48, 2); // backing pixel, zero-based camera index (default 0)
 ```
 
 Invalid, inactive or stale inspection requests reject. Inspection is on demand;
 measurement text updates only on completion. `stats().mapBuilds`, `mapPasses`
 and `mapDispatches` are cumulative build/pass/actual projection-submission
-witnesses. `mapPreparation` reports work performed by the current render:
+witnesses. `cameraPaths` counts completed paths per output pixel; `mapCacheBytes`
+reports currently allocated hit/result scratch, including retained inactive caches.
+`mapPreparation` reports work performed by the current render:
 `reused`, `passes`, `submissions`, `wallMs`, `captureMs`, `projection` (GPU summary
-per shadow pass) and `invalidChunks`. A reused cache reports zero new setup work,
+per camera/shadow pass) and `invalidChunks`. A reused cache reports zero new setup work,
 not its historical cost. Capture/projection timings are separate from diffuse
 trace/combine timings. Projection GPU time sums individual chunk intervals,
 excluding host waits/yields; diffuse batch adaptation excludes preparation.
@@ -318,6 +337,7 @@ node --import tsx spikes/webgpu-pathtracer/timing-check.ts
 node --import tsx spikes/webgpu-pathtracer/scheduling-check.ts
 node spikes/webgpu-pathtracer/check.mjs
 node spikes/webgpu-pathtracer/map-check.mjs
+node spikes/webgpu-pathtracer/camera-check.mjs
 ```
 
 The browser check reuses the wrapper's installed Playwright and library Vite;
@@ -327,7 +347,33 @@ It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
 
-Independent shadow refinement/cache verification (2026-11-20): 22 directed
+Camera supersampling extension (2026-11-20): eight actual-GPU fixtures exercise
+all four grids, surface/environment coverage and front/background surface
+ownership. They verify analytical covered-sample counts (0/1/2/4 in grids with
+1/4/9/16 samples), independent per-hit shadows, linear RGB resolve and exactly
+one accumulation count per diffuse round. Browser checks cover camera selection,
+per-camera inspection, independent budgets, cache invalidation/reuse, indirect
+refinement, profiling/batching equivalence, resize, fallback and interruption/
+disposal while changing layer count (nine groups). All 22 directed map fixtures,
+16 map-browser groups, 30 original ray-browser regression groups and full npm run
+check pass (733 tests, three explicit browser-suite skips). Dedicated spike
+TypeScript/Biome and CPU timing checks pass. Logs:
+`/tmp/pathtracer-camera-browser.log`, `/tmp/pathtracer-camera-maps.log`,
+`/tmp/pathtracer-camera-regression.log`, `/tmp/pathtracer-camera-check.log`.
+
+Native Windows Chrome 157/NVIDIA Pascal passes all eight coverage fixtures,
+boxes at 512×384 with one/four camera hits, per-camera inspection and diffuse
+cache reuse. Full-detail tendrils at 512×384, four camera samples, one shadow pass
+and eight diffuse samples completes with finite radiance, no invalid timestamps
+and no device loss. Its cache used 772 preparation submissions, ~13.50 s host
+setup / 8.82 s summed GPU projection in this single headless diagnostic under
+concurrent software/CPU tests. These are not controlled speed comparisons or
+GPU-timeout guarantees. The native screenshot was inspected:
+`/tmp/modeler-camera-native.png`; result:
+`/tmp/modeler-host-chrome-camera-result.json`. Owned browser/profile/server closed
+after probing.
+
+Independent shadow refinement/cache verification, before camera grids (2026-11-20): 22 directed
 GPU fixtures pass, now also comparing two-pass averaged direct RGB to independent
 reference values and checking that inspection retains the last pass's mask.
 All 16 focused browser groups pass: sample-count/dispatch independence, direct-

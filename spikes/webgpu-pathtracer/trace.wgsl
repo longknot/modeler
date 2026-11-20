@@ -4,7 +4,7 @@ struct Triangle { a: Vertex, b: Vertex, c: Vertex }
 struct State {
   inverseViewProjection: mat4x4<f32>, lightPosition: vec4<f32>, lightColor: vec4<f32>, // position.w = radius
   size: vec4<u32>, // width, height, triangle count, sample index
-  options: vec4<u32>, // surface budget, shadows, seed, flags: bit0 BVH, bit1 any-hit shadows
+  options: vec4<u32>, // budget, shadows, seed, flags: bit0 BVH, bit1 any-hit; bits8..11 grid width, bits12..15 camera index
 }
 struct BvhNode { lower: vec3<f32>, escape: u32, upper: vec3<f32>, leaf: u32 }
 struct PrimaryHit { position: vec4<f32>, normal: vec4<f32>, geometric: vec4<f32>, albedo: vec4<f32> }
@@ -23,8 +23,16 @@ fn hash(value: u32) -> u32 {
   var x = value; x ^= x >> 16u; x *= 0x7feb352du;
   x ^= x >> 15u; x *= 0x846ca68bu; return x ^ (x >> 16u);
 }
+fn cameraGrid() -> u32 { return (state.options.w >> 8u) & 15u; }
+fn cameraIndex() -> u32 { return (state.options.w >> 12u) & 15u; }
+fn cameraWeight() -> f32 { let g=max(1u,cameraGrid()); return 1.0/f32(g*g); }
+// Sampling pattern extension point: regular strata centers, row-major.
+fn cameraSampleOffset(grid: u32, index: u32) -> vec2<f32> {
+  return (vec2<f32>(f32(index%grid),f32(index/grid))+0.5)/f32(grid);
+}
 fn random(pixel: u32, sampleIndex: u32, bounce: u32, dimension: u32) -> f32 {
-  let bits = hash(pixel ^ hash(sampleIndex + 0x9e3779b9u) ^
+  let stream=pixel ^ select(0u,hash(cameraIndex()*0x85ebca6bu),cameraIndex()>0u);
+  let bits = hash(stream ^ hash(sampleIndex + 0x9e3779b9u) ^
     hash(bounce + dimension * 17u) ^ hash(state.options.z));
   return f32(bits >> 8u) * (1.0 / 16777216.0);
 }
@@ -180,7 +188,8 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
 }
 struct CameraRay { origin: vec3<f32>, direction: vec3<f32>, limit: f32 }
 fn cameraRay(id: vec2<u32>, pixel: u32, sampleIndex: u32) -> CameraRay {
-  let jitter=vec2<f32>(random(pixel,sampleIndex,0u,0u),random(pixel,sampleIndex,0u,1u));
+  var jitter=vec2<f32>(random(pixel,sampleIndex,0u,0u),random(pixel,sampleIndex,0u,1u));
+  if (cameraGrid()>0u) { jitter=cameraSampleOffset(cameraGrid(),cameraIndex()); }
   let uv=(vec2<f32>(id)+jitter)/vec2<f32>(state.size.xy);
   let ndc=vec2<f32>(2.0*uv.x-1.0,1.0-2.0*uv.y);
   let nearH=state.inverseViewProjection*vec4<f32>(ndc,-1,1);
@@ -207,5 +216,8 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
   let pixel=id.y*state.size.x+id.x;
   let ray=cameraRay(id.xy,pixel,select(state.size.w,0u,DEFER_PRIMARY));
   let radiance=trace(ray.origin,ray.direction,ray.limit,pixel);
-  accumulation[pixel]=select(vec4<f32>(0),accumulation[pixel],state.size.w>0u)+vec4<f32>(radiance,1);
+  let retain=state.size.w>0u || (DEFER_PRIMARY && cameraIndex()>0u);
+  let weight=select(1.0,cameraWeight(),DEFER_PRIMARY);
+  let count=select(1.0,f32(cameraIndex()+1u==cameraGrid()*cameraGrid()),DEFER_PRIMARY);
+  accumulation[pixel]=select(vec4<f32>(0),accumulation[pixel],retain)+vec4<f32>(radiance*weight,count);
 }

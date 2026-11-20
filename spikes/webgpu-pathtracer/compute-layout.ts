@@ -33,6 +33,8 @@ export function traceGroups(
   resources: TraceResources,
   stride: number,
   count: number,
+  firstSlot = 0,
+  slotStep = 1,
 ): GPUBindGroup[] {
   return Array.from({ length: count }, (_, slot) =>
     device.createBindGroup({
@@ -40,7 +42,14 @@ export function traceGroups(
       entries: [
         { binding: 0, resource: { buffer: resources.geometry } },
         { binding: 1, resource: { buffer: resources.sums } },
-        { binding: 3, resource: { buffer: resources.uniform, offset: slot * stride, size: 128 } },
+        {
+          binding: 3,
+          resource: {
+            buffer: resources.uniform,
+            offset: (firstSlot + slot * slotStep) * stride,
+            size: 128,
+          },
+        },
         { binding: 4, resource: { buffer: resources.nodes } },
         { binding: 5, resource: { buffer: resources.indices } },
         { binding: 6, resource: { buffer: resources.hits } },

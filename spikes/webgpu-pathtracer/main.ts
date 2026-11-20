@@ -3,6 +3,12 @@ import { attachOrbitControls } from '../../src/camera/index.js';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
 import { buildBvh } from './bvh.js';
+import {
+  MAX_CAMERA_SAMPLES,
+  cameraFlags,
+  cameraOffset,
+  validateCameraSamples,
+} from './camera-sampling.js';
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
 import displayShader from './display.wgsl?raw';
 import { OcclusionMaps, emptyPreparation } from './occlusion-maps.js';
@@ -14,6 +20,7 @@ import traceShader from './trace.wgsl?raw';
 interface Settings {
   samples: number;
   shadowSamples: number;
+  cameraSamples: number;
   bounces: number;
   shadows: boolean;
   seed: number;
@@ -25,6 +32,7 @@ interface Settings {
   batching: boolean;
 }
 
+const UNIFORM_SLOTS = MAX_BATCH_SAMPLES * MAX_CAMERA_SAMPLES;
 const RESOLUTION_WIDTHS = [128, 256, 512, 768, 1024];
 function resolutionHeight(width: number): number {
   if (!Number.isInteger(width) || width < 64 || width > 1024)
@@ -114,7 +122,7 @@ class TracingExperiment implements RenderBackend {
     // Each queued dispatch reads a separate immutable aligned slot. The final
     // slot holds presentation dimensions and is changed only when resizing.
     this.uniform = device.createBuffer({
-      size: this.uniformStride * (MAX_BATCH_SAMPLES + 1),
+      size: this.uniformStride * (UNIFORM_SLOTS + 1),
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     this.dummyHits = device.createBuffer({ size: 64, usage: GPUBufferUsage.STORAGE });
@@ -169,7 +177,7 @@ class TracingExperiment implements RenderBackend {
             binding: 1,
             resource: {
               buffer: this.uniform,
-              offset: this.uniformStride * MAX_BATCH_SAMPLES,
+              offset: this.uniformStride * UNIFORM_SLOTS,
               size: 16,
             },
           },
@@ -177,7 +185,7 @@ class TracingExperiment implements RenderBackend {
       });
       this.device.queue.writeBuffer(
         this.uniform,
-        this.uniformStride * MAX_BATCH_SAMPLES,
+        this.uniformStride * UNIFORM_SLOTS,
         new Uint32Array([width, height, 0, 0]),
       );
       return { sums, presentation };
@@ -223,11 +231,23 @@ class TracingExperiment implements RenderBackend {
       MAX_BATCH_SAMPLES,
       this.canvas.width,
       this.canvas.height,
+      this.settings.cameraSamples,
     );
   }
 
   private syncMapControls(): void {
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
+    element<HTMLSelectElement>('#camera-samples').value = String(this.settings.cameraSamples);
+    element<HTMLSelectElement>('#camera-samples').disabled = !this.mapActive();
+    const inspector = element<HTMLSelectElement>('#map-camera');
+    if (inspector.options.length !== this.settings.cameraSamples) {
+      inspector.replaceChildren(
+        ...Array.from(
+          { length: this.settings.cameraSamples },
+          (_, camera) => new Option(`Camera ${camera + 1}`, String(camera)),
+        ),
+      );
+    }
     element<HTMLSelectElement>('#shadow-samples').value = String(this.settings.shadowSamples);
     element<HTMLSelectElement>('#shadow-samples').disabled = !this.mapActive();
     element<HTMLOptionElement>('#brute-option').disabled =
@@ -236,14 +256,14 @@ class TracingExperiment implements RenderBackend {
     element('#map-mode-note').hidden = this.settings.shadowMode !== 'occlusion-map';
   }
 
-  async readOcclusionMap(x: number, y: number) {
+  async readOcclusionMap(x: number, y: number, camera = 0) {
     await this.idle();
     if (this.running || this.samples !== this.settings.samples)
       throw new Error('Rendering changed; inspect after completion');
     if (!this.mapActive() || !this.samples)
       throw new Error('Enable occlusion maps, shadows and a nonzero light radius first');
     const revision = this.revision;
-    const result = await this.maps.read(x, y);
+    const result = await this.maps.read(x, y, camera);
     if (!this.available || revision !== this.revision)
       throw new Error('Image changed; inspect again');
     return {
@@ -251,6 +271,9 @@ class TracingExperiment implements RenderBackend {
       x,
       y,
       revision,
+      cameraSample: camera,
+      cameraSamples: this.settings.cameraSamples,
+      subpixel: cameraOffset(this.settings.cameraSamples, camera),
       shadowPass: this.maps.shadowSamples,
       cacheGeneration: this.maps.builds,
       size: 8,
@@ -323,6 +346,7 @@ class TracingExperiment implements RenderBackend {
 
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
+    validateCameraSamples(next.cameraSamples);
     if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
       throw new Error('Samples must be an integer in 1..1024');
     if (!Number.isInteger(next.shadowSamples) || next.shadowSamples < 1 || next.shadowSamples > 16)
@@ -345,7 +369,6 @@ class TracingExperiment implements RenderBackend {
       throw new Error('Unknown shadow traversal mode');
     if (next.traversal === 'brute-force' && this.triangles > 20000)
       throw new Error('Brute force is limited to 20000 triangles; select a smaller scene');
-    if (this.mapActive(next)) this.ensureMaps();
     this.settings = next;
     this.syncMapControls();
     this.restart();
@@ -356,6 +379,8 @@ class TracingExperiment implements RenderBackend {
       ...this.settings,
       mapActive: this.mapActive(),
       mapSize: 8,
+      cameraPaths: this.samples * (this.mapActive() ? this.settings.cameraSamples : 1),
+      mapCacheBytes: this.maps.cacheBytes,
       mapBuilds: this.maps.builds,
       mapPasses: this.maps.passes,
       mapDispatches: this.maps.dispatches,
@@ -485,6 +510,7 @@ class TracingExperiment implements RenderBackend {
         const timing = this.timing;
         const timer = this.settings.gpuTiming ? this.timer : null;
         const mapped = this.mapActive();
+        const cameras = mapped ? this.settings.cameraSamples : 1;
         const cpuStart = performance.now();
         const frame = this.frame;
         if (!frame || !this.geometry || !this.bvhNodes || !this.bvhIndices) break;
@@ -505,7 +531,7 @@ class TracingExperiment implements RenderBackend {
           count * this.sampleMs,
           this.settings.batching,
         );
-        const data = new ArrayBuffer(this.uniformStride * count);
+        const data = new ArrayBuffer(this.uniformStride * count * cameras);
         const inverse = inverseMatrix(frame.viewProjection);
         for (let column = 0; column < 4; column++)
           for (let axis = 0; axis < 3; axis++)
@@ -513,21 +539,25 @@ class TracingExperiment implements RenderBackend {
               (inverse[column * 4 + axis] as number) * this.scale +
               (this.offset[axis] as number) * (inverse[column * 4 + 3] as number);
         const studio = SCENES[this.sceneName].studio;
-        for (let slot = 0; slot < count; slot++) {
-          const floats = new Float32Array(data, slot * this.uniformStride, 32);
-          const integers = new Uint32Array(data, slot * this.uniformStride, 32);
+        for (let dispatch = 0; dispatch < count * cameras; dispatch++) {
+          const slot = Math.floor(dispatch / cameras);
+          const camera = dispatch % cameras;
+          const floats = new Float32Array(data, dispatch * this.uniformStride, 32);
+          const integers = new Uint32Array(data, dispatch * this.uniformStride, 32);
           floats.set(inverse, 0);
           floats.set(studio ? [-3, 7, -4] : (frame.lights?.[0]?.position ?? [0, 1, 0]), 16);
           floats[19] = this.settings.lightRadius;
           floats.set(studio ? [60, 56, 50] : (frame.lights?.[0]?.color ?? [0, 0, 0]), 20);
           integers.set([this.canvas.width, this.canvas.height, this.triangles, first + slot], 24);
+          const flags =
+            +(this.settings.traversal === 'bvh') |
+            (this.settings.shadowTraversal === 'any-hit' ? 2 : 0);
           integers.set(
             [
               this.settings.bounces,
               +this.settings.shadows,
               this.settings.seed,
-              +(this.settings.traversal === 'bvh') |
-                (this.settings.shadowTraversal === 'any-hit' ? 2 : 0),
+              mapped ? cameraFlags(flags, cameras, camera) : flags,
             ],
             28,
           );
@@ -535,6 +565,7 @@ class TracingExperiment implements RenderBackend {
         let preparationMs = 0;
         if (mapped && first === 0) {
           const preparationStart = performance.now();
+          this.ensureMaps();
           const key = JSON.stringify([
             this.uploads,
             this.key,
@@ -543,6 +574,7 @@ class TracingExperiment implements RenderBackend {
             this.settings.seed,
             this.settings.lightRadius,
             this.settings.shadowSamples,
+            cameras,
           ]);
           const preparation = await this.maps.prepare(
             key,
@@ -558,22 +590,33 @@ class TracingExperiment implements RenderBackend {
         }
         this.device.queue.writeBuffer(this.uniform, 0, data);
         const encoder = this.device.createCommandEncoder();
+        const groups = mapped ? this.maps.groups : this.groups;
         for (let slot = 0; slot < count; slot++) {
-          // Separate passes establish accumulation dependencies in sample order.
-          const pass = encoder.beginComputePass(
-            timer ? { timestampWrites: timer.writes(first + slot, 'compute') } : {},
-          );
-          pass.setPipeline(mapped ? this.maps.trace : this.compute);
-          pass.setBindGroup(
-            0,
-            (mapped ? this.maps.groups[slot] : this.groups[slot]) as GPUBindGroup,
-          );
-          pass.dispatchWorkgroups(
-            Math.ceil(this.canvas.width / 8),
-            Math.ceil(this.canvas.height / 8),
-          );
-          pass.end();
-          if (mapped) this.maps.encodeCombine(encoder, first + slot, slot, timer);
+          // Resolve all camera paths before averaging cached direct light.
+          for (let camera = 0; camera < cameras; camera++) {
+            const pass = encoder.beginComputePass(
+              timer && (camera === 0 || camera === cameras - 1)
+                ? {
+                    timestampWrites: timer.writes(
+                      first + slot,
+                      'compute',
+                      camera === 0,
+                      camera === cameras - 1,
+                    ),
+                  }
+                : {},
+            );
+            pass.setPipeline(mapped ? this.maps.trace : this.compute);
+            pass.setBindGroup(0, groups[slot * cameras + camera] as GPUBindGroup);
+            pass.dispatchWorkgroups(
+              Math.ceil(this.canvas.width / 8),
+              Math.ceil(this.canvas.height / 8),
+            );
+            pass.end();
+          }
+          if (mapped)
+            for (let camera = 0; camera < cameras; camera++)
+              this.maps.encodeCombine(encoder, first + slot, slot, timer, camera);
         }
         if (refresh) {
           const screen = encoder.beginRenderPass({
@@ -643,7 +686,7 @@ class TracingExperiment implements RenderBackend {
 
   private showReport(): void {
     element('#status').textContent =
-      `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed · ${this.progress.completedBatches} batches · ${this.progress.presentations} previews`;
+      `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples${this.mapActive() ? ` · ${this.settings.cameraSamples} camera samples` : ''} · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed · ${this.progress.completedBatches} batches · ${this.progress.presentations} previews`;
     const stats = this.stats().timings;
     const summary = (
       name: string,
@@ -661,7 +704,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps: ${this.settings.shadowSamples} passes · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps: ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(stats.enabled
@@ -672,7 +715,7 @@ class TracingExperiment implements RenderBackend {
                   summary(
                     'GPU map projection/integration (setup)',
                     this.mapPreparation.projection,
-                    'shadow pass',
+                    'camera/shadow pass',
                   ),
                 ]
               : []),
@@ -732,6 +775,7 @@ async function start() {
     const experiment = new TracingExperiment(canvas, device, context, compute, present, maps, {
       samples: 32,
       shadowSamples: 1,
+      cameraSamples: 4,
       bounces: 3,
       shadows: true,
       seed: 0,
@@ -843,6 +887,11 @@ async function start() {
       });
       element<HTMLSelectElement>('#traversal').value = experiment.stats().traversal;
     });
+    element('#camera-samples').addEventListener('change', () =>
+      experiment.configure({
+        cameraSamples: Number(element<HTMLSelectElement>('#camera-samples').value),
+      }),
+    );
     element('#shadow-samples').addEventListener('change', () =>
       experiment.configure({
         shadowSamples: Number(element<HTMLSelectElement>('#shadow-samples').value),
@@ -877,7 +926,8 @@ async function start() {
       },
       idle: () => experiment.idle(),
       readRadiance: () => experiment.readRadiance(),
-      readOcclusionMap: (x: number, y: number) => experiment.readOcclusionMap(x, y),
+      readOcclusionMap: (x: number, y: number, camera = 0) =>
+        experiment.readOcclusionMap(x, y, camera),
       selectScene,
       setResolution,
       orbit: (dx: number, dy: number) => view.orbit(dx, dy),
@@ -895,7 +945,11 @@ async function start() {
     };
     const inspectMap = async (x: number, y: number) => {
       try {
-        const result = await api.readOcclusionMap(x, y);
+        const result = await api.readOcclusionMap(
+          x,
+          y,
+          Number(element<HTMLSelectElement>('#map-camera').value),
+        );
         const preview = element<HTMLCanvasElement>('#map-canvas');
         const ctx = preview.getContext('2d');
         if (!ctx) throw new Error('Map preview unavailable');
@@ -910,8 +964,8 @@ async function start() {
         }
         ctx.putImageData(pixels, 0, 0);
         element('#map-info').textContent = result.valid
-          ? `Pixel (${x}, ${y}), shadow pass ${result.shadowPass}, cache ${result.cacheGeneration}, revision ${result.revision}: ${result.blockedCells}/64 blocked cells; ${result.candidates} candidate triangles.`
-          : `No active primary map at pixel (${x}, ${y}) (revision ${result.revision}).`;
+          ? `Pixel (${x}, ${y}), camera ${result.cameraSample + 1}/${result.cameraSamples} at (${result.subpixel.join(', ')}), shadow pass ${result.shadowPass}, cache ${result.cacheGeneration}, revision ${result.revision}: ${result.blockedCells}/64 blocked cells; ${result.candidates} candidate triangles.`
+          : `No active primary map at pixel (${x}, ${y}), camera ${result.cameraSample + 1} (revision ${result.revision}).`;
       } catch (error) {
         element('#map-info').textContent = String(error);
       }

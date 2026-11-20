@@ -8,7 +8,7 @@ await withBrowser(async ({ browser, url }) => {
   await page.goto(`${url}?width=64`);
   await page.waitForFunction(() => window.spike || document.querySelector('#error').textContent);
   assert.equal(await page.locator('#error').textContent(), '');
-  await page.evaluate(() => window.spike.render({ samples: 1, bounces: 1 }));
+  await page.evaluate(() => window.spike.render({ samples: 1, bounces: 1, cameraSamples: 1 }));
   const fixtures = await page.evaluate(async () => {
     const { checkProjectedMaps } = await import('/spikes/webgpu-pathtracer/map-fixtures.ts');
     return await checkProjectedMaps();
@@ -260,7 +260,7 @@ await withBrowser(async ({ browser, url }) => {
     return { stats, finite: pixels.every(Number.isFinite) };
   });
   assert.equal(untimed.stats.timings.supported, false);
-  assert.equal(untimed.stats.mapPreparation.passes, 1);
+  assert.equal(untimed.stats.mapPreparation.passes, untimed.stats.cameraSamples);
   assert.equal(untimed.stats.mapPreparation.projection, null);
   assert.equal(untimed.finite, true);
   await noTiming.close();

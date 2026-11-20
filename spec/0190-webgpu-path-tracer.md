@@ -593,27 +593,44 @@ The renderer's map mode requires BVH; reject incompatible API settings atomicall
 and switch the UI to BVH when selecting maps. No multiple-light/DSL change is
 implied. Preserve scene/camera/geometry and reset accumulation on mode changes.
 
-Capture primary position, shading/geometric normals, front-facing flag and albedo
-once for map preparation. Map mode fixes the camera ray at its seeded sample-zero
-jitter for each pixel, reusing those hits for diffuse paths. This avoids applying
-visibility at one point to changing primary surfaces. Consequently increasing
-diffuse samples does not refine silhouette antialiasing in this experimental
-mode; ordinary ray mode keeps progressive camera jitter.
+Expose an independent `cameraSamples` budget 1/4/9/16 (default 4 in map mode).
+Each output pixel has a regular g-by-g grid, g=sqrt(cameraSamples), with offsets
+((column+0.5)/g, (row+0.5)/g), row-major. Isolate the pattern in one shader helper
+so later patterns need not change hit caches or integration. A 1x1 grid samples
+the pixel center; this intentionally replaces the earlier seeded sample-zero
+jitter in map mode. Ordinary ray mode retains its progressive camera jitter and
+ignores this setting. Disable the map camera control in ray/fallback modes.
+
+Capture position, shading/geometric normals, front-facing flag and albedo for
+each camera sample. Every sample owns a separate hit/map cache, including when
+neighboring samples land on different surfaces or miss geometry. Each receives
+its own shadow-pass budget and diffuse paths. Equally average complete shaded
+camera contributions in linear RGB before display conversion. Misses contribute
+the existing environment. Accumulation alpha counts completed diffuse rounds,
+not camera rays, and readback/preview normalization stays correct. Four camera
+samples and one shadow pass build four maps per output pixel, regardless of
+whether diffuse samples is 1 or 512. Changing camera count invalidates caches.
+Use deterministic RNG streams distinguished by camera index; single-camera ray
+sampling and fixed seeds must remain unchanged. Report camera/path counts and
+scratch bytes explicitly. Store per-camera hits/maps in separate buffers so
+individual storage bindings stay within device limits without requesting larger
+GPU limits. Scratch cost is 96 bytes times pixels times camera samples.
 
 Expose an independent `shadowSamples` integer budget 1..16 (UI: Shadow passes,
 1/2/4/8/16, default 1). Each pass projects 64 stratified light directions at the
-fixed primary hits; cache the mean direct-light RGB and retain the last pass's
+fixed camera hits; cache the mean direct-light RGB and retain the last pass's
 mask/candidate metadata for inspection. Diffuse `samples` remains 1..1024 and
 controls secondary paths, never the number of map projections. Every diffuse
-sample combines the same cached direct RGB once, preserving accumulation counts.
+round combines each camera hit's cached direct RGB once with weight
+1/cameraSamples, preserving accumulation counts.
 Direct-only normalized radiance is independent of diffuse sample count within
 floating-point accumulation tolerance.
 
 Cache identity includes geometry generation, camera/light snapshot, dimensions,
-seed, radius and shadow-pass budget. Reuse completed cache across diffuse sample,
-bounce, profiling, batching and shadow-ray traversal changes and explicit restart.
-Camera/light/geometry/size/seed/shadow-budget changes require rebuilding before
-use. Completed caches may survive ray/fallback mode switches when identity still
+seed, radius, camera count and shadow-pass budget. Reuse completed cache across
+diffuse sample, bounce, profiling, batching and shadow-ray traversal changes and explicit restart.
+Camera/light/geometry/size/seed/camera-budget/shadow-budget changes require
+rebuilding before use. Completed caches may survive ray/fallback mode switches when identity still
 matches. Interrupted preparation never publishes a complete cache. Statistics
 expose cumulative builds/passes, completed passes, cache generation, reuse and
 per-render actual projection count, separately from diffuse sample counts.
@@ -641,8 +658,10 @@ proof of continuous light visibility.
 
 Allocate scratch lazily with device-limit validation; retain across mode/camera
 changes, rebuild size/geometry bindings safely, and dispose explicitly. Inspector
-API/button/Shift-click labels pixel, last shadow pass, angular bins, image revision
-and cache generation; it must not mislabel a diffuse sample as a shadow pass.
+API/button/Shift-click labels pixel, selected camera sample/subpixel offset,
+last shadow pass, angular bins, image revision and cache generation; add a camera-sample inspector selector. The API optional
+third coordinate is the zero-based camera index, default 0; reject invalid indices.
+Do not mislabel a diffuse sample as a shadow pass.
 Reject stale/inactive/invalid inspection. Keep measurement DOM writes completion-
 only. Report preparation capture/projection GPU timings separately from diffuse
 trace/combine timings and adaptation. Cache reuse reports zero new projection
@@ -652,7 +671,8 @@ Verification: compare masks/contributions to 64 independent any-hit queries in
 clear/full/partial/overlapping/behind-light/degenerate/near-plane cases with BVH
 and brute-force fixture traversal. Test-only ray/triangle counters establish
 sharing; per-map candidate count may be inspector metadata. Check independent
-shadow/diffuse budgets, actual dispatch witnesses, mean direct-light integration,
+camera/shadow/diffuse budgets, actual dispatch witnesses, mean direct-light integration,
+analytical subpixel coverage, distinct surface ownership and environment misses,
 stable direct-only output, evolving diffuse paths, reuse and each invalidation,
 deterministic rebuild, finite images, exact ray fallback, validation atomicity,
 no geometry/BVH rebuild on settings/camera changes, and revision/resize/scene/
@@ -707,6 +727,17 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned owner-requested per-camera-hit cached shadows and diffuse
+  refinement, independently controlled regular subpixel grids, linear resolve,
+  per-camera storage/inspection, invalidation and analytical coverage tests.
+  This replaces the map-mode primary-antialiasing limitation of the prior spike;
+  production tracer/material specifications remain Draft. Eight analytical GPU
+  coverage/resolve cases and nine camera-browser groups pass; native NVIDIA
+  verifies per-hit cache reuse and full-detail tendrils at 512x384/four cameras.
+  All 22 map fixtures, 16 map-browser groups, 30 ray-browser regressions and full
+  repository checks pass; this verifies the isolated experiment only.
+
 
 - 2026-11-20 — Planned owner-requested independent shadow-map refinement/cache:
   shadowSamples budget, stable primary hits, cached direct RGB, separate timings

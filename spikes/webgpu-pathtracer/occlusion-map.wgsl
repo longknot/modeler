@@ -137,5 +137,5 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
 fn combineMap(@builtin(global_invocation_id) id: vec3<u32>) {
   if (id.x>=state.size.x || id.y>=state.size.y) { return; }
   let pixel=id.y*state.size.x+id.x;
-  accumulation[pixel]+=vec4<f32>(mapResults[pixel].radiance.xyz,0);
+  accumulation[pixel]+=vec4<f32>(mapResults[pixel].radiance.xyz*cameraWeight(),0);
 }

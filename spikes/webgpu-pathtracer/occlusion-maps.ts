@@ -1,3 +1,4 @@
+import { cameraFlags } from './camera-sampling.js';
 import { type TraceResources, traceGroups } from './compute-layout.js';
 import mapShader from './occlusion-map.wgsl?raw';
 import { type GpuTimer, summarize } from './timing.js';
@@ -25,7 +26,7 @@ export function emptyPreparation(reused = false): MapPreparation {
 }
 type BaseResources = Omit<TraceResources, 'hits' | 'maps'>;
 
-export class OcclusionMaps {
+class OcclusionLayer {
   groups: GPUBindGroup[] = [];
   private hitBuffer: GPUBuffer | null = null;
   private resultBuffer: GPUBuffer | null = null;
@@ -95,15 +96,38 @@ export class OcclusionMaps {
         compute: { module, entryPoint: 'combineMap' },
       }),
     ]);
-    return new OcclusionMaps(device, layout, trace, capture, projection, combine, rangeLayout);
+    return new OcclusionLayer(device, layout, trace, capture, projection, combine, rangeLayout);
   }
 
+  fork(): OcclusionLayer {
+    return new OcclusionLayer(
+      this.device,
+      this.layout,
+      this.trace,
+      this.capture,
+      this.projection,
+      this.combine,
+      this.rangeLayout,
+    );
+  }
+
+  get cacheBytes(): number {
+    return (this.hitBuffer?.size ?? 0) + (this.resultBuffer?.size ?? 0);
+  }
   get hits(): GPUBuffer {
     if (!this.hitBuffer) throw new Error('Occlusion maps not allocated');
     return this.hitBuffer;
   }
 
-  bind(base: BaseResources, stride: number, slots: number, width: number, height: number): void {
+  bind(
+    base: BaseResources,
+    stride: number,
+    slots: number,
+    width: number,
+    height: number,
+    camera = 0,
+    cameras = 1,
+  ): void {
     if (width !== this.width || height !== this.height) {
       this.cacheKey = '';
       const pixels = width * height;
@@ -168,7 +192,7 @@ export class OcclusionMaps {
       }
     }
     const resources = { ...base, hits: this.hits, maps: this.resultBuffer as GPUBuffer };
-    this.groups = traceGroups(this.device, this.layout, resources, stride, slots);
+    this.groups = traceGroups(this.device, this.layout, resources, stride, slots, camera, cameras);
     this.prepareGroup = traceGroups(
       this.device,
       this.layout,
@@ -184,8 +208,8 @@ export class OcclusionMaps {
     budget: number,
     timer: GpuTimer | null,
     current: () => boolean,
-  ): Promise<MapPreparation | null> {
-    if (key === this.cacheKey) return emptyPreparation(true);
+  ): Promise<(MapPreparation & { projectionMs: number[] }) | null> {
+    if (key === this.cacheKey) return { ...emptyPreparation(true), projectionMs: [] };
     this.cacheKey = '';
     const group = this.prepareGroup;
     if (!group) throw new Error('Occlusion-map bindings missing');
@@ -251,9 +275,8 @@ export class OcclusionMaps {
     this.cacheKey = key;
     this.builds++;
     this.shadowSamples = budget;
-    metrics.projection = summarize(durations);
     metrics.wallMs = performance.now() - started;
-    return metrics;
+    return { ...metrics, projectionMs: durations };
   }
 
   private projectChunk(
@@ -289,9 +312,13 @@ export class OcclusionMaps {
     sample: number,
     slot: number,
     timer: GpuTimer | null,
+    begin = true,
+    end = true,
   ): void {
     const pass = encoder.beginComputePass(
-      timer ? { timestampWrites: timer.writes(sample, 'combine') } : {},
+      timer && (begin || end)
+        ? { timestampWrites: timer.writes(sample, 'combine', begin, end) }
+        : {},
     );
     pass.setPipeline(this.combine);
     pass.setBindGroup(0, this.groups[slot] as GPUBindGroup);
@@ -354,5 +381,147 @@ export class OcclusionMaps {
     this.ranges = [];
     this.width = 0;
     this.height = 0;
+  }
+}
+
+// Layers share pipelines and geometry, while each camera hit owns its cache.
+export class OcclusionMaps {
+  private cacheKey = '';
+  private width = 0;
+  private height = 0;
+  get cacheBytes(): number {
+    return this.layers.reduce((sum, layer) => sum + layer.cacheBytes, 0);
+  }
+  private constructor(private layers: OcclusionLayer[]) {}
+  builds = 0;
+  shadowSamples = 0;
+  static async create(
+    device: GPUDevice,
+    layout: GPUBindGroupLayout,
+    module: GPUShaderModule,
+    source: string,
+  ) {
+    return new OcclusionMaps([await OcclusionLayer.create(device, layout, module, source)]);
+  }
+  get trace() {
+    return (this.layers[0] as OcclusionLayer).trace;
+  }
+  get hits() {
+    return (this.layers[0] as OcclusionLayer).hits;
+  }
+  groups: GPUBindGroup[] = [];
+  private oldPasses = 0;
+  private oldDispatches = 0;
+  get passes() {
+    return this.oldPasses + this.layers.reduce((sum, layer) => sum + layer.passes, 0);
+  }
+  get dispatches() {
+    return this.oldDispatches + this.layers.reduce((sum, layer) => sum + layer.dispatches, 0);
+  }
+  bind(
+    base: BaseResources,
+    stride: number,
+    slots: number,
+    width: number,
+    height: number,
+    cameras = 1,
+  ): void {
+    cameraFlags(0, cameras, 0);
+    if (this.layers.length !== cameras || this.width !== width || this.height !== height)
+      this.cacheKey = '';
+    this.width = width;
+    this.height = height;
+    while (this.layers.length < cameras)
+      this.layers.push((this.layers[0] as OcclusionLayer).fork());
+    while (this.layers.length > cameras) {
+      const layer = this.layers.pop() as OcclusionLayer;
+      this.oldPasses += layer.passes;
+      this.oldDispatches += layer.dispatches;
+      layer.dispose();
+    }
+    for (let camera = 0; camera < cameras; camera++)
+      (this.layers[camera] as OcclusionLayer).bind(
+        base,
+        stride,
+        slots,
+        width,
+        height,
+        camera,
+        cameras,
+      );
+    this.groups = [];
+    for (let camera = 0; camera < cameras; camera++) {
+      const layer = this.layers[camera] as OcclusionLayer;
+      for (let slot = 0; slot < slots; slot++)
+        this.groups[slot * cameras + camera] = layer.groups[slot] as GPUBindGroup;
+    }
+  }
+  async prepare(
+    key: string,
+    source: Uint8Array,
+    budget: number,
+    timer: GpuTimer | null,
+    current: () => boolean,
+  ): Promise<MapPreparation | null> {
+    if (key === this.cacheKey) return emptyPreparation(true);
+    this.cacheKey = '';
+    const metrics = emptyPreparation();
+    const durations: number[] = [];
+    const started = performance.now();
+    for (let camera = 0; camera < this.layers.length; camera++) {
+      if (!current()) return null;
+      const data = source.slice();
+      const integers = new Uint32Array(data.buffer);
+      integers[31] = cameraFlags(integers[31] as number, this.layers.length, camera);
+      const result = await (this.layers[camera] as OcclusionLayer).prepare(
+        key,
+        data,
+        budget,
+        timer,
+        current,
+      );
+      if (!result || !current()) return null;
+      metrics.passes += result.passes;
+      metrics.submissions += result.submissions;
+      metrics.invalidChunks += result.invalidChunks;
+      if (result.captureMs !== null)
+        metrics.captureMs = (metrics.captureMs ?? 0) + result.captureMs;
+      durations.push(...result.projectionMs);
+    }
+    this.cacheKey = key;
+    this.builds++;
+    this.shadowSamples = budget;
+    metrics.projection = summarize(durations);
+    metrics.wallMs = performance.now() - started;
+    return metrics;
+  }
+  encode(encoder: GPUCommandEncoder, sample: number, slot: number, timer: GpuTimer | null): void {
+    (this.layers[0] as OcclusionLayer).encode(encoder, sample, slot, timer);
+  }
+  encodeCombine(
+    encoder: GPUCommandEncoder,
+    sample: number,
+    slot: number,
+    timer: GpuTimer | null,
+    camera = 0,
+  ): void {
+    (this.layers[camera] as OcclusionLayer).encodeCombine(
+      encoder,
+      sample,
+      slot,
+      timer,
+      camera === 0,
+      camera === this.layers.length - 1,
+    );
+  }
+  read(x: number, y: number, camera = 0) {
+    if (!Number.isInteger(camera) || camera < 0 || camera >= this.layers.length)
+      return Promise.reject(new Error('Invalid camera sample'));
+    return (this.layers[camera] as OcclusionLayer).read(x, y);
+  }
+  dispose(): void {
+    for (const layer of this.layers) layer.dispose();
+    this.groups = [];
+    this.cacheKey = '';
   }
 }
