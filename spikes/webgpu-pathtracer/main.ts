@@ -16,6 +16,7 @@ interface Settings {
   seed: number;
   lightRadius: number;
   traversal: 'bvh' | 'brute-force';
+  shadowTraversal: 'any-hit' | 'closest-hit';
   gpuTiming: boolean;
   batching: boolean;
 }
@@ -273,6 +274,8 @@ class TracingExperiment implements RenderBackend {
       throw new Error('Light radius must be finite and in 0..1');
     if (next.traversal !== 'bvh' && next.traversal !== 'brute-force')
       throw new Error('Unknown traversal mode');
+    if (next.shadowTraversal !== 'any-hit' && next.shadowTraversal !== 'closest-hit')
+      throw new Error('Unknown shadow traversal mode');
     if (next.traversal === 'brute-force' && this.triangles > 20000)
       throw new Error('Brute force is limited to 20000 triangles; select a smaller scene');
     this.settings = next;
@@ -440,7 +443,8 @@ class TracingExperiment implements RenderBackend {
               this.settings.bounces,
               +this.settings.shadows,
               this.settings.seed,
-              +(this.settings.traversal === 'bvh'),
+              +(this.settings.traversal === 'bvh') |
+                (this.settings.shadowTraversal === 'any-hit' ? 2 : 0),
             ],
             28,
           );
@@ -598,6 +602,7 @@ async function start() {
       seed: 0,
       lightRadius: 0.5,
       traversal: 'bvh',
+      shadowTraversal: 'any-hit',
       gpuTiming: timestamps,
       batching: true,
     });
@@ -691,6 +696,12 @@ async function start() {
     element('#traversal').addEventListener('change', () =>
       experiment.configure({
         traversal: element<HTMLSelectElement>('#traversal').value as Settings['traversal'],
+      }),
+    );
+    element('#shadow-traversal').addEventListener('change', () =>
+      experiment.configure({
+        shadowTraversal: element<HTMLSelectElement>('#shadow-traversal')
+          .value as Settings['shadowTraversal'],
       }),
     );
     element('#light-radius').addEventListener('input', () => {

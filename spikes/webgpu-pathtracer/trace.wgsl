@@ -4,7 +4,7 @@ struct Triangle { a: Vertex, b: Vertex, c: Vertex }
 struct State {
   inverseViewProjection: mat4x4<f32>, lightPosition: vec4<f32>, lightColor: vec4<f32>, // position.w = radius
   size: vec4<u32>, // width, height, triangle count, sample index
-  options: vec4<u32>, // surface budget, shadows, seed, BVH enabled
+  options: vec4<u32>, // surface budget, shadows, seed, flags: bit0 BVH, bit1 any-hit shadows
 }
 struct BvhNode { lower: vec3<f32>, escape: u32, upper: vec3<f32>, leaf: u32 }
 @group(0) @binding(0) var<storage, read> triangles: array<Triangle>;
@@ -56,10 +56,13 @@ fn intersectsBox(node: BvhNode, origin: vec3<f32>, direction: vec3<f32>, limit: 
   }
   return true;
 }
-fn closest(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> Hit {
+fn intersectScene(origin: vec3<f32>, direction: vec3<f32>, limit: f32, stopAtFirst: bool) -> Hit {
   var hit = Hit(limit, 0xffffffffu, vec2<f32>(0.0));
-  if (state.options.w == 0u) {
-    for (var i = 0u; i < state.size.z; i++) { hit=intersectTriangle(i,origin,direction,hit); }
+  if ((state.options.w & 1u) == 0u) {
+    for (var i = 0u; i < state.size.z; i++) {
+      hit=intersectTriangle(i,origin,direction,hit);
+      if (stopAtFirst && hit.triangle!=0xffffffffu) { return hit; }
+    }
     return hit;
   }
   var index=0u;
@@ -72,10 +75,17 @@ fn closest(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> Hit {
     let first=node.leaf >> 3u;
     for (var offset=0u; offset<count; offset++) {
       hit=intersectTriangle(triangleIndices[first+offset],origin,direction,hit);
+      if (stopAtFirst && hit.triangle!=0xffffffffu) { return hit; }
     }
     index=node.escape;
   }
   return hit;
+}
+fn closest(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> Hit {
+  return intersectScene(origin,direction,limit,false);
+}
+fn occluded(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> bool {
+  return intersectScene(origin,direction,limit,(state.options.w & 2u)!=0u).triangle!=0xffffffffu;
 }
 struct Surface {
   position: vec3<f32>, normal: vec3<f32>, geometricNormal: vec3<f32>,
@@ -145,7 +155,7 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
     if (cosine>0.0 && light.distance>2.0*EPSILON) {
       var visible=true;
       if (state.options.y!=0u) {
-        visible=closest(offsetOrigin(surface,light.direction),light.direction,light.distance-2.0*EPSILON).triangle==0xffffffffu;
+        visible=!occluded(offsetOrigin(surface,light.direction),light.direction,light.distance-2.0*EPSILON);
       }
       if (visible) { radiance+=throughput*surface.albedo/PI*light.radianceOverPdf*cosine; }
     }

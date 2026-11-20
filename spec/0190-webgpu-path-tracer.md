@@ -555,6 +555,28 @@ profiled/unprofiled runs, and camera/scene/resize/disposal during active work.
 Timestamp queries may be resolved for unused presentation slots, but statistics
 must ignore them and distinguish samples from actual refreshes/work batches.
 
+The next spike traversal baseline uses early-exit visibility for direct-light
+shadow segments. A shared scene-intersection routine handles BVH and brute-force
+traversal, with closest-hit mode for primary/diffuse rays and an any-hit mode
+that returns immediately after the first accepted triangle in the shadow segment.
+Reuse the existing triangle predicate, two-sided tests, ray-origin offset,
+strict distance > EPSILON and distance < light-segment limit. Geometry at/beyond
+the endpoint, behind the origin, self hits within EPSILON, and degenerate
+triangles must not occlude. Disabled shadows do not invoke visibility traversal.
+Sample sequences, surface shading, accumulation and presentation are unchanged.
+
+Default the spike to any-hit shadows and retain an explicit closest-hit shadow
+reference selector for image/timing comparisons. Toggling it resets accumulation
+without rebuilding/uploading geometry. Primary/diffuse rays always select their
+closest hit, preserving original triangle-ID tie handling. Add real GPU directed
+segment tests in both BVH/brute-force modes and a test-only triangle-test counter
+proving a layered-occluder ray returns before closest-hit traversal finishes.
+Counters must not be compiled into the renderer shader. Compare seeded images
+against closest-hit shadows for point/sphere lights and box/preview/full-tendrils
+scenes, and verify settings validation preserves accepted state. Record native
+GPU timings separately from software correctness results, without a promised
+speedup. This remains a throwaway experiment, not production implementation.
+
 ## Parity Notes
 
 The original renderer is a camera/scene reference, not a path-tracing reference.
@@ -603,6 +625,15 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned the owner-requested early-exit shadow baseline in the
+  spike, sharing traversal/intersection logic with closest-hit rays and retaining
+  a reference switch. Added directed GPU visibility, early-return witness and
+  image-equivalence acceptance checks; production scope remains unchanged.
+  Verification: 30 WebGPU browser groups and full repository checks pass;
+  native NVIDIA directed tests and all three seeded scene comparisons pass.
+  Layered visibility uses two triangle tests versus four BVH/33 brute-force
+  closest-hit tests. Variable native timings do not establish a general speedup.
 
 - 2026-11-20 — At the owner's request, defer spike DOM measurement reporting and
   statistical formatting until render completion. Keep progressive canvas updates

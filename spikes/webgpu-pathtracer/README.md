@@ -164,6 +164,32 @@ replacing buffers, resets the camera and sampling, and ignores superseded scene
 requests. The scene information shows triangle/node counts and CPU BVH-build
 time. Full-detail compilation/build can pause the main thread for a few seconds.
 
+## Early-exit shadow baseline
+
+**Shadow traversal** defaults to **Any hit**. Direct-light visibility returns
+immediately on the first accepted blocker before the sampled point/sphere light.
+Primary and diffuse rays still find the nearest surface. Select **Closest hit ·
+reference** to compare the original shadow query with identical sampling,
+geometry and shading. Changing the selector restarts accumulation and retains
+the geometry/BVH. The programmatic setting is `shadowTraversal: 'any-hit' |
+'closest-hit'` in `window.spike.render()` and its returned stats.
+
+Both modes share `intersectScene`, the existing triangle predicate and box
+tests, in both BVH and brute-force traversal. Any-hit exits inside the leaf's
+triangle loop or the brute-force loop, rather than waiting for the full leaf.
+The same ray offset and strict `distance > EPSILON` / `distance < limit`
+conditions apply: geometry at/beyond the light, self hits within epsilon,
+degenerate triangles and geometry behind the ray origin do not block light.
+Triangles remain opaque and two-sided. Disabled shadows bypass this query.
+
+`shadow-check.ts` is browser-test-only and is never imported by the renderer.
+It injects a private triangle counter into the actual WGSL and tests directed
+segments through a degenerate triangle and 32 layers, including finite
+endpoints, both triangle sides, parallel/edge rays and epsilon offsets. The
+counter witnesses establish early return; they are absent from the renderer
+shader and do not contribute to its GPU timings. The regular browser checks
+also compare seeded any-hit/reference images for boxes and both tendrils presets.
+
 `sampleDiffuse` is a deliberately small scattering boundary returning direction,
 path weight, probability density and event type. Surface records retain original
 geometric normal and front-facing classification separately from the oriented
@@ -212,6 +238,37 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Early-exit verification (2026-11-20): all 30 Chromium/SwiftShader browser groups
+pass, including directed visibility and early-return witnesses, seeded
+any-hit/reference comparisons for point/sphere lights, diffuse paths and all
+three scenes, selector-driven resets, geometry/BVH reuse and invalid-mode
+rejection preserving state. Full npm run check passes (733 tests, three explicit
+browser-suite skips), along with spike tsc/Biome. Logs:
+`/tmp/pathtracer-any-hit-browser.log`, `/tmp/pathtracer-any-hit-check.log`.
+
+Early-exit native diagnostic (2026-11-20): Windows Chrome 157 with the forced
+high-performance flag selected NVIDIA Pascal (GTX 1050 Ti Max-Q). All 13 directed
+segments passed in BVH and brute-force modes. The layered-ray witnesses counted
+two triangle tests for any-hit versus four for BVH closest-hit and 33 for brute
+force. Seeded any-hit/reference radiance matched exactly (max delta 0) for boxes
+and both tendrils presets, with no invalid GPU timing groups.
+
+At 512x384, 128 samples, three interactions and light radius 0.5, short warmups
+preceded closest/any/any/closest runs. Measured GPU trace totals were:
+
+| Scene | Closest-hit range | Any-hit range |
+| --- | ---: | ---: |
+| Boxes | 349.70–370.21 ms | 332.40–332.66 ms |
+| Tendrils preview | 2267.09–3180.46 ms | 2106.46–2251.62 ms |
+| Tendrils full detail | 8277.46–17272.08 ms | 7888.70–9382.92 ms |
+
+These are headless diagnostic observations, not a controlled foreground
+benchmark. The boxes results are encouraging; tendrils variation is too large
+to establish a reliable speedup, and averaging those runs would be misleading.
+The triangle-test counter is test-only and absent from these renderer timings.
+Owned browser/profile/server were closed. Ephemeral evidence:
+`/tmp/modeler-host-chrome-any-hit-result.json`.
 
 Completion-only reporting (2026-11-20): all 27 browser groups pass. A
 MutationObserver verifies no measurement output mutations during a 35-sample

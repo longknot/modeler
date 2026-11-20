@@ -7,6 +7,20 @@
 
 ### Current objective and status
 
+- Completed the owner-requested early-exit shadow baseline in the tracing spike
+  (2026-11-20). One shared intersectScene handles closest-hit primary/diffuse
+  rays and any-hit visibility, in both BVH and brute-force modes. The any-hit
+  path returns immediately inside the triangle loop after the first accepted
+  blocker. Original two-sided predicates, EPSILON/strict endpoint handling,
+  offsets, sampling and nearest-triangle tie semantics are preserved.
+- Shadow traversal defaults to Any hit; the Closest hit reference selector/API
+  setting shadowTraversal permits matched image/timing comparisons. Switching
+  modes resets accumulation without rebuilding/uploading geometry. Uniform
+  options.w now packs bit0=BVH, bit1=any-hit shadows; all other fields unchanged.
+  shadow-check.ts is test-only: its injected triangle counter never enters the
+  renderer shader. No src/, legacy, raytracer or webapp sources changed; Draft
+  SPEC-0190 records the throwaway acceptance scope before implementation.
+
 - Completed the owner-requested completion-only measurement reporting in the
   tracing spike (2026-11-20). Active renders clear stale measurements once and
   show a static Rendering message. No progress/timing text writes or sorted
@@ -42,6 +56,26 @@
   proposal. No production library, legacy, raytracer or webapp sources changed.
 
 ### Current verification / next task / repo state
+
+- Early-exit verification: full npm run check PASS (733 tests, three explicit
+  browser-suite skips); dedicated spike tsc/Biome/spec lint PASS. Actual
+  Chromium/SwiftShader PASS: 30 groups. Directed GPU checks cover 13 segments
+  in BVH/brute-force modes (endpoints, epsilon/self hits, degenerates, both
+  triangle sides, parallel/edge rays and misses). Early-return witnesses: any-hit
+  two triangle tests vs closest-hit four (BVH) / 33 (brute force). New seeded
+  comparisons pass for point/sphere lights, diffuse paths and boxes/preview/full
+  tendrils, along with selector resets, upload/BVH reuse and validation atomicity.
+  Logs: /tmp/pathtracer-any-hit-browser.log, /tmp/pathtracer-any-hit-check.log.
+- Native Windows Chrome 157/NVIDIA Pascal checks pass with the confirmed
+  high-performance flag, including the same directed witnesses and exact
+  reference/any-hit radiance (max delta 0) on all scenes. At 512x384/128 samples,
+  three interactions/radius .5, boxes GPU trace took 349.70–370.21 ms closest
+  vs 332.40–332.66 ms any-hit. Tendrils timings varied substantially, so do not
+  infer reliable speedups or average those trials into a percentage claim.
+  Headless diagnostic only; owned browser/profile/server closed. Evidence:
+  /tmp/modeler-host-chrome-any-hit-result.json (ephemeral). Next useful work:
+  controlled foreground measurements, then ray-box/BVH improvements or a
+  separately scoped conservative cone-culling experiment. Early-exit is complete.
 
 - Completion-only reporting verification: full npm run check PASS (733 tests,
   three explicit browser-suite skips), spike tsc/Biome and CPU timing checks

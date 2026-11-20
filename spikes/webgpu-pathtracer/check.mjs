@@ -40,11 +40,36 @@ try {
     { timeout: 90000 },
   );
   assert.equal(await page.locator('#error').textContent(), '', 'real WebGPU must initialize');
+  const visibilityChecks = await page.evaluate(async () => {
+    await window.spike.idle();
+    const { checkShadowVisibility } = await import('/spikes/webgpu-pathtracer/shadow-check.ts');
+    return await checkShadowVisibility();
+  });
   const render = (options) => page.evaluate((settings) => window.spike.render(settings), options);
   const read = () => page.evaluate(() => window.spike.readRadiance());
   const energy = (data) => data.reduce((sum, value, i) => sum + (i % 4 === 3 ? 0 : value), 0);
   const difference = (a, b) =>
     a.reduce((max, value, i) => Math.max(max, Math.abs(value - b[i])), 0);
+  const compareShadowModes = async (expected, label) => {
+    const before = await page.evaluate(() => window.spike.stats());
+    await page.selectOption('#shadow-traversal', 'closest-hit');
+    await page.evaluate(() => window.spike.idle());
+    const reference = await page.evaluate(() => window.spike.stats());
+    assert.equal(reference.shadowTraversal, 'closest-hit');
+    assert.ok(
+      difference(await read(), expected) <= 1e-6,
+      `${label}: any-hit matches closest-hit shadows`,
+    );
+    assert.equal(reference.uploads, before.uploads, 'shadow mode retains geometry');
+    assert.equal(reference.bvhBuilds, before.bvhBuilds, 'shadow mode retains BVH');
+    assert.ok(reference.revision > before.revision, 'shadow mode restarts sampling');
+    await page.selectOption('#shadow-traversal', 'any-hit');
+    await page.evaluate(() => window.spike.idle());
+    assert.ok(
+      difference(await read(), expected) <= 1e-6,
+      `${label}: any-hit restart reproduces radiance`,
+    );
+  };
 
   const directStats = await render({
     samples: 16,
@@ -54,6 +79,15 @@ try {
     lightRadius: 0,
   });
   const direct = await read();
+  assert.equal(directStats.shadowTraversal, 'any-hit', 'early-exit shadows are the default');
+  await compareShadowModes(direct, 'point light / BVH');
+  const beforeInvalidShadow = await page.evaluate(() => window.spike.stats());
+  await assert.rejects(render({ shadowTraversal: 'invalid' }), /shadow traversal/);
+  assert.deepEqual(
+    await page.evaluate(() => window.spike.stats()),
+    beforeInvalidShadow,
+    'invalid shadow mode preserves accepted state',
+  );
   const checkTimings = (stats, count) => {
     const timing = stats.timings;
     assert.equal(timing.cpuSamples, count, 'CPU timing belongs to this revision');
@@ -206,6 +240,7 @@ try {
   );
   assert.ok(energy(direct) > 100, 'the image is illuminated');
   await render({ traversal: 'brute-force' });
+  await compareShadowModes(direct, 'point light / brute force');
   assert.ok(
     difference(await read(), direct) <= 1e-6,
     'BVH matches brute-force pixels with original triangle IDs',
@@ -218,6 +253,7 @@ try {
 
   const indirectStats = await render({ samples: 16, bounces: 3, shadows: true });
   const indirect = await read();
+  await compareShadowModes(indirect, 'diffuse secondary paths / point light');
   assert.ok(energy(indirect) > energy(direct) * 1.005, 'secondary diffuse paths add illumination');
   assert.ok(difference(direct, indirect) > 0.02, 'bounce control changes the image');
   await render({ samples: 16 });
@@ -267,6 +303,7 @@ try {
   };
   await render({ samples: 128, bounces: 1, shadows: true, lightRadius: 0.8 });
   const soft = await read();
+  await compareShadowModes(soft, 'sphere light');
   assert.ok(
     soft.every((value) => Number.isFinite(value) && value >= 0),
     'finite sphere-light radiance',
@@ -332,6 +369,7 @@ try {
   assert.equal(previewStats.uploads, 2);
   assert.equal(previewStats.bvhBuilds, 2);
   const previewBvh = await read();
+  await compareShadowModes(previewBvh, 'tendrils preview / sphere light');
   await render({ traversal: 'brute-force' });
   assert.ok(
     difference(await read(), previewBvh) <= 1e-5,
@@ -352,6 +390,7 @@ try {
   assert.equal(tendrilsStats.uploads, 3);
   assert.equal(tendrilsStats.bvhBuilds, 3);
   const tendrilsImage = await read();
+  await compareShadowModes(tendrilsImage, 'full tendrils / sphere light');
   assert.ok(tendrilsImage.every(Number.isFinite), 'large-scene traversal returns finite radiance');
   assert.ok(energy(tendrilsImage) > 100, 'tendrils studio is illuminated');
   await assert.rejects(render({ traversal: 'brute-force' }), /20000 triangles/);
@@ -606,6 +645,9 @@ try {
           'bounded batching and fewer submissions/previews',
           'camera replacement during adaptive batching',
           'completion-only DOM measurement reporting',
+          'directed GPU visibility and early-exit witnesses',
+          'any-hit/closest-hit shadows and reference selector',
+          'shadow traversal validation and geometry reuse',
           'dispose',
         ],
         directEnergy: energy(direct),
@@ -621,6 +663,7 @@ try {
         tendrilsStats,
         cheapStats,
         replacedBatch,
+        visibilityChecks,
         ...info,
       },
       null,
