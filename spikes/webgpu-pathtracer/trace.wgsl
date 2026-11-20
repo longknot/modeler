@@ -150,12 +150,15 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
   var origin=originIn; var direction=directionIn; var limit=farLimit;
   var throughput=vec3<f32>(1); var radiance=vec3<f32>(0);
   for (var bounce=0u; bounce<state.options.x; bounce++) {
-    let hit=closest(origin,direction,limit);
-    if (hit.triangle==0xffffffffu) { radiance+=throughput*ENVIRONMENT; break; }
-    let surface=surfaceAt(hit,origin,direction);
+    var surface: Surface;
     if (DEFER_PRIMARY && bounce==0u) {
-      primaryHits[pixel]=PrimaryHit(vec4<f32>(surface.position,1),vec4<f32>(surface.normal,0),
-        vec4<f32>(surface.geometricNormal,0),vec4<f32>(surface.albedo,0));
+      let h=primaryHits[pixel];
+      if (h.position.w==0.0) { radiance+=throughput*ENVIRONMENT; break; }
+      surface=Surface(h.position.xyz,h.normal.xyz,h.geometric.xyz,h.albedo.xyz,h.normal.w!=0.0);
+    } else {
+      let hit=closest(origin,direction,limit);
+      if (hit.triangle==0xffffffffu) { radiance+=throughput*ENVIRONMENT; break; }
+      surface=surfaceAt(hit,origin,direction);
     }
     if (!DEFER_PRIMARY || bounce>0u) {
     let light=sampleLight(surface.position,random(pixel,state.size.w,bounce,4u),random(pixel,state.size.w,bounce,5u));
@@ -175,20 +178,34 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
   }
   return radiance;
 }
-@compute @workgroup_size(8,8)
-fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-  if (id.x>=state.size.x || id.y>=state.size.y) { return; }
-  let pixel=id.y*state.size.x+id.x;
-  if (DEFER_PRIMARY) { primaryHits[pixel].position.w=0.0; }
-  let jitter=vec2<f32>(random(pixel,state.size.w,0u,0u),random(pixel,state.size.w,0u,1u));
-  let uv=(vec2<f32>(id.xy)+jitter)/vec2<f32>(state.size.xy);
+struct CameraRay { origin: vec3<f32>, direction: vec3<f32>, limit: f32 }
+fn cameraRay(id: vec2<u32>, pixel: u32, sampleIndex: u32) -> CameraRay {
+  let jitter=vec2<f32>(random(pixel,sampleIndex,0u,0u),random(pixel,sampleIndex,0u,1u));
+  let uv=(vec2<f32>(id)+jitter)/vec2<f32>(state.size.xy);
   let ndc=vec2<f32>(2.0*uv.x-1.0,1.0-2.0*uv.y);
   let nearH=state.inverseViewProjection*vec4<f32>(ndc,-1,1);
   let farH=state.inverseViewProjection*vec4<f32>(ndc,1,1);
   let nearPoint=nearH.xyz/nearH.w; let farPoint=farH.xyz/farH.w;
   let delta=farPoint-nearPoint;
-  let radiance=trace(nearPoint,normalize(delta),length(delta),pixel);
-  var sum=vec4<f32>(radiance,1);
-  if (state.size.w>0u) { sum+=accumulation[pixel]; }
-  accumulation[pixel]=sum;
+  return CameraRay(nearPoint,normalize(delta),length(delta));
+}
+@compute @workgroup_size(8,8)
+fn capturePrimary(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x>=state.size.x || id.y>=state.size.y) { return; }
+  let pixel=id.y*state.size.x+id.x;
+  primaryHits[pixel].position.w=0.0;
+  let ray=cameraRay(id.xy,pixel,0u);
+  let hit=closest(ray.origin,ray.direction,ray.limit);
+  if (hit.triangle==0xffffffffu) { return; }
+  let surface=surfaceAt(hit,ray.origin,ray.direction);
+  primaryHits[pixel]=PrimaryHit(vec4<f32>(surface.position,1),
+    vec4<f32>(surface.normal,f32(surface.frontFacing)),vec4<f32>(surface.geometricNormal,0),vec4<f32>(surface.albedo,0));
+}
+@compute @workgroup_size(8,8)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+  if (id.x>=state.size.x || id.y>=state.size.y) { return; }
+  let pixel=id.y*state.size.x+id.x;
+  let ray=cameraRay(id.xy,pixel,select(state.size.w,0u,DEFER_PRIMARY));
+  let radiance=trace(ray.origin,ray.direction,ray.limit,pixel);
+  accumulation[pixel]=select(vec4<f32>(0),accumulation[pixel],state.size.w>0u)+vec4<f32>(radiance,1);
 }

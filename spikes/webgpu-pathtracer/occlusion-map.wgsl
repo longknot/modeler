@@ -126,7 +126,11 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
   if (lane==0u) {
     var bits=vec2<u32>(0); var sum=vec3<f32>(0);
     for(var cell=0u;cell<64u;cell++) { bits[cell/32u] |= covered[cell] << (cell%32u); sum+=colors[cell]; }
-    mapResults[pixel]=MapResult(vec4<f32>(sum,0),vec4<u32>(bits,1u,candidateCount));
+    var mean=sum;
+    if (state.size.w>0u) {
+      mean=mapResults[pixel].radiance.xyz+(sum-mapResults[pixel].radiance.xyz)/f32(state.size.w+1u);
+    }
+    mapResults[pixel]=MapResult(vec4<f32>(mean,0),vec4<u32>(bits,1u,candidateCount));
   }
 }
 @compute @workgroup_size(8,8)

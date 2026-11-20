@@ -94,15 +94,15 @@ for a small diagnostic render). Timestamp precision is browser-dependent; a
 reported zero can mean work shorter than the timer's precision.
 
 The timing panel reports totals and mean/min/p95/max with explicit units:
-GPU trace, occlusion-map projection and map combination per sample, presentation
-per refresh, and GPU span/CPU encoding/
+GPU trace and cached-light combination per path sample, presentation per refresh,
+and GPU span/CPU encoding/
 completion wait per work batch. Yield/readback totals are shown separately;
 their programmatic summaries are per yield/readback batch respectively.
 
 | Measurement | Includes |
 | --- | --- |
 | GPU trace | One sample compute pass: ray traversal, shading and accumulation. |
-| GPU occlusion map | Cone/BVH traversal, candidate projection and 64-cell lighting integration, including gaps between map chunks. |
+| GPU occlusion map (setup) | Sum of chunk GPU intervals for cone/BVH traversal, projection and 64-cell integration, per shadow pass. Reported separately from path work. |
 | GPU map combine | Adds primary direct lighting to accumulation. |
 | GPU presentation | Fullscreen draw with exposure/sRGB conversion, excluding browser compositing/display. |
 | GPU span | First trace start through the last trace/presentation end in a work batch, including gaps. |
@@ -118,8 +118,8 @@ browser display work are outside the measured GPU passes. The existing elapsed
 time covers refinement, including profiling overhead, but excludes scene setup.
 CPU BVH build time remains in the scene information.
 
-Eight query slots are reserved per sample: trace, optional map projection, optional
-map combination and presentation pairs. Unused map/presentation slots are ignored
+Eight query slots are reserved per path sample: trace, reserved projection, optional
+cached-light combination and presentation pairs. Unused projection/presentation slots are ignored
 when reading results. A fixed query set and two 2 KiB buffers
 are reused; results are resolved/read once per 32 samples or at the final partial
 batch, after the work-batch GPU completion wait. Mapping adds a bounded pause per
@@ -130,9 +130,11 @@ intervals are retained. Min/max/p95 describe individual samples in this revision
 not confidence intervals or a hardware benchmark. `window.spike.stats().timings`
 exposes the same measurements as independent snapshots, with `null` for metrics
 without observations and explicit measured/invalid sample counts.
-`occlusionMap`/`mapCombine` expose the optional stage summaries;
-`measuredMapSamples` counts their observations. Adaptive scheduling uses the span
-from trace start through map combination when maps are active.
+`mapCombine` exposes the cached-light combination summary. Projection now runs
+in a separate preparation phase; its timings are in `mapPreparation`, not diffuse
+sample statistics. Adaptive scheduling uses trace-through-combine sample cost,
+excluding setup. Setup reuses the bounded timestamp resources serially and reads
+up to 32 chunk pairs at a time.
 `measuredBatches`/`measuredPresentations` report the corresponding GPU metric
 observation counts; `cpuSamples` and `cpuBatches` distinguish completed work
 from host timing observations. GPU timing observations can lag refinement until
@@ -216,49 +218,76 @@ It is a lighting experiment, not an image-parity test.
 ## Experimental projected shadow maps
 
 Select **Shadow mode → Occlusion map 8×8** to try the optional alternative.
-Start at **128×96 or 256×192, 8 samples and one surface interaction**. Each primary
-surface hit gets 64 light directions per progressive sample, so the same sample
-budget costs more work than ordinary shadow rays. **Shadow rays** remains the
+Start at **128×96 or 256×192, one Shadow pass**. **Shadow rays** remains the
 default, with both Any hit and Closest hit reference traversal available.
 
-Maps replace primary direct-light visibility for the existing single spherical
-light. Secondary interactions still use shadow rays. Radius zero and disabled
-shadows use the original ray pipeline exactly; stats expose `mapActive`.
-Selecting maps switches traversal to BVH and disables brute force. Incompatible
-API settings reject before changing the accepted render state.
+**Shadow passes** (1/2/4/8/16, default 1) controls map refinement independently of
+**Diffuse / path samples**. One shadow pass evaluates 64 stratified light
+directions per primary hit. Multiple passes average their direct-light RGB;
+diffuse sampling subsequently reuses that fixed mean without projecting geometry
+again. For example, one shadow pass and 512 diffuse samples builds one map per
+pixel, not 512. One interaction isolates direct light; three add diffuse paths.
 
-The specialized trace pass writes primary-hit position, normals and albedo,
-leaving primary direct illumination for the map stage. One 64-thread workgroup
-cooperates on each hit: one lane walks conservative cone/BVH bounds, projects
-candidate triangles once, and broadcasts them to the cells. Cells evaluate
-projected coverage and ray-plane depth before the sphere's nearest surface;
-near-apex/edge cases use the shared per-triangle predicate. They do not perform
-64 separate scene/BVH traversals. Overlapping blockers form a bit union, and a
-fully blocked map permits early exit. A final pass adds the integrated lighting
-to accumulation without changing its sample count.
+Map mode captures one seeded sample-zero camera hit per pixel and reuses its
+position, normals, front-facing flag and albedo for secondary paths. This keeps
+cached visibility attached to the correct surface, including thin geometry and
+silhouette boundaries. **Diffuse samples do not improve camera antialiasing in
+map mode.** Independent camera supersampling is future work. Ray mode retains
+its progressive camera jitter and original rendering behavior.
+
+Completed maps survive changes to diffuse samples, bounces, profiling, batching,
+shadow-ray traversal and explicit restart. Camera, scene/geometry, size, light,
+radius, seed or shadow-pass budget changes rebuild before use. A matching cache
+can also survive ray/fallback mode switches. Maps replace primary direct lighting
+for the existing single spherical light; secondary hits still use shadow rays.
+Radius zero and disabled shadows use the original ray pipeline exactly;
+`mapActive` exposes this distinction. Map mode requires BVH; the UI selects it,
+and incompatible API settings reject atomically.
+
+One 64-thread workgroup cooperates on each hit: one lane walks conservative
+cone/BVH bounds, projects candidate triangles once, and broadcasts them to cells.
+Cells evaluate projected coverage and ray-plane depth before the sphere's nearest
+surface. Near-apex/edge cases use the shared per-triangle predicate, rather than
+64 separate scene/BVH traversals. Overlapping blockers form a union; a fully
+blocked map permits early exit. Every diffuse pass adds cached direct RGB once
+to accumulation while keeping its sample count correct.
 
 The logical 8×8 grid uses radial-cosine and azimuth coordinates over the light's
-solid angle, rather than a uniformly spaced perspective image. Every cell has
-equal solid-angle weight; its contribution includes surface cosine, diffuse
-albedo/pi and the existing sphere Le/PDF factor. Seeded stratified offsets in
-dimensions 6/7 change with pixel/sample; all cells share an epsilon-offset origin
-toward the light center. This is a finite visibility estimate, not exact coverage
-of the continuous light source. Small blockers can fall between cells.
+solid angle, rather than uniformly spaced perspective pixels. Equal-solid-angle
+weights include surface cosine, albedo/pi and sphere Le/PDF. Seeded stratified
+offsets in dimensions 6/7 depend on pixel and **shadow-pass index**, independently
+of diffuse samples. Cells share an epsilon-offset origin toward the light center.
+This finite estimate can miss small blockers between cells; increasing diffuse
+samples alone will not refine that estimate.
 
-Many hit points run concurrently, in dispatch chunks of at most 1024 workgroups.
-All chunks for one sample are submitted together; chunking does not provide a
-host yield within a slow sample. Scratch buffers allocate lazily and reuse across
-camera/mode changes: 64 bytes of hit data plus 32 bytes of results per pixel
-(18 MiB at 512×384; 72 MiB at 1024×768), plus small chunk uniforms. Resolution
-replacement and disposal release the old buffers after pending work finishes.
+Projection submits at most 1024 hit-point workgroups at a time, awaits GPU
+completion and yields/checks cancellation before the next chunk. It no longer
+queues a whole image of maps in one submission. One pathological workgroup can
+still exceed a time budget; this is not a guarantee against GPU timeouts.
+Scratch allocates lazily: 64 bytes of hit data plus 32 bytes of results per pixel
+(18 MiB at 512×384; 72 MiB at 1024×768), plus small chunk/preparation uniforms.
+Interrupted builds are never accepted as complete caches.
 
-After rendering completes, **Inspect center map** or **Shift-click the scene**
-to inspect a pixel's last-sample map. White means visible, dark means blocked,
-and blue means inactive/no primary hit. The panel identifies pixel, sample,
-revision and candidate count. `await window.spike.readOcclusionMap(x, y)` returns
-the same data using backing-pixel coordinates. Invalid, inactive or stale requests
-reject. Inspection is on demand; timings and measurement text still update only
-on render completion. Projection and combination have separate GPU timings.
+After completion, **Inspect center pixel's cached map** or **Shift-click the
+scene** to inspect the last shadow pass. White means visible, dark blocked, blue
+inactive/no primary hit. Inspector labels pixel, shadow pass, cache generation,
+image revision and candidate count; RGB contains the mean of all shadow passes,
+while mask/candidate count describes the last pass. API:
+
+```js
+await window.spike.render({shadowMode: 'occlusion-map', shadowSamples: 1, samples: 128});
+await window.spike.readOcclusionMap(64, 48); // backing-pixel coordinates
+```
+
+Invalid, inactive or stale inspection requests reject. Inspection is on demand;
+measurement text updates only on completion. `stats().mapBuilds`, `mapPasses`
+and `mapDispatches` are cumulative build/pass/actual projection-submission
+witnesses. `mapPreparation` reports work performed by the current render:
+`reused`, `passes`, `submissions`, `wallMs`, `captureMs`, `projection` (GPU summary
+per shadow pass) and `invalidChunks`. A reused cache reports zero new setup work,
+not its historical cost. Capture/projection timings are separate from diffuse
+trace/combine timings. Projection GPU time sums individual chunk intervals,
+excluding host waits/yields; diffuse batch adaptation excludes preparation.
 
 ## Spherical light sampling
 
@@ -298,7 +327,32 @@ It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
 
-Projected-map verification (2026-11-20): 22 directed GPU cases (11 fixtures in
+Independent shadow refinement/cache verification (2026-11-20): 22 directed
+GPU fixtures pass, now also comparing two-pass averaged direct RGB to independent
+reference values and checking that inspection retains the last pass's mask.
+All 16 focused browser groups pass: sample-count/dispatch independence, direct-
+only invariance, evolving indirect paths, cache invalidation and deterministic
+rebuild, profiling/fallback behavior, inspection, geometry reuse and interruption
+of preparation between chunks. A feature-disabled page verifies maps without
+GPU timestamps. All 30 existing browser regression groups and full npm run check
+(733 tests, three explicit browser-suite skips) also pass, as do dedicated spike
+TypeScript/Biome and CPU timing checks. Logs: `/tmp/pathtracer-shadow-cache-browser.log`,
+`/tmp/pathtracer-shadow-cache-regression.log`, `/tmp/pathtracer-shadow-cache-check.log`.
+
+Native Windows Chrome 157/NVIDIA Pascal passes the fixtures and cache checks on
+all three scenes. Raising direct-only path samples from 1 to 32 caused zero new
+map dispatches and maximum RGB deltas below 4e-7; changing to three interactions
+also reused the cache. Full-detail tendrils at 512×384, one shadow pass, three
+interactions and 32 path samples completed without device loss in this run.
+Preparation used 193 submissions (capture + 192 map chunks), taking ~5.73 s host
+wall time / 4.98 s projection GPU time, followed by ~0.85 s GPU trace work across
+32 paths. This is a single headless diagnostic under concurrent CPU testing,
+not a controlled speed comparison or a guarantee against future GPU hangs.
+Owned browser/profile/server closed. Native screenshot inspected:
+`/tmp/modeler-shadow-cache-native.png`; result:
+`/tmp/modeler-host-chrome-shadow-cache-result.json`.
+
+Original per-sample projected-map verification, before caching (2026-11-20): 22 directed GPU cases (11 fixtures in
 BVH and brute-force reference modes) match 64 independent any-hit visibility
 queries and their lighting contributions. Cases cover clear/full/partial masks,
 overlap, blockers behind/inside the light, curved sphere endpoints, degenerate

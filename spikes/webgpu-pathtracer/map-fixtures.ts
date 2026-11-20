@@ -58,7 +58,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
     const integers = new Uint32Array(uniformData);
     floats.set([0, 0, 5, 1], 16);
     floats.set([5, 5, 5, 0], 20);
-    integers.set([2, 1, 0, 3, 1, 1, 17, 3], 24);
+    integers.set([2, 1, 0, 0, 1, 1, 17, 3], 24);
     const uniform = upload(integers, GPUBufferUsage.UNIFORM);
     const sums = upload(new Float32Array(8), GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
     const accumulationRead = device.createBuffer({
@@ -211,6 +211,43 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
           !(p.candidates > 0 && p.candidates < referencePixel.candidates)
         )
           throw new Error('Candidate work not shared across cells');
+        if (fixture.name === 'partial') {
+          const fixtureMaps = maps;
+          const project = async (index: number, useReference: boolean) => {
+            integers[27] = index;
+            device.queue.writeBuffer(uniform, 0, integers);
+            const encoder = device.createCommandEncoder();
+            if (useReference) {
+              const pass = encoder.beginComputePass();
+              pass.setPipeline(reference);
+              pass.setBindGroup(0, fixtureMaps.groups[0] as GPUBindGroup);
+              pass.dispatchWorkgroups(2);
+              pass.end();
+            } else fixtureMaps.encode(encoder, 0, 0, null);
+            device.queue.submit([encoder.finish()]);
+            await device.queue.onSubmittedWorkDone();
+            return await Promise.all([fixtureMaps.read(0, 0), fixtureMaps.read(1, 0)]);
+          };
+          const second = await project(1, true);
+          await project(0, false);
+          const averaged = await project(1, false);
+          for (let pixel = 0; pixel < 2; pixel++) {
+            const first = refs[pixel];
+            const next = second[pixel];
+            const mean = averaged[pixel];
+            if (!first || !next || !mean) throw new Error('Missing refinement map');
+            if (mean.bits.join() !== next.bits.join())
+              throw new Error('Inspector mask is not last shadow pass');
+            for (let channel = 0; channel < 3; channel++) {
+              const expected =
+                ((first.radiance[channel] as number) + (next.radiance[channel] as number)) / 2;
+              if (Math.abs((mean.radiance[channel] as number) - expected) > 1e-6)
+                throw new Error('Shadow pass contributions were not averaged independently');
+            }
+          }
+          integers[27] = 0;
+          device.queue.writeBuffer(uniform, 0, integers);
+        }
         results.push({
           fixture: fixture.name,
           mode,

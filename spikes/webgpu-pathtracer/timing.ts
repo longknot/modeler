@@ -23,7 +23,13 @@ export class TimingRun {
   readonly readback: number[] = [];
   readonly sampleCounts: number[] = [];
   latestSampleMs: number | null = null;
-  private readonly batches: { first: number; count: number; present: boolean; map: boolean }[] = [];
+  private readonly batches: {
+    first: number;
+    count: number;
+    present: boolean;
+    map: boolean;
+    projection: boolean;
+  }[] = [];
   private readonly compute: number[] = [];
   private readonly presentation: number[] = [];
   private readonly span: number[] = [];
@@ -31,8 +37,8 @@ export class TimingRun {
   private readonly combine: number[] = [];
   private invalid = 0;
 
-  recordBatch(first: number, count: number, present: boolean, map = false): void {
-    this.batches.push({ first, count, present, map });
+  recordBatch(first: number, count: number, present: boolean, map = false, projection = map): void {
+    this.batches.push({ first, count, present, map, projection });
   }
 
   addGpu(timestamps: BigUint64Array, firstSample = 0): void {
@@ -49,6 +55,11 @@ export class TimingRun {
         .filter((batch) => batch.map)
         .flatMap((batch) => Array.from({ length: batch.count }, (_, i) => batch.first + i)),
     );
+    const projected = new Set(
+      batches
+        .filter((batch) => batch.projection)
+        .flatMap((batch) => Array.from({ length: batch.count }, (_, i) => batch.first + i)),
+    );
     const valid: boolean[] = [];
     const durations: number[] = [];
     for (let i = 0; i + 7 < timestamps.length; i += 8) {
@@ -61,11 +72,13 @@ export class TimingRun {
       const m1 = timestamps[i + 3] as bigint;
       const f0 = timestamps[i + 4] as bigint;
       const f1 = timestamps[i + 5] as bigint;
+      const hasProjection = projected.has(firstSample + i / 8);
       const end = hasMap ? f1 : b;
       const hasPresentation = presented.has(firstSample + i / 8);
       const accepted =
         a <= b &&
-        (!hasMap || (b <= m0 && m0 <= m1 && m1 <= f0 && f0 <= f1)) &&
+        (!hasMap || (b <= f0 && f0 <= f1)) &&
+        (!hasProjection || (b <= m0 && m0 <= m1 && m1 <= f0)) &&
         (!hasPresentation || (end <= c && c <= d));
       valid.push(accepted);
       if (!accepted) {
@@ -75,7 +88,7 @@ export class TimingRun {
       const duration = Number(b - a) / 1e6;
       durations.push(Number(end - a) / 1e6);
       if (hasMap) {
-        this.maps.push(Number(m1 - m0) / 1e6);
+        if (hasProjection) this.maps.push(Number(m1 - m0) / 1e6);
         this.combine.push(Number(f1 - f0) / 1e6);
       }
       this.compute.push(duration);

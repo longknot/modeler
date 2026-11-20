@@ -87,3 +87,12 @@ assert.equal(mapped.mapCombine?.totalMs, 1e-6);
 assert.equal(mapped.measuredMapSamples, 1);
 assert.equal(maps.latestSampleMs, 9e-6, 'adaptation includes all compute stages and gaps');
 assert.equal(mapped.gpuSpan?.totalMs, 11e-6);
+
+const cached = new TimingRun();
+cached.recordBatch(0, 1, true, true, false);
+cached.addGpu(new BigUint64Array([0n, 2n, 99n, 1n, 3n, 4n, 5n, 6n]));
+const cachedStats = cached.snapshot(true, true);
+assert.equal(cachedStats.invalidSamples, 0, 'cached path ignores stale projection queries');
+assert.equal(cachedStats.measuredMapSamples, 0);
+assert.equal(cachedStats.mapCombine?.totalMs, 1e-6);
+assert.equal(cached.latestSampleMs, 4e-6, 'cached adaptation excludes setup projection');

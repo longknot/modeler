@@ -34,13 +34,13 @@ await withBrowser(async ({ browser, url }) => {
   assert.equal(mapped.uploads, before.uploads);
   assert.equal(mapped.bvhBuilds, before.bvhBuilds);
   if (mapped.timings.enabled) {
-    assert.equal(mapped.timings.measuredMapSamples, 1);
-    assert.ok(mapped.timings.occlusionMap && mapped.timings.mapCombine);
+    assert.equal(mapped.mapPreparation.passes, 1);
+    assert.equal(mapped.mapPreparation.projection.meanMs >= 0, true);
+    assert.equal(mapped.timings.measuredMapSamples, 0);
+    assert.ok(mapped.timings.mapCombine);
     assert.ok(
       mapped.timings.gpuSpan.totalMs >=
-        mapped.timings.compute.totalMs +
-          mapped.timings.occlusionMap.totalMs +
-          mapped.timings.mapCombine.totalMs,
+        mapped.timings.compute.totalMs + mapped.timings.mapCombine.totalMs,
     );
   }
   const image = await read();
@@ -56,9 +56,31 @@ await withBrowser(async ({ browser, url }) => {
   );
   await render({ samples: 1 });
   assert.ok(difference(image, await read()) <= 1e-6, 'map restart deterministic');
+  const cached = await page.evaluate(() => window.spike.stats());
+  await render({ samples: 8 });
+  const reused = await page.evaluate(() => window.spike.stats());
+  assert.equal(reused.mapBuilds, cached.mapBuilds, 'diffuse samples reuse completed maps');
+  assert.equal(reused.mapPasses, cached.mapPasses, 'no projection for extra diffuse samples');
+  assert.equal(reused.mapPreparation.passes, 0, 'reuse reports zero new map passes');
+  assert.equal(reused.mapPreparation.reused, true);
+  assert.ok(difference(image, await read()) < 2e-5, 'direct-only RGB independent of diffuse count');
+  assert.equal(
+    reused.mapDispatches,
+    cached.mapDispatches,
+    'no actual projection dispatches on reuse',
+  );
+  await render({ samples: 1, shadowSamples: 2 });
+  const refined = await page.evaluate(() => window.spike.stats());
+  assert.equal(refined.mapPasses, reused.mapPasses + 2, 'independent shadow budget');
+  assert.equal(refined.mapPreparation.passes, 2);
+  assert.equal(refined.mapBuilds, reused.mapBuilds + 1);
+  await render({ shadowSamples: 1 });
+  assert.ok(difference(image, await read()) <= 1e-6, 'rebuild deterministic');
   const center = await page.evaluate(() => window.spike.readOcclusionMap(32, 24));
   assert.equal(center.cells.length, 64);
   assert.equal(center.size, 8);
+  assert.equal(center.shadowPass, 1);
+  assert.equal(center.cacheGeneration, refined.mapBuilds + 1);
   await page.locator('#map-inspect').click();
   await page.waitForFunction(() =>
     /revision/.test(document.querySelector('#map-info').textContent),
@@ -93,12 +115,25 @@ await withBrowser(async ({ browser, url }) => {
     /Invalid/,
   );
   const valid = await page.evaluate(() => window.spike.stats());
+  for (const shadowSamples of [0, 17, 1.5, Number.NaN])
+    await assert.rejects(render({ shadowSamples }), /Shadow passes/);
   await assert.rejects(render({ shadowMode: 'unknown' }), /Unknown shadow mode/);
   await assert.rejects(render({ traversal: 'brute-force' }), /require BVH/);
   assert.deepEqual(
     await page.evaluate(() => window.spike.stats()),
     valid,
     'invalid settings preserve state',
+  );
+  const cacheBefore = await page.evaluate(() => window.spike.stats());
+  await render({ seed: 8 });
+  assert.equal(
+    (await page.evaluate(() => window.spike.stats())).mapBuilds,
+    cacheBefore.mapBuilds + 1,
+  );
+  await render({ seed: 7, lightRadius: 0.6 });
+  assert.equal(
+    (await page.evaluate(() => window.spike.stats())).mapBuilds,
+    cacheBefore.mapBuilds + 2,
   );
   await render({ lightRadius: 0 });
   const point = await read();
@@ -111,6 +146,13 @@ await withBrowser(async ({ browser, url }) => {
   assert.ok(difference(unshadowed, await read()) <= 1e-6, 'shadows-off fallback identical');
   await render({ shadowMode: 'occlusion-map', shadows: true, bounces: 3, samples: 2 });
   const bounced = await read();
+  const bounceCache = await page.evaluate(() => window.spike.stats());
+  await render({ samples: 8, bounces: 3 });
+  assert.ok(difference(bounced, await read()) > 1e-5, 'diffuse paths continue to refine');
+  const bounceRefined = await page.evaluate(() => window.spike.stats());
+  assert.equal(bounceRefined.mapDispatches, bounceCache.mapDispatches);
+  assert.equal(bounceRefined.mapBuilds, bounceCache.mapBuilds);
+  await render({ samples: 2 });
   assert.ok(bounced.every(Number.isFinite), 'map plus secondary bounces finite');
   await render({ samples: 2 });
   assert.ok(difference(bounced, await read()) <= 1e-6);
@@ -163,8 +205,33 @@ await withBrowser(async ({ browser, url }) => {
   assert.equal(replaced.scene, 'boxes');
   assert.equal(replaced.width, 64);
   assert.equal(replaced.completedSamples, 1);
+  const interrupted = await page.evaluate(async () => {
+    const before = window.spike.stats();
+    const old = window.spike.render({ shadowSamples: 16 });
+    while (window.spike.stats().mapDispatches === before.mapDispatches)
+      await new Promise((resolve) => setTimeout(resolve, 2));
+    window.spike.orbit(0.01, 0);
+    const latest = window.spike.render({ shadowSamples: 1 });
+    await Promise.all([old, latest]);
+    return { before, after: window.spike.stats() };
+  });
+  assert.equal(
+    interrupted.after.mapBuilds,
+    interrupted.before.mapBuilds + 1,
+    'cancelled setup not published',
+  );
+  assert.equal(interrupted.after.mapPreparation.passes, 1);
+  assert.equal(
+    interrupted.after.mapPreparation.submissions,
+    4,
+    'capture plus three bounded map chunks',
+  );
+  assert.ok(
+    interrupted.after.mapPasses < interrupted.before.mapPasses + 17,
+    'obsolete preparation stops early',
+  );
   const disposed = await page.evaluate(async () => {
-    const pending = window.spike.render({ samples: 16 });
+    const pending = window.spike.render({ samples: 16, shadowSamples: 16 });
     window.spike.dispose();
     try {
       await pending;
@@ -177,6 +244,26 @@ await withBrowser(async ({ browser, url }) => {
   await page.waitForTimeout(100);
   assert.deepEqual(errors, []);
   assert.equal(await page.locator('#error').textContent(), '');
+  const noTiming = await browser.newPage();
+  await noTiming.goto(`${url}?width=64&timing=off`);
+  await noTiming.waitForFunction(
+    () => window.spike || document.querySelector('#error').textContent,
+  );
+  const untimed = await noTiming.evaluate(async () => {
+    const stats = await window.spike.render({
+      samples: 2,
+      shadowSamples: 1,
+      shadowMode: 'occlusion-map',
+    });
+    const pixels = await window.spike.readRadiance();
+    window.spike.dispose();
+    return { stats, finite: pixels.every(Number.isFinite) };
+  });
+  assert.equal(untimed.stats.timings.supported, false);
+  assert.equal(untimed.stats.mapPreparation.passes, 1);
+  assert.equal(untimed.stats.mapPreparation.projection, null);
+  assert.equal(untimed.finite, true);
+  await noTiming.close();
   console.log(
     JSON.stringify({
       result: 'PASS',
@@ -190,6 +277,9 @@ await withBrowser(async ({ browser, url }) => {
         'parallel distinct hit maps',
         'cone culling and shared candidates',
         'map selector and inspection',
+        'independent shadow and diffuse budgets',
+        'direct-only invariance and evolving diffuse paths',
+        'cache dispatch witnesses, reuse and invalidation',
         'shift-click and stale-inspection rejection',
         'validation atomicity',
         'exact fallback images',
@@ -197,7 +287,8 @@ await withBrowser(async ({ browser, url }) => {
         'profiling independence',
         'camera and resize reuse',
         'scene replacement',
-        'active-work disposal',
+        'chunked preparation interruption and disposal',
+        'map rendering without timestamp-query',
       ],
     }),
   );

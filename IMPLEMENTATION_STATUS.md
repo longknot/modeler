@@ -7,76 +7,85 @@
 
 ### Current objective and status
 
-- Completed the owner-requested optional projected occlusion-map shadow mode in
-  spikes/webgpu-pathtracer/ (2026-11-20). Shadow rays remains the default, with
-  any-hit/closest-hit references intact. Maps affect primary direct illumination
-  for the existing single spherical light; secondary bounces retain ray shadows.
-  Radius zero or disabled shadows uses the original pipeline exactly.
-- The deferred trace specialization records primary hits; one 64-thread group
-  per point shares cone/BVH traversal and candidate triangle projections across
-  8x8 solid-angle cells. Near-apex/edge cases use per-triangle predicates, not
-  independent scene walks. Strict sphere-front depth, union masks and full-block
-  early exit preserve intended visibility. Equal-solid-angle stratification uses
-  seeded dimensions 6/7 and a shared center-oriented epsilon offset.
-- Projection dispatches contain <=1024 point groups. All chunks of a sample are
-  queued together, so one slow sample can exceed the responsiveness target.
-  Hit/results buffers allocate lazily (96 bytes/pixel), retain across camera/mode
-  changes, rebuild bindings on size/geometry replacement, and dispose explicitly.
-  The renderer requires BVH for maps; API rejects incompatible settings atomically.
-  Selecting maps in the UI switches to BVH. Directed fixtures also test brute force.
-- Inspector button and Shift-click expose any completed pixel's last-sample mask,
-  candidate count, sample and revision. readOcclusionMap rejects stale/inactive/
-  invalid requests. No automatic inspection or intermediate measurement DOM writes.
-- GPU timing now reserves eight query slots/sample, with separate projection/
-  combine metrics and two 2 KiB readback/resolve buffers per 32-sample window.
-  Adaptive batching uses whole-sample trace-through-combine cost when mapped.
-  Explicit uniform slots, seeded order, geometry reuse and completion-only reports
-  remain. Six storage bindings fit the portable eight-buffer minimum.
-- SPEC-0190 records throwaway acceptance scope before code and final evidence;
+- Completed owner-requested separation of occlusion-map refinement from diffuse
+  sampling in spikes/webgpu-pathtracer/ (2026-11-20). New shadowSamples integer
+  1..16, UI Shadow passes 1/2/4/8/16 (default 1), controls independent 64-cell
+  projection passes. The samples setting controls diffuse/path refinement only.
+  Completed direct-light RGB is cached, averaged across shadow passes and added
+  once per path sample. Extra diffuse samples submit no map projection work.
+- A dedicated capturePrimary shader records stable seeded sample-zero camera
+  hits once. Deferred primary paths reuse those hits, including geometric/shading
+  normals, albedo and front-facing flag. Diffuse random dimensions/sample indices
+  continue to vary. This intentionally fixes camera jitter in map mode: diffuse
+  samples do NOT refine silhouette antialiasing. Ray mode remains progressive.
+- Cache key includes geometry generation, camera/light snapshot, dimensions, seed,
+  radius and shadow budget. Sample/bounce/profiling/batching/shadow-traversal changes
+  and restarts reuse a completed matching cache; camera/light/scene/size/seed/
+  budget changes rebuild. Ray/fallback modes may retain a matching cache. Lazy
+  scratch and safe size/geometry bindings remain; no new per-pixel buffer added.
+- Preparation submits <=1024 point groups, awaits completion and yields/checks
+  revision/suspension/disposal between chunks. It no longer queues an entire map
+  image at once. Interrupted builds never publish a valid cache. This bounds
+  submission size, not execution time of one pathological workgroup.
+- Stats expose cumulative mapBuilds/mapPasses/mapDispatches and current-render
+  mapPreparation (reused, passes, submissions, wallMs, captureMs, projection GPU
+  summary, invalidChunks). Reuse reports zero new preparation work. Setup GPU
+  timing sums individual chunk intervals, excludes host gaps, reads at most 32
+  chunks/window and reuses existing bounded query resources serially. Diffuse
+  timing/adaptation includes trace/combine, excludes map setup. Completion-only
+  measurement DOM writes remain; inspector labels shadow pass/cache generation
+  separately from image revision, with the last mask and mean direct RGB.
+- Both existing shadow-ray references remain, default Any hit; rays remains
+  default shadow mode. Primary maps require BVH and affect the single spherical
+  light only. Secondary interactions retain ray shadows. Zero-radius/shadows-off
+  use the original ray pipeline. Existing 8x8 cone projection/depth/union rules,
+  seeded sampling and 96-byte/pixel scratch are retained.
+- SPEC-0190 records amended throwaway acceptance before code, then evidence;
   SPEC-0190/0200 remain Draft. No production library/webapp/legacy/raytracer source
-  changed. README documents operation, finite-map approximation and memory costs.
+  or dependency changed. README documents operation, memory and AA limitations.
 
 ### Current verification / next task / repo state
 
 - Full npm run check PASS: 733 tests / 189 files, three explicit browser-suite
-  skips, typecheck/lint/specs/traceability/build/declarations. Dedicated spike
-  strict TypeScript/Biome and CPU timing checks PASS, including eight-slot unused
-  queries and whole-map-sample adaptation. No production requirement IDs added.
-- Actual Chromium/SwiftShader PASS: 22 directed map cases (11 fixtures in BVH and
-  brute-force) against 64 independent any-hit reference queries. Clear/full/
-  partial/overlapping/behind-light/inside-light/curved-endpoint/degenerate/near-apex/
-  self/seeded fixtures exercise bits and lighting; distinct simultaneous maps,
-  independent Lambert normalization, accumulation count and stale-hit clearing
-  are checked. Full blocker: two shared candidates versus 96 reference triangle
-  tests. Test-only triangle counters never enter the renderer.
-- All 12 focused map browser groups and existing 30 regression groups PASS:
-  finite/seeded images, energy, exact fallback, secondary paths, UI/API validation,
-  inspector button/Shift-click/stale rejection, profile on/off, camera/resize/
-  scene reuse and replacement, disposal during work. Logs (ephemeral):
-  /tmp/pathtracer-maps-browser.log, /tmp/pathtracer-maps-regression.log,
-  /tmp/pathtracer-maps-check.log. Screenshots inspected for scene/map UI:
-  /tmp/modeler-occlusion-map.png, /tmp/modeler-map-native.png.
+  skips; typecheck/lint/specs/traceability/build/declarations. Dedicated spike
+  strict tsc/Biome and CPU timing checks pass. No new production requirement IDs.
+- Actual Chromium/SwiftShader PASS: 22 directed fixtures compare projected masks
+  and RGB with 64 independent any-hit queries in BVH/brute-force modes; partial
+  cases additionally verify two independent shadow passes are averaged and last
+  mask retained. Existing clear/full/partial/overlap/endpoints/degenerate/near-apex/
+  self/seeded geometry, distinct hit points, shared candidate witnesses and
+  sample-count-preserving combine checks remain. Triangle counters are test-only.
+- All 16 focused browser groups PASS: independent budgets/actual dispatch counts,
+  direct-only invariance, evolving indirect paths, cache invalidation/rebuild,
+  API validation, exact fallback, profile independence, inspector/stale rejection,
+  resize/scene reuse/replacement and map preparation cancellation/disposal. A
+  no-timestamp device-feature page renders maps successfully. All existing 30
+  ray/scheduling regression groups also PASS. Logs (ephemeral):
+  /tmp/pathtracer-shadow-cache-browser.log,
+  /tmp/pathtracer-shadow-cache-regression.log,
+  /tmp/pathtracer-shadow-cache-check.log.
 - Native Windows Chrome 157 with --force-high-performance-gpu selected NVIDIA
-  Pascal/GTX 1050 Ti Max-Q. Same 22 fixtures pass, all three scenes render finite
-  maps, inspector/timestamps work. At 128x96/one interaction/radius .8, 64 ray
-  samples GPU trace vs one map sample projection: boxes 5.05 vs 3.47 ms, preview
-  46.20 vs 37.03 ms, full detail 60.23 vs 377.82 ms. Unequal camera sampling and
-  excluded map trace/combine mean these are NOT equal-quality speed comparisons.
-  Dense full-detail maps are currently expensive. 256x192 preview projection
-  averaged ~107 ms/sample. Native screenshot inspected; owned Chrome/temp
-  profile/server closed. Evidence: /tmp/modeler-host-chrome-map-result.json.
-- User entry: same spike URL through npm run dev; choose Shadow mode -> Occlusion
-  map 8x8. Start at 128x96 or 256x192, eight samples, one interaction; Shift-click
-  after completion inspects any backing pixel. Rays is still the default.
-- Task complete. Next optional experiment: profile cone candidate quality and
-  per-candidate synchronization, compare equal-quality sampling budgets, then
-  consider improved BVH/cone pruning or tiled/reused visibility. No general
-  speedup is established; do not promote into src/ without approved production
-  specification/tagged conformance tests. Multiple lights remain future work.
-- Preserve pre-existing dirty/untracked core work. Only this spike, SPEC-0190
-  experiment notes and handover belong to this checkpoint. No dependencies added.
-  Local checkpoint commit follows final review; never push. Earlier context below
-  is historical and retains its own verification dates/cautions.
+  Pascal/GTX 1050 Ti Max-Q. All 22 fixtures and cache checks pass on all three
+  scenes. Raising direct-only samples 1 -> 32 submits no map work and max RGB
+  delta <4e-7. Switching to three interactions retains the cache. Full tendrils
+  512x384, one shadow pass, 32 paths/three interactions completes without device
+  loss: capture + 192 bounded chunks, ~5.73 s setup wall / 4.98 s projection GPU,
+  then ~0.85 s GPU trace total for 32 paths. Single headless diagnostic under
+  concurrent CPU testing; no general speedup or timeout-elimination guarantee.
+  Screenshot inspected: /tmp/modeler-shadow-cache-native.png; result:
+  /tmp/modeler-host-chrome-shadow-cache-result.json. Owned Chrome/profile/server
+  closed after probing. The software browser suite remains correctness only.
+- User entry: same spike through npm run dev. Select Occlusion map 8x8; start
+  one Shadow pass at 128x96 or 256x192; Diffuse / path samples refines indirect
+  lighting independently. Shift-click inspects a completed pixel's cached map.
+- Objective complete. Optional next work: independent camera supersampling,
+  improved cone/BVH candidate pruning, diffuse hemisphere gathering/cache, or
+  controlled foreground NVIDIA performance measurements. Primary antialiasing
+  limitation is explicit; do not reuse per-pixel maps across changing surfaces.
+  Do not promote into src/ without approved production specs/tagged tests.
+- Preserve all pre-existing dirty/untracked core work. Only this spike, SPEC-0190
+  experimental notes and handover belong to this checkpoint. Local verified
+  commit follows final review; never push. Earlier context below is historical.
 
 ### Earlier BVH and scene presets (preserve)
 

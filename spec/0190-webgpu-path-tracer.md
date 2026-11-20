@@ -593,47 +593,71 @@ The renderer's map mode requires BVH; reject incompatible API settings atomicall
 and switch the UI to BVH when selecting maps. No multiple-light/DSL change is
 implied. Preserve scene/camera/geometry and reset accumulation on mode changes.
 
-Use a specialized trace pass that records primary position, shading/geometric
-normal and albedo while deferring primary direct lighting. Next, 64 invocations
-cooperate on one primary-hit map. One lane traverses the BVH against conservative
-cone/bounding-sphere bounds, broadcasting candidate triangle projections to the
-64 light-direction cells; each cell tests projected coverage and depth. A shared
-remaining-cell count permits stopping after full occlusion. Do not trace 64
-independent scene/BVH shadow rays in this path. Near-apex/edge numerical cases
-may use the existing per-triangle predicate on already selected candidates.
-Bound dispatches to chunks of at most 1024 hit-point workgroups, then combine
-the primary direct-light result into accumulation before presenting/refining.
+Capture primary position, shading/geometric normals, front-facing flag and albedo
+once for map preparation. Map mode fixes the camera ray at its seeded sample-zero
+jitter for each pixel, reusing those hits for diffuse paths. This avoids applying
+visibility at one point to changing primary surfaces. Consequently increasing
+diffuse samples does not refine silhouette antialiasing in this experimental
+mode; ordinary ray mode keeps progressive camera jitter.
+
+Expose an independent `shadowSamples` integer budget 1..16 (UI: Shadow passes,
+1/2/4/8/16, default 1). Each pass projects 64 stratified light directions at the
+fixed primary hits; cache the mean direct-light RGB and retain the last pass's
+mask/candidate metadata for inspection. Diffuse `samples` remains 1..1024 and
+controls secondary paths, never the number of map projections. Every diffuse
+sample combines the same cached direct RGB once, preserving accumulation counts.
+Direct-only normalized radiance is independent of diffuse sample count within
+floating-point accumulation tolerance.
+
+Cache identity includes geometry generation, camera/light snapshot, dimensions,
+seed, radius and shadow-pass budget. Reuse completed cache across diffuse sample,
+bounce, profiling, batching and shadow-ray traversal changes and explicit restart.
+Camera/light/geometry/size/seed/shadow-budget changes require rebuilding before
+use. Completed caches may survive ray/fallback mode switches when identity still
+matches. Interrupted preparation never publishes a complete cache. Statistics
+expose cumulative builds/passes, completed passes, cache generation, reuse and
+per-render actual projection count, separately from diffuse sample counts.
+
+For projection, 64 invocations cooperate on one primary-hit map. One lane
+traverses BVH conservative cone/bounding-sphere bounds and broadcasts candidate
+triangle projections. Each cell tests coverage and depth; a shared remaining-cell
+count permits stopping at full occlusion. Do not trace 64 independent scene/BVH
+shadow rays. Near-apex/edge numerical cases may use the existing per-triangle
+predicate on already selected candidates. Submit at most 1024 hit-point workgroups
+per projection chunk, await completion and yield between chunks, checking revision,
+suspension and disposal before continuing. This improves cancellation and bounds
+submission size but cannot guarantee a time limit for one pathological workgroup.
 
 The logical 8x8 mask partitions uniform solid-angle cone coordinates (radial
-cosine and azimuth); it is not a uniformly spaced perspective image. Use seeded
-stratified offsets in sampler dimensions 6/7, a shared epsilon-offset origin
-toward the light center, and the existing sphere sampler/Le-over-PDF weighting.
-Apply per-cell surface cosine and albedo/pi, averaging all 64 contributions.
-For projected triangles in front of the apex use planar edge tests plus exact
-ray-plane depth; retain a per-triangle fallback for near-plane/edge cases. Clip
-each cell strictly before the sphere's near surface with existing epsilon rules;
-overlapping geometry contributes a union of blocked cells, never repeated darkening.
-The 64-cell estimate is approximate, not proof of continuous light visibility.
+cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
+offsets in dimensions 6/7 use the shadow-pass index independently of diffuse
+samples. Use a shared epsilon-offset origin toward the light center and existing
+sphere sampler/Le-over-PDF weighting. Apply per-cell cosine and albedo/pi, averaging
+64 contributions per pass, then averaging passes. Project front-of-apex triangles
+with planar edge tests and exact ray-plane depth; retain near-plane/edge fallback.
+Clip strictly before the sphere's near surface with existing epsilon rules;
+overlapping geometry is a union of blocked cells. The finite estimate is not
+proof of continuous light visibility.
 
-Allocate primary-hit/map scratch lazily with device-limit validation, retain it
-across mode/camera changes, rebuild size/geometry bindings safely, and dispose it.
-Provide completion-only inspection of any pixel's last map through the spike
-API, a center-map button and Shift+click inspection in the scene; label the
-selected pixel, 8x8 angular bins and render revision.
-Reject stale/inactive/invalid inspection requests. Keep measurement DOM writes
-completion-only. Add GPU timestamps for the projection/integration and combine
-passes; adaptation must use the whole sample cost, not the tracing pass alone.
+Allocate scratch lazily with device-limit validation; retain across mode/camera
+changes, rebuild size/geometry bindings safely, and dispose explicitly. Inspector
+API/button/Shift-click labels pixel, last shadow pass, angular bins, image revision
+and cache generation; it must not mislabel a diffuse sample as a shadow pass.
+Reject stale/inactive/invalid inspection. Keep measurement DOM writes completion-
+only. Report preparation capture/projection GPU timings separately from diffuse
+trace/combine timings and adaptation. Cache reuse reports zero new projection
+work rather than attributing historical preparation to the current render.
 
-Verification: compare maps/contributions to 64 independent any-hit queries using
-identical cell directions in controlled clear/full/partial/overlapping/behind-
-light/degenerate/near-plane cases, with BVH and brute-force fixture traversal.
-Use test-only ray/triangle counters to show candidate traversal is shared; these
-do not enter the renderer. A per-map candidate count may be inspector metadata.
-Check finite images, deterministic restart, exact fallback
-equivalence, both reference modes retained, inspection, no geometry/BVH rebuilds
-on mode/camera changes, resize/scene replacement and disposal during map work.
-Record real GPU cost without promising that maps outperform one shadow ray per
-hit. This is throwaway spike work; the production tracer/material specs remain Draft.
+Verification: compare masks/contributions to 64 independent any-hit queries in
+clear/full/partial/overlapping/behind-light/degenerate/near-plane cases with BVH
+and brute-force fixture traversal. Test-only ray/triangle counters establish
+sharing; per-map candidate count may be inspector metadata. Check independent
+shadow/diffuse budgets, actual dispatch witnesses, mean direct-light integration,
+stable direct-only output, evolving diffuse paths, reuse and each invalidation,
+deterministic rebuild, finite images, exact ray fallback, validation atomicity,
+no geometry/BVH rebuild on settings/camera changes, and revision/resize/scene/
+disposal during preparation. Record GPU cost without promising speedup or hang
+elimination. This is throwaway spike work; production specs remain Draft.
 
 ## Parity Notes
 
@@ -683,6 +707,17 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-20 — Planned owner-requested independent shadow-map refinement/cache:
+  shadowSamples budget, stable primary hits, cached direct RGB, separate timings
+  and inspection, safe invalidation and chunk completion/cancellation. Record
+  the explicit map-mode antialiasing limitation; ray mode remains unchanged.
+  Verified 22 directed GPU cases including averaged shadow refinement and 16
+  focused browser groups, all 30 existing regression groups and full repository
+  checks. Native NVIDIA confirms cache reuse on all scenes and
+  completes full-detail tendrils at 512x384/32 path samples using bounded chunks;
+  this single diagnostic does not guarantee avoidance of GPU timeouts.
+
 
 - 2026-11-20 — Planned the owner-requested optional primary-hit occlusion-map
   experiment: cooperative cone/BVH projection, 64 angular cells, ray references,
