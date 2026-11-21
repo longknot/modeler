@@ -7,81 +7,112 @@
 
 ### Completed objective and implementation
 
-- Owner kept map resolution 8x8 after comparing 6x6 and authorized an attempt at
-  triangle-projection batching (2026-11-21). Added mapTriangleBatch 1|4|8 and a
-  Projection batch selector. Map resolution remains 8x8/64 directions by default;
-  experimental 4x4/6x6 remain available. Normal-guided refinement stays postponed.
-- Shared WGSL traversal iterator, projection and coverage helpers serve both the
-  scalar reference and batched loops. Batch 1 retains two synchronization points
-  per candidate; batch 4/8 gather consecutive candidates on lane 0, prepare their
-  projections on several lanes and test cells with three synchronization points
-  per batch. Cell directions, epsilons, fallback predicates, BVH order and lighting
-  reduction remain unchanged. Blocked cells stop testing; full maps stop gathering
-  at batch boundaries, with at most batchSize-1 extra prepared candidates.
-- One source specializes grid size and triangle batch (nine pipelines), compiled
-  once and shared by camera layers. Workgroup scratch is bounded by the batch;
-  no subgroup features or higher GPU limits. Persistent result/hit ABI remains
-  32/64 bytes per hit, 96 bytes/pixel/camera (72 MiB at 512x384/four cameras).
-  Inspector candidate metadata counts prepared candidates and may differ by
-  batch even with identical masks/RGB.
-- Selected batch joins cache identity/invalidation and completion statistics.
-  Changing it deliberately rebuilds maps for timing, retaining geometry/BVH.
-  Diffuse budgets/bounces/profiling reuse maps. Ray/fallback modes ignore batch
-  and disable its control. Existing adaptive submission batching remains separate
-  (20 ms/<=16 chunks); camera/shadow/diffuse budgets and completion-only DOM writes
-  retain their meanings. Validation rejects unsupported batches atomically.
-- Native measurements favored 8 on all three scenes, so chose 8 triangles as the
-  application default after recording the decision in SPEC-0190. Keep 1 reference
-  and 4 selectable. SPEC-0190 experiment acceptance amended before code; no
-  production spec approval. SPEC-0190/0200 remain Draft; runtime changes are only
-  under spikes/. No src/, webapp, legacy, raytracer or dependency changes.
+- Owner-authorized circular Cartesian raster experiment implemented (2026-11-21).
+  New Shadow mode -> Circular raster maps · approximate, API shadowMode raster-map.
+  Shadow rays stays the overall default; previous angular Occlusion maps is kept.
+  Default map resolution remains 8x8. Disk-center masks have 12/32/52 active cells
+  at 4/6/8; excluded corners are gray in the inspector, never counted as blocked
+  or included in the denominator. No blocker-normal refinement was implemented.
+- Separate raster-map.wgsl clips each candidate triangle to near/front-light
+  planes, perspective-projects the convex polygon and fills horizontal row spans
+  into two u32 mask words. No per-cell ray/triangle/plane intersection or ray
+  fallback. A fast path accepts already-contained triangles and rejects wholly
+  out-of-slab candidates before polygon clipping. Coverage is inclusive cell-center
+  coverage with 1e-5 raster-coordinate tolerance; it is not fractional cell area.
+- Opaque coverage is a bitwise union. Visibility is clearActive/activeCount.
+  Direct lighting is approximated once per map using center-direction Lambertian
+  lighting with inverse-square attenuation, multiplied by that count fraction.
+  Plane cutoff at lightDistance-radius can miss blockers between it and the
+  curved sphere; count weighting ignores perspective solid-angle/cosine variation
+  and can lose near-horizon light. These are explicit experimental approximations.
+  Normal capture and secondary diffuse paths still use the existing ray tracer.
+- Raster batching offers hits (64 independent map threads/workgroup) and triangles
+  (eight threads sharing one map, rasterizing up to eight triangle masks per round).
+  Native mesh results support triangles as the new mode's default; hits stays
+  selectable and is faster on boxes. Both produce bit-identical map-mode images.
+  Angular Projection batch is disabled in raster mode; raster controls disable
+  outside active raster mode. Unsupported strategies reject atomically.
+- Shared primary capture, cone bounds/traversal cursor, cache buffers/identity,
+  bounded preparation scheduling/query windows, diffuse transport and disposal.
+  Raster geometry kernel, lazy pipeline cache and disk helper are separate files. Map mode/strategy
+  invalidates maps while retaining geometry/BVH. Shadow passes rotate the raster
+  deterministically with pixel/camera/seed/pass dimension 8, average RGB and keep
+  the last mask. Diffuse/bounce/profiling changes reuse completed caches. Persistent
+  storage remains 96 bytes/pixel/camera (72 MiB at 512x384/four camera samples).
+- SPEC-0190 experimental notes amended before code; scheduling/default decisions
+  and evidence recorded there. SPEC-0190/0200 remain Draft. Runtime changes only
+  under spikes/, plus README/spec/handover. No src/, webapp, legacy, raytracer,
+  dependencies or production requirement IDs changed. Preserve pre-existing work.
 
 ### Verification / next task / repo state
 
-- New projection-batch-check.mjs PASS before the default decision: 14 fixtures x
-  BVH/brute x 3 grids x 3 triangle batches = 252 independent GPU ray-reference cases.
-  Partial final batches, full-map early exit and stale scratch are exercised;
-  prepared-candidate counts 2/4/8 witness actual paths and bounded extra work.
-  Full lit images and sampled per-camera masks match scalar exactly, including
-  four cameras/two shadow passes, seed 91/preview mesh and deterministic resize.
-  Covers controls, invalid settings, geometry/cache retention, submission batching,
-  profiling/no-timestamp mode, fallback, scene changes, cancellation and disposal.
-  Log /tmp/pathtracer-triangle-browser.log. A new invalid-batch rejection test
-  failed before implementation: /tmp/pathtracer-triangle-red2.log.
-- Native Windows Chrome 157/NVIDIA Pascal with high-performance flag passes all
-  252 directed cases and full-image/mask equality for boxes/preview/full tendrils.
-  Warm 128x96 then alternate 1/4/8/1/8/4 at 512x384, 8x8 grid, four camera samples,
-  one shadow pass, direct-only. Projection GPU ranges (reference / batch4 / batch8):
-  boxes 175–258/151–152/140–141 ms; preview 1.03–1.24/0.93–1.07/0.90–1.00 s;
-  full 12.42–15.39/8.19–9.23/8.03–8.32 s. Full setup wall 13.28–16.29 s becomes
-  8.90–9.13 s with 8. All complete images max delta 0. Subsequent 8-sample/three-
-  interaction diffuse renders reuse maps and remain finite. Diagnostic ranges,
-  not a controlled cross-device benchmark; first large-image runs may include
-  cold-cache/clock effects. No simultaneous software tests during timed comparisons.
-- Native result /tmp/modeler-triangle-native-result.json; log
-  /tmp/pathtracer-triangle-native.log; screenshot /tmp/modeler-triangle-native.png
-  inspected (last measured variant 4, not default). Owned Chrome/profile/server
-  closed. Helpers/results under /tmp are ephemeral. Reproduce with exported
-  compareProjectionBatches(scene,width=512) from projection-benchmark.mjs in an
-  isolated native browser. No benchmark JS is loaded by the normal spike.
-- Final-default full npm run check PASS: 733 tests/189 files, three explicit browser-
-  suite skips, typecheck/lint/spec lint/traceability and ESM/UMD/declaration builds.
-  Dedicated spike strict tsc/Biome/spec lint and git diff check PASS. No new
-  production requirement IDs. Log /tmp/pathtracer-triangle-check.log.
-- Final-default projection suite PASS: 252 reference cases/seven browser groups;
-  existing map-size suite PASS: 84 reference cases/nine groups. Logs
-  /tmp/pathtracer-triangle-browser-final.log and /tmp/pathtracer-triangle-size.log.
-  Existing broader map suite PASS: 28 reference cases/16 groups, retaining ray-image,
-  shadow/diffuse, camera/resize and preparation lifecycle checks with default 8.
-  Log /tmp/pathtracer-triangle-maps.log. All final suites completed successfully;
-  owned portable browsers/servers close in their test harnesses. Task complete.
-- Next optional task: owner evaluates default 8-triangle batches
-  on their interactive browser. Tighter cone/BVH candidate rejection remains an
-  optimization candidate; do not reintroduce postponed normal-guided refinement.
-- Stage only this spike, SPEC-0190 experiment notes and handover. Preserve the
-  extensive pre-existing dirty/untracked core work. Local verified commit follows
-  review; never push or rewrite history. Earlier retained context is historical.
-  Previous 6x6 addition is 44b3e26; previous 4x4/8x8 experiment is 25960d3.
+- Full npm run check PASS: 733 tests/189 files, three explicit browser-suite skips,
+  typecheck/lint/spec lint/traceability and ESM/UMD/declaration builds. Dedicated
+  spike strict tsc/Biome/spec lint and git diff check PASS. Log
+  /tmp/pathtracer-raster-check-final.log. Initial test rejected unimplemented shadowMode:
+  /tmp/pathtracer-raster-red.log.
+- Circular coverage/lifecycle suite PASS before final default change: 168 cases
+  (14 fixtures x 2 traversals x 2 raster schedules x 3 grid sizes) against independent
+  test-only rays clipped at the specified flat plane. Existing fixture harness
+  shared with angular tests; angular reference predicates/expectations retained.
+  Reversed brute-force geometry verifies order-independent union; near-apex,
+  degenerate/self/behind/inside-emitter cases, pass averaging, last mask, misses
+  and hit inside/on the light are checked. Teams/hits agree and extra work is
+  bounded by 7 candidates with actual batching witnesses. Raster source check
+  forbids intersection/fallback calls. Log /tmp/pathtracer-raster-fast-browser.log.
+- New browser groups cover controls/active counts, circle inspector, mode and
+  strategy round trips, complete-image/per-camera-mask equality, geometry/cache
+  retention, independent budgets, profiling/submission batching/no-timestamp,
+  validation/fallback, deterministic seed/resize, scene changes, cancellation and
+  disposal. Final lazy-pipeline raster suite PASS: 168 cases/six browser groups,
+  including analytical lighting at both hits/all grids and disposal during new-
+  grid compilation. Angular projection/batching PASS: 252 cases/seven groups
+  before the lazy startup change; final angular resolution/lifecycle suite below
+  verifies the final startup/host path with the unchanged angular shader.
+  Original resolution suite PASS: 84 cases/nine groups, retaining its 30s startup
+  timeout. Eager raster compilation had caused that startup check to time out;
+  source was fixed to compile only the selected raster pipeline on demand and
+  share it across camera layers. No test timeout or requirement was weakened.
+  Final logs /tmp/pathtracer-raster-{lazy-browser,angular,lazy-sizes}.log;
+  separate analytical-lighting rerun /tmp/pathtracer-raster-lighting.log PASS.
+- Native Windows Chrome 157/NVIDIA Pascal passes 168 cases and all three scenes.
+  At 512x384/four cameras/one shadow pass/direct-only, two alternating observations
+  per variant after 128x96 warmup: projection GPU ranges (angular / raster-hits /
+  raster-teams): boxes 145–166/71–74/159–160 ms; preview 0.732/2.133–2.135/0.602 s;
+  full 6.77–7.83/22.84–24.73/5.55–5.73 s. Full team preparation wall 6.90–7.39 s
+  versus angular 7.89–9.23 s. Separate 256 progressive-ray samples use 0.185/0.822/
+  2.18 s GPU trace for boxes/preview/full: raster is NOT an established ray-mode
+  speed win. Camera sampling and estimator differ, so these are not equal-quality
+  benchmarks. Portable tests overlapped part of final native diagnostic; timing
+  ranges are observational, not controlled hardware claims.
+- Both raster schedules give identical complete images/rebuilds. Readback RMSE
+  against finite angular maps ~0.00030/0.00036/0.00044; max local channel delta
+  ~0.016/0.015/0.020. Low aggregate error does not exclude local shadow loss.
+  Eight-sample/three-interaction diffuse passes reuse maps and remain finite.
+  Native result /tmp/modeler-raster-fast-native-result.json; log
+  /tmp/pathtracer-raster-fast-native.log; screenshot /tmp/modeler-raster-fast-native.png
+  inspected (teams and gray circle corners). Baseline before clip fast path:
+  /tmp/modeler-raster-baseline-native-result.json. Owned native Chrome/profile and
+  test server closed. A transient retry was needed after the first server session
+  ended; the completed run above succeeded. Temporary helpers/results are ephemeral.
+- Final native first-use/lazy smoke PASS: 56 default-grid references, both raster
+  schedules on boxes/preview/full, bit-exact schedule images, diffuse cache reuse
+  and finite full 512x384/eight-sample/three-interaction team render. Result
+  /tmp/modeler-raster-lazy-native-result.json; screenshot
+  /tmp/modeler-raster-lazy-native.png; log /tmp/pathtracer-raster-lazy-native.log.
+  The raster kernel is unchanged by lazy compilation. Native timing evidence
+  above is for warmed kernels. Task complete; all final checks passed.
+- Reproduce native comparisons with compareRasterModes(scene,width=512,cameras=4)
+  from raster-benchmark.mjs, loaded manually in an isolated spike browser. It is
+  not part of normal runtime startup. Use one shadow pass to start. Experiments
+  remain optional; owner can assess quality and hardware-specific scheduling.
+- Next optional work: profile cone/BVH candidate pruning and raster array/register
+  costs, or test multiple small map teams in one workgroup. Keep normal refinement
+  postponed and production tracer/material specs Draft unless separately approved.
+- Stage only this spike, SPEC-0190 and handover. Never stage pre-existing dirty/
+  untracked core work, push or rewrite history. Significant verified local commit
+  follows final review. Previous triangle-batch commit 1f083ce; size commits 44b3e26
+  (6x6) and 25960d3 (4x4/8x8). Earlier retained context is historical.
 
 ### Earlier BVH and scene presets (preserve)
 

@@ -1,10 +1,14 @@
 import { cameraFlags } from './camera-sampling.js';
 import { type TraceResources, traceGroups } from './compute-layout.js';
 import mapShader from './occlusion-map.wgsl?raw';
+import { rasterGrid } from './raster-grid.js';
+import rasterShader from './raster-map.wgsl?raw';
+import { RasterPipelines } from './raster-pipelines.js';
 import { mapBatchSize } from './scheduling.js';
 import { type GpuTimer, summarize } from './timing.js';
 
 export type MapSize = 4 | 6 | 8;
+export type MapProjection = 'angular' | 'raster-hits' | 'raster-triangles';
 export type MapTriangleBatch = 1 | 4 | 8;
 export function validateMapTriangleBatch(batch: unknown): asserts batch is MapTriangleBatch {
   if (batch !== 1 && batch !== 4 && batch !== 8)
@@ -64,6 +68,7 @@ class OcclusionLayer {
   passes = 0;
   shadowSamples = 0;
   private mapSize: MapSize = 8;
+  private projection: MapProjection = 'angular';
   private triangleBatch: MapTriangleBatch = 1;
 
   private constructor(
@@ -72,6 +77,7 @@ class OcclusionLayer {
     readonly trace: GPUComputePipeline,
     private readonly capture: GPUComputePipeline,
     private readonly projections: ProjectionPipelines,
+    private readonly rasters: RasterPipelines,
     private readonly combine: GPUComputePipeline,
     private readonly rangeLayout: GPUBindGroupLayout,
   ) {
@@ -115,6 +121,11 @@ class OcclusionLayer {
       const [single, four, eight] = await Promise.all([pipeline(1), pipeline(4), pipeline(8)]);
       return { 1: single, 4: four, 8: eight };
     };
+    const rasters = new RasterPipelines(
+      device,
+      mapLayout,
+      `${source}\n${mapShader}\n${rasterShader}`,
+    );
     const [trace, capture, projection4, projection6, projection8, combine] = await Promise.all([
       device.createComputePipelineAsync({
         layout: baseLayout,
@@ -138,6 +149,7 @@ class OcclusionLayer {
       trace,
       capture,
       { 4: projection4, 6: projection6, 8: projection8 },
+      rasters,
       combine,
       rangeLayout,
     );
@@ -150,6 +162,7 @@ class OcclusionLayer {
       this.trace,
       this.capture,
       this.projections,
+      this.rasters,
       this.combine,
       this.rangeLayout,
     );
@@ -173,11 +186,20 @@ class OcclusionLayer {
     cameras = 1,
     size: MapSize = 8,
     triangleBatch: MapTriangleBatch = 1,
+    projection: MapProjection = 'angular',
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
-    if (size !== this.mapSize || triangleBatch !== this.triangleBatch) this.cacheKey = '';
+    if (!['angular', 'raster-hits', 'raster-triangles'].includes(projection))
+      throw new Error('Unknown map projection');
+    if (
+      size !== this.mapSize ||
+      triangleBatch !== this.triangleBatch ||
+      projection !== this.projection
+    )
+      this.cacheKey = '';
     this.mapSize = size;
+    this.projection = projection;
     this.triangleBatch = triangleBatch;
     if (width !== this.width || height !== this.height) {
       this.cacheKey = '';
@@ -253,6 +275,11 @@ class OcclusionLayer {
     )[0] as GPUBindGroup;
   }
 
+  async initializeProjection(): Promise<void> {
+    if (this.projection !== 'angular')
+      await this.rasters.ensure(this.mapSize, this.projection === 'raster-triangles');
+  }
+
   async prepare(
     key: string,
     source: Uint8Array,
@@ -262,6 +289,8 @@ class OcclusionLayer {
     adaptive = true,
   ): Promise<(MapPreparation & { projectionMs: number[] }) | null> {
     if (key === this.cacheKey) return { ...emptyPreparation(true), projectionMs: [] };
+    await this.initializeProjection();
+    if (!current()) return null;
     this.cacheKey = '';
     const group = this.prepareGroup;
     if (!group) throw new Error('Occlusion-map bindings missing');
@@ -365,12 +394,18 @@ class OcclusionLayer {
     const pass = encoder.beginComputePass(
       timer ? { timestampWrites: timer.writes(query, 'map') } : {},
     );
-    pass.setPipeline(this.projections[this.mapSize][this.triangleBatch]);
+    pass.setPipeline(
+      this.projection === 'angular'
+        ? this.projections[this.mapSize][this.triangleBatch]
+        : this.rasters.get(this.mapSize, this.projection === 'raster-triangles'),
+    );
     pass.setBindGroup(0, group);
     pass.setBindGroup(1, this.ranges[chunk] as GPUBindGroup);
-    pass.dispatchWorkgroups(
-      Math.min(POINTS_PER_DISPATCH, this.width * this.height - chunk * POINTS_PER_DISPATCH),
+    const points = Math.min(
+      POINTS_PER_DISPATCH,
+      this.width * this.height - chunk * POINTS_PER_DISPATCH,
     );
+    pass.dispatchWorkgroups(this.projection === 'raster-hits' ? Math.ceil(points / 64) : points);
     pass.end();
   }
 
@@ -430,7 +465,15 @@ class OcclusionLayer {
         { length: this.mapSize * this.mapSize },
         (_, i) => (((bits[Math.floor(i / 32)] as number) >>> (i % 32)) & 1) === 1,
       );
+      const active =
+        this.projection === 'angular' ? cells.map(() => true) : rasterGrid(this.mapSize).active;
+      const activeCells = active.filter(Boolean).length;
       return {
+        projection: this.projection,
+        active,
+        activeCells,
+        excludedCells: cells.length - activeCells,
+        visibility: ints[6] === 1 ? 1 - cells.filter(Boolean).length / activeCells : null,
         bits,
         blockedCells: cells.filter(Boolean).length,
         cells,
@@ -464,6 +507,7 @@ class OcclusionLayer {
 export class OcclusionMaps {
   private cacheKey = '';
   private mapSize: MapSize = 8;
+  private projection: MapProjection = 'angular';
   private triangleBatch: MapTriangleBatch = 1;
   private width = 0;
   private height = 0;
@@ -505,12 +549,16 @@ export class OcclusionMaps {
     cameras = 1,
     size: MapSize = 8,
     triangleBatch: MapTriangleBatch = 1,
+    projection: MapProjection = 'angular',
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
+    if (!['angular', 'raster-hits', 'raster-triangles'].includes(projection))
+      throw new Error('Unknown map projection');
     cameraFlags(0, cameras, 0);
     if (
       size !== this.mapSize ||
+      projection !== this.projection ||
       triangleBatch !== this.triangleBatch ||
       this.layers.length !== cameras ||
       this.width !== width ||
@@ -518,6 +566,7 @@ export class OcclusionMaps {
     )
       this.cacheKey = '';
     this.mapSize = size;
+    this.projection = projection;
     this.triangleBatch = triangleBatch;
     this.width = width;
     this.height = height;
@@ -540,6 +589,7 @@ export class OcclusionMaps {
         cameras,
         size,
         triangleBatch,
+        projection,
       );
     this.groups = [];
     for (let camera = 0; camera < cameras; camera++) {
@@ -547,6 +597,9 @@ export class OcclusionMaps {
       for (let slot = 0; slot < slots; slot++)
         this.groups[slot * cameras + camera] = layer.groups[slot] as GPUBindGroup;
     }
+  }
+  async initializeProjection(): Promise<void> {
+    await (this.layers[0] as OcclusionLayer).initializeProjection();
   }
   async prepare(
     key: string,

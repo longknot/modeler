@@ -12,6 +12,7 @@ import {
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
 import displayShader from './display.wgsl?raw';
 import {
+  type MapProjection,
   type MapSize,
   type MapTriangleBatch,
   OcclusionMaps,
@@ -19,6 +20,7 @@ import {
   validateMapSize,
   validateMapTriangleBatch,
 } from './occlusion-maps.js';
+import { rasterGrid } from './raster-grid.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
@@ -36,7 +38,8 @@ interface Settings {
   lightRadius: number;
   traversal: 'bvh' | 'brute-force';
   shadowTraversal: 'any-hit' | 'closest-hit';
-  shadowMode: 'rays' | 'occlusion-map';
+  shadowMode: 'rays' | 'occlusion-map' | 'raster-map';
+  rasterBatch: 'hits' | 'triangles';
   gpuTiming: boolean;
   batching: boolean;
   mapBatching: boolean;
@@ -231,7 +234,13 @@ class TracingExperiment implements RenderBackend {
   }
 
   private mapActive(settings = this.settings): boolean {
-    return settings.shadowMode === 'occlusion-map' && settings.shadows && settings.lightRadius > 0;
+    return settings.shadowMode !== 'rays' && settings.shadows && settings.lightRadius > 0;
+  }
+
+  private mapProjection(): MapProjection {
+    return this.settings.shadowMode === 'raster-map'
+      ? `raster-${this.settings.rasterBatch}`
+      : 'angular';
   }
 
   private ensureMaps(): void {
@@ -243,7 +252,8 @@ class TracingExperiment implements RenderBackend {
       this.canvas.height,
       this.settings.cameraSamples,
       this.settings.mapSize,
-      this.settings.mapTriangleBatch,
+      this.settings.shadowMode === 'raster-map' ? 1 : this.settings.mapTriangleBatch,
+      this.mapProjection(),
     );
   }
 
@@ -251,10 +261,26 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
     element<HTMLSelectElement>('#map-size').value = String(this.settings.mapSize);
     element<HTMLSelectElement>('#map-size').disabled = !this.mapActive();
+    for (const size of [4, 6, 8] as const) {
+      const option = element<HTMLOptionElement>(`#map-size option[value="${size}"]`);
+      option.textContent =
+        this.settings.shadowMode === 'raster-map'
+          ? `${size}×${size} · ${rasterGrid(size).count} active cells`
+          : `${size}×${size} · ${size * size} directions`;
+    }
     element<HTMLSelectElement>('#map-triangle-batch').value = String(
       this.settings.mapTriangleBatch,
     );
-    element<HTMLSelectElement>('#map-triangle-batch').disabled = !this.mapActive();
+    element<HTMLSelectElement>('#map-triangle-batch').disabled =
+      !this.mapActive() || this.settings.shadowMode === 'raster-map';
+    element<HTMLSelectElement>('#raster-batch').value = this.settings.rasterBatch;
+    element<HTMLSelectElement>('#raster-batch').disabled =
+      !this.mapActive() || this.settings.shadowMode !== 'raster-map';
+    element('#raster-note').hidden = this.settings.shadowMode !== 'raster-map';
+    element('#map-grid-note').textContent =
+      this.settings.shadowMode === 'raster-map'
+        ? 'Cartesian cell centers; gray corners are outside the light cone.'
+        : 'Columns: radial cosine; rows: azimuth.';
     const preview = element<HTMLCanvasElement>('#map-canvas');
     if (preview.width !== this.settings.mapSize) {
       preview.width = preview.height = this.settings.mapSize;
@@ -262,7 +288,7 @@ class TracingExperiment implements RenderBackend {
     }
     preview.setAttribute(
       'aria-label',
-      `${this.settings.mapSize} by ${this.settings.mapSize} angular occlusion map`,
+      `${this.settings.mapSize} by ${this.settings.mapSize} ${this.mapProjection()} occlusion map`,
     );
     element<HTMLInputElement>('#map-batching').checked = this.settings.mapBatching;
     element<HTMLInputElement>('#map-batching').disabled = !this.mapActive();
@@ -280,9 +306,9 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#shadow-samples').value = String(this.settings.shadowSamples);
     element<HTMLSelectElement>('#shadow-samples').disabled = !this.mapActive();
     element<HTMLOptionElement>('#brute-option').disabled =
-      this.settings.shadowMode === 'occlusion-map' || this.triangles > 20000;
+      this.settings.shadowMode !== 'rays' || this.triangles > 20000;
     element('#map-inspector').hidden = !this.mapActive();
-    element('#map-mode-note').hidden = this.settings.shadowMode !== 'occlusion-map';
+    element('#map-mode-note').hidden = this.settings.shadowMode === 'rays';
   }
 
   async readOcclusionMap(x: number, y: number, camera = 0) {
@@ -391,9 +417,15 @@ class TracingExperiment implements RenderBackend {
     if (typeof next.batching !== 'boolean') throw new Error('Batching must be boolean');
     if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
       throw new Error('Light radius must be finite and in 0..1');
-    if (next.shadowMode !== 'rays' && next.shadowMode !== 'occlusion-map')
+    if (next.rasterBatch !== 'hits' && next.rasterBatch !== 'triangles')
+      throw new Error('Raster batching must be hits or triangles');
+    if (
+      next.shadowMode !== 'rays' &&
+      next.shadowMode !== 'occlusion-map' &&
+      next.shadowMode !== 'raster-map'
+    )
       throw new Error('Unknown shadow mode');
-    if (next.shadowMode === 'occlusion-map' && next.traversal !== 'bvh')
+    if (next.shadowMode !== 'rays' && next.traversal !== 'bvh')
       throw new Error('Occlusion maps require BVH traversal');
     if (next.traversal !== 'bvh' && next.traversal !== 'brute-force')
       throw new Error('Unknown traversal mode');
@@ -409,6 +441,11 @@ class TracingExperiment implements RenderBackend {
   stats() {
     return {
       ...this.settings,
+      mapProjection: this.mapProjection(),
+      mapActiveCells:
+        this.settings.shadowMode === 'raster-map'
+          ? rasterGrid(this.settings.mapSize).count
+          : this.settings.mapSize * this.settings.mapSize,
       mapActive: this.mapActive(),
       mapCells: this.settings.mapSize * this.settings.mapSize,
       cameraPaths: this.samples * (this.mapActive() ? this.settings.cameraSamples : 1),
@@ -607,7 +644,8 @@ class TracingExperiment implements RenderBackend {
             this.settings.lightRadius,
             this.settings.shadowSamples,
             this.settings.mapSize,
-            this.settings.mapTriangleBatch,
+            this.settings.shadowMode === 'raster-map' ? 1 : this.settings.mapTriangleBatch,
+            this.mapProjection(),
             cameras,
             this.settings.mapBatching,
           ]);
@@ -740,7 +778,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps: ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.mapTriangleBatch} triangles/batch · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : '8-triangle teams') : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(stats.enabled
@@ -821,6 +859,7 @@ async function start() {
       traversal: 'bvh',
       shadowTraversal: 'any-hit',
       shadowMode: 'rays',
+      rasterBatch: 'triangles',
       gpuTiming: timestamps,
       batching: true,
       mapBatching: true,
@@ -870,7 +909,7 @@ async function start() {
       const stats = experiment.stats();
       element<HTMLSelectElement>('#traversal').value = stats.traversal;
       element<HTMLOptionElement>('#brute-option').disabled =
-        stats.shadowMode === 'occlusion-map' || stats.triangles > 20000;
+        stats.shadowMode !== 'rays' || stats.triangles > 20000;
       element('#scene-info').textContent =
         `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build`;
       experiment.resume();
@@ -922,7 +961,7 @@ async function start() {
       const shadowMode = element<HTMLSelectElement>('#shadow-mode').value as Settings['shadowMode'];
       experiment.configure({
         shadowMode,
-        ...(shadowMode === 'occlusion-map' ? { traversal: 'bvh' as const } : {}),
+        ...(shadowMode !== 'rays' ? { traversal: 'bvh' as const } : {}),
       });
       element<HTMLSelectElement>('#traversal').value = experiment.stats().traversal;
     });
@@ -941,6 +980,11 @@ async function start() {
         mapTriangleBatch: Number(
           element<HTMLSelectElement>('#map-triangle-batch').value,
         ) as MapTriangleBatch,
+      }),
+    );
+    element('#raster-batch').addEventListener('change', () =>
+      experiment.configure({
+        rasterBatch: element<HTMLSelectElement>('#raster-batch').value as Settings['rasterBatch'],
       }),
     );
     element('#shadow-samples').addEventListener('change', () =>
@@ -1011,16 +1055,18 @@ async function start() {
         const cells = result.size * result.size;
         const pixels = ctx.createImageData(result.size, result.size);
         for (let i = 0; i < cells; i++) {
-          const color = !result.valid
-            ? [80, 100, 130]
-            : result.cells[i]
-              ? [25, 30, 40]
-              : [235, 240, 250];
+          const color = !result.active[i]
+            ? [100, 110, 125]
+            : !result.valid
+              ? [80, 100, 130]
+              : result.cells[i]
+                ? [25, 30, 40]
+                : [235, 240, 250];
           pixels.data.set([...color, 255], i * 4);
         }
         ctx.putImageData(pixels, 0, 0);
         element('#map-info').textContent = result.valid
-          ? `Pixel (${x}, ${y}), camera ${result.cameraSample + 1}/${result.cameraSamples} at (${result.subpixel.join(', ')}), shadow pass ${result.shadowPass}, cache ${result.cacheGeneration}, revision ${result.revision}: ${result.blockedCells}/${cells} blocked cells (${result.size}×${result.size}); ${result.candidates} candidate triangles.`
+          ? `Pixel (${x}, ${y}), camera ${result.cameraSample + 1}/${result.cameraSamples} at (${result.subpixel.join(', ')}), shadow pass ${result.shadowPass}, cache ${result.cacheGeneration}, revision ${result.revision}: ${result.blockedCells}/${result.activeCells} blocked cells (${result.size}×${result.size}, ${result.projection}, ${result.excludedCells} excluded); ${result.candidates} candidate triangles.`
           : `No active primary map at pixel (${x}, ${y}), camera ${result.cameraSample + 1} (${result.size}×${result.size}, revision ${result.revision}).`;
       } catch (error) {
         element('#map-info').textContent = String(error);

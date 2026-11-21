@@ -215,6 +215,131 @@ not new LIGHT syntax. It does not
 apply the raster hue/Phong profile or implement the proposed MATERIAL syntax.
 It is a lighting experiment, not an image-parity test.
 
+## Circular raster-map experiment
+
+Select **Shadow mode → Circular raster maps · approximate** for a separate
+geometry-driven experiment. **Shadow rays** remains the overall default; the
+existing **Occlusion maps** angular sampler remains available.
+
+Triangles are projected and scanline-rasterized into a tiny Cartesian bitmask.
+Only cell centers inside a circle count: **8×8 has 52 active cells**, 6×6 has 32,
+and 4×4 has 12. Outside cells are gray in the inspector and excluded from the
+visibility denominator. For each triangle, the kernel computes affected rows,
+finds the horizontal coverage span, forms bitmasks and ORs them into the hit's
+coverage. Visibility is clearActive/activeCells. There are **no per-cell ray–
+triangle or ray–plane intersection tests**, including numerical fallback, in
+these raster kernels. Primary camera hits and secondary diffuse paths still
+use the existing tracer.
+
+**Raster batching** compares:
+
+- **Independent surface hits:** 64 threads per workgroup, each independently
+  traversing the cone/BVH and rasterizing its own map into private mask words.
+- **8-triangle teams (default):** 8 threads per surface hit, sharing traversal and preparing
+  up to 8 complete triangle masks together, then OR-reducing them. Teams can
+  prepare up to 7 extra triangles when the current batch fully occludes a map.
+
+The old **Projection batch** control applies to angular maps and is disabled
+here. Image resolution, camera samples, shadow passes and diffuse samples keep
+separate meanings. Shadow passes deterministically rotate the Cartesian raster
+around the light axis, then average direct RGB; the inspector displays the last
+pass. Completed maps are cached across diffuse/sample/bounce/profiling changes.
+Mode/scheduling changes rebuild maps but retain geometry/BVH. Existing bounded
+submission batching, cancellation and completion-only statistics are reused.
+Persistent storage stays 96 bytes/pixel/camera, or 72 MiB at 512×384/four cameras.
+
+Raster pipelines compile lazily for the selected grid and schedule, then are
+shared by camera layers. Shadow-ray/angular startup does not compile raster
+pipelines. First-use compilation contributes to cold setup wall time; the native
+comparison below warms all selected variants before measurement. Disposal during
+first-use pipeline compilation is checked separately.
+
+This is a **compute-based rasterizer**; it does not create a graphics render pass
+per surface point. Each candidate is clipped in 3D before projection against a
+near plane and a flat cutoff at lightDistance−lightRadius. That cutoff deliberately
+approximates the sphere's nearest face and can miss occluders just beyond it.
+Cell-center coverage is binary with 1e-5 raster-coordinate edge tolerance; it is
+not conservative whole-cell or fractional-area coverage. Overlap is a union.
+Near-apex crossings are clipped; empty/degenerate polygons are discarded.
+
+The experiment also approximates lighting: count clear cells, then multiply by
+center-direction Lambertian lighting with inverse-square attenuation. A regular
+perspective disk has unequal solid-angle weights, and the receiver cosine varies
+across it; this first variant ignores those variations and can lose light near
+the receiver's horizon. It is intentionally not expected to match the angular
+or curved-emitter reference bit-for-bit. Blocker-normal refinement stays postponed.
+
+Run `node spikes/webgpu-pathtracer/raster-check.mjs` for circular masks, independent
+test-only ray references to the specified flat cutoff, clipping/union/order checks,
+strategy equality and lifecycle checks. The runtime raster source is checked to
+contain no ray-intersection calls. `raster-benchmark.mjs` exports
+`compareRasterModes(scene,width=512,cameras=4)` for isolated native diagnostics.
+It warms variants at 128×96 and alternates angular/hits/teams/angular/teams/hits
+at the requested resolution. Image RMSE is against the finite angular reference;
+strategy images must match exactly. A separate ray run uses 64×cameras progressive
+samples; this has different camera sampling and does not establish equal quality.
+
+Native Windows Chrome 157/NVIDIA Pascal diagnostic (2026-11-21), 512×384,
+four camera samples, one shadow pass, 8×8 maps and direct-only lighting. Two
+alternating observations per map variant after 128×96 warmup:
+
+| Scene | Angular projection GPU | Raster independent hits GPU | Raster teams GPU | Rays:256-sample trace GPU |
+| --- | ---: | ---: | ---: | ---: |
+| Boxes | 145–166 ms | 71–74 ms | 159–160 ms | 185 ms |
+| Tendrils preview | 0.732 s | 2.133–2.135 s | 0.602 s | 0.822 s |
+| Tendrils full | 6.77–7.83 s | 22.84–24.73 s | 5.55–5.73 s | 2.18 s |
+
+Teams are the **raster-mode default**, based on mesh behavior; independent hits
+remain available and are faster on boxes. Overall default stays Shadow rays.
+Full-detail team preparation wall time is 6.90–7.39 s versus angular 7.89–9.23 s.
+This experiment improves dense-scene map preparation but does **not establish a
+win over shadow rays**. The ray column excludes map setup because it has none;
+ray mode uses 256 progressively jittered camera paths versus four fixed camera
+hits with 52 light cells each for raster maps. These are explicit workload
+comparisons, not equal-quality benchmarks. Some portable GPU tests ran concurrently
+with the final native diagnostic; GPU timings and wall ranges are observational.
+
+A clip fast path accepts triangles entirely within the depth slab and rejects
+wholly outside triangles before invoking the polygon clipper. Remaining clipping,
+coverage and weighting are unchanged. Before that fast path, full-detail teams
+measured 6.39–6.52 s, versus independent hits 26.81–28.94 s; these separate runs are
+not a controlled estimate of the fast path's isolated speedup.
+
+Both schedules produce bit-identical images and deterministic rebuilds. Linear
+RGBA readback RMSE against angular maps is approximately 0.00030/0.00036/0.00044
+for boxes/preview/full, with maximum local channel differences 0.016/0.015/0.020.
+Low aggregate error does not exclude missed thin shadows or near-light/horizon
+artifacts. All 168 directed native coverage cases pass; clear/full/partial masks,
+near-plane clipping, reversed geometry order, circle exclusions, degenerate/self/
+behind-light cases, inside/on-light hits, pass averaging and the curved-emitter
+approximation are exercised. Subsequent eight-sample/three-interaction diffuse
+renders reuse maps and remain finite. Screenshot `/tmp/modeler-raster-fast-native.png`
+inspected: full tendrils with teams, 52 active cells and gray excluded corners.
+
+Results: `/tmp/modeler-raster-fast-native-result.json`; log
+`/tmp/pathtracer-raster-fast-native.log`. Earlier baseline:
+`/tmp/modeler-raster-baseline-native-result.json`. Portable coverage/lifecycle
+log before the default decision: `/tmp/pathtracer-raster-fast-browser.log`.
+Temporary files are ephemeral; the committed benchmark helper reproduces the
+comparison without being loaded by the regular spike.
+
+Final verification: full `npm run check` passes (733 tests/189 files, three
+explicit browser-suite skips, all builds), plus dedicated spike strict tsc,
+Biome and spec lint. Final lazy-pipeline raster suite passes 168 directed cases,
+analytical cell-fraction lighting and six browser groups, including disposal
+while a new grid pipeline compiles. Angular projection/batching passed 252 cases/seven groups before the lazy
+startup change; the final resolution suite passes 84 cases/nine groups with its
+30-second startup check retained. An eager-compilation startup timeout was fixed
+in the implementation; test limits were not relaxed.
+
+Final native smoke after lazy compilation passes 56 default-grid directed cases,
+both schedules on all three scenes, cache reuse and full-detail 512×384 rendering.
+Result `/tmp/modeler-raster-lazy-native-result.json`; screenshot
+`/tmp/modeler-raster-lazy-native.png`. Logs `/tmp/pathtracer-raster-check-final.log`,
+`/tmp/pathtracer-raster-lazy-browser.log`, `/tmp/pathtracer-raster-angular.log`,
+`/tmp/pathtracer-raster-lazy-sizes.log`, `/tmp/pathtracer-raster-lighting.log`,
+`/tmp/pathtracer-raster-lazy-native.log`.
+
 ## Experimental projected shadow maps
 
 Select **Shadow mode → Occlusion maps** to try the optional alternative.
@@ -234,7 +359,7 @@ Changing map size rebuilds cached direct lighting and retains geometry/BVH.
 Camera, shadow-pass and diffuse budgets remain independent. Ray/fallback modes
 ignore map size and disable the control. The 8×8 sampler sequence is preserved.
 Fixed per-hit result/hit buffers remain the same size, so choosing 4×4 does not
-reduce cache memory. Both compute specializations use one shared shader source.
+reduce cache memory. All sizes use one shared angular projection shader.
 
 **Camera samples** (1/4/9/16, default 4) controls silhouette and surface-boundary
 antialiasing independently of lighting. The initial pattern is a regular 1×1,
@@ -245,7 +370,7 @@ budget/flag packing and the matching inspector coordinates. Later patterns can
 replace this boundary without redesigning caches or lighting integration.
 
 **Shadow passes** (1/2/4/8/16, default 1) controls map refinement independently of
-**Diffuse / path samples**. One shadow pass evaluates 16 or 64 stratified light
+**Diffuse / path samples**. One shadow pass evaluates 16, 36 or 64 stratified light
 directions per camera hit, according to map resolution. Multiple passes average their direct-light RGB;
 diffuse sampling subsequently reuses that fixed mean without projecting geometry
 again. For example, one shadow pass and 512 diffuse samples builds one map per
@@ -271,7 +396,7 @@ Radius zero and disabled shadows use the original ray pipeline exactly;
 `mapActive` exposes this distinction. Map mode requires BVH; the UI selects it,
 and incompatible API settings reject atomically.
 
-One 16- or 64-thread workgroup cooperates on each hit: one lane walks conservative
+One 16-, 36- or 64-thread workgroup cooperates on each hit: one lane walks conservative
 cone/BVH bounds, projects candidate triangles once, and broadcasts them to cells.
 Cells evaluate projected coverage and ray-plane depth before the sphere's nearest
 surface. Near-apex/edge cases use the shared per-triangle predicate, rather than

@@ -45,7 +45,7 @@ var<private> nextNode: u32;
 var<private> nextFirst: u32;
 var<private> nextCount: u32;
 var<private> nextBrute: u32;
-fn nextCandidate() -> u32 {
+fn nextCandidate(origin: vec3<f32>, axis: vec3<f32>, distance: f32) -> u32 {
   if ((state.options.w & 1u)==0u) {
     if (nextBrute>=state.size.z) { return 0xffffffffu; }
     let result=nextBrute; nextBrute++; return result;
@@ -54,7 +54,7 @@ fn nextCandidate() -> u32 {
     if (nextCount>0u) { let result=triangleIndices[nextFirst]; nextFirst++; nextCount--; return result; }
     if (nextNode>=arrayLength(&nodes)) { return 0xffffffffu; }
     let bound=nodes[nextNode];
-    if (!coneBounds(bound,origin,axis,centerDistance)) { nextNode=bound.escape; continue; }
+    if (!coneBounds(bound,origin,axis,distance)) { nextNode=bound.escape; continue; }
     nextCount=bound.leaf & 7u;
     if (nextCount==0u) { nextNode++; } else { nextFirst=bound.leaf >> 3u; nextNode=bound.escape; }
   }
@@ -125,7 +125,7 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
     loop {
       if (lane==0u) {
         candidate=0xffffffffu;
-        if (atomicLoad(&remaining)>0u) { candidate=nextCandidate(); }
+        if (atomicLoad(&remaining)>0u) { candidate=nextCandidate(origin,axis,centerDistance); }
         if (candidate!=0xffffffffu) { projections[0]=prepareProjection(candidate); candidateCount++; }
       }
       let index=workgroupUniformLoad(&candidate);
@@ -141,7 +141,7 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
         batchCount=0u;
         if (atomicLoad(&remaining)>0u) {
           for (var i=0u;i<TRIANGLE_BATCH;i++) {
-            let index=nextCandidate();
+            let index=nextCandidate(origin,axis,centerDistance);
             if (index==0xffffffffu) { break; }
             candidates[i]=index; batchCount++;
           }

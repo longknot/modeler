@@ -2,10 +2,23 @@
 import { buildBvh } from './bvh.js';
 import { tracingLayout } from './compute-layout.js';
 import mapSource from './occlusion-map.wgsl?raw';
-import { type MapSize, type MapTriangleBatch, OcclusionMaps } from './occlusion-maps.js';
+import {
+  type MapProjection,
+  type MapSize,
+  type MapTriangleBatch,
+  OcclusionMaps,
+} from './occlusion-maps.js';
+import { rasterGrid } from './raster-grid.js';
+import rasterSource from './raster-map.wgsl?raw';
 import traceSource from './trace.wgsl?raw';
 
-export async function checkProjectedMaps(size: MapSize = 8, batch: MapTriangleBatch = 1) {
+export async function checkProjectedMaps(
+  size: MapSize = 8,
+  batch: MapTriangleBatch = 1,
+  projection: MapProjection = 'angular',
+) {
+  const raster = projection !== 'angular';
+  const disk = rasterGrid(size);
   const cells = size * size;
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Map fixtures require WebGPU');
@@ -33,17 +46,32 @@ export async function checkProjectedMaps(size: MapSize = 8, batch: MapTriangleBa
       device.createShaderModule({ code: traceSource }),
       traceSource,
     );
-    const referenceCode = `var<private> triangleTests: u32;\n${traceSource.replace('var hit = previous;', 'triangleTests += 1u; var hit = previous;')}\n${mapSource}
+    const referenceCode = `var<private> triangleTests: u32;\n${traceSource.replace('var hit = previous;', 'triangleTests += 1u; var hit = previous;')}\n${mapSource}\n${raster ? rasterSource : ''}
 @compute @workgroup_size(1)
 fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
   let pixel=id.x; let h=primaryHits[pixel];
   let origin=mapOrigin(h); var bits=vec2<u32>(0); var sum=vec3<f32>(0);
   triangleTests=0u;
+  ${
+    raster
+      ? `
+  let frame=makeRasterFrame(pixel);
   for(var cell=0u;cell<${cells}u;cell++) {
+    if (!rasterActive(cell)) { continue; }
+    let x=(2.0*f32(cell%${size}u)+1.0)/${size}.0-1.0;
+    let y=(2.0*f32(cell/${size}u)+1.0)/${size}.0-1.0;
+    let direction=normalize(frame.axis+frame.scale*(frame.tangent*x+frame.bitangent*y));
+    let blocked=occluded(frame.origin,direction,frame.far/dot(frame.axis,direction));
+    if(blocked) { bits[cell/32u] |= 1u << (cell%32u); }
+  }
+  sum=rasterRadiance(h,frame,bits);`
+      : `  for(var cell=0u;cell<${cells}u;cell++) {
     let light=mapCell(origin,pixel,cell);
     let blocked=occluded(origin,light.direction,light.distance-2.0*EPSILON);
     if(blocked) { bits[cell/32u] |= 1u << (cell%32u); }
     else { sum+=h.albedo.xyz/PI*light.radianceOverPdf*max(dot(h.normal.xyz,light.direction),0.0)/${cells}.0; }
+  }
+`
   }
   mapResults[pixel]=MapResult(vec4<f32>(sum,0),vec4<u32>(bits,1u,triangleTests));
 }`;
@@ -52,7 +80,14 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       compute: {
         module: device.createShaderModule({ code: referenceCode }),
         entryPoint: 'referenceMap',
-        constants: { MAP_EDGE: size },
+        constants: raster
+          ? {
+              RASTER_EDGE: size,
+              DISK_LOW: disk.bits[0] as number,
+              DISK_HIGH: disk.bits[1] as number,
+              DISK_CELLS: disk.count,
+            }
+          : { MAP_EDGE: size },
       },
     });
     const uniformData = new ArrayBuffer(128);
@@ -159,9 +194,27 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       const nodes = upload(new Uint32Array(bvh.nodes), GPUBufferUsage.STORAGE);
       const indices = upload(bvh.indices, GPUBufferUsage.STORAGE);
       integers[26] = count;
-      maps.bind({ geometry, nodes, indices, sums, uniform }, 128, 1, 2, 1, 1, size, batch);
+      maps.bind(
+        { geometry, nodes, indices, sums, uniform },
+        128,
+        1,
+        2,
+        1,
+        1,
+        size,
+        batch,
+        projection,
+      );
+      await maps.initializeProjection();
       device.queue.writeBuffer(maps.hits, 0, hitData);
+      let firstRaster: string | undefined;
       for (const mode of ['bvh', 'brute-force']) {
+        if (raster && mode === 'brute-force') {
+          const reversed = packed.slice();
+          for (let i = 0; i < count; i++)
+            reversed.set(packed.subarray(i * 36, (i + 1) * 36), (count - 1 - i) * 36);
+          device.queue.writeBuffer(geometry, 0, reversed);
+        }
         device.queue.writeBuffer(sums, 0, new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]));
         integers[31] = (mode === 'bvh' ? 1 : 0) | 2;
         device.queue.writeBuffer(uniform, 0, integers);
@@ -214,8 +267,18 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         const p = projected[0];
         const referencePixel = refs[0];
+        if (raster) {
+          const bits = projected.map((point) => point.bits.join()).join(';');
+          if (firstRaster !== undefined && firstRaster !== bits)
+            throw new Error('Raster coverage depends on triangle order');
+          firstRaster = bits;
+        }
         if (!p || !referencePixel) throw new Error('Missing fixture pixel');
-        if (fixture.blocked !== undefined && p.blockedCells !== fixture.blocked)
+        if (
+          fixture.blocked !== undefined &&
+          !(raster && fixture.name === 'thin blocker') &&
+          p.blockedCells !== (fixture.blocked === cells && raster ? disk.count : fixture.blocked)
+        )
           throw new Error(`${fixture.name}: expected ${fixture.blocked}, got ${p.blockedCells}`);
         if (
           fixture.name === 'clear' &&
@@ -230,7 +293,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         if (
           fixture.name === 'curved sphere endpoint' &&
-          !(p.blockedCells > 0 && p.blockedCells < cells)
+          (raster ? p.blockedCells !== 0 : !(p.blockedCells > 0 && p.blockedCells < cells))
         )
           throw new Error('Sphere endpoint fixture did not exercise curved depth clipping');
         if (fixture.name === 'overlapping' && partial?.join() !== p.bits.join())
@@ -277,7 +340,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
           integers[27] = 0;
           device.queue.writeBuffer(uniform, 0, integers);
         }
-        if (fixture.name === 'thin blocker' && size === 8 && p.blockedCells === 0)
+        if (!raster && fixture.name === 'thin blocker' && size === 8 && p.blockedCells === 0)
           throw new Error('8x8 failed to witness the fixed thin blocker');
         if (
           projected.some(
@@ -290,12 +353,39 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         if (projected.some((point) => point.cells.length !== cells))
           throw new Error('Wrong map cell count');
         if (fixture.name === 'full') {
-          const full = (1n << BigInt(cells)) - 1n;
+          const full = raster
+            ? BigInt(disk.bits[0] as number) | (BigInt(disk.bits[1] as number) << 32n)
+            : (1n << BigInt(cells)) - 1n;
           const actual = BigInt(p.bits[0] as number) | (BigInt(p.bits[1] as number) << 32n);
           if (actual !== full)
             throw new Error('Full visibility mask incorrectly packed across words');
         }
+        if (
+          raster &&
+          projected.some(
+            (point) =>
+              point.activeCells !== disk.count ||
+              point.active.some((active, i) => !active && point.cells[i]),
+          )
+        )
+          throw new Error('Circular mask has invalid active/excluded cells');
+        if (raster) {
+          for (let pixel = 0; pixel < 2; pixel++) {
+            const point = projected[pixel];
+            if (!point) throw new Error('Missing raster lighting point');
+            const dz = 5 - 0.0001;
+            const distanceSquared = (pixel * 0.5) ** 2 + dz * dz;
+            const expected =
+              ((((5 / (Math.PI * distanceSquared)) * dz) / Math.sqrt(distanceSquared)) *
+                (disk.count - point.blockedCells)) /
+              disk.count;
+            if (point.radiance.some((value) => Math.abs(value - expected) > 1e-6))
+              throw new Error('Raster lighting does not match analytical visible-cell fraction');
+          }
+        }
         results.push({
+          projection,
+          activeCells: raster ? disk.count : cells,
           size,
           batch,
           fixture: fixture.name,
@@ -304,6 +394,19 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
           candidates: p.candidates,
           referenceTriangleTests: referencePixel.candidates,
         });
+      }
+    }
+    if (raster) {
+      for (const z of [5, 4.5, 4]) {
+        hitData.set([0, 0, z, 1], 0);
+        device.queue.writeBuffer(maps.hits, 0, hitData);
+        const encoder = device.createCommandEncoder();
+        maps.encode(encoder, 0, 0, null);
+        device.queue.submit([encoder.finish()]);
+        await device.queue.onSubmittedWorkDone();
+        const inside = await maps.read(0, 0);
+        if (inside.valid || inside.radiance.some((v) => v !== 0))
+          throw new Error('Hit inside/on the light produced an active raster map');
       }
     }
     hitData[3] = 0;

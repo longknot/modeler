@@ -715,7 +715,75 @@ runs. Retain a reference and select a faster default only if measurements
 support it; regressions or no gain are valid experimental outcomes. No quality
 reduction, normal-guided refinement or production promotion is authorized.
 
-The logical size-by-size mask partitions uniform solid-angle cone coordinates (radial
+Owner-authorized circular raster experiment: add optional `shadowMode:
+'raster-map'` (UI Circular raster maps · approximate), retaining Shadow rays as
+the overall default and the existing angular Occlusion maps mode unchanged.
+Map resolution remains 4|6|8/default 8. Use a Cartesian perspective grid centered
+on the light axis. Cell centers are ((2*x+1)/edge-1,(2*y+1)/edge-1); only centers
+inside the unit circle are active (12/32/52 cells for 4/6/8). Excluded cells stay
+clear and are excluded from the denominator, inspector and full-occlusion test.
+
+Rasterize geometry into two u32 coverage words using clipped convex polygons
+and per-row spans. Clip triangles in light-view 3D against z>=EPSILON and
+z<=distance-radius before perspective division by z*tan(coneHalfAngle). The far
+plane approximates the sphere's nearest face: this deliberately can miss blockers
+between that plane and the curved visible emitter. Clip near-apex crossings;
+reject empty/degenerate/outside projections. Include cell centers on polygon
+edges with a small documented raster-coordinate tolerance. No per-cell scene,
+ray-triangle or ray-plane intersection or numerical ray fallback is permitted
+in raster construction. Raster row-edge intersections are 2D span construction.
+Clip each triangle once, fill row masks, AND the circular footprint and OR into
+the hit's visibility mask. Stop when every active cell is blocked. Fully blocked
+maps remain valid black maps; misses clear validity and RGB. Opaque blockers are
+a union independent of order. No fractional coverage or blocker-normal heuristic.
+
+Rotate the raster basis per hit/camera/seed/shadow pass using the deterministic
+sampler dimension 8, keeping the disk mask fixed. Each pass estimates visible
+fraction as clearActive/activeCount. Approximate unoccluded direct lighting by
+albedo/pi times lightColor/distanceSquared times max(dot(normal,axis),0), evaluated
+once per map, then multiply by visible fraction. This intentionally approximates
+solid-angle and surface-cosine variation across the projected disk and can lose
+near-horizon light. Keep shadow-pass RGB averaging, last-pass inspection and
+independent camera/shadow/diffuse budgets/caching. Secondary bounces remain rays.
+
+Expose `rasterBatch: 'hits' | 'triangles'`: independent hits use 64 invocations
+per workgroup, each thread traversing/projecting/rasterizing its own map into
+private bitmasks; triangle teams use 8 threads per map, sharing traversal and
+OR-reducing up to 8 triangle masks per batch. Teams may prepare up to 7 extra
+candidates at full-map early exit. Disable the angular Projection batch selector
+in raster mode; expose raster scheduling only for active raster maps. Retain
+bounded preparation submissions/query windows and cancellation. Start with
+independent hits as the initial experimental default. Native mesh measurements
+support switching the final experimental default to triangle teams; retain both
+strategies, since independent hits can be faster on boxes. Changes to mode/strategy
+rebuild caches and retain geometry/BVH.
+Validate unsupported strategies atomically, including in fallback modes.
+
+Inspector/stats identify projection and active/excluded cell counts, show
+excluded cells distinctly, and report visibility using the active denominator.
+Keep fixed 96-byte hit/result scratch per pixel/camera; no new GPU features.
+Share capture, cone traversal/bounds, storage, preparation scheduler, caching,
+diffuse transport and lifecycle infrastructure with angular maps. Create raster
+pipelines lazily for the selected grid/schedule, once per device
+and shared across camera layers. Raw-ray/angular startup must not compile raster
+pipelines. Await readiness before dispatch and handle cancellation/disposal during
+first-use compilation. Keep raster kernel, pipeline cache and grid helpers in
+separate files; production specs stay Draft.
+
+Verify disk counts/mask packing at all sizes, raster coverage against independent
+test-only finite rays to the specified flat cutoff, union/order invariance,
+clipping/degeneracy/near-apex/self/behind-light/misses, clear/full/partial lighting,
+pass averaging and actual teams/hits dispatch witnesses. Demonstrate the intended
+curved-emitter depth approximation and no-intersection kernel source. Verify
+strategy/mode round trips, controls, cache invalidation/reuse, fixed geometry,
+camera/shadow/diffuse budgets, profiling/fallback/no-timestamp paths, deterministic
+resize/seed/scene changes, cancellation and disposal. Native diagnostics compare
+both raster schedules with angular maps and rays using explicit sample/camera
+counts, recording GPU/wall cost and image differences without an equal-quality
+or general speedup claim. Existing angular GPU references must continue passing.
+
+For angular Occlusion maps, the logical size-by-size mask partitions uniform
+solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
 offsets in dimensions 6/7 use the shadow-pass index independently of diffuse
 samples. Use a shared epsilon-offset origin toward the light center and existing
@@ -806,6 +874,54 @@ by this Draft.
 
 ## Changelog
 
+- 2026-11-21 — Final circular-raster verification complete: full check 733 tests/
+  189 files plus spike strict tsc/Biome/spec lint pass. Raster 168 directed cases,
+  independent analytical lighting and six lifecycle groups pass with lazy pipeline
+  creation/disposal; earlier angular 252/seven groups and final size 84/nine groups
+  pass, retaining
+  existing startup timeouts. Native 56 default-grid cases and three-scene/full 512
+  smoke confirm lazy first use and cache reuse. Earlier native 168 cases and warmed
+  timing/quality comparison remain valid for the unchanged raster kernel. Logs,
+  reproducible helper and approximation limits are in the spike README. This
+  verifies the throwaway experiment only; production status remains Draft.
+
+- 2026-11-21 — Before implementation of startup fix: eager raster-pipeline
+  compilation caused an existing portable-browser startup check to time out.
+  Require lazy shared per-grid/schedule compilation, keeping existing timeout
+  checks unchanged; verify dispatch readiness and disposal during first use.
+  This reduces work in modes that do not select the new raster experiment.
+
+- 2026-11-21 — Circular raster native verification: all 168 independent flat-
+  cutoff visibility cases pass on NVIDIA Pascal, including reversed order,
+  near-apex clipping, inside/on-light hits and the intentional curved-depth
+  approximation. Both strategies produce identical complete images/rebuilds.
+  With clip fast path, full-detail teams 5.55–5.73s versus angular 6.77–7.83s;
+  independent hits 22.84–24.73s. Keep teams default and both schedules optional;
+  the separate 256-ray-sample run is faster and has different camera sampling.
+  No general/equal-quality speed claim. Image differences and benchmarks are
+  recorded in the spike README. Portable 168 cases/lifecycle checks also pass;
+  final-default/full-regression verification follows. Production remains Draft.
+
+- 2026-11-21 — Record raster scheduling decision before default change: choose
+  triangle teams for this optional mode based on the full-detail baseline
+  (6.39–6.52 s versus independent hits 26.81–28.94 s) and post-fast-path preview
+  (teams 0.60 s versus hits 2.13 s). Independent hits remain selectable and can win
+  on boxes. Shadow rays and default 8x8 resolution remain unchanged. Record final
+  fast-path full-scene results after completion; do not claim a ray-mode speed win.
+
+- 2026-11-21 — First native circular-raster comparison: masks/reference checks
+  pass, but dense-scene independent-hit scheduling is substantially slower than
+  angular maps; teams are comparable. Before finalizing, test a clip fast path
+  that accepts already-contained triangles and rejects wholly out-of-slab ones
+  before polygon clipping. This preserves the defined clipping/coverage behavior.
+
+- 2026-11-21 — Plan owner-requested circular Cartesian raster experiment before
+  implementation: row-span bitmasks,52active cells at8x8, no per-cell intersection,
+  near/front-plane clipping and count-based center-light approximation, independent
+  hit versus8-triangle-team batching, separate optional mode and inspector,
+  independent reference/lifecycle checks and native quality/performance comparison.
+  Existing modes/defaults retained; normal refinement postponed; spike-only scope.
+
 - 2026-11-21 — Verified chosen batch8 default: full npm run check passes
   (733 tests/189 files, three explicit browser-suite skips, all builds); dedicated
   strict spike tsc/Biome/spec lint pass. New browser suite passes 252 directed
@@ -829,7 +945,7 @@ by this Draft.
 - 2026-11-21 — Plan owner-authorized triangle-projection batching experiment:
   scalar reference plus batches 4/8, shared traversal/projection math, bounded
   workgroup scratch and candidate-count semantics, correctness/lifecycle checks
-  and native timing comparisons before choosing a default. Keep default8x8 and
+  and native timing comparisons before choosing a default. Keep default 8x8 and
   postpone normal-guided refinement. This remains isolated throwaway spike work.
 
 - 2026-11-21 — Completed 6x6 spike extension. All three sizes pass 72
