@@ -1,5 +1,7 @@
 import type { Bvh } from './bvh.js';
 import { type TraceResources, traceGroups } from './compute-layout.js';
+import record from './denoise-record.wgsl?raw';
+import { denoiseSource } from './denoise-source.js';
 import shader from './diffuse-proxy.wgsl?raw';
 import { diffuseSource } from './diffuse-source.js';
 import { type IndirectMode, buildDiffuseSummaries } from './diffuse-summary.js';
@@ -15,7 +17,7 @@ export class BvhDiffuse {
   private buffer: GPUBuffer | null = null;
   private uniform: GPUBuffer | null = null;
   private group: GPUBindGroup | null = null;
-  private module: GPUShaderModule | null = null;
+  private modules = new Map<boolean, GPUShaderModule>();
   private readonly layout: GPUBindGroupLayout;
   private readonly empty: GPUBindGroupLayout;
   readonly emptyGroup: GPUBindGroup;
@@ -29,6 +31,7 @@ export class BvhDiffuse {
     private readonly device: GPUDevice,
     private readonly base: GPUBindGroupLayout,
     private readonly loops: LoopMode,
+    private readonly denoiseLayout: GPUBindGroupLayout,
   ) {
     this.layout = device.createBindGroupLayout({
       entries: [{ binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }],
@@ -93,19 +96,27 @@ export class BvhDiffuse {
     angle: number,
     samples: number,
     deferred: boolean,
+    denoise = false,
   ) {
-    const key = JSON.stringify(kind === 'shade' ? [kind, samples] : [kind, mode, angle, deferred]);
+    const key = JSON.stringify(
+      kind === 'shade' ? [kind, samples] : [kind, mode, angle, deferred, denoise],
+    );
     let task = this.pipelines.get(key);
     if (!task) {
-      this.module ??= this.device.createShaderModule({
-        code: loopSource(diffuseSource(trace, shader), this.loops),
-      });
+      let module = this.modules.get(denoise);
+      if (!module) {
+        const source = diffuseSource(trace, shader);
+        module = this.device.createShaderModule({
+          code: loopSource(denoise ? denoiseSource(source, record) : source, this.loops),
+        });
+        this.modules.set(denoise, module);
+      }
       task = this.device.createComputePipelineAsync({
         layout: this.device.createPipelineLayout({
-          bindGroupLayouts: [this.base, this.empty, this.layout],
+          bindGroupLayouts: [this.base, denoise ? this.denoiseLayout : this.empty, this.layout],
         }),
         compute: {
-          module: this.module,
+          module,
           entryPoint: kind === 'shade' ? 'shadeDiffuseSummaries' : 'main',
           constants:
             kind === 'shade'
@@ -130,11 +141,12 @@ export class BvhDiffuse {
     data: Uint8Array,
     profiling: boolean,
     current: () => boolean,
+    denoise = false,
   ) {
     if (!current()) return null;
     this.ensureBuffer(mode);
     const compilation = performance.now();
-    const pipeline = await this.pipeline('trace', mode, angle, samples, deferred);
+    const pipeline = await this.pipeline('trace', mode, angle, samples, deferred, denoise);
     const shade =
       mode === 'bvh-proxies' ? await this.pipeline('shade', mode, angle, samples, false) : null;
     const compileMs = performance.now() - compilation;

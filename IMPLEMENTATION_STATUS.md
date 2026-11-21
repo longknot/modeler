@@ -7,6 +7,73 @@
 
 ### Current completed work and owner-directed workflow (2026-11-21)
 
+- Owner authorized optional diffuse denoising experiment after review of newly
+  added third-party GI/Three.js sources. Implemented only in pathtracer spike,
+  with prior SPEC-0190 experimental notes and independent plan/conformance review.
+  Production specs remain Draft; no requirement IDs, dependencies or atlas work.
+- New checkbox: Denoise diffuse · experimental (`denoise: boolean`, default false).
+  Source-checked optional instrumentation preserves shared transport and raw sums,
+  separating first-surface direct from indirect contribution. Deferred map traces
+  already exclude primary direct light; map combine stays unchanged. Primary
+  mirrors/background/direct-only paths bypass; deeper exact mirrors retain their
+  transport but may contribute to filtered primary-diffuse illumination.
+- denoise-source.ts/denoise-record.wgsl record 64 bytes/pixel: indirect sums plus
+  first-primary position/triangle, normal, albedo and sticky eligibility. Reject
+  any sample crossing triangles, normal dot <0.95, albedo difference >0.01 or
+  miss/mirror. This is intentionally conservative on fine tessellation.
+- denoise.wgsl uses one 25-tap binomial 5x5 spatial pass at existing preview cadence.
+  Demodulate albedo, reject plane/normal boundaries, weight normal^32, normalize,
+  remodulate and replace only indirect RGB in raw mean. Separate 16-byte output;
+  no temporal history. Direct/primary mirrors stay sharp; fireflies may broaden
+  into blobs and indirect detail can soften. Keep optional, retain raw reference.
+- denoise.ts owns lazy optional buffers/pipelines and a separate GPU timer.
+  Base ABI unchanged; optional group1 + proxy group2 meets eight-storage baseline.
+  Resources persist across setting changes, resize recreates at next enabled use,
+  disposal frees them. Revision guards prevent stale compilation/readback/report.
+  Filtering GPU time, dispatches, preparation and bytes are separate stats; no hot
+  measurement DOM updates. 80 bytes/pixel: 15 MiB at 512×384, 60 MiB at 1024×768.
+- Spike API: readRadiance() remains raw; readRadiance(true) returns filtered means
+  and rejects disabled denoising. readDenoiseGuides() optionally reads auxiliary
+  records after completion for coverage measurement; stale/incomplete reads reject.
+
+### Diffuse denoise evidence and remaining cautions
+
+- Tests first: missing source module and missing UI control failed, then implemented.
+  First actual trace compile found reserved WGSL word coherent, renamed compatible.
+  Sixteen actual-GPU synthetic filter/record cases pass: constant/direct preservation,
+  flat variance reduction, demodulation/black albedo, plane/normal/rejected edges,
+  sticky mixed hits, resets and camera sample weights. Native fixtures pass too.
+- Original browser matrix passes: old ray fingerprint, default lazy allocation,
+  enabled/disabled raw identity, three indirect modes x rays/circular shadows,
+  filtered batching/repeat, direct-only and primary-mirror bypass, atomic settings,
+  camera/scene/resize invalidation. Boxes 64×48 / 4 samples: 2,382/3,072 eligible.
+- Dedicated spike typecheck, Biome (81 files), source/loop checks and spec lint pass.
+  No full repository suite per owner. Final denoise-check.mjs PASS: original and
+  bounded filtered hashes identical (368aa3a3...), 1,497 actual primary mirror
+  pixels unchanged, timestamps-off cold replacement and disposal pass. Multi-page
+  software-GPU initialization timed out once; sequential page disposal fixed the
+  harness without shader/oracle changes. All owned browser/server jobs completed.
+- Native Chrome 157, warm 384×288 / 16 samples / 3 interactions / rays, two seeds/reversed order,
+  separate 256-sample finite reference: full tendrils RMSE 5.61–5.63% raw to 3.46–3.47%
+  filtered, 90.3% eligible. Mirrors 5.61–7.26% to 5.15–6.93%, 39.3% eligible; explicitly
+  verified 45,917/45,953 primary mirror pixels unchanged. Whole-image errors are not
+  converged truth/indirect-only variance. Filter 9–10 ms GPU over 5 previews(full),
+  2.1–2.95 ms over 3/4(mirrors); memory 8.44 MiB. End-to-end full 267–275 ms raw versus
+  277–290 ms filtered. No traversal speedup claim. Cold deferred compilation ~3.6 s.
+- Visually inspected separate circular 16-sample mirror pair: smoother diffuse grain,
+  bright speckles become wider patches, primary reflections/fine geometry stay noisy.
+  No temporal history, probe caching, voxelization or firefly treatment added.
+- Reproducible helper denoise-benchmark.mjs. Temporary evidence:
+  /tmp/pathtracer-denoise-{source-red,browser-red,first,second,final,native}.log,
+  /tmp/modeler-denoise-native-result.json and /tmp/modeler-denoise-{false,true}.png.
+  Native temporary server/browser/profile cleaned up together; preserve user dev
+  servers and unrelated dirty core/spec/test/TRACEABILITY/misc/diagram-atlas.md.
+- Next work owner-directed: assess filter at desired resolution/samples, perhaps
+  improve guides/firefly control before temporal reuse. Do not promote defaults.
+  Stage explicit experiment files only; local verified checkpoint, never push.
+
+### Previous BVH diffuse proxy experiment (preserve)
+
 - Completed owner-authorized BVH diffuse illumination experiment. New Indirect
   lighting selector: paths (unchanged default), one-bounce (exact-ray reference),
   bvh-proxies (approximate one-bounce). Proxy angle 0.05/0.1/0.2/0.4 (default 0.2),

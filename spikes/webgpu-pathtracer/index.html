@@ -49,6 +49,8 @@
         <label>Scene <select id="scene"></select></label>
         <label>Resolution <select id="resolution"></select></label>
         <label>Indirect lighting <select id="indirect-mode"><option value="paths">Path tracing · reference</option><option value="one-bounce">One-bounce rays · reference</option><option value="bvh-proxies">BVH diffuse proxies · approximate</option></select></label>
+        <label class="toggle"><input id="denoise" type="checkbox"> Denoise diffuse · experimental</label>
+        <p>Spatial filtering of bounced light only. Mirrors and mixed-surface pixels stay unfiltered; fine geometry may retain grain.</p>
         <label>Proxy angular size <select id="proxy-angle" disabled><option value="0.05">0.05 · finer</option><option value="0.1">0.1</option><option value="0.2" selected>0.2</option><option value="0.4">0.4 · coarser</option></select></label>
         <label>Proxy light samples <select id="proxy-samples" disabled><option>1</option><option selected>4</option><option>16</option></select></label>
         <p id="indirect-note" hidden>One diffuse bounce, within the selected interaction budget. Proxies approximate small surface clusters with cached lighting; gaps use the environment and may leak light or lose detail. Compare against One-bounce rays at the same settings.</p>

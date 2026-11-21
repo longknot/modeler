@@ -12,6 +12,8 @@ import {
   validateCameraSamples,
 } from './camera-sampling.js';
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
+import { validateDenoise } from './denoise-source.js';
+import { DiffuseDenoiser } from './denoise.js';
 import { type IndirectMode, validateIndirect } from './diffuse-summary.js';
 import displayShader from './display.wgsl?raw';
 import { type LoopMode, loopModeFromQuery, loopSource } from './loop-source.js';
@@ -39,6 +41,7 @@ import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
 import traceShader from './trace.wgsl?raw';
 
 interface Settings {
+  denoise: boolean;
   indirectMode: IndirectMode;
   proxyAngle: number;
   proxySamples: number;
@@ -132,6 +135,7 @@ class TracingExperiment implements RenderBackend {
   private groups: GPUBindGroup[] = [];
   private readonly timer: GpuTimer | null;
   private readonly diffuse: BvhDiffuse;
+  private readonly denoiser: DiffuseDenoiser;
   private diffusePreparation = emptyDiffusePreparation();
   private readonly dummyHits: GPUBuffer;
   private readonly dummyMaps: GPUBuffer;
@@ -154,7 +158,13 @@ class TracingExperiment implements RenderBackend {
     private readonly bvhStrategy: BvhStrategy = DEFAULT_BVH_STRATEGY,
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
-    this.diffuse = new BvhDiffuse(device, compute.getBindGroupLayout(0), loopMode);
+    this.denoiser = new DiffuseDenoiser(device, compute.getBindGroupLayout(0), loopMode);
+    this.diffuse = new BvhDiffuse(
+      device,
+      compute.getBindGroupLayout(0),
+      loopMode,
+      this.denoiser.layout,
+    );
     const alignment = device.limits.minUniformBufferOffsetAlignment;
     this.uniformStride = Math.ceil(128 / alignment) * alignment;
     // Each queued dispatch reads a separate immutable aligned slot. The final
@@ -299,6 +309,7 @@ class TracingExperiment implements RenderBackend {
   }
 
   private syncMapControls(): void {
+    element<HTMLInputElement>('#denoise').checked = this.settings.denoise;
     element<HTMLSelectElement>('#indirect-mode').value = this.settings.indirectMode;
     element<HTMLSelectElement>('#proxy-angle').value = String(this.settings.proxyAngle);
     element<HTMLSelectElement>('#proxy-samples').value = String(this.settings.proxySamples);
@@ -464,6 +475,7 @@ class TracingExperiment implements RenderBackend {
 
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
+    validateDenoise(next.denoise);
     validateIndirect(next.indirectMode, next.proxyAngle, next.proxySamples);
     if (next.indirectMode !== 'paths' && next.traversal !== 'bvh')
       throw new Error('Experimental indirect modes require BVH traversal');
@@ -515,6 +527,7 @@ class TracingExperiment implements RenderBackend {
   stats() {
     return {
       ...this.settings,
+      denoising: this.denoiser.stats(),
       diffuseProxies: { ...this.diffuse.stats(), ...this.diffusePreparation },
       loopMode: this.loopMode,
       bvhStrategy: this.bvhStrategy,
@@ -581,18 +594,40 @@ class TracingExperiment implements RenderBackend {
     this.restart();
   }
 
-  async readRadiance(): Promise<number[]> {
+  async readRadiance(filtered = false): Promise<number[]> {
+    if (filtered && !this.settings.denoise) throw Error('Enable diffuse denoising first');
+    return this.readBuffer(filtered ? 'filtered' : 'raw');
+  }
+
+  async readDenoiseGuides(): Promise<number[]> {
+    if (!this.settings.denoise) throw Error('Enable diffuse denoising first');
+    return this.readBuffer('guides');
+  }
+
+  private async readBuffer(kind: 'raw' | 'filtered' | 'guides'): Promise<number[]> {
     await this.idle();
+    if (this.running || this.samples !== this.settings.samples)
+      throw Error('Read after rendering completes');
+    if (kind !== 'raw' && !this.settings.denoise) throw Error('Enable diffuse denoising first');
+    const revision = this.revision;
+    const source =
+      kind === 'raw'
+        ? this.sums
+        : kind === 'filtered'
+          ? this.denoiser.buffer
+          : this.denoiser.guides;
+    const divisor = kind === 'raw' ? this.samples : 1;
     const buffer = this.device.createBuffer({
-      size: this.sums.size,
+      size: source.size,
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
     });
     try {
       const encoder = this.device.createCommandEncoder();
-      encoder.copyBufferToBuffer(this.sums, 0, buffer, 0, this.sums.size);
+      encoder.copyBufferToBuffer(source, 0, buffer, 0, source.size);
       this.device.queue.submit([encoder.finish()]);
       await buffer.mapAsync(GPUMapMode.READ);
-      return Array.from(new Float32Array(buffer.getMappedRange()), (value) => value / this.samples);
+      if (!this.available || revision !== this.revision) throw Error('Image changed; read again');
+      return Array.from(new Float32Array(buffer.getMappedRange()), (value) => value / divisor);
     } finally {
       buffer.destroy();
     }
@@ -608,6 +643,7 @@ class TracingExperiment implements RenderBackend {
     this.uniform.destroy();
     this.maps.dispose();
     this.diffuse.dispose();
+    this.denoiser.dispose();
     this.dummyHits.destroy();
     this.dummyMaps.destroy();
     this.timer?.dispose();
@@ -629,6 +665,7 @@ class TracingExperiment implements RenderBackend {
     this.timing = new TimingRun();
     this.mapPreparation = emptyPreparation();
     this.diffusePreparation = emptyDiffusePreparation();
+    this.denoiser.reset();
     this.sampleMs = 0;
     this.previousBatch = 1;
     this.lastPreview = 0;
@@ -716,6 +753,21 @@ class TracingExperiment implements RenderBackend {
         }
         let preparationMs = 0;
         const indirectStart = performance.now();
+        const current = () => this.available && !this.suspended && revision === this.revision;
+        const denoising = this.settings.denoise
+          ? await this.denoiser.prepare(
+              this.canvas.width,
+              this.canvas.height,
+              this.sums,
+              this.uniform,
+              this.uniformStride * UNIFORM_SLOTS,
+              this.present.getBindGroupLayout(0),
+              mapped,
+              this.settings.indirectMode === 'paths',
+              current,
+            )
+          : null;
+        if (!current()) continue;
         const indirect =
           this.settings.indirectMode === 'paths'
             ? null
@@ -727,7 +779,8 @@ class TracingExperiment implements RenderBackend {
                 this.resources(),
                 new Uint8Array(data, 0, 128),
                 timer !== null,
-                () => this.available && !this.suspended && revision === this.revision,
+                current,
+                this.settings.denoise,
               );
         if (!this.available || this.suspended || revision !== this.revision) continue;
         preparationMs += performance.now() - indirectStart;
@@ -784,10 +837,15 @@ class TracingExperiment implements RenderBackend {
                   }
                 : {},
             );
-            pass.setPipeline(indirect?.pipeline ?? (mapped ? this.maps.trace : this.compute));
+            pass.setPipeline(
+              indirect?.pipeline ??
+                denoising?.pipeline ??
+                (mapped ? this.maps.trace : this.compute),
+            );
             pass.setBindGroup(0, groups[slot * cameras + camera] as GPUBindGroup);
+            if (denoising) pass.setBindGroup(1, denoising.group);
             if (indirect) {
-              pass.setBindGroup(1, this.diffuse.emptyGroup);
+              if (!denoising) pass.setBindGroup(1, this.diffuse.emptyGroup);
               pass.setBindGroup(2, indirect.group);
             }
             pass.dispatchWorkgroups(
@@ -800,6 +858,10 @@ class TracingExperiment implements RenderBackend {
             for (let camera = 0; camera < cameras; camera++)
               this.maps.encodeCombine(encoder, first + slot, slot, timer, camera);
         }
+        const denoiseBytes =
+          refresh && denoising
+            ? this.denoiser.encode(encoder, this.canvas.width, this.canvas.height, timer !== null)
+            : 0;
         if (refresh) {
           const screen = encoder.beginRenderPass({
             ...(timer ? { timestampWrites: timer.writes(last, 'presentation') } : {}),
@@ -813,7 +875,10 @@ class TracingExperiment implements RenderBackend {
             ],
           });
           screen.setPipeline(this.present);
-          screen.setBindGroup(0, this.presentation);
+          screen.setBindGroup(
+            0,
+            denoising ? (this.denoiser.presentation as GPUBindGroup) : this.presentation,
+          );
           screen.draw(3);
           screen.end();
         }
@@ -831,6 +896,7 @@ class TracingExperiment implements RenderBackend {
             timing.readback.push(performance.now() - completed);
           }
         }
+        if (denoiseBytes) await this.denoiser.collect(denoiseBytes, current);
         if (revision === this.revision && this.available) {
           timing.cpuEncode.push(submitted - cpuStart - preparationMs);
           timing.queueWait.push(completed - submitted);
@@ -879,6 +945,11 @@ class TracingExperiment implements RenderBackend {
         ? `${name}: ${value.totalMs.toFixed(2)} ms total · ${value.meanMs.toFixed(3)} ms/${unit} (min ${value.minMs.toFixed(3)}, p95 ${value.p95Ms.toFixed(3)}, max ${value.maxMs.toFixed(3)})`
         : `${name}: waiting for measurements`;
     element('#timing-status').textContent = [
+      ...(this.settings.denoise
+        ? [
+            `Diffuse denoise: 5×5 spatial · ${this.denoiser.stats().dispatches} preview filters · ${this.denoiser.stats().gpuMs?.toFixed(2) ?? 'unavailable'} ms GPU total · ${(this.denoiser.stats().bytes / 1048576).toFixed(2)} MiB · ${this.denoiser.stats().compileMs.toFixed(1)} ms pipeline lookup/compile`,
+          ]
+        : []),
       `Indirect lighting: ${this.settings.indirectMode}${this.settings.indirectMode === 'paths' ? '' : ' · one diffuse bounce'}`,
       ...(this.settings.indirectMode === 'bvh-proxies'
         ? [
@@ -978,6 +1049,7 @@ async function start() {
       present,
       maps,
       {
+        denoise: false,
         indirectMode: 'paths',
         proxyAngle: 0.2,
         proxySamples: 4,
@@ -1073,6 +1145,9 @@ async function start() {
     };
     await applySelection();
     const detach = attachOrbitControls(view, canvas, { invertY: true });
+    element('#denoise').addEventListener('change', () =>
+      experiment.configure({ denoise: element<HTMLInputElement>('#denoise').checked }),
+    );
     element('#indirect-mode').addEventListener('change', () =>
       experiment.configure({
         indirectMode: element<HTMLSelectElement>('#indirect-mode').value as IndirectMode,
@@ -1207,7 +1282,8 @@ async function start() {
         return experiment.stats();
       },
       idle: () => experiment.idle(),
-      readRadiance: () => experiment.readRadiance(),
+      readRadiance: (filtered = false) => experiment.readRadiance(filtered),
+      readDenoiseGuides: () => experiment.readDenoiseGuides(),
       readMapWork: async () => {
         await experiment.idle();
         if (!experiment.stats().mapActive) throw new Error('Occlusion maps inactive');

@@ -476,6 +476,72 @@ software-adapter correctness tests.
 
 ### Isolated proof of concept
 
+Diffuse denoising experiment (owner authorized 2026-11-21): optional spatial-only
+`denoise: boolean` (default false), under the isolated spike. Spike API
+`readRadiance(filtered = false)` preserves raw readback by default; true returns
+filtered linear RGB means (alpha 1), rejecting when denoise is disabled.
+`readDenoiseGuides()` optionally exposes auxiliary records after completion to
+measure eligible-pixel coverage outside timed rendering. No production
+requirements/status changes. Add a visible checkbox and a raw/filtered readback
+choice. Keep ordinary raw transport, direct lighting, mirrors and the default
+image unchanged; no temporal history, reprojection, atlas work or dependencies.
+
+Instrument only optional tracing pipelines, retaining the shared transport loop.
+For each camera sample whose first surface is diffuse, record the indirect
+contribution (total transport minus first-surface direct light) with the same
+sample/camera weight and reset rules as raw accumulation. Deferred primary maps
+already exclude first-surface direct lighting, so their traced contribution is
+entirely indirect; cached direct-light combine remains unchanged. Primary mirrors
+and background are never filtered. This applies to paths and both optional
+one-bounce modes. Preserve exact reflected transport, even within indirect paths;
+spatial filtering is limited to pixels whose first surface is diffuse.
+
+Use one lazy 64-byte/pixel auxiliary record: indirect RGB sums, eligibility,
+first primary world position/triangle identity, normal and albedo. Retain the first
+sample's guide. Conservatively reject a pixel for the entire accumulation if any
+camera/path sample misses, starts on a mirror, changes primary triangle identity,
+or changes albedo by more than 0.01/channel or normal dot below 0.95. This may leave
+fine tessellation/silhouettes noisy; correctness at mixed surfaces takes priority.
+Auxiliary RGB still records primary-diffuse contributions even if rejected, but
+rejected pixels and neighbors are always passed through/excluded respectively.
+
+At existing preview/completion cadence only, run one separate 5x5 compute filter
+(radius 2, separable binomial weights [1,4,6,4,1], applied as 25 taps). Normalize
+indirect sums by raw sample count; demodulate each RGB channel by its primary
+albedo, using zero for albedo <= 0.0001; remodulate with the center albedo. Only
+eligible neighbors with normal dot >= 0.9 and plane offset
+abs(dot(neighborPosition-centerPosition, centerNormal)) <=
+max(0.0001, 0.1 * world-distance) contribute; additionally weight by dot^32.
+Clamp normal dot to [0,1] before the power. The center always contributes.
+Recompose raw mean minus unfiltered indirect mean
+plus filtered indirect mean; clamp the reconstructed linear RGB to nonnegative.
+Background, primary mirrors, rejected pixels and interaction-budget-1 paths
+pass through exactly. A stochastic zero indirect sample remains filterable using
+valid neighbors. Never blur the full combined image. Output is a separate 16-byte/pixel
+buffer of linear RGB means (alpha 1), suitable for unchanged display conversion.
+
+Do not allocate auxiliary/output buffers or compile optional pipelines while
+unused. Reuse buffers across settings; recreate on resolution change, reset guides
+with first traced sample after any revision, and destroy on disposal. Use at most
+eight storage buffers per tracing stage, including BVH proxies, by adding one
+optional group-1 auxiliary binding to the existing base six plus proxy group-2
+binding. Preserve baseline layouts and shaders when disabled. Reject non-boolean
+settings atomically. Filter preparation/dispatch/GPU timing and memory are exposed
+separately; no per-sample filter or measurement DOM updates. Revision guards must
+prevent stale async pipeline/preparation/report publication after edits/disposal.
+
+Tests before implementation: source-hook/validation checks; actual-GPU synthetic
+flat noisy patch with reduced variance, unchanged constants/direct component,
+normal/plane discontinuities, albedo demodulation, zero-albedo safety, mirror and
+mixed-hit passthrough; enabled/disabled raw equality and existing ray fingerprint;
+batched/repeated determinism; paths/one-bounce/proxy and cached circular primary
+integration; atomic settings, resize/camera/scene invalidation, cold replacement/
+disposal without timestamp support. Focused spike type/lint/spec/browser checks
+only, per owner. Independently review plan and conformance; inspect low-sample
+versus higher-sample reference images and measure end-to-end/filter overhead on
+native GPU if available. No speed or noise-quality claim before evidence.
+
+
 BVH diffuse proxy experiment (owner authorized 2026-11-21): add optional indirect
 lighting modes `paths` (unchanged default), `one-bounce` (exact-ray reference),
 and `bvh-proxies` (approximate one-bounce). Both new modes stop after shading
@@ -1438,6 +1504,23 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Diffuse denoising experiment implemented with independent plan and
+  conformance review, default disabled. Shared transport instrumentation splits
+  indirect light, preserves direct lighting/exact primary mirrors and feeds an
+  optional geometry-guided demodulated 5x5 filter at preview cadence. Native GPU
+  fixtures and scene comparisons pass; 384x288/16-sample full tendrils relative
+  whole-image RMSE falls from 5.6% to 3.5% against a finite 256-sample reference.
+  Fine/mixed geometry and primary reflections stay noisy; fireflies broaden into
+  patches. Warm full-scene filter cost about 2 ms/preview; buffers 80 bytes/pixel.
+  Focused checks and final lifecycle evidence recorded in spike README/handover;
+  no production status, dependencies, atlas behavior or full-suite expansion.
+
+- 2026-11-21 — Plan owner-authorized optional diffuse spatial denoising experiment
+  before code: separate indirect transport, conservative primary surface guides,
+  geometry-guided demodulated 5x5 filter, raw comparison and focused evidence.
+  Independent spec review approves after clarifying direct-only bypass, plane
+  weight, readback defaults/disabled rejection and eligible-coverage evidence.
 
 - 2026-11-21 — BVH diffuse proxy experiment complete with independent spec and
   conformance approval. Default paths, base binding layouts and atlas unchanged;

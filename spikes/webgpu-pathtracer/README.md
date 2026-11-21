@@ -32,6 +32,97 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Diffuse denoising experiment
+
+Enable **Denoise diffuse · experimental** to smooth bounced lighting with a
+geometry-guided 5×5 spatial filter. It works with full paths, one-bounce rays and
+BVH proxies, including cached circular primary shadows. It is off by default.
+Toggling restarts accumulation at the same settings/seed for comparison.
+
+The optional tracer records indirect lighting separately; the filter removes
+primary albedo before averaging and reapplies the center albedo afterward. Direct
+lighting is retained. Primary mirrors, background and pixels whose samples cross
+triangle/material/normal boundaries pass through unfiltered. Neighbor weights
+reject normal and plane discontinuities. Fine tessellation and silhouettes may
+therefore retain grain. Mirrors encountered deeper in a diffuse path keep exact
+ray transport; their contribution can be spatially smoothed at the primary diffuse
+surface. This is a biased spatial reconstruction and can soften indirect detail.
+It has no temporal history and cannot ghost from reused previous-camera frames.
+
+Filtering runs only at preview/completion cadence. Raw accumulation is preserved:
+`await spike.readRadiance()` returns raw linear means, while
+`await spike.readRadiance(true)` returns filtered linear means and rejects when
+denoising is disabled. `await spike.readDenoiseGuides()` exposes the optional
+64-byte/pixel records after completion for eligible-coverage inspection outside
+measured rendering. Both readbacks reject stale/incomplete images.
+
+Auxiliary records plus filtered output cost **80 bytes/pixel** (15 MiB at
+512×384, 60 MiB at 1024×768), allocated lazily. Buffers are retained across mode
+changes and replaced on the next enabled render after resize; disposal frees
+them. Optional trace/filter pipelines compile on first use. Completed reports and
+`spike.stats().denoising` separate filtering GPU time, preview dispatch count,
+pipeline preparation and auxiliary memory from transport. No measurement DOM
+updates run during tracing.
+
+Focused verification:
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/denoise-source-check.ts
+node spikes/webgpu-pathtracer/denoise-check.mjs
+```
+
+The GPU fixtures exercise constant/direct preservation, flat-patch variance
+reduction, albedo demodulation/black albedo, geometry/rejected boundaries and
+actual record accumulation, mixed hits and camera weights. Browser checks retain
+the original ray fingerprint, compare enabled/disabled raw transport across
+lighting/shadow modes, and cover batching, direct-only bypass, actual primary
+mirror triangles, invalid settings and camera/scene/resize replacement, identical original/bounded filtered output,
+and timestamps-off cold cancellation/disposal. The
+small 64×48 boxes probe had 2,382/3,072 eligible pixels at four samples; eligibility
+is scene/resolution/sample dependent. Synthetic checkerboard cancellation is an
+algorithm witness, not a measured real-scene improvement factor.
+
+Native Chrome 157 measurements (384×288, 16 samples, three interactions, shadow
+rays, warmed pipelines, seeds 0/1 in reversed order) compared with a separate
+256-sample reference:
+
+| Scene | Raw relative RGB RMSE | Filtered RMSE | Eligible pixels |
+| --- | --- | --- | --- |
+| Tendrils full | 5.61–5.63% | 3.46–3.47% | 90.3% |
+| Tendrils full + mirrors | 5.61–7.26% | 5.15–6.93% | 39.3% |
+
+These are whole-image errors against a finite-sample reference, not converged
+truth or an indirect-only variance measurement. Full tendrils used five filter
+refreshes totaling 9.0–10.0 ms GPU (roughly 1.8–2.0 ms/refresh); mirrors used
+three/four totaling 2.1–2.95 ms. Warm end-to-end full-tendrils times were
+267–275 ms raw versus 277–290 ms filtered; mirror timings varied more. Denoising
+adds work and does not accelerate ray traversal. At this resolution its buffers
+cost 8.44 MiB. First-use compilation is excluded from these warm comparisons;
+first deferred-primary pipeline compilation took about 3.6 s in this run.
+
+The mirror comparison explicitly verified 45,917/45,953 primary mirror pixels
+unchanged. A separately inspected 16-sample circular-shadow pair showed softer
+grain on diffuse surfaces, but bright fireflies broadened into visible patches;
+primary reflections and fine/mixed geometry remain noisy. This first spatial
+filter is optional and can soften indirect details. Temporal denoising and
+firefly-specific treatment remain future experiments.
+
+Focused checks passed, including spike type/lint/source/spec validation. The full
+repository suite and atlas regression were not run, per the spike workflow.
+Browser evidence: `/tmp/pathtracer-denoise-final.log`.
+
+Native evidence: `/tmp/pathtracer-denoise-native.log`,
+`/tmp/modeler-denoise-native-result.json`, and
+`/tmp/modeler-denoise-{false,true}.png`. To repeat the comparison on a hardware-GPU
+page with other checks finished, import `denoise-benchmark.mjs` and call
+`benchmarkDenoise(384)`. Reference/readback/error calculations are outside timed
+rendering. Temporary artifacts are not committed.
+
+Implementation references: the local Three.js `RecurrentDenoiseNode.js` for
+geometry-guided filtering, and the added GI project's `voxelProbeShared.wgsl.ts`
+for plane/normal compatibility. This spike keeps its own small WGSL pass and adds
+no dependencies. It does not introduce voxelization, probes or temporal reuse.
+
 ## BVH diffuse illumination experiment
 
 **Indirect lighting** now offers three modes:
