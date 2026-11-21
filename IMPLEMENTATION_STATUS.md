@@ -5,106 +5,111 @@
 
 ## Handover
 
-### Completed objective and implementation
+### Completed experiment and implementation
 
-- Owner-authorized atlas performance iteration completed (2026-11-21), targeting
-  full tendrils at 512x384, four camera hits, one shadow pass, 8x8 and quota 64.
-  Runtime changes stay in spikes/webgpu-pathtracer. SPEC-0190 experiment notes
-  changed before implementation; production tracer/material specs remain Draft.
-  No new production IDs, src/webapp/legacy/raytracer or dependency changes.
-- Batch shadow preparation now controls atlas windows too. Shared mapBatchSize
-  targets 20 ms, starts at one window, grows at most twofold, caps at 16 and resets
-  per chunk. One submission stays in flight; yield/cancellation between batches
-  and chunks. Per-window 32-byte status snapshots and query slots survive counter
-  resets; one readback per batch, with all snapshots checked for errors. Padded
-  completion-tail windows never repeat RGB averaging or actual candidate work.
-- Optional Compact atlas work adds GPU ping-pong lists of unfinished tile IDs,
-  stable per-hit cursors and indirect candidate/emission/reduction dispatches.
-  First window uses all hits; subsequent lists append each unfinished hit once;
-  completed lists dispatch zero groups. Extra 32 KiB + 64 bytes scratch and a
-  separate 36-byte copied indirect buffer preserve storage/indirect usage rules.
-  Vertex capacity stays 84 MiB; total workspace about 87 MiB, shared/lazy/disposed.
-  Exact reduction group counts avoid storage-dependent returns before barriers.
-- Defaults: Batch shadow preparation ON; Compact atlas work OFF (native data).
-  Overall Shadow rays, quota 64 and map size 8 remain. Compaction is an optional
-  experiment with a static reference, not a claimed improvement. It joins cache
-  identity/atomic boolean validation; toggling it retains geometry/BVH. Compute
-  projection/raster strategy controls remain disabled for atlas mode.
-- Metrics distinguish windows, readback batches, scheduled hit slots, actual
-  candidates/fans, first/max windows per batch and maximum status wait. GPU stage
-  totals include argument/list passes. Wait includes GPU/driver/callback latency;
-  20 ms is a target, not a deadline. mapDispatches counts encoded windows, including
-  harmless padding; chunks remain 4096 hits. Reports/DOM stay completion-only.
+- Owner-authorized hardware clip-plane atlas experiment completed (2026-11-21).
+  New Atlas clipping selector/API atlasClipping compute|hardware, default compute.
+  Keep Batch shadow preparation on/Compact atlas work off; overall Shadow rays
+  default unchanged. SPEC-0190 experiment notes preceded code; production tracer/
+  materials stay Draft. Runtime changes only in spikes/webgpu-pathtracer.
+- New atlas-pairs.wgsl packs 8-byte triangle/tile IDs, reserves 3 draw vertices per
+  pair with capacity guards. atlas-clip-draw.wgsl fetches original vertices and
+  shared RasterFrame, projects with homogeneous w=z and supplies six clipping
+  distances; canonical depth z-EPSILON also excludes the apex. No compute polygon
+  clipping/fan expansion or per-cell intersections in the hardware path.
+- atlas-map.wgsl keeps shared traversal/cursors, batching/compaction, reduction and
+  lifecycle. Original clip/fan arithmetic moved verbatim to atlas-emit.wgsl;
+  atlas-fragment.wgsl shares the circle/tile guard. Hardware rendering reuses the
+  actual trace/raster shader ABI declarations, with geometry read-only in vertex
+  stage and a dynamically aligned read-only frame slice (max16/device alignment).
+  No vertex-writable storage or writable-storage/indirect alias introduced.
+- RasterAtlas lazily owns a separate Core per clipping strategy, retaining each
+  for warm switching and disposing all. Fresh hardware workspace ~5.03 MiB with
+  2 MiB output, versus fan ~87.03 MiB/84 MiB output. Both resident total ~92.07 MiB.
+  Geometry and per-camera hit/map caches are separate. Stats report active,
+  resident and output bytes; hardware primitive count means input triangles,
+  while compute count means emitted fan triangles.
+- Optional clip-distances requested only if advertised. Query clip=off omits it;
+  unsupported hardware requests reject atomically and choice disables at startup.
+  Other modes require no clipping feature/pipelines. Strategy participates in map
+  identity, retains geometry/BVH, and reuses diffuse caches. Initial capability
+  controls now synchronize once during renderer construction.
 
-### Verification and native evidence
+### Verification and open portability finding
 
 - Full npm run check PASS: 733 tests/189 files, three explicit browser skips,
   typecheck/lint/spec lint/traceability and ESM/UMD/declaration builds. Dedicated
-  spike strict tsc/Biome/spec lint and diff check PASS. Log
-  /tmp/pathtracer-atlas-performance-check.log. First red scheduling assertion:
-  /tmp/pathtracer-atlas-scheduling-red.log (missing batch counters).
-- Final default/real-checkbox/coverage/lifecycle suite PASS: 192 directed cases
-  plus six browser groups, default compaction false verified, actual checkbox
-  selects true without image changes; controls/fallbacks, cache/mode/quota round
-  trips, geometry retention, profiling/no-timestamp, partial chunks, seed/resize,
-  scene changes, cancellation and disposal during first-use compilation pass.
-  Log /tmp/pathtracer-atlas-performance-final-browser.log. Earlier compact-default
-  run /tmp/pathtracer-atlas-compact-browser.log also passed.
-- Expanded scheduling suite PASS: 576 independent cases across single/static,
-  batched/static and batched/compact, all sizes/quotas/traversals, with flat-cutoff
-  ray-reference masks/analytical lighting, exact complete images and actual-work
-  equality. Test-only shader injection proves early overflow/stall survives later
-  resets (batch window 1/2). Injected clock proves a 100-triangle/quota64 tail uses
-  3 encoded windows/2 readbacks: compact scheduledHits 4 versus static 6, explicitly
-  zero work after completion. Fault/clock hooks are absent renderer shaders.
-  Log /tmp/pathtracer-atlas-compact-scheduling.log. Earlier scheduling-only
-  384-case suite /tmp/pathtracer-atlas-window-browser.log passed. Existing angular
-  resolution/control/lifecycle regression PASS: 84 cases/nine groups, unchanged
-  startup timeouts; /tmp/pathtracer-atlas-performance-angular.log. Independent
-  spec/conformance reviews found no remaining blockers; review witnesses added.
-- Native Windows Chrome 157 / NVIDIA Pascal, warm 128x96 then full 512x384 with
-  identical settings above; no concurrent portable or full-check jobs. Scheduling
-  comparison single/batched/single/batched: setup 97.53-98.67 s -> 24.39-26.86 s,
-  GPU stage sum 15.64-15.85 s -> 15.03-16.08 s, readbacks 21,718 -> 2,423-2,473.
-  Max batch 16 windows, max observed wait 32-33 ms. Images/per-camera masks and
-  counts identical: 347,279,672 candidates / 335,333,146 emitted fan triangles.
-  Encoded padded windows 22,540-22,542. Result
-  /tmp/modeler-atlas-windows-native-result.json; log
-  /tmp/pathtracer-atlas-windows-native.log. Native injected errors/tail pass too.
-- Subsequent paired static/compact/static/compact comparison with batching ON:
-  static setup 24.63-25.92 s / GPU 15.99-16.86 s; compact 33.24-34.41 s / GPU
-  16.80-16.97 s. Scheduled hit slots fall 92,332,032 -> 6,060,293 (~93.4%) but actual
-  candidates/fans/images stay identical. Reduction improves 0.90-1.02 -> 0.46-0.47
-  GPU seconds; generation/argument/emission remains 14.37-15.09 -> 15.64-15.82 s.
-  Extra indirect/pass machinery increases overall waiting; no claim about exact
-  internal-driver attribution. Status waits including GPU: 23.89-24.85 versus
-  32.02-33.08 s; max batch waits 40-53 ms. Hence compaction defaults OFF.
-- Paired compute-raster reference: 5.07 s wall / 4.30 GPU seconds. Atlas batching
-  gives about 4x faster setup, but compute raster remains much faster. Subsequent
-  8-sample/3-interaction diffuse work reuses caches and stays finite. Result
-  /tmp/modeler-atlas-compact-native-result.json; log
-  /tmp/pathtracer-atlas-compact-native.log. Inspected screenshot
-  /tmp/modeler-atlas-compact-native.png shows full tendrils/circular inspector with
-  compaction explicitly selected for that diagnostic, not the chosen default.
-  Timing observations are scene/adapter-specific, not equal-quality ray benchmarks.
+  spike strict tsc/Biome/spec lint and diff checks pass. Full final log
+  /tmp/pathtracer-atlas-clip-check-final.log. First red test missing capability:
+  /tmp/pathtracer-atlas-clip-red.log. Existing fan-atlas 192-case/lifecycle and
+  angular 84-case/nine-group regressions pass with unchanged limits/oracles:
+  /tmp/pathtracer-atlas-clip-fan-regression.log and
+  /tmp/pathtracer-atlas-clip-angular-regression.log.
+- Native Windows Chrome 157 / NVIDIA Pascal: all 192 strict hardware cases pass
+  against independent flat-cutoff rays/analytical lighting, all grids/quotas,
+  BVH/reversed brute force, overlap, slab/apex/tile crossings, degenerate/self/
+  inside-light/misses, last-mask/pass means and tile isolation. Shared browser
+  client additionally passes first-use small memory, exact rebuild/schedule/
+  compaction images, per-camera masks, selector events, invalid/unsupported
+  atomicity, geometry retention, independent budgets/cache reuse, partial chunks/
+  resize, scene changes, cancellation, no-feature/no-timestamp and cold disposal.
+- Quota16 preview compacted-pair witness: scheduled hit slots 2,260,992 -> 95,992,
+  exact images/per-camera masks and 1,274,976 candidate/input triangles. Injected
+  early overflow/stall survives later header resets (window1/2); deterministic
+  completion padding reports zero indirect hit work. Same browser assertions are
+  used by atlas-clipping-check.mjs and native CDP via atlas-clip-client.mjs.
+  Native evidence /tmp/modeler-atlas-clip-native-client.json, log
+  /tmp/pathtracer-atlas-clip-native-client.log; earlier independent coverage alone
+  /tmp/modeler-atlas-clip-native-coverage.json. Conformance review finds no new
+  blocking implementation defect; added nonidentity witness per review.
+- IMPORTANT unresolved finding: strict SwiftShader hardware oracle FAIL at
+  near-apex /4x4/hit1/cell7: actual28528,0 versus expected28656,0. One active
+  boundary cell differs, persisting across mathematically equivalent projection
+  forms and canonical near depth. Native NVIDIA passes unchanged oracle. Exact
+  root cause unproven; raster/clipping precision is plausible. Do not label this
+  generally verified or production-ready. Keep the failure visible; no expected
+  mask/tolerance/old reference was changed and no software fallback was added.
+  Final strict portable log /tmp/pathtracer-atlas-clip-portable-final.log (FAIL).
+  Source guards run before that failure and reject clipping/intersection calls in
+  pair/vertex sources. Default compute/fan and angular suites remain passing.
 
-### Next task, decisions and repository state
+### Native benchmark, decisions and repository state
 
-- No required work remains. Next optional work: reduce actual cone/BVH candidate,
-  clipping and vertex traffic, or measure gaps between GPU passes. Empty-slot
-  removal alone did not help this workload. Keep blocker-normal refinement
-  postponed and production specs Draft unless separately authorized.
-- Reproduce manually in an isolated native spike page with
-  compareAtlasScheduling(512,4) for scheduling or (512,4,true) for compaction from
-  atlas-benchmark.mjs. Both compare exact images/maps/counts and diffuse cache use.
-  atlas-batch-fixtures.ts is test-only; renderer imports neither fixtures nor
-  benchmarks. Temporary native scripts/results are ephemeral /tmp artifacts.
-- Owned native Chrome/profiles auto-closed; temporary native Vite server closed.
-  Browser harnesses close their own servers/browser. User dev server/profile
-  untouched. Stage explicit task files only, preserving extensive pre-existing
-  dirty/untracked core work and generated dirty TRACEABILITY.md. No push/history
-  rewrite. Previous atlas commit 71cb365; current verified performance change is
-  committed locally after final staged-diff review.
+- Full tendrils: 512x384/four camera hits/one shadow pass/8x8/quota64/static dispatch,
+  batching on, seed0/direct-only. Native fan/hardware/fan/hardware after128x96 warmup;
+  no concurrent portable/full-check workload. Hardware wall20.54-21.86 s / GPU sum
+  10.29-10.39 s. Fan first48.06/37.97 s, second25.67/15.39 s. First fan observation
+  is an unexplained outlier, explicitly retained; do not claim a general 2x win.
+  Circular compute reference5.55 s wall/4.83 GPU seconds still clearly wins.
+- Compared with steadier fan: generation13.80 ->6.71-6.77 GPU seconds, graphics
+  0.70 ->2.71-2.79, hardware reduction0.83-0.86. Readbacks2425-2427. Both strategies
+  process347279672 candidates; hardware inputs347279672, old fans335333146. Fresh
+  hardware-only memory5278548 bytes proves no84MiB allocation; combined residency
+  reported accurately after switches. Geometry/BVH/cache ownership retained.
+- Within-strategy rebuilds match exactly; hardware/fan image RMSE~0.00000211,
+  max~0.000745. Hardware/circular RMSE~0.0000194, max~0.001530. Small cross-strategy
+  edge differences are recorded, not called bit-identical output. Eight-sample/
+  three-interaction diffuse refinement reuses maps and stays finite. Result
+  /tmp/modeler-atlas-clip-native-result.json, log
+  /tmp/pathtracer-atlas-clip-native.log; inspected screenshot
+  /tmp/modeler-atlas-clip-native.png shows full tendrils/hardware choice/inspector.
+- Decision: keep compute clipping default, retain hardware mode as experimental;
+  park further8x8 atlas tuning because it remains about4x slower than circular
+  raster and has the portable precision finding. No production promotion. Future
+  investigation is owner-directed; prefer circular raster for this workload.
+- Reproduce benchmark with compareAtlasClipping(512,4) from atlas-benchmark.mjs
+  in a fresh isolated native page. For native assertions, open fresh width64 and
+  import atlas-clip-client.mjs/checkAtlasHardwareClient (disposes renderer). Fresh
+  clip=off /timing=off pages run corresponding exported checks. The portable Node
+  driver remains strict and currently fails as documented; no skip/mask rewrite.
+- Native Chrome/profiles closed automatically; owned Vite server is closed at
+  task completion. Helpers/results under /tmp are ephemeral. Preserve extensive
+  pre-existing dirty/untracked core work and generated dirty TRACEABILITY.md.
+  Stage only this spike, SPEC-0190 and handover. No src/webapp/legacy/raytracer or
+  dependency edits, no production requirement IDs, no push/history rewrite.
+  Previous performance commit425274a; significant experiment change committed
+  locally after final staged-diff review. Experiment complete; portability issue
+  is explicitly open, not hidden as a passed check.
 
 ### Earlier BVH and scene presets (preserve)
 

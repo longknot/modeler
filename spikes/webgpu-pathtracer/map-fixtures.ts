@@ -8,7 +8,7 @@ import {
   type MapTriangleBatch,
   OcclusionMaps,
 } from './occlusion-maps.js';
-import type { AtlasCandidates } from './raster-atlas.js';
+import type { AtlasCandidates, AtlasClipping } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import rasterSource from './raster-map.wgsl?raw';
 import traceSource from './trace.wgsl?raw';
@@ -20,13 +20,16 @@ export async function checkProjectedMaps(
   quota: AtlasCandidates = 64,
   atlasBatching = true,
   atlasCompaction = true,
+  atlasClipping: AtlasClipping = 'compute',
 ) {
   const raster = projection !== 'angular';
   const disk = rasterGrid(size);
   const cells = size * size;
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Map fixtures require WebGPU');
-  const device = await adapter.requestDevice();
+  const device = await adapter.requestDevice({
+    requiredFeatures: atlasClipping === 'hardware' ? ['clip-distances'] : [],
+  });
   const buffers: GPUBuffer[] = [];
   let maps: OcclusionMaps | undefined;
   const upload = (
@@ -222,6 +225,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         projection,
         quota,
         atlasCompaction,
+        atlasClipping,
       );
       await maps.initializeProjection();
       device.queue.writeBuffer(maps.hits, 0, hitData);
@@ -275,7 +279,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
           if (!r) throw new Error('Missing reference pixel');
           if (p.bits[0] !== r.bits[0] || p.bits[1] !== r.bits[1])
             throw new Error(
-              `${fixture.name}/${mode}/${pixel}: map differs from ${cells} any-hit rays`,
+              `${fixture.name}/${mode}/${pixel}: map differs from ${cells} any-hit rays: actual ${p.bits.join()} expected ${r.bits.join()}`,
             );
           if (p.radiance.some((v, i) => Math.abs(v - (r.radiance[i] as number)) > 1e-5))
             throw new Error(`${fixture.name}: lighting mismatch`);

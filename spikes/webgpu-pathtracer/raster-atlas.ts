@@ -1,9 +1,18 @@
+import clipDrawSource from './atlas-clip-draw.wgsl?raw';
 import drawSource from './atlas-draw.wgsl?raw';
+import emitSource from './atlas-emit.wgsl?raw';
+import fragmentSource from './atlas-fragment.wgsl?raw';
 import atlasSource from './atlas-map.wgsl?raw';
+import pairsSource from './atlas-pairs.wgsl?raw';
 import type { MapSize } from './occlusion-maps.js';
 import { rasterGrid } from './raster-grid.js';
 import { MAX_MAP_BATCH_CHUNKS, mapBatchSize } from './scheduling.js';
 
+export type AtlasClipping = 'compute' | 'hardware';
+export function validateAtlasClipping(value: unknown): asserts value is AtlasClipping {
+  if (value !== 'compute' && value !== 'hardware')
+    throw new Error('Atlas clipping must be compute or hardware');
+}
 export type AtlasCandidates = 16 | 64;
 export function validateAtlasCandidates(value: unknown): asserts value is AtlasCandidates {
   if (value !== 16 && value !== 64) throw new Error('Atlas candidate window must be 16 or 64');
@@ -14,7 +23,9 @@ const COLUMNS = Math.sqrt(HITS);
 const VERTEX_BYTES = HITS * 64 * 7 * 3 * 16;
 const STATUS_BYTES = MAX_MAP_BATCH_CHUNKS * 32;
 const QUERY_BYTES = MAX_MAP_BATCH_CHUNKS * 64;
-const SCRATCH_BYTES = 32 + 64 + HITS * 2 * 4 + HITS * 32 + HITS * 80 + HITS * 64 * 4;
+const FRAME_BYTES = 80; // Shared RasterFrame WGSL stride.
+const FRAME_PREFIX = 32 + 64 + HITS * 2 * 4 + HITS * 32;
+const PAIR_BYTES = HITS * 64 * 8;
 export interface AtlasMetrics {
   windows: number;
   batches: number;
@@ -31,6 +42,8 @@ export interface AtlasMetrics {
   readbackMs: number;
   invalidWindows: number;
   bytes: number;
+  activeBytes: number;
+  outputBytes: number;
 }
 export function addAtlas(a: AtlasMetrics | null, b: AtlasMetrics): AtlasMetrics {
   if (!a) return { ...b };
@@ -51,6 +64,8 @@ export function addAtlas(a: AtlasMetrics | null, b: AtlasMetrics): AtlasMetrics 
   a.maxBatchWindows = Math.max(a.maxBatchWindows, b.maxBatchWindows);
   a.maxBatchWaitMs = Math.max(a.maxBatchWaitMs, b.maxBatchWaitMs);
   a.bytes = Math.max(a.bytes, b.bytes);
+  a.activeBytes = Math.max(a.activeBytes, b.activeBytes);
+  a.outputBytes = Math.max(a.outputBytes, b.outputBytes);
   return a;
 }
 export async function yieldAtlas(): Promise<void> {
@@ -72,6 +87,7 @@ interface Pipelines {
   reduce: GPUComputePipeline;
 }
 interface Core {
+  clipping: AtlasClipping;
   scratch: GPUBuffer;
   vertices: GPUBuffer;
   info: GPUBuffer;
@@ -90,7 +106,11 @@ interface Core {
   module: Promise<GPUShaderModule>;
 }
 export class RasterAtlas {
-  private core: Core | undefined;
+  private cores = new Map<AtlasClipping, Core>();
+  private clipping: AtlasClipping = 'compute';
+  private get core() {
+    return this.cores.get(this.clipping);
+  }
   private disposed = false;
   private compaction = true;
   private pending = new Map<string, Promise<Pipelines>>();
@@ -102,35 +122,45 @@ export class RasterAtlas {
     private source: string,
   ) {}
   get bytes(): number {
-    const c = this.core;
-    return c
-      ? VERTEX_BYTES +
-          SCRATCH_BYTES +
-          16 +
-          32 +
-          36 +
-          STATUS_BYTES +
-          QUERY_BYTES +
-          (c.resolve?.size ?? 0) +
-          (COLUMNS * (c.size + 2)) ** 2 * 4
-      : 0;
+    return [...this.cores.values()].reduce((sum, c) => sum + this.workspace(c), 0);
   }
-  private make(size: MapSize): Core {
+  get activeBytes(): number {
+    return this.core ? this.workspace(this.core) : 0;
+  }
+  private workspace(c: Core): number {
+    return (
+      c.vertices.size +
+      c.scratch.size +
+      16 +
+      32 +
+      36 +
+      STATUS_BYTES +
+      QUERY_BYTES +
+      (c.resolve?.size ?? 0) +
+      (COLUMNS * (c.size + 2)) ** 2 * 4
+    );
+  }
+  private make(size: MapSize, clipping: AtlasClipping): Core {
+    const outputBytes = clipping === 'hardware' ? PAIR_BYTES : VERTEX_BYTES;
     if (
-      VERTEX_BYTES >
+      outputBytes >
       Math.min(this.device.limits.maxStorageBufferBindingSize, this.device.limits.maxBufferSize)
     )
       throw new Error('Atlas scratch exceeds device limits');
+    const alignment = Math.max(16, this.device.limits.minStorageBufferOffsetAlignment);
+    const frameOffset = Math.ceil((FRAME_PREFIX + 4) / alignment) * alignment;
+    const padding = (frameOffset - FRAME_PREFIX) / 4;
+    const scratchBytes = frameOffset + HITS * FRAME_BYTES + HITS * 64 * 4;
     const buffer = (bytes: number, usage: GPUBufferUsageFlags) =>
       this.device.createBuffer({ size: bytes, usage });
     const scratch = buffer(
-      SCRATCH_BYTES,
+      scratchBytes,
       GPUBufferUsage.STORAGE |
         GPUBufferUsage.INDIRECT |
         GPUBufferUsage.COPY_DST |
         GPUBufferUsage.COPY_SRC,
     );
-    const vertices = buffer(VERTEX_BYTES, GPUBufferUsage.STORAGE);
+    const vertices = buffer(outputBytes, GPUBufferUsage.STORAGE);
     const info = buffer(16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
     const defaults = buffer(32, GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST);
     this.device.queue.writeBuffer(defaults, 0, new Uint32Array([0, 1, 0, 0, 0, 0, 0, 0]));
@@ -162,25 +192,65 @@ export class RasterAtlas {
       bindGroupLayouts: [this.base, this.range, computeLayout],
     });
     const renderLayout = this.device.createBindGroupLayout({
-      entries: [
-        { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
-        {
-          binding: 1,
-          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
-          buffer: { type: 'uniform', minBindingSize: 16 },
-        },
-      ],
+      entries:
+        clipping === 'hardware'
+          ? [
+              {
+                binding: 0,
+                visibility: GPUShaderStage.VERTEX,
+                buffer: { type: 'read-only-storage' },
+              },
+              {
+                binding: 1,
+                visibility: GPUShaderStage.VERTEX,
+                buffer: { type: 'read-only-storage' },
+              },
+              {
+                binding: 2,
+                visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+                buffer: { type: 'uniform', minBindingSize: 16 },
+              },
+            ]
+          : [
+              {
+                binding: 0,
+                visibility: GPUShaderStage.VERTEX,
+                buffer: { type: 'read-only-storage' },
+              },
+              {
+                binding: 1,
+                visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+                buffer: { type: 'uniform', minBindingSize: 16 },
+              },
+            ],
     });
     const renderGroup = this.device.createBindGroup({
       layout: renderLayout,
-      entries: [
-        { binding: 0, resource: { buffer: vertices } },
-        { binding: 1, resource: { buffer: info } },
-      ],
+      entries:
+        clipping === 'hardware'
+          ? [
+              { binding: 0, resource: { buffer: vertices } },
+              {
+                binding: 1,
+                resource: { buffer: scratch, offset: frameOffset, size: HITS * FRAME_BYTES },
+              },
+              { binding: 2, resource: { buffer: info } },
+            ]
+          : [
+              { binding: 0, resource: { buffer: vertices } },
+              { binding: 1, resource: { buffer: info } },
+            ],
     });
-    const renderModule = this.device.createShaderModule({ code: drawSource });
+    const code =
+      clipping === 'hardware'
+        ? `enable clip_distances;\n${this.source}\n${fragmentSource}\n${clipDrawSource}`
+        : `${fragmentSource}\n${drawSource}`;
+    const renderModule = this.device.createShaderModule({ code });
     const render = this.device.createRenderPipelineAsync({
-      layout: this.device.createPipelineLayout({ bindGroupLayouts: [renderLayout] }),
+      layout: this.device.createPipelineLayout({
+        bindGroupLayouts:
+          clipping === 'hardware' ? [this.base, this.range, renderLayout] : [renderLayout],
+      }),
       vertex: { module: renderModule, entryPoint: 'atlasVertex' },
       fragment: {
         module: renderModule,
@@ -192,7 +262,7 @@ export class RasterAtlas {
     // Register a rejection handler immediately; initialize() awaits the same promise.
     void render.catch(() => {});
     const shader = this.device.createShaderModule({
-      code: `${this.source}\nconst ATLAS_HITS: u32 = ${HITS}u;\n${atlasSource}`,
+      code: `${this.source}\nconst ATLAS_HITS: u32 = ${HITS}u;\nconst ATLAS_PADDING: u32 = ${padding}u;\n${atlasSource}\n${clipping === 'hardware' ? pairsSource : emitSource}`,
     });
     const module = (async () => {
       const result = await shader.getCompilationInfo();
@@ -204,6 +274,7 @@ export class RasterAtlas {
     const texture = this.texture(size);
     const group = this.group(computeLayout, scratch, vertices, info, texture);
     return {
+      clipping,
       scratch,
       vertices,
       info,
@@ -247,17 +318,28 @@ export class RasterAtlas {
       ],
     });
   }
-  async initialize(size: MapSize, compact = true): Promise<void> {
+  async initialize(
+    size: MapSize,
+    compact = true,
+    clipping: AtlasClipping = 'compute',
+  ): Promise<void> {
     if (this.disposed) throw new Error('Atlas unavailable');
-    this.core ??= this.make(size);
-    const c = this.core;
+    validateAtlasClipping(clipping);
+    if (clipping === 'hardware' && !this.device.features.has('clip-distances'))
+      throw new Error('Atlas hardware clipping requires clip-distances');
+    this.clipping = clipping;
+    let c = this.cores.get(clipping);
+    if (!c) {
+      c = this.make(size, clipping);
+      this.cores.set(clipping, c);
+    }
     if (c.size !== size) {
       c.texture.destroy();
       c.texture = this.texture(size);
       c.size = size;
       c.group = this.group(c.computeLayout, c.scratch, c.vertices, c.info, c.texture);
     }
-    const key = `${size}/${compact}`;
+    const key = `${clipping}/${size}/${compact}`;
     let pending = this.pending.get(key);
     if (!pending) {
       pending = (async () => {
@@ -327,7 +409,7 @@ export class RasterAtlas {
     adaptive = true,
   ) {
     const c = this.core;
-    const p = c && this.ready.get(`${c.size}/${this.compaction}`);
+    const p = c && this.ready.get(`${c.clipping}/${c.size}/${this.compaction}`);
     if (!c || !p) throw new Error('Initialize atlas before encoding');
     const render = await c.render;
     this.device.queue.writeBuffer(c.info, 0, new Uint32Array([c.size, c.size + 2, COLUMNS, quota]));
@@ -347,6 +429,8 @@ export class RasterAtlas {
       readbackMs: 0,
       invalidWindows: 0,
       bytes: this.bytes,
+      activeBytes: this.activeBytes,
+      outputBytes: c.vertices.size,
     };
     let captureMs: number | null = null;
     let previous = 1;
@@ -406,7 +490,11 @@ export class RasterAtlas {
           });
           pass.setPipeline(render);
           pass.setViewport(0, 0, COLUMNS * (c.size + 2), COLUMNS * (c.size + 2), 0, 1);
-          pass.setBindGroup(0, c.renderGroup);
+          if (c.clipping === 'hardware') {
+            pass.setBindGroup(0, group);
+            pass.setBindGroup(1, range);
+            pass.setBindGroup(2, c.renderGroup);
+          } else pass.setBindGroup(0, c.renderGroup);
           pass.drawIndirect(c.scratch, 0);
           pass.end();
           compute(
@@ -508,11 +596,20 @@ export class RasterAtlas {
   }
   dispose() {
     this.disposed = true;
-    const c = this.core;
-    if (!c) return;
-    for (const b of [c.scratch, c.vertices, c.info, c.defaults, c.indirect, c.readback, c.resolve])
-      b?.destroy();
-    c.texture.destroy();
-    c.queries?.destroy();
+    for (const c of this.cores.values()) {
+      for (const b of [
+        c.scratch,
+        c.vertices,
+        c.info,
+        c.defaults,
+        c.indirect,
+        c.readback,
+        c.resolve,
+      ])
+        b?.destroy();
+      c.texture.destroy();
+      c.queries?.destroy();
+    }
+    this.cores.clear();
   }
 }

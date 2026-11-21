@@ -1,6 +1,7 @@
 // Browser-test-only shader/clock injection; never imported by the renderer.
 import { checkProjectedMaps } from './map-fixtures.js';
-export async function checkAtlasBatchFaults() {
+import type { AtlasClipping } from './raster-atlas.js';
+export async function checkAtlasBatchFaults(clipping: AtlasClipping = 'compute') {
   const gpu = navigator.gpu;
   const requestAdapter = gpu.requestAdapter;
   const now = performance.now;
@@ -43,7 +44,7 @@ export async function checkAtlasBatchFaults() {
       };
       let message = '';
       try {
-        await checkProjectedMaps(8, 1, 'raster-atlas', 16, true);
+        await checkProjectedMaps(8, 1, 'raster-atlas', 16, true, true, clipping);
       } catch (error) {
         message = error instanceof Error ? error.message : String(error);
       }
@@ -60,7 +61,7 @@ export async function checkAtlasBatchFaults() {
   return results;
 }
 
-export async function checkAtlasCompletionTail() {
+export async function checkAtlasCompletionTail(clipping: AtlasClipping = 'compute') {
   const now = performance.now;
   let clock = 0;
   try {
@@ -70,7 +71,7 @@ export async function checkAtlasCompletionTail() {
     };
     let result: Awaited<ReturnType<typeof checkProjectedMaps>> = [];
     for (const compact of [false, true]) {
-      const rows = await checkProjectedMaps(8, 1, 'raster-atlas', 64, true, compact);
+      const rows = await checkProjectedMaps(8, 1, 'raster-atlas', 64, true, compact, clipping);
       const tails = rows.filter((r) => r.fixture === 'streaming tail');
       for (const row of tails)
         if (

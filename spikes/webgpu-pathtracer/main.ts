@@ -20,7 +20,12 @@ import {
   validateMapSize,
   validateMapTriangleBatch,
 } from './occlusion-maps.js';
-import { type AtlasCandidates, validateAtlasCandidates } from './raster-atlas.js';
+import {
+  type AtlasCandidates,
+  type AtlasClipping,
+  validateAtlasCandidates,
+  validateAtlasClipping,
+} from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
@@ -42,6 +47,7 @@ interface Settings {
   shadowMode: 'rays' | 'occlusion-map' | 'raster-map' | 'atlas-map';
   atlasCandidates: AtlasCandidates;
   atlasCompaction: boolean;
+  atlasClipping: AtlasClipping;
   rasterBatch: 'hits' | 'triangles';
   gpuTiming: boolean;
   batching: boolean;
@@ -146,6 +152,7 @@ class TracingExperiment implements RenderBackend {
     const targets = this.createTargets(canvas.width, canvas.height);
     this.sums = targets.sums;
     this.presentation = targets.presentation;
+    this.syncMapControls();
     device.addEventListener('uncapturederror', (event) => this.fail(event.error.message));
     void device.lost.then((info) => {
       if (this.available) this.fail(`WebGPU lost: ${info.message}`);
@@ -264,6 +271,7 @@ class TracingExperiment implements RenderBackend {
       this.mapProjection(),
       this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 64,
       this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCompaction : true,
+      this.settings.shadowMode === 'atlas-map' ? this.settings.atlasClipping : 'compute',
     );
   }
 
@@ -289,6 +297,11 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#atlas-candidates').value = String(this.settings.atlasCandidates);
     element<HTMLSelectElement>('#atlas-candidates').disabled =
       !this.mapActive() || this.settings.shadowMode !== 'atlas-map';
+    element<HTMLSelectElement>('#atlas-clipping').value = this.settings.atlasClipping;
+    element<HTMLSelectElement>('#atlas-clipping').disabled =
+      !this.mapActive() || this.settings.shadowMode !== 'atlas-map';
+    element<HTMLOptionElement>('#atlas-clipping option[value=hardware]').disabled =
+      !this.device.features.has('clip-distances');
     element<HTMLInputElement>('#atlas-compaction').checked = this.settings.atlasCompaction;
     element<HTMLInputElement>('#atlas-compaction').disabled =
       !this.mapActive() || this.settings.shadowMode !== 'atlas-map';
@@ -418,6 +431,9 @@ class TracingExperiment implements RenderBackend {
     validateCameraSamples(next.cameraSamples);
     validateMapSize(next.mapSize);
     validateAtlasCandidates(next.atlasCandidates);
+    validateAtlasClipping(next.atlasClipping);
+    if (next.atlasClipping === 'hardware' && !this.device.features.has('clip-distances'))
+      throw new Error('Atlas hardware clipping requires clip-distances');
     if (typeof next.atlasCompaction !== 'boolean')
       throw new Error('Atlas compaction must be boolean');
     validateMapTriangleBatch(next.mapTriangleBatch);
@@ -468,6 +484,8 @@ class TracingExperiment implements RenderBackend {
       cameraPaths: this.samples * (this.mapActive() ? this.settings.cameraSamples : 1),
       mapCacheBytes: this.maps.cacheBytes,
       atlasScratchBytes: this.maps.atlasBytes,
+      atlasActiveScratchBytes: this.maps.atlasActiveBytes,
+      atlasHardwareClipping: this.device.features.has('clip-distances'),
       mapBuilds: this.maps.builds,
       mapPasses: this.maps.passes,
       mapDispatches: this.maps.dispatches,
@@ -667,6 +685,7 @@ class TracingExperiment implements RenderBackend {
             this.mapProjection(),
             this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 0,
             this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCompaction : true,
+            this.settings.shadowMode === 'atlas-map' ? this.settings.atlasClipping : 'compute',
             cameras,
             this.settings.mapBatching,
           ]);
@@ -804,7 +823,7 @@ class TracingExperiment implements RenderBackend {
         : []),
       ...(this.mapPreparation.atlas
         ? [
-            `Hardware atlas: ${this.mapPreparation.atlas.windows} windows/draws · ${this.mapPreparation.atlas.batches} readback batches · ${this.mapPreparation.atlas.maxBatchWindows} max windows/batch · ${this.mapPreparation.atlas.scheduledHits} scheduled hits · ${this.mapPreparation.atlas.candidates} candidates · ${this.mapPreparation.atlas.triangles} fan triangles · ${(this.maps.atlasBytes / 1048576).toFixed(2)} MiB scratch`,
+            `Hardware atlas: ${this.mapPreparation.atlas.windows} windows/draws · ${this.mapPreparation.atlas.batches} readback batches · ${this.mapPreparation.atlas.maxBatchWindows} max windows/batch · ${this.mapPreparation.atlas.scheduledHits} scheduled hits · ${this.mapPreparation.atlas.candidates} candidates · ${this.mapPreparation.atlas.triangles} ${this.settings.atlasClipping === 'hardware' ? 'input triangles' : 'fan triangles'} · ${(this.maps.atlasActiveBytes / 1048576).toFixed(2)} MiB active / ${(this.maps.atlasBytes / 1048576).toFixed(2)} MiB resident`,
             `Atlas GPU: candidates/clipping ${this.mapPreparation.atlas.generationMs?.toFixed(2) ?? 'off'} ms · hardware raster ${this.mapPreparation.atlas.rasterMs?.toFixed(2) ?? 'off'} ms · reduction ${this.mapPreparation.atlas.reductionMs?.toFixed(2) ?? 'off'} ms`,
             `Atlas status wait ${this.mapPreparation.atlas.statusWaitMs.toFixed(2)} ms (includes GPU; max batch ${this.mapPreparation.atlas.maxBatchWaitMs.toFixed(2)} ms) · CPU readback ${this.mapPreparation.atlas.readbackMs.toFixed(2)} ms`,
           ]
@@ -845,9 +864,10 @@ async function start() {
   if (!adapter) throw new Error('No WebGPU adapter available');
   const query = new URLSearchParams(location.search);
   const timestamps = adapter.features.has('timestamp-query') && query.get('timing') !== 'off';
-  const device = await adapter.requestDevice({
-    requiredFeatures: timestamps ? ['timestamp-query'] : [],
-  });
+  const features: GPUFeatureName[] = timestamps ? ['timestamp-query'] : [];
+  if (adapter.features.has('clip-distances') && query.get('clip') !== 'off')
+    features.push('clip-distances');
+  const device = await adapter.requestDevice({ requiredFeatures: features });
   try {
     const canvas = element<HTMLCanvasElement>('#canvas');
     const width = Number(query.get('width') ?? 512);
@@ -890,6 +910,7 @@ async function start() {
       rasterBatch: 'triangles',
       atlasCandidates: 64,
       atlasCompaction: false,
+      atlasClipping: 'compute',
       gpuTiming: timestamps,
       batching: true,
       mapBatching: true,
@@ -1010,6 +1031,11 @@ async function start() {
         mapTriangleBatch: Number(
           element<HTMLSelectElement>('#map-triangle-batch').value,
         ) as MapTriangleBatch,
+      }),
+    );
+    element('#atlas-clipping').addEventListener('change', () =>
+      experiment.configure({
+        atlasClipping: element<HTMLSelectElement>('#atlas-clipping').value as AtlasClipping,
       }),
     );
     element('#atlas-compaction').addEventListener('change', () =>

@@ -423,6 +423,115 @@ cover cancellation and first-use disposal. Logs:
 The final default/checkbox/lifecycle run is recorded in
 `/tmp/pathtracer-atlas-performance-final-browser.log`.
 
+### Hardware clip-plane experiment
+
+Select **Hardware raster atlas → Atlas clipping → Hardware clip planes** to try
+`atlasClipping: 'hardware'`. **Compute polygon fans** (`'compute'`) remains the
+atlas default. Keep batching on and compaction off for the measured comparison.
+All other shadow modes remain available; the overall default is Shadow rays.
+
+This variant packs 8-byte `(triangle ID, tile ID)` records on the GPU. Its vertex
+shader fetches original geometry and the shared per-hit RasterFrame, projects with
+homogeneous `w = light-space z`, and supplies six near/front-light/tile clipping
+planes. Canonical depth also uses `zClip = z - EPSILON` to exclude the apex.
+The graphics pipeline clips primitives; the compute polygon/fan emitter is never
+used in this path. The circle/tile fragment shader, reduction, lighting, candidate
+iterator, hit/layer caches, bounded scheduling and disposal stay shared. Existing
+fan arithmetic was moved verbatim to atlas-emit.wgsl; shader ABI declarations are
+reused rather than copied into the new vertex shader.
+
+The optional [clip-distances feature](https://gpuweb.github.io/gpuweb/#primitive-clipping)
+is requested only when advertised by the adapter. Unsupported selections disable
+and API requests reject atomically. `?clip=off` omits the feature to test this path;
+other render modes still work. Changing strategy retains geometry/BVH and rebuilds
+maps. Each strategy compiles/allocates lazily and retains its workspace for reuse.
+
+| Atlas storage | Compute fans | Hardware clip planes |
+| --- | ---: | ---: |
+| Intermediate output capacity | 84 MiB | 2 MiB |
+| Active workspace at 8×8 | ~87.03 MiB | ~5.03 MiB |
+
+A fresh hardware-only session does not allocate the fan buffer. After both
+strategies have been selected, resident workspace is their sum (~92.07 MiB),
+released on renderer disposal. Geometry and per-camera hit/map caches are
+separate. Stats distinguish resident `atlasScratchBytes`, active
+`atlasActiveScratchBytes` and `mapPreparation.atlas.outputBytes`. The draw count
+is **input triangles before hardware clipping** for this variant and emitted fan
+triangles for the reference; these primitive counts are not interchangeable.
+
+Windows Chrome 157/NVIDIA Pascal diagnostic (2026-11-21), full tendrils,
+512×384/four camera hits/one shadow pass/8×8/quota64/static dispatch/batching on,
+after 128×96 warmup. Fan/hardware/fan/hardware alternated without concurrent test
+jobs. Both hardware observations were stable; the first fan observation was
+unusually slow and is included explicitly:
+
+| Strategy | Setup wall | GPU stage sum |
+| --- | ---: | ---: |
+| Circular compute raster reference | 5.55 s | 4.83 s |
+| Fan atlas, first observation | 48.06 s | 37.97 s |
+| Fan atlas, second observation | 25.67 s | 15.39 s |
+| Hardware clip planes, two observations | 20.54–21.86 s | 10.29–10.39 s |
+
+The first fan run's variation is unexplained; these are local diagnostics, not a
+controlled general speedup claim. Compared with the steadier fan observation,
+generation/packing falls from 13.80 GPU seconds to 6.71–6.77 seconds, while graphics
+work rises from 0.70 to 2.71–2.79 seconds. Hardware reduction costs 0.83–0.86 s.
+About 2,425–2,427 readbacks remain. Both paths process 347,279,672 candidates;
+the hardware path submits that many input triangles versus 335,333,146 fan
+triangles. Diffuse refinement reuses completed maps and remains finite.
+
+Hardware rebuilds are exact within the strategy. Across hardware/fan, full-image
+linear RGBA RMSE is ~0.00000211, max channel difference ~0.000745; hardware versus
+circular compute RMSE is ~0.0000194, max ~0.001530. These small differences are
+recorded, not described as bit-identical cross-strategy output.
+
+**Result: useful workspace reduction and a modest timing improvement, but this
+still misses the ~5-second circular-raster target. Park further 8×8 atlas tuning
+for now; use circular raster maps when their performance is the goal.** Hardware
+clip planes stays optional and off by default.
+
+Native strict verification passes all 192 directed coverage cases plus the shared
+browser client: batching/compaction/rebuild parity, camera/pass averaging, active/
+resident memory, real selector changes, validation, geometry/cache retention,
+partial chunks/resize, scene changes, cancellation, no-feature rejection,
+no-timestamp operation and first-use disposal. A quota16 tendrils-preview witness
+compares static and compacted pair emission: exact images, per-camera masks and
+1,274,976 input triangles; scheduled hit slots drop 2,260,992 → 95,992.
+Injected early-window errors and zero-work completion padding pass too.
+
+**Known portability failure:** the strict SwiftShader hardware test fails the
+4×4 near-apex fixture at hit 1/cell 7: actual mask `28528,0`, oracle `28656,0`.
+This one boundary-cell miss persists across equivalent projection forms and
+canonical near-plane clipping. Native NVIDIA passes the unchanged oracle. The
+exact cause remains unresolved; clipping/raster precision is a plausible cause,
+not a proven diagnosis. The portable failure remains visible: no tolerance,
+expected mask, runtime fallback or existing reference was weakened. This path
+is not generally verified or ready for production promotion.
+
+`node spikes/webgpu-pathtracer/atlas-clipping-check.mjs` runs source guards and the
+shared browser checks; on the tested SwiftShader it currently reports
+the strict failure above. For a native supporting browser, open a fresh
+`?width=64` spike page and import `atlas-clip-client.mjs`, then run
+`checkAtlasHardwareClient()`; it disposes the renderer when finished. Fresh
+`?width=64&clip=off` / `?width=64&timing=off` pages run
+`checkAtlasClipUnavailable()` / `checkAtlasClipCold()` respectively. The same
+assertions are used by the portable driver and native CDP runner.
+`compareAtlasClipping(512,4)` from atlas-benchmark.mjs reproduces the full-scene
+comparison in a fresh isolated native page.
+
+Full `npm run check` passes 733 tests/189 files, three explicit browser skips and
+all builds; spike strict tsc/Biome and existing fan-atlas 192/angular-map 84
+regressions pass. Native results: `/tmp/modeler-atlas-clip-native-client.json` and
+`/tmp/modeler-atlas-clip-native-result.json`; inspected screenshot
+`/tmp/modeler-atlas-clip-native.png`. Logs:
+`/tmp/pathtracer-atlas-clip-native-client.log`,
+`/tmp/pathtracer-atlas-clip-native.log`,
+`/tmp/pathtracer-atlas-clip-check-final.log`,
+`/tmp/pathtracer-atlas-clip-fan-regression.log`,
+`/tmp/pathtracer-atlas-clip-angular-regression.log`,
+`/tmp/pathtracer-atlas-clip-portable-final.log` (FAIL, documented above).
+Temporary results/helpers are ephemeral. Production specs remain Draft.
+
 ## Circular raster-map experiment
 
 Select **Shadow mode → Circular raster maps · approximate** for a separate

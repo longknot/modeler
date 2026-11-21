@@ -875,6 +875,56 @@ choose the atlas compaction default from recorded results. Native full-tendrils
 measurements select false: compact dispatch removes idle slots but increases setup
 wall time without reducing measured GPU stage totals; batching remains enabled.
 
+Owner-authorized hardware-clipping atlas experiment: add `atlasClipping:
+'compute' | 'hardware'` (default compute initially) as an atlas-only strategy.
+Keep existing circular raster, fan atlas, compaction and batching references.
+Request optional clip-distances only when advertised by the adapter; a `clip=off`
+spike query omits it to verify unsupported-device behavior. Disable the hardware
+choice when unavailable, reject explicit unsupported/unknown settings atomically,
+and keep all other modes functional without the feature. Include clipping in
+map identity while retaining geometry/BVH; compile/allocate each strategy lazily.
+
+Hardware mode shares the traversal algorithm, order and cursor representation, packs bounded 8-byte
+(triangle ID, tile ID) records and emits one input triangle per record. The
+vertex shader fetches original geometry and shared RasterFrame data, projects
+homogeneously (w=light-space z, without premature division), and supplies six clip
+distances for near/front-light and tile side planes. For scaled light coordinates (x,y,z), the six distances are z-EPSILON,
+frame.far-z, x+z, z-x, y+z and z-y; preserve homogeneous w=z and a depth z-EPSILON so canonical depth clipping also excludes the apex. Fixed-function clipping
+replaces compute polygon clipping/fan expansion entirely. Reuse the fragment
+circle/tile guard, mask reduction, lighting, caches, scheduling, timestamps,
+overflow/cancellation and disposal code. No per-cell intersections or software
+clipping fallback in the new path. Keep firstInstance zero/default device limits.
+Reuse existing shader ABI declarations rather than duplicate layouts; expose
+frame storage as an aligned read-only slice in the render pipeline, without
+vertex-writable storage. Keep pair output separate from scratch/indirect args.
+A fresh hardware-only run must not allocate the 84 MiB fan buffer: pair capacity
+is 4096*64*8=2 MiB, plus existing bounded scratch/texture/timing resources. Retained
+resident workspace after strategy switches must be reported separately from
+active strategy bytes/output bytes. Destroy every retained strategy on disposal.
+
+Metrics label compute output as emitted fan triangles and hardware output as
+input triangles before clipping (pair count equals input count, not fan count);
+cross-strategy fan-count equality is not required. Candidate counts retain their
+original meaning.
+Compare coverage and cached RGB with independent flat-cutoff ray references,
+existing fan raster and compute raster at all sizes/quotas, reversed geometry,
+near-apex/near/far/tile-plane crossings, overlap, degeneracy, thin blockers and
+adjacent tiles. Hardware edge ownership/rounding may differ from inclusive
+compute ties; do not weaken existing references or silently accept mismatches.
+Record any differences explicitly. Exercise both schedules/compaction, exact
+hardware rebuild equality, layer/pass averaging, multi-window tails, zero-group
+padding, cache/geometry retention, validation/fallback, no-feature/no-timestamp,
+resize/scene changes, cancellation and first-use disposal. Verify fresh output
+memory and injected early-window errors with later header resets.
+
+Warm and alternate fan/hardware at 512x384, full tendrils, four cameras, one shadow
+pass, 8x8, quota64, static dispatch and batching on, with no concurrent test jobs.
+Record setup/GPU generation/raster/reduction/memory and image RMSE/max differences,
+input/candidate counts (record cross-strategy early-exit differences from edge
+rounding), software raster comparator and diffuse-cache reuse. Use
+measurements to choose defaults and decide whether to park the atlas experiment;
+no performance win is assumed and production specifications remain Draft.
+
 For the owner-authorized tendrils-full performance iteration, test batched and
 single-window scheduling against the same independent references, including
 completion mid-batch, multi-window streaming and errors in an early batch window.
@@ -972,12 +1022,46 @@ Approval blockers to resolve with the owner/review before implementation:
    predictable and deferred failure handling otherwise; no silent radiance
    clamp, NaN pixels or incorrect BVH bounds may substitute for that policy.
 
+Separate open spike finding: hardware clip planes miss one near-apex boundary
+cell in the strict SwiftShader oracle (actual 28528,0 / expected 28656,0), while
+native NVIDIA passes all 192 cases. Root cause remains unresolved. Keep the
+experiment optional/default-off and preserve the failing oracle; any future
+promotion of this atlas technique needs an explicit cross-device precision and
+coverage policy. It is parked for current 8x8 performance work.
+
 Quality defaults and CPU initial BVH-build latency are proposed starting points;
 record changes here before approval, using measurements from throwaway spikes
 only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Hardware clip-plane spike complete on native NVIDIA: 192 unchanged
+  directed cases and shared client lifecycle/capability/memory checks pass,
+  including nonidentity compacted pair emission on quota16 tendrils preview.
+  Full tendrils hardware 20.54-21.86 s wall / 10.29-10.39 GPU seconds, active atlas
+  workspace ~5.03 MiB versus fan ~87.03 MiB. Fan observations 48.06/25.67 s show
+  an unexplained first-run outlier; circular compute remains 5.55 s. Hardware/fan
+  RMSE ~0.00000211, max ~0.000745, exact within-strategy rebuilds. Keep compute
+  clipping default and park further small-map atlas tuning: target not met.
+  Preserve strict SwiftShader FAIL at near-apex 4x4/hit 1/cell 7 (28528 vs28656);
+  no oracle/expectation weakened or software fallback added. This unresolved
+  portability finding prevents general verification/production promotion.
+  Full check 733 tests/189 files/builds, spike tsc/Biome, fan 192/angular 84 pass;
+  production specifications remain Draft. Native/portable evidence in spike README.
+
+- 2026-11-21 — Directed near-apex verification motivates placing the existing
+  near plane in canonical depth clipping too (zClip=z-EPSILON, w=z), avoiding
+  intermediate canonical clipping at w=0 before user planes. Retain the exact
+  coverage oracle and six explicit near/far/tile planes.
+
+- 2026-11-21 — Plan owner-authorized hardware clip-distances atlas experiment
+  before code: bounded 8-byte ID pairs, shared original geometry/frame ABI,
+  homogeneous vertex projection and six hardware clip planes, shared fragment/
+  reduction/scheduling/lifecycle, optional-feature rejection and feature-off
+  tests, active/resident memory accounting, independent coverage and warmed
+  full-tendrils comparison against fan atlas and circular compute raster.
+  Preserve production Draft status and isolate all runtime changes in spikes/.
 
 - 2026-11-21 — Native scheduling-only full-tendrils repeat confirms 97.53-98.67 s
   single-window versus 24.39-26.86 s batched, exact images/work, readbacks reduced

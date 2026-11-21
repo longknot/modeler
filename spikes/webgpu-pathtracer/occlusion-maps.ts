@@ -4,10 +4,12 @@ import mapShader from './occlusion-map.wgsl?raw';
 import {
   ATLAS_POINTS,
   type AtlasCandidates,
+  type AtlasClipping,
   type AtlasMetrics,
   RasterAtlas,
   addAtlas,
   validateAtlasCandidates,
+  validateAtlasClipping,
   yieldAtlas,
 } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
@@ -84,6 +86,7 @@ class OcclusionLayer {
   private triangleBatch: MapTriangleBatch = 1;
   private atlasCandidates: AtlasCandidates = 64;
   private atlasCompaction = true;
+  private atlasClipping: AtlasClipping = 'compute';
 
   private constructor(
     private readonly device: GPUDevice,
@@ -212,10 +215,12 @@ class OcclusionLayer {
     projection: MapProjection = 'angular',
     atlasCandidates: AtlasCandidates = 64,
     atlasCompaction = true,
+    atlasClipping: AtlasClipping = 'compute',
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
     validateAtlasCandidates(atlasCandidates);
+    validateAtlasClipping(atlasClipping);
     if (typeof atlasCompaction !== 'boolean') throw new Error('Atlas compaction must be boolean');
     if (!['angular', 'raster-hits', 'raster-triangles', 'raster-atlas'].includes(projection))
       throw new Error('Unknown map projection');
@@ -224,6 +229,7 @@ class OcclusionLayer {
       triangleBatch !== this.triangleBatch ||
       atlasCandidates !== this.atlasCandidates ||
       atlasCompaction !== this.atlasCompaction ||
+      atlasClipping !== this.atlasClipping ||
       projection !== this.projection
     )
       this.cacheKey = '';
@@ -232,6 +238,7 @@ class OcclusionLayer {
     this.triangleBatch = triangleBatch;
     this.atlasCandidates = atlasCandidates;
     this.atlasCompaction = atlasCompaction;
+    this.atlasClipping = atlasClipping;
     const capacity = projection === 'raster-atlas' ? ATLAS_POINTS : POINTS_PER_DISPATCH;
     if (width !== this.width || height !== this.height || capacity !== this.capacity) {
       this.cacheKey = '';
@@ -305,7 +312,7 @@ class OcclusionLayer {
 
   async initializeProjection(): Promise<void> {
     if (this.projection === 'raster-atlas')
-      await this.atlas.initialize(this.mapSize, this.atlasCompaction);
+      await this.atlas.initialize(this.mapSize, this.atlasCompaction, this.atlasClipping);
     else if (this.projection !== 'angular')
       await this.rasters.ensure(this.mapSize, this.projection === 'raster-triangles');
   }
@@ -608,8 +615,12 @@ export class OcclusionMaps {
   private triangleBatch: MapTriangleBatch = 1;
   private atlasCandidates: AtlasCandidates = 64;
   private atlasCompaction = true;
+  private atlasClipping: AtlasClipping = 'compute';
   private width = 0;
   private height = 0;
+  get atlasActiveBytes(): number {
+    return (this.layers[0] as OcclusionLayer).atlas.activeBytes;
+  }
   get atlasBytes(): number {
     return (this.layers[0] as OcclusionLayer).atlas.bytes;
   }
@@ -654,10 +665,12 @@ export class OcclusionMaps {
     projection: MapProjection = 'angular',
     atlasCandidates: AtlasCandidates = 64,
     atlasCompaction = true,
+    atlasClipping: AtlasClipping = 'compute',
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
     validateAtlasCandidates(atlasCandidates);
+    validateAtlasClipping(atlasClipping);
     if (typeof atlasCompaction !== 'boolean') throw new Error('Atlas compaction must be boolean');
     if (!['angular', 'raster-hits', 'raster-triangles', 'raster-atlas'].includes(projection))
       throw new Error('Unknown map projection');
@@ -666,6 +679,7 @@ export class OcclusionMaps {
       size !== this.mapSize ||
       atlasCandidates !== this.atlasCandidates ||
       atlasCompaction !== this.atlasCompaction ||
+      atlasClipping !== this.atlasClipping ||
       projection !== this.projection ||
       triangleBatch !== this.triangleBatch ||
       this.layers.length !== cameras ||
@@ -678,6 +692,7 @@ export class OcclusionMaps {
     this.triangleBatch = triangleBatch;
     this.atlasCandidates = atlasCandidates;
     this.atlasCompaction = atlasCompaction;
+    this.atlasClipping = atlasClipping;
     this.width = width;
     this.height = height;
     while (this.layers.length < cameras)
@@ -702,6 +717,7 @@ export class OcclusionMaps {
         projection,
         atlasCandidates,
         atlasCompaction,
+        atlasClipping,
       );
     this.groups = [];
     for (let camera = 0; camera < cameras; camera++) {

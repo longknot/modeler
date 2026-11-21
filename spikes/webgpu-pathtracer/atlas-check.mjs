@@ -38,9 +38,14 @@ await withBrowser(async ({ browser, url }) => {
   assert.equal(fixtures.length, 192);
   for (const row of fixtures.filter((r) => r.fixture === 'streaming tail'))
     assert.ok(row.atlas.windows >= Math.ceil(100 / row.quota));
-  const source = readFileSync(new URL('./atlas-map.wgsl', import.meta.url), 'utf8');
+  const source = ['atlas-map.wgsl', 'atlas-emit.wgsl', 'atlas-pairs.wgsl']
+    .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
+    .join('\n');
   assert.doesNotMatch(source, /intersectTriangle|intersectScene|coveredByProjection/);
-  assert.match(readFileSync(new URL('./atlas-draw.wgsl', import.meta.url), 'utf8'), /@fragment/);
+  assert.match(
+    readFileSync(new URL('./atlas-fragment.wgsl', import.meta.url), 'utf8'),
+    /@fragment/,
+  );
   const image = await read();
   await page.locator('#atlas-compaction').check();
   await page.evaluate(() => window.spike.idle());
