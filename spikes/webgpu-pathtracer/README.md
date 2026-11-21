@@ -221,8 +221,9 @@ Select **Shadow mode → Occlusion maps** to try the optional alternative.
 Start at **128×96 or 256×192, one Shadow pass**. **Shadow rays** remains the
 default, with both Any hit and Closest hit reference traversal available.
 
-**Map resolution** selects **4×4 (16 directions)** or **8×8 (64 directions,
-default)** per camera hit and shadow pass. This is independent of image resolution.
+**Map resolution** selects **4×4 (16 directions)**, **6×6 (36 directions)** or
+**8×8 (64 directions, default)** per camera hit and shadow pass. This is independent
+of image resolution.
 4×4 reduces angular sampling and active shader threads, with the same shared
 cone/BVH projection algorithm and per-cell energy normalization. Thin blockers
 and narrow penumbras may be missed more often. More shadow passes refine the
@@ -278,8 +279,8 @@ separate scene/BVH traversals per cell. Overlapping blockers form a union; a ful
 blocked map permits early exit. Every diffuse pass adds cached direct RGB once
 to accumulation while keeping its sample count correct.
 
-The logical 4×4 or 8×8 grid uses radial-cosine and azimuth coordinates over the light's
-solid angle, rather than uniformly spaced perspective pixels. Equal-solid-angle
+The logical 4×4, 6×6 or 8×8 grid uses radial-cosine and azimuth coordinates over
+the light's solid angle, rather than uniformly spaced perspective pixels. Equal-solid-angle
 weights include surface cosine, albedo/pi and sphere Le/PDF. Seeded stratified
 offsets in dimensions 6/7 depend on pixel and **shadow-pass index**, independently
 of diffuse samples. Cells share an epsilon-offset origin toward the light center.
@@ -379,9 +380,31 @@ It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
 
-Map-resolution extension (2026-11-21): 4×4 and 8×8 share one projection shader,
-specialized to actual workgroups of 16 and 64 invocations. Cell coordinates,
-remaining-cell count, reduction and radiance normalization use the selected
+6×6 extension (2026-11-21): Map resolution also offers 6×6 with 36 actual
+invocations/directions through the same shared shader. It uses 1/36 weighting,
+all 32 bits of the first mask word and the low four bits of the second; the upper
+28 bits stay clear. Inspector backing size/readback track the 6×6 grid. The
+8×8 default and independent camera/shadow/diffuse budgets are retained, and cache
+memory stays fixed. Normal-guided fractional coverage/refinement is postponed.
+
+All three sizes pass the independent visibility/lighting fixtures (12 shapes ×
+BVH/brute force × three sizes = 72 cases). Full-mask packing explicitly checks
+all 36 bits. The browser check exercises 6×6 selection, two-word readback, cache
+invalidation/reuse, multi-camera/shadow budgets, batch/profiling equivalence,
+resize/scene replacement, fallback, no-timestamp rendering and cancellation.
+Full `npm run check`, dedicated strict spike typecheck and Biome pass.
+Native Windows Chrome 157/NVIDIA Pascal also passes all 72 reference cases,
+6×6 boxes/preview/full scenes and cached-map reuse after diffuse-budget changes.
+Full-detail tendrils renders finite output at 512×384 with four camera samples,
+one shadow pass, eight diffuse samples and three surface interactions; inspected screenshot
+`/tmp/modeler-six-native.png`. Cache memory remains 72 MiB at these settings.
+This is correctness evidence, not a controlled speed comparison between sizes.
+Logs: `/tmp/pathtracer-map-six-browser.log`, `/tmp/pathtracer-map-six-check.log`,
+`/tmp/pathtracer-map-six-native.log`; native result `/tmp/modeler-six-native-result.json`.
+
+Initial 4×4/8×8 map-resolution extension (2026-11-21): 4×4 and 8×8 share one
+projection shader, specialized to actual workgroups of 16 and 64 invocations.
+Cell coordinates, remaining-cell count, reduction and radiance normalization use the selected
 size. The 32-byte output ABI keeps two mask words; 4×4 clears the unused upper
 48 bits. Inspector backing dimensions/labels and readback cell count follow size.
 

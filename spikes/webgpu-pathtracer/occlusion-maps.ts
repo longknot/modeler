@@ -4,9 +4,9 @@ import mapShader from './occlusion-map.wgsl?raw';
 import { mapBatchSize } from './scheduling.js';
 import { type GpuTimer, summarize } from './timing.js';
 
-export type MapSize = 4 | 8;
+export type MapSize = 4 | 6 | 8;
 export function validateMapSize(size: unknown): asserts size is MapSize {
-  if (size !== 4 && size !== 8) throw new Error('Map size must be 4 or 8');
+  if (size !== 4 && size !== 6 && size !== 8) throw new Error('Map size must be 4, 6 or 8');
 }
 
 const POINTS_PER_DISPATCH = 1024;
@@ -98,7 +98,7 @@ class OcclusionLayer {
         layout: mapLayout,
         compute: { module, entryPoint: 'projectMap', constants: { MAP_EDGE: size } },
       });
-    const [trace, capture, projection4, projection8, combine] = await Promise.all([
+    const [trace, capture, projection4, projection6, projection8, combine] = await Promise.all([
       device.createComputePipelineAsync({
         layout: baseLayout,
         compute: { module: traceModule, entryPoint: 'main', constants: { DEFER_PRIMARY: 1 } },
@@ -108,6 +108,7 @@ class OcclusionLayer {
         compute: { module: traceModule, entryPoint: 'capturePrimary' },
       }),
       project(4),
+      project(6),
       project(8),
       device.createComputePipelineAsync({
         layout: baseLayout,
@@ -119,7 +120,7 @@ class OcclusionLayer {
       layout,
       trace,
       capture,
-      { 4: projection4, 8: projection8 },
+      { 4: projection4, 6: projection6, 8: projection8 },
       combine,
       rangeLayout,
     );

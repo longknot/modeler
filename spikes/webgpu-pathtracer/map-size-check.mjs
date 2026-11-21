@@ -9,14 +9,14 @@ await withBrowser(async ({ browser, url }) => {
   assert.equal(await page.locator('#error').textContent(), '');
   const fixtures = await page.evaluate(async () => {
     const { checkProjectedMaps } = await import('/spikes/webgpu-pathtracer/map-fixtures.ts');
-    return [await checkProjectedMaps(4), await checkProjectedMaps(8)];
+    return [await checkProjectedMaps(4), await checkProjectedMaps(6), await checkProjectedMaps(8)];
   });
   assert.ok(fixtures.every((rows) => rows.length === 24));
   const thin = fixtures.map((rows) =>
     rows.find((row) => row.fixture === 'thin blocker' && row.mode === 'bvh'),
   );
   assert.equal(thin[0].blocked, 0);
-  assert.ok(thin[1].blocked > 0);
+  assert.ok(thin[2].blocked > 0);
   const render = (s) => page.evaluate((s) => window.spike.render(s), s);
   const read = () => page.evaluate(() => window.spike.readRadiance());
   await render({ samples: 1, bounces: 1, cameraSamples: 1, shadowMode: 'occlusion-map' });
@@ -39,9 +39,30 @@ await withBrowser(async ({ browser, url }) => {
   await page.locator('#map-inspect').click();
   await page.waitForFunction(() => document.querySelector('#map-info').textContent.includes('4×4'));
   assert.deepEqual(await page.locator('#map-canvas').evaluate((c) => [c.width, c.height]), [4, 4]);
+  await page.selectOption('#map-size', '6');
+  await page.evaluate(() => window.spike.idle());
+  const six = await page.evaluate(() => window.spike.stats());
+  const sixMap = await page.evaluate(() => window.spike.readOcclusionMap(32, 24));
+  assert.equal(six.mapSize, 6);
+  assert.equal(six.mapCells, 36);
+  assert.equal(sixMap.size, 6);
+  assert.equal(sixMap.cells.length, 36);
+  assert.equal(sixMap.bits[1] >>> 4, 0, '6x6 upper 28 bits are clear');
+  assert.equal(six.mapCacheBytes, four.mapCacheBytes);
+  assert.equal(six.mapBuilds, four.mapBuilds + 1);
+  assert.equal(six.uploads, before.uploads);
+  assert.equal(six.bvhBuilds, before.bvhBuilds);
+  await page.locator('#map-inspect').click();
+  await page.waitForFunction(() => document.querySelector('#map-info').textContent.includes('6×6'));
+  assert.deepEqual(await page.locator('#map-canvas').evaluate((c) => [c.width, c.height]), [6, 6]);
+  await render({ mapSize: 4 });
   const small = await read();
+  const smallStats = await page.evaluate(() => window.spike.stats());
   await render({ samples: 8 });
-  assert.equal((await page.evaluate(() => window.spike.stats())).mapDispatches, four.mapDispatches);
+  assert.equal(
+    (await page.evaluate(() => window.spike.stats())).mapDispatches,
+    smallStats.mapDispatches,
+  );
   const difference = (a, b) => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i])), 0);
   assert.ok(difference(small, await read()) < 2e-5);
   const valid = await page.evaluate(() => window.spike.stats());
@@ -50,17 +71,17 @@ await withBrowser(async ({ browser, url }) => {
   assert.deepEqual(await page.evaluate(() => window.spike.stats()), valid);
   await render({ mapSize: 8, samples: 1 });
   assert.deepEqual(await read(), eight, '8x8 sample sequence and image survive round trip');
-  await render({ mapSize: 4, cameraSamples: 4, shadowSamples: 2, bounces: 3, samples: 2 });
+  await render({ mapSize: 6, cameraSamples: 4, shadowSamples: 2, bounces: 3, samples: 2 });
   const multi = await read();
   const maps = await page.evaluate(
     async () =>
       await Promise.all([0, 1, 2, 3].map((c) => window.spike.readOcclusionMap(32, 24, c))),
   );
-  assert.ok(maps.every((m) => m.size === 4 && m.cells.length === 16));
+  assert.ok(maps.every((m) => m.size === 6 && m.cells.length === 36));
   await render({ mapBatching: false });
-  assert.deepEqual(await read(), multi, '4x4 batch reference is exact');
+  assert.deepEqual(await read(), multi, '6x6 batch reference is exact');
   await render({ mapBatching: true, gpuTiming: false });
-  assert.deepEqual(await read(), multi, 'profiling does not alter 4x4 output');
+  assert.deepEqual(await read(), multi, 'profiling does not alter 6x6 output');
   await render({ gpuTiming: true });
   await page.evaluate(async () => {
     await window.spike.setResolution(128);
@@ -71,19 +92,19 @@ await withBrowser(async ({ browser, url }) => {
   assert.deepEqual(
     await read(),
     multi,
-    '4x4 camera caches rebuild deterministically after resizing',
+    '6x6 camera caches rebuild deterministically after resizing',
   );
   for (const fallback of [
     { lightRadius: 0, shadows: true },
     { lightRadius: 0.5, shadows: false },
   ]) {
-    await render({ ...fallback, mapSize: 4, samples: 1, bounces: 1 });
+    await render({ ...fallback, mapSize: 6, samples: 1, bounces: 1 });
     const ref = await read();
     assert.equal(await page.locator('#map-size').isDisabled(), true);
     await render({ mapSize: 8 });
     assert.deepEqual(await read(), ref, 'fallback ignores map resolution');
   }
-  await render({ mapSize: 4, shadows: true, lightRadius: 0.5, cameraSamples: 1, shadowSamples: 1 });
+  await render({ mapSize: 6, shadows: true, lightRadius: 0.5, cameraSamples: 1, shadowSamples: 1 });
   await page.evaluate(async () => {
     await window.spike.selectScene('tendrils-preview');
     await window.spike.idle();
@@ -97,11 +118,11 @@ await withBrowser(async ({ browser, url }) => {
       if (Date.now() > deadline) throw Error('No map-size work submitted');
       await new Promise((r) => setTimeout(r, 2));
     }
-    const current = window.spike.render({ mapSize: 4, shadowSamples: 1 });
+    const current = window.spike.render({ mapSize: 6, shadowSamples: 1 });
     await Promise.all([old, current]);
     return { before, after: window.spike.stats() };
   });
-  assert.equal(interrupted.after.mapSize, 4);
+  assert.equal(interrupted.after.mapSize, 6);
   assert.equal(interrupted.after.mapBuilds, interrupted.before.mapBuilds + 1);
   assert.equal(interrupted.after.completedSamples, 1);
   await page.screenshot({ path: '/tmp/modeler-map-size.png', fullPage: true });
@@ -121,7 +142,7 @@ await withBrowser(async ({ browser, url }) => {
   await untimed.waitForFunction(() => window.spike || document.querySelector('#error').textContent);
   const unprofiled = await untimed.evaluate(async () => {
     const stats = await window.spike.render({
-      mapSize: 4,
+      mapSize: 6,
       shadowMode: 'occlusion-map',
       samples: 1,
     });
@@ -131,13 +152,15 @@ await withBrowser(async ({ browser, url }) => {
   });
   assert.equal(unprofiled.stats.timings.supported, false);
   assert.equal(unprofiled.finite, true);
-  assert.equal(unprofiled.stats.mapCells, 16);
+  assert.equal(unprofiled.stats.mapCells, 36);
   await untimed.close();
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({
       result: 'PASS',
       fixtures,
+      six,
+      sixMap,
       interrupted,
       checks: [
         'per-size visibility and RGB references',

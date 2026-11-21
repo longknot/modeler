@@ -2,10 +2,10 @@
 import { buildBvh } from './bvh.js';
 import { tracingLayout } from './compute-layout.js';
 import mapSource from './occlusion-map.wgsl?raw';
-import { OcclusionMaps } from './occlusion-maps.js';
+import { type MapSize, OcclusionMaps } from './occlusion-maps.js';
 import traceSource from './trace.wgsl?raw';
 
-export async function checkProjectedMaps(size: 4 | 8 = 8) {
+export async function checkProjectedMaps(size: MapSize = 8) {
   const cells = size * size;
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Map fixtures require WebGPU');
@@ -262,11 +262,19 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         if (
           projected.some(
             (point) =>
-              point.cells.length !== cells ||
-              (size === 4 && (point.bits[1] !== 0 || (point.bits[0] as number) >>> 16 !== 0)),
+              (BigInt(point.bits[0] as number) | (BigInt(point.bits[1] as number) << 32n)) >>
+              BigInt(cells),
           )
         )
-          throw new Error('Wrong map cell count or stale unused mask bits');
+          throw new Error('Unused mask bits retained stale data');
+        if (projected.some((point) => point.cells.length !== cells))
+          throw new Error('Wrong map cell count');
+        if (fixture.name === 'full') {
+          const full = (1n << BigInt(cells)) - 1n;
+          const actual = BigInt(p.bits[0] as number) | (BigInt(p.bits[1] as number) << 32n);
+          if (actual !== full)
+            throw new Error('Full visibility mask incorrectly packed across words');
+        }
         results.push({
           size,
           fixture: fixture.name,

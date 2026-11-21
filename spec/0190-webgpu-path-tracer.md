@@ -635,8 +635,8 @@ matches. Interrupted preparation never publishes a complete cache. Statistics
 expose cumulative builds/passes, completed passes, cache generation, reuse and
 per-render actual projection count, separately from diffuse sample counts.
 
-Expose spike `mapSize: 4 | 8`, default 8, through a Map resolution selector.
-The selected edge length defines 16 or 64 angular cells and actual workgroup
+Expose spike `mapSize: 4 | 6 | 8`, default 8, through a Map resolution selector.
+The selected edge length defines 16, 36 or 64 angular cells and actual workgroup
 invocations. Specialize one shared projection shader for each size; keep the
 existing geometry/epsilon/weighting logic and the 8x8 sample sequence unchanged.
 Changing size invalidates maps without rebuilding geometry/BVH; diffuse, camera
@@ -644,8 +644,8 @@ and shadow-pass budgets keep their own meanings. Ray/fallback modes ignore size
 and disable its control. Reject other sizes atomically. Include size/cell count
 in stats, cache identity, completion report and inspector. The preview's backing
 size and labels must match the selected map; readback returns exactly size² cells.
-Clear unused mask bits (upper 48 bits for 4x4), retaining the existing fixed
-32-byte per-hit result ABI, hence no per-hit scratch-memory reduction.
+Clear unused mask bits (upper 48 bits for 4x4, upper 28 for 6x6), retaining the
+existing fixed 32-byte per-hit result ABI, hence no per-hit scratch-memory reduction.
 
 For projection, size² invocations cooperate on one primary-hit map. One lane
 traverses BVH conservative cone/bounding-sphere bounds and broadcasts candidate
@@ -705,7 +705,9 @@ work rather than attributing historical preparation to the current render.
 
 Verification: compare masks/contributions to size² independent any-hit queries in
 clear/full/partial/overlapping/behind-light/degenerate/near-plane cases with BVH
-and brute-force fixture traversal at both sizes. Include a fixed thin blocker
+and brute-force fixture traversal at all three sizes. For 6x6 verify full-mask
+packing as low word 0xffffffff, high word 0x0000000f; preserve all 36 cells and
+1/36 lighting normalization. Include a fixed thin blocker
 hit by the 8x8 sample set and missed by 4x4 to demonstrate the finite-sampling
 tradeoff rather than promising cross-size image equivalence. Verify clear-light
 energy, full occlusion, exact per-size reference masks/RGB, shadow-pass averaging,
@@ -769,6 +771,22 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Completed 6x6 spike extension. All three sizes pass 72
+  independent BVH/brute-force GPU reference cases in Chromium/SwiftShader and
+  native Windows Chrome 157/NVIDIA Pascal. Selector/inspector, mask packing,
+  cache reuse/invalidation, camera/shadow budgets, batching/profiling, fallback,
+  resize/scene changes, interruption/disposal and no-timestamp checks pass.
+  Native 6x6 boxes/preview/full scenes and 512x384 full-detail tendrils with four
+  camera samples, one shadow pass and eight diffuse samples render finite output;
+  diffuse-budget changes reuse maps. Full npm run check and spike tsc/Biome pass.
+  Logs /tmp/pathtracer-map-six-{browser,check,native}.log; screenshot
+  /tmp/modeler-six-native.png inspected. Draft status and production scope retained.
+
+- 2026-11-21 — Planned owner-requested 6x6 intermediate map resolution with
+  36 actual invocations/directions, unchanged independent budgets/default 8x8,
+  two-word mask validation and per-size GPU reference/lifecycle checks. Normal-
+  guided coverage/refinement remains postponed; no production spec promotion.
 
 - 2026-11-21 — Planned owner-requested 4x4/8x8 map-resolution experiment:
   shared shader specializations with 16/64 actual invocations, equal-angle
