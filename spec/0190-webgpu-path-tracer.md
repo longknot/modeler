@@ -476,6 +476,27 @@ software-adapter correctness tests.
 
 ### Isolated proof of concept
 
+Tendrils mirror scene (owner authorized 2026-11-21): add `tendrils-mirrors`,
+labelled “Tendrils · full detail + mirrors”. Reuse the unmodified full tendrils
+source and existing normalized studio, then append four mirror triangles using
+the shared mirror adapter. Place the floor panel at y=-0.005 (above the studio
+floor and below the model) and the rear panel 0.015 units in front of the computed
+studio wall, facing the model. Preserve all existing scene layouts and triangle
+tags. The new scene has 455,052 triangles, including four studio triangles and
+four mirror triangles. No shader or transport changes are needed.
+
+Use scene metadata for mirror placement and an initial camera orbit offset
+(0.08,0.045 in the existing normalized orbit API: about 14.4 degrees sideways
+and 8.1 degrees upward from the authored view). Keep this camera choice local
+to the new preset, without changing the shared DSL sample or library camera.
+Apply it once when selecting the scene and when Reset view/API reset is used;
+resizing must preserve the current orbit without applying the offset twice.
+Keep preset selection in the shared scene registry. Focused checks cover panel
+placement/winding/tags and preserved boxes packing, new full scene selection,
+finite rendering, reset reproducibility, resize/orbit geometry retention and
+old scene restoration. Inspect the new composition in native Chrome. Use spike
+tsc/Biome/spec lint and focused checks only; no full suite or atlas work.
+
 Perfect-mirror milestone (owner authorized 2026-11-21): extend only the spike
 with an explicit diffuse/mirror surface tag and a selectable `mirrors` scene.
 The scene reuses the boxes grammar and appends finite floor/wall mirror panels
@@ -1345,6 +1366,17 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Tendrils mirror preset complete, with independent spec and
+  conformance approval. Focused CPU placement, spike tsc/Biome, spec lint and
+  Chromium preset checks pass: full 455,052 triangles, source identity, finite
+  output, reset/resize reproducibility, resource retention and unchanged original
+  mirror image. Native Chrome 157/NVIDIA Pascal 384×288/128-sample composition
+  visually inspected. No shader changes, full suite or atlas work.
+
+- 2026-11-21 — Plan a full-detail tendrils mirror preset before code, reusing
+  existing geometry/mirror transport with studio-aware panels and a small preset
+  camera offset that survives reset without accumulating on resize.
 
 - 2026-11-21 — Perfect-mirror milestone completed and independently reviewed:
   shared delta transport, private tags, four mirror triangles in the demo, emitter

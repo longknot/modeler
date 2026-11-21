@@ -7,6 +7,42 @@
 
 ### Current completed work and owner-directed workflow (2026-11-21)
 
+- Added `tendrils-mirrors`: “Tendrils · full detail + mirrors”, also selectable
+  by ?scene=tendrils-mirrors. Reuses the exact full tendrils source and normalized
+  studio, then appends four mirror triangles (455,052 total). Floor panel lies
+  at y=-0.005, rear panel is 0.015 units in front of the computed studio wall.
+- ScenePreset metadata now drives mirror assignment and the initial camera orbit.
+  New view uses orbit(0.08,0.045), approximately 14.4 degrees sideways/8.1 upward.
+  A shared reset helper starts neutral then applies the preset once, for initial
+  selection, Reset view and API reset. Same-scene resize does not reapply it.
+  Original scenes have no camera offset and retain their layouts/packing.
+- appendMirrorPanels shares allocation, copying, tagging and packing for boxes
+  and studio layouts. prepareStudio exposes its computed wall coordinate; no
+  renderer/shader transport or public library changes. Perfect-mirror scope and
+  deferred material/photon/refraction work remain as recorded below.
+- Tests first: new preset check failed Unknown scene; CPU studio placement check
+  failed before implementation. Final mirror-geometry-check.ts, dedicated spike
+  tsc/Biome and spec lint PASS. Focused tendrils-mirrors-check.mjs PASS on
+  SwiftShader: 455,052 triangles/four mirrors, finite output, reset after user
+  orbit reproduces preset hash, resize65→64 reproduces hash without geometry/BVH
+  rebuild, source identity, unchanged boxes mirror hash and no tags in boxes.
+- Native Chrome157.0.8103.79/NVIDIA Pascal renders the full scene at384×288 with
+  128 samples/3 interactions. Screenshot visually inspected: clear floor/rear
+  reflections and slightly higher side angle. No performance claim or denoising.
+- Independent spec/conformance reviews approve. SPEC-0190 experiment notes precede
+  code; production specs remain Draft. Atlas parked. Full repository suite and
+  unrelated GPU matrices intentionally skipped under the owner's spike workflow.
+- Evidence: /tmp/pathtracer-tendrils-mirrors-{red,first,native}.log,
+  /tmp/pathtracer-tendrils-panels-red.log,
+  /tmp/modeler-tendrils-mirrors-native-result.json and
+  /tmp/modeler-tendrils-mirrors-native.png. Temporary native browser/server cleaned
+  up together. Reproduce only the relevant focused preset check for scene edits.
+- Next work owner-directed. Preserve unrelated dirty core/spec/test files and
+  user misc/diagram-atlas.md. Stage explicit task files only; no push/reset or
+  history rewrite. Significant verified scene change committed locally.
+
+### Previous mirror milestone and workflow (preserve)
+
 - Owner-authorized perfect-mirror spike milestone complete. Select
   “Mirrors · colored boxes” or ?scene=mirrors. It reuses the boxes source and
   appends floor/wall panels (4 mirror triangles, 32 total). Choose 3 or 8 surface

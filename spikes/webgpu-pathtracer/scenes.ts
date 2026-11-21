@@ -2,9 +2,17 @@ import tendrils from '../../../webapp/public/samples/tendrils.mdg?raw';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import boxes from './scene.mdg?raw';
 
+export interface ScenePreset {
+  readonly label: string;
+  readonly source: string;
+  readonly studio: boolean;
+  readonly mirrors?: boolean;
+  readonly cameraOrbit?: readonly [number, number];
+}
+
 export const SCENES = {
   boxes: { label: 'Boxes', source: boxes, studio: false },
-  mirrors: { label: 'Mirrors · colored boxes', source: boxes, studio: false },
+  mirrors: { label: 'Mirrors · colored boxes', source: boxes, studio: false, mirrors: true },
   'tendrils-preview': {
     label: 'Tendrils · preview',
     // A later minsize directive is an existing DSL override, not a source preprocessor.
@@ -12,13 +20,21 @@ export const SCENES = {
     studio: true,
   },
   tendrils: { label: 'Tendrils · full detail', source: tendrils, studio: true },
-} as const;
+  'tendrils-mirrors': {
+    label: 'Tendrils · full detail + mirrors',
+    source: tendrils,
+    studio: true,
+    mirrors: true,
+    cameraOrbit: [0.08, 0.045],
+  },
+} as const satisfies Readonly<Record<string, ScenePreset>>;
 export type SceneName = keyof typeof SCENES;
 
 export interface StudioGeometry {
   readonly buffers: GeometryBuffers;
   readonly scale: number;
   readonly offset: readonly [number, number, number];
+  readonly wall?: number;
 }
 
 /** Keep the original DSL untouched; append static studio triangles to its normalized mesh. */
@@ -75,5 +91,5 @@ export function prepareStudio(buffers: GeometryBuffers, studio: boolean): Studio
     normals.set(i < 6 ? [0, 1, 0] : [0, 0, -1], (vertexCount + i) * 3);
     colors.set(i < 6 ? [0.65, 0.65, 0.65, 0] : [0.55, 0.55, 0.55, 0], (vertexCount + i) * 4);
   }
-  return { buffers: { positions, normals, colors, weights, bones }, scale, offset };
+  return { buffers: { positions, normals, colors, weights, bones }, scale, offset, wall };
 }

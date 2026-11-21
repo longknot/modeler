@@ -34,6 +34,13 @@ Camera movement retains the triangle buffer.
 
 ## Perfect mirrors
 
+For the full tendrils model, select **Tendrils · full detail + mirrors**, or open
+`/spikes/webgpu-pathtracer/?scene=tendrils-mirrors`. It adds floor and rear wall
+mirror panels to the normalized studio, for 455,052 triangles total. The preset
+camera is shifted about 14 degrees sideways and 8 degrees upward. Reset view
+returns to this composition; resizing preserves your current orbit. The source
+model and original tendrils presets are unchanged.
+
 Select **Mirrors · colored boxes**, or open
 `/spikes/webgpu-pathtracer/?scene=mirrors`. Floor and wall panels reflect the
 colored boxes, each other, the environment and the spherical light. Select
@@ -70,6 +77,15 @@ Focused checks:
 npx tsx spikes/webgpu-pathtracer/mirror-geometry-check.ts
 node spikes/webgpu-pathtracer/mirror-check.mjs
 ```
+
+For a change limited to the tendrils mirror preset, use the focused
+`node spikes/webgpu-pathtracer/tendrils-mirrors-check.mjs` instead of the transport
+matrix. It checks full-detail selection, finite output, camera reset/resize
+reproducibility, geometry retention and the original boxes mirror fingerprint.
+The preset was also visually checked in native Chrome/NVIDIA at 384×288 with
+128 samples. Evidence: `/tmp/pathtracer-tendrils-mirrors-first.log`,
+`/tmp/pathtracer-tendrils-mirrors-native.log` and
+`/tmp/modeler-tendrils-mirrors-native.png` (temporary files).
 
 The CPU check covers panel winding, deterministic packing/tags and preservation
 of source attributes. The browser check pins pre-change diffuse image hashes,

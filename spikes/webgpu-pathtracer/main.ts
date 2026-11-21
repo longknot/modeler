@@ -31,7 +31,7 @@ import {
 } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import { DEFAULT_RASTER_TEAM, type RasterTeam, validateRasterTeam } from './raster-team.js';
-import { SCENES, type SceneName, prepareStudio } from './scenes.js';
+import { SCENES, type SceneName, type ScenePreset, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
 import traceShader from './trace.wgsl?raw';
@@ -385,8 +385,9 @@ class TracingExperiment implements RenderBackend {
   upload(input: GeometryBuffers): void {
     if (input.bones.some((bone) => bone !== 0))
       throw new Error('This experiment accepts static bone-zero geometry only');
-    const prepared = prepareStudio(input, SCENES[this.sceneName].studio);
-    const mirror = this.sceneName === 'mirrors' ? appendMirrorPanels(prepared.buffers) : null;
+    const preset: ScenePreset = SCENES[this.sceneName];
+    const prepared = prepareStudio(input, preset.studio);
+    const mirror = preset.mirrors ? appendMirrorPanels(prepared.buffers, prepared.wall) : null;
     const buffers = mirror?.buffers ?? prepared.buffers;
     this.mirrorTriangles = mirror ? buffers.positions.length / 12 - mirror.firstMirror : 0;
     this.scale = prepared.scale;
@@ -971,6 +972,11 @@ async function start() {
     let desiredWidth = width;
     let loadedScene: SceneName | null = null;
     let viewRequest = 0;
+    const resetCamera = () => {
+      view.resetCamera();
+      const preset: ScenePreset = SCENES[desiredScene];
+      if (preset.cameraOrbit) view.orbit(...preset.cameraOrbit);
+    };
     const applySelection = async () => {
       const request = ++viewRequest;
       element<HTMLFieldSetElement>('#controls').disabled = true;
@@ -985,7 +991,7 @@ async function start() {
         experiment.selectScene(desiredScene);
         const compiled = view.compile(SCENES[desiredScene].source);
         if (!compiled.ok) throw new Error(JSON.stringify(compiled.diagnostics));
-        view.resetCamera();
+        resetCamera();
         loadedScene = desiredScene;
       }
       view.resize(desiredWidth, resolutionHeight(desiredWidth), 1);
@@ -1120,7 +1126,7 @@ async function start() {
     element('#batching').addEventListener('change', () =>
       experiment.configure({ batching: element<HTMLInputElement>('#batching').checked }),
     );
-    element('#reset').addEventListener('click', () => view.resetCamera());
+    element('#reset').addEventListener('click', resetCamera);
     element<HTMLFieldSetElement>('#controls').disabled = false;
     const api = {
       stats: () => experiment.stats(),
@@ -1141,7 +1147,7 @@ async function start() {
       selectScene,
       setResolution,
       orbit: (dx: number, dy: number) => view.orbit(dx, dy),
-      reset: () => view.resetCamera(),
+      reset: resetCamera,
       adapter: {
         vendor: adapter.info.vendor,
         architecture: adapter.info.architecture,

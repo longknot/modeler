@@ -55,4 +55,17 @@ for (let tri = firstMirror; tri < 5; tri++) {
   );
 }
 assert.deepEqual(appendMirrorPanels(input), { buffers, firstMirror }, 'deterministic geometry');
+const studio = appendMirrorPanels(input, 2.5);
+assert.equal(studio.firstMirror, firstMirror);
+for (let vertex = 3; vertex < 15; vertex++) {
+  const offset = vertex * 4;
+  if (vertex < 9) {
+    assert.ok(Math.abs((studio.buffers.positions[offset + 1] as number) + 0.005) < 1e-7);
+    assert.equal(studio.buffers.normals[vertex * 3 + 1], 1);
+  } else {
+    assert.ok(Math.abs((studio.buffers.positions[offset + 2] as number) - 2.485) < 1e-6);
+    assert.equal(studio.buffers.normals[vertex * 3 + 2], -1);
+  }
+}
+assert.deepEqual(input, snapshot, 'studio panels preserve source');
 console.log('PASS: mirror panels, explicit tags, winding, packing and preserved input channels');
