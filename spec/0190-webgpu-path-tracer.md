@@ -681,6 +681,40 @@ may legitimately retain one chunk: report that measured fallback explicitly.
 Require the multi-chunk/fewer-submission witness in native hardware verification;
 do not increase the renderer budget merely to force batching in a slow adapter.
 
+Experimental triangle batching (separate from submission batching): expose
+`mapTriangleBatch: 1 | 4 | 8` in the spike API and a Projection batch selector.
+Size 1 retains the one-candidate loop as the reference; keep it as the initial
+default until native comparisons justify changing it. Native Windows NVIDIA
+comparisons now support selecting 8 triangles as the application default;
+retain 1/4 as selectable references. Keep map resolution 8x8 by default regardless.
+All variants use the same cone traversal, triangle projection, numerical fallbacks,
+cell directions and lighting reduction.
+For batches 4/8, one lane gathers consecutive candidates, several lanes prepare
+their projections, then each cell tests the batch before the next synchronization
+round. Stop testing a cell once blocked; stop gathering when the previous batch
+has blocked every cell. At most batchSize-1 additional candidates may be prepared
+relative to the reference's full-map early exit. Candidate metadata counts
+prepared candidates, so may differ even when masks/RGB match. Bound temporary
+workgroup storage by the selected batch; retain the persistent result/hit ABI.
+
+Changing triangle batch deliberately rebuilds maps for comparison, retaining
+geometry/BVH. Include the selection in cache identity and completion statistics;
+ignore it in ray/fallback modes and disable its control. Validate atomically and
+share specialized pipelines across camera layers. Camera/shadow/diffuse budgets,
+cache reuse on diffuse changes, bounded preparation scheduling, cancellation
+and completion-only measurement updates retain their meanings.
+
+Verify independent ray references and scalar/batched mask/RGB equivalence for
+all three grid sizes, including partial final batches, full-map early exit,
+overlap, near-apex/edge fallback and missed primary hits. Compare complete lit
+images/masks with multiple camera samples/shadow passes, seeds and profiling
+modes; test validation, invalidation/reuse, fallback, resize/scene transitions,
+interruption and disposal. Record native GPU projection time and setup wall time
+for boxes/preview/full tendrils with identical settings and warm alternating
+runs. Retain a reference and select a faster default only if measurements
+support it; regressions or no gain are valid experimental outcomes. No quality
+reduction, normal-guided refinement or production promotion is authorized.
+
 The logical size-by-size mask partitions uniform solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
 offsets in dimensions 6/7 use the shadow-pass index independently of diffuse
@@ -771,6 +805,32 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Verified chosen batch8 default: full npm run check passes
+  (733 tests/189 files, three explicit browser-suite skips, all builds); dedicated
+  strict spike tsc/Biome/spec lint pass. New browser suite passes 252 directed
+  references/seven lifecycle groups; existing size suite passes 84 references/
+  nine groups; existing map suite passes 28 references/16 groups. Independent
+  reference predicates and production requirements/tests remain unchanged.
+  Logs /tmp/pathtracer-triangle-{check,browser-final,size,maps}.log. Native timing
+  evidence and reproducible helper are recorded in the spike README. Keep this
+  production spec Draft; no implementation outside the throwaway spike.
+
+- 2026-11-21 — Native experiment decision before default change: 8-triangle
+  batches reduce projection GPU time on boxes, preview and full tendrils with
+  bit-exact complete radiance and sampled camera masks. Full-detail 512x384
+  four-camera/one-shadow-pass projection: scalar 12.42–15.39 s; batch4
+  8.19–9.23 s; batch8 8.03–8.32 s. Adopt batch8 as the spike application
+  default, retain 1/4 for comparison and keep default map resolution 8x8.
+  Two alternating runs/variant after small-image warmup are diagnostic only.
+  All 252 native/SwiftShader directed ray-reference cases pass. Production Draft
+  status and postponed normal-guided refinement remain unchanged.
+
+- 2026-11-21 — Plan owner-authorized triangle-projection batching experiment:
+  scalar reference plus batches 4/8, shared traversal/projection math, bounded
+  workgroup scratch and candidate-count semantics, correctness/lifecycle checks
+  and native timing comparisons before choosing a default. Keep default8x8 and
+  postpone normal-guided refinement. This remains isolated throwaway spike work.
 
 - 2026-11-21 — Completed 6x6 spike extension. All three sizes pass 72
   independent BVH/brute-force GPU reference cases in Chromium/SwiftShader and

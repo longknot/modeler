@@ -13,9 +13,11 @@ import { type TraceResources, traceGroups, tracingLayout } from './compute-layou
 import displayShader from './display.wgsl?raw';
 import {
   type MapSize,
+  type MapTriangleBatch,
   OcclusionMaps,
   emptyPreparation,
   validateMapSize,
+  validateMapTriangleBatch,
 } from './occlusion-maps.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
@@ -26,6 +28,7 @@ interface Settings {
   samples: number;
   shadowSamples: number;
   mapSize: MapSize;
+  mapTriangleBatch: MapTriangleBatch;
   cameraSamples: number;
   bounces: number;
   shadows: boolean;
@@ -240,6 +243,7 @@ class TracingExperiment implements RenderBackend {
       this.canvas.height,
       this.settings.cameraSamples,
       this.settings.mapSize,
+      this.settings.mapTriangleBatch,
     );
   }
 
@@ -247,6 +251,10 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
     element<HTMLSelectElement>('#map-size').value = String(this.settings.mapSize);
     element<HTMLSelectElement>('#map-size').disabled = !this.mapActive();
+    element<HTMLSelectElement>('#map-triangle-batch').value = String(
+      this.settings.mapTriangleBatch,
+    );
+    element<HTMLSelectElement>('#map-triangle-batch').disabled = !this.mapActive();
     const preview = element<HTMLCanvasElement>('#map-canvas');
     if (preview.width !== this.settings.mapSize) {
       preview.width = preview.height = this.settings.mapSize;
@@ -369,6 +377,7 @@ class TracingExperiment implements RenderBackend {
     const next = { ...this.settings, ...patch };
     validateCameraSamples(next.cameraSamples);
     validateMapSize(next.mapSize);
+    validateMapTriangleBatch(next.mapTriangleBatch);
     if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
       throw new Error('Samples must be an integer in 1..1024');
     if (!Number.isInteger(next.shadowSamples) || next.shadowSamples < 1 || next.shadowSamples > 16)
@@ -598,6 +607,7 @@ class TracingExperiment implements RenderBackend {
             this.settings.lightRadius,
             this.settings.shadowSamples,
             this.settings.mapSize,
+            this.settings.mapTriangleBatch,
             cameras,
             this.settings.mapBatching,
           ]);
@@ -730,7 +740,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps: ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps: ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.mapTriangleBatch} triangles/batch · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(stats.enabled
@@ -802,6 +812,7 @@ async function start() {
       samples: 32,
       shadowSamples: 1,
       mapSize: 8,
+      mapTriangleBatch: 8,
       cameraSamples: 4,
       bounces: 3,
       shadows: true,
@@ -923,6 +934,13 @@ async function start() {
     element('#map-size').addEventListener('change', () =>
       experiment.configure({
         mapSize: Number(element<HTMLSelectElement>('#map-size').value) as MapSize,
+      }),
+    );
+    element('#map-triangle-batch').addEventListener('change', () =>
+      experiment.configure({
+        mapTriangleBatch: Number(
+          element<HTMLSelectElement>('#map-triangle-batch').value,
+        ) as MapTriangleBatch,
       }),
     );
     element('#shadow-samples').addEventListener('change', () =>

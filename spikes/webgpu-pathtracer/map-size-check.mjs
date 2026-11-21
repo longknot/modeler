@@ -11,7 +11,7 @@ await withBrowser(async ({ browser, url }) => {
     const { checkProjectedMaps } = await import('/spikes/webgpu-pathtracer/map-fixtures.ts');
     return [await checkProjectedMaps(4), await checkProjectedMaps(6), await checkProjectedMaps(8)];
   });
-  assert.ok(fixtures.every((rows) => rows.length === 24));
+  assert.ok(fixtures.every((rows) => rows.length === 28));
   const thin = fixtures.map((rows) =>
     rows.find((row) => row.fixture === 'thin blocker' && row.mode === 'bvh'),
   );

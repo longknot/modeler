@@ -1,5 +1,6 @@
 // Appended to trace.wgsl. One specialized workgroup builds one angular map.
 override MAP_EDGE: u32 = 8u;
+override TRIANGLE_BATCH: u32 = 1u;
 struct MapResult { radiance: vec4<f32>, bits: vec4<u32> }
 @group(0) @binding(7) var<storage, read_write> mapResults: array<MapResult>;
 @group(1) @binding(0) var<uniform> mapRange: vec4<u32>;
@@ -35,41 +36,65 @@ var<workgroup> centerDistance: f32;
 var<workgroup> mapActive: u32;
 var<workgroup> candidate: u32;
 var<workgroup> candidateCount: u32;
-var<workgroup> projectionKind: u32;
-var<workgroup> projected: array<vec2<f32>,3>;
-var<workgroup> plane: vec4<f32>;
+struct Projection { points: array<vec2<f32>,3>, kind: u32, plane: vec4<f32> }
+var<workgroup> projections: array<Projection,TRIANGLE_BATCH>;
+var<workgroup> candidates: array<u32,TRIANGLE_BATCH>;
+var<workgroup> batchCount: u32;
+// Only lane zero uses the traversal cursor. Both loops share the same iterator.
+var<private> nextNode: u32;
+var<private> nextFirst: u32;
+var<private> nextCount: u32;
+var<private> nextBrute: u32;
+fn nextCandidate() -> u32 {
+  if ((state.options.w & 1u)==0u) {
+    if (nextBrute>=state.size.z) { return 0xffffffffu; }
+    let result=nextBrute; nextBrute++; return result;
+  }
+  loop {
+    if (nextCount>0u) { let result=triangleIndices[nextFirst]; nextFirst++; nextCount--; return result; }
+    if (nextNode>=arrayLength(&nodes)) { return 0xffffffffu; }
+    let bound=nodes[nextNode];
+    if (!coneBounds(bound,origin,axis,centerDistance)) { nextNode=bound.escape; continue; }
+    nextCount=bound.leaf & 7u;
+    if (nextCount==0u) { nextNode++; } else { nextFirst=bound.leaf >> 3u; nextNode=bound.escape; }
+  }
+  return 0xffffffffu;
+}
 var<workgroup> remaining: atomic<u32>;
 var<workgroup> colors: array<vec3<f32>,64>;
 var<workgroup> covered: array<u32,64>;
 
-fn prepareProjection(index: u32) {
+fn prepareProjection(index: u32) -> Projection {
+  var result: Projection;
   let tri=triangles[index];
   let a=tri.a.position.xyz-origin; let b=tri.b.position.xyz-origin; let c=tri.c.position.xyz-origin;
-  let n=cross(b-a,c-a); plane=vec4<f32>(n,dot(n,a));
+  let n=cross(b-a,c-a); result.plane=vec4<f32>(n,dot(n,a));
   let z=vec3<f32>(dot(a,axis),dot(b,axis),dot(c,axis));
-  projectionKind=1u;
-  if (max(max(z.x,z.y),z.z)<=0.0) { projectionKind=0u; return; }
-  if (min(min(z.x,z.y),z.z)<=EPSILON) { projectionKind=2u; return; }
-  projected[0]=vec2<f32>(dot(a,tangent),dot(a,bitangent))/z.x;
-  projected[1]=vec2<f32>(dot(b,tangent),dot(b,bitangent))/z.y;
-  projected[2]=vec2<f32>(dot(c,tangent),dot(c,bitangent))/z.z;
-  if (abs(edge(projected[0],projected[1],projected[2]))<1e-12) { projectionKind=2u; }
+  result.kind=1u;
+  if (max(max(z.x,z.y),z.z)<=0.0) { result.kind=0u; return result; }
+  if (min(min(z.x,z.y),z.z)<=EPSILON) { result.kind=2u; return result; }
+  result.points[0]=vec2<f32>(dot(a,tangent),dot(a,bitangent))/z.x;
+  result.points[1]=vec2<f32>(dot(b,tangent),dot(b,bitangent))/z.y;
+  result.points[2]=vec2<f32>(dot(c,tangent),dot(c,bitangent))/z.z;
+  if (abs(edge(result.points[0],result.points[1],result.points[2]))<1e-12) { result.kind=2u; }
+  return result;
 }
-fn coveredByProjection(uv: vec2<f32>, light: LightSample, index: u32) -> bool {
-  if (projectionKind==0u) { return false; }
-  if (projectionKind==2u) {
+fn coveredByProjection(uv: vec2<f32>, light: LightSample, index: u32, projection: Projection) -> bool {
+  if (projection.kind==0u) { return false; }
+  if (projection.kind==2u) {
     return intersectTriangle(index,origin,light.direction,Hit(light.distance-2.0*EPSILON,0xffffffffu,vec2<f32>(0))).triangle!=0xffffffffu;
   }
-  let e=vec3<f32>(edge(projected[0],projected[1],uv),edge(projected[1],projected[2],uv),edge(projected[2],projected[0],uv));
+  let points=projection.points;
+  let e=vec3<f32>(edge(points[0],points[1],uv),edge(points[1],points[2],uv),edge(points[2],points[0],uv));
   // Close edge cases use the same predicate as the reference; other cells need
   // only projected coverage and a ray-plane depth, not a scene traversal.
   if (min(min(abs(e.x),abs(e.y)),abs(e.z))<1e-7) {
     return intersectTriangle(index,origin,light.direction,Hit(light.distance-2.0*EPSILON,0xffffffffu,vec2<f32>(0))).triangle!=0xffffffffu;
   }
   if (!(all(e>=vec3<f32>(0)) || all(e<=vec3<f32>(0)))) { return false; }
-  let denominator=dot(plane.xyz,light.direction);
+  let denominator=dot(projection.plane.xyz,light.direction);
   if (abs(denominator)<1e-8) { return false; }
-  let distance=plane.w/denominator;
+  let distance=projection.plane.w/denominator;
   return distance>EPSILON && distance<light.distance-2.0*EPSILON;
 }
 @compute @workgroup_size(MAP_EDGE,MAP_EDGE)
@@ -94,32 +119,46 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
   }
   let light=mapCell(origin,pixel,lane);
   let uv=vec2<f32>(dot(light.direction,tangent),dot(light.direction,bitangent))/dot(light.direction,axis);
-  var blocked=false; var node=0u; var first=0u; var count=0u; var brute=0u;
-  loop {
-    if (lane==0u) {
-      candidate=0xffffffffu;
-      if (atomicLoad(&remaining)>0u) {
-        if ((state.options.w & 1u)==0u) {
-          if (brute<state.size.z) { candidate=brute; brute++; }
-        } else {
-          loop {
-            if (count>0u) { candidate=triangleIndices[first]; first++; count--; break; }
-            if (node>=arrayLength(&nodes)) { break; }
-            let bound=nodes[node];
-            if (!coneBounds(bound,origin,axis,centerDistance)) { node=bound.escape; continue; }
-            count=bound.leaf & 7u;
-            if (count==0u) { node++; } else { first=bound.leaf >> 3u; node=bound.escape; }
+  var blocked=false;
+  if (TRIANGLE_BATCH==1u) {
+    // Reference: one triangle and the original two barriers per iteration.
+    loop {
+      if (lane==0u) {
+        candidate=0xffffffffu;
+        if (atomicLoad(&remaining)>0u) { candidate=nextCandidate(); }
+        if (candidate!=0xffffffffu) { projections[0]=prepareProjection(candidate); candidateCount++; }
+      }
+      let index=workgroupUniformLoad(&candidate);
+      if (index==0xffffffffu) { break; }
+      if (!blocked && coveredByProjection(uv,light,index,projections[0])) {
+        blocked=true; atomicSub(&remaining,1u);
+      }
+      workgroupBarrier();
+    }
+  } else {
+    loop {
+      if (lane==0u) {
+        batchCount=0u;
+        if (atomicLoad(&remaining)>0u) {
+          for (var i=0u;i<TRIANGLE_BATCH;i++) {
+            let index=nextCandidate();
+            if (index==0xffffffffu) { break; }
+            candidates[i]=index; batchCount++;
           }
         }
+        candidateCount+=batchCount;
       }
-      if (candidate!=0xffffffffu) { prepareProjection(candidate); candidateCount++; }
+      let count=workgroupUniformLoad(&batchCount);
+      if (count==0u) { break; }
+      if (lane<count) { projections[lane]=prepareProjection(candidates[lane]); }
+      workgroupBarrier();
+      let wasBlocked=blocked;
+      for (var i=0u;i<count && !blocked;i++) {
+        blocked=coveredByProjection(uv,light,candidates[i],projections[i]);
+      }
+      if (blocked && !wasBlocked) { atomicSub(&remaining,1u); }
+      workgroupBarrier();
     }
-    let index=workgroupUniformLoad(&candidate);
-    if (index==0xffffffffu) { break; }
-    if (!blocked && coveredByProjection(uv,light,index)) {
-      blocked=true; atomicSub(&remaining,1u);
-    }
-    workgroupBarrier();
   }
   covered[lane]=u32(blocked);
   colors[lane]=select(mapHit.albedo.xyz/PI*light.radianceOverPdf*max(dot(mapHit.normal.xyz,light.direction),0.0)/f32(MAP_EDGE*MAP_EDGE),vec3<f32>(0),blocked);

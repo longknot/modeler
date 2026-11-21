@@ -2,10 +2,10 @@
 import { buildBvh } from './bvh.js';
 import { tracingLayout } from './compute-layout.js';
 import mapSource from './occlusion-map.wgsl?raw';
-import { type MapSize, OcclusionMaps } from './occlusion-maps.js';
+import { type MapSize, type MapTriangleBatch, OcclusionMaps } from './occlusion-maps.js';
 import traceSource from './trace.wgsl?raw';
 
-export async function checkProjectedMaps(size: MapSize = 8) {
+export async function checkProjectedMaps(size: MapSize = 8, batch: MapTriangleBatch = 1) {
   const cells = size * size;
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Map fixtures require WebGPU');
@@ -118,6 +118,26 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       { name: 'self plane', vertices: quad(0, -2, 2), blocked: 0 },
       { name: 'mixed triangles', vertices: mixed },
       {
+        name: 'partial final batch',
+        vertices: [...half, ...quad(6, -2, 2), 0, 0, 2, 0, 0, 2, 0, 0, 2],
+      },
+      {
+        name: 'early exit batch',
+        vertices: [
+          ...Array.from({ length: 9 }, () => quad(2, -2, 2)).flat(),
+          -2,
+          -2,
+          2,
+          2,
+          -2,
+          2,
+          2,
+          2,
+          2,
+        ],
+        blocked: cells,
+      },
+      {
         name: 'thin blocker',
         vertices: quad(2, -0.375, -0.355),
         blocked: size === 4 ? 0 : undefined,
@@ -139,7 +159,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       const nodes = upload(new Uint32Array(bvh.nodes), GPUBufferUsage.STORAGE);
       const indices = upload(bvh.indices, GPUBufferUsage.STORAGE);
       integers[26] = count;
-      maps.bind({ geometry, nodes, indices, sums, uniform }, 128, 1, 2, 1, 1, size);
+      maps.bind({ geometry, nodes, indices, sums, uniform }, 128, 1, 2, 1, 1, size, batch);
       device.queue.writeBuffer(maps.hits, 0, hitData);
       for (const mode of ['bvh', 'brute-force']) {
         device.queue.writeBuffer(sums, 0, new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]));
@@ -277,6 +297,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         }
         results.push({
           size,
+          batch,
           fixture: fixture.name,
           mode,
           blocked: p.blockedCells,

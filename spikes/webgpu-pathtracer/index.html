@@ -52,6 +52,7 @@
         <label>Shadow traversal <select id="shadow-traversal"><option value="any-hit">Any hit</option><option value="closest-hit">Closest hit · reference</option></select></label>
         <label>Shadow mode <select id="shadow-mode"><option value="rays">Shadow rays</option><option value="occlusion-map">Occlusion maps</option></select></label>
         <label>Map resolution <select id="map-size" disabled><option value="4">4×4 · 16 directions</option><option value="6">6×6 · 36 directions</option><option value="8" selected>8×8 · 64 directions</option></select></label>
+        <label>Projection batch <select id="map-triangle-batch" disabled><option value="1">1 triangle · reference</option><option value="4">4 triangles</option><option value="8" selected>8 triangles</option></select></label>
         <label>Camera samples <select id="camera-samples" disabled><option value="1">1 · 1×1</option><option value="4" selected>4 · 2×2</option><option value="9">9 · 3×3</option><option value="16">16 · 4×4</option></select></label>
         <label>Shadow passes <select id="shadow-samples" disabled><option selected>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
         <p id="map-mode-note" hidden>Camera samples smooth edges with a subpixel grid. Each camera hit gets its own cached shadows and diffuse paths. 4×4 maps use fewer light directions; thin shadows may need more shadow passes. Start at 128×96 or 256×192, 4 camera samples and one shadow pass. More camera samples increase work and memory.</p>

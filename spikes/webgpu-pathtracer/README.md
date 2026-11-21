@@ -279,6 +279,23 @@ separate scene/BVH traversals per cell. Overlapping blockers form a union; a ful
 blocked map permits early exit. Every diffuse pass adds cached direct RGB once
 to accumulation while keeping its sample count correct.
 
+**Projection batch** selects **1 triangle · reference**, **4 triangles** or
+**8 triangles (default)** per cooperative projection round. This keeps the selected map
+resolution and light directions intact. Batches gather candidates in the same
+BVH order, prepare projections using several threads and test multiple triangles
+between synchronization rounds. The scalar reference retains its one-triangle
+loop. This setting is independent of **Batch shadow preparation**, which groups
+GPU dispatches into submissions, and **Batch samples**, which groups diffuse work.
+
+Changing projection batch rebuilds maps for a fresh comparison, retaining the
+geometry/BVH and fixed per-hit cache storage. Diffuse-budget changes still reuse
+completed maps. Ray/fallback modes ignore the setting and disable its control.
+Statistics and the completion report show `mapTriangleBatch`. The inspector's
+candidate count includes prepared triangles: a batch may prepare up to batchSize−1
+extra triangles before noticing full-map occlusion, while masks/RGB remain equal.
+Temporary workgroup scratch grows with the batch, so larger is not guaranteed to
+be faster on every GPU. Normal-guided refinement remains postponed.
+
 The logical 4×4, 6×6 or 8×8 grid uses radial-cosine and azimuth coordinates over
 the light's solid angle, rather than uniformly spaced perspective pixels. Equal-solid-angle
 weights include surface cosine, albedo/pi and sphere Le/PDF. Seeded stratified
@@ -379,6 +396,73 @@ initialization is unavailable and exercises actual compute/render/readback.
 It launches Chromium with a software adapter for portable correctness evidence,
 not physical GPU performance. CHROME_PATH can select a browser executable.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
+
+Triangle-projection batching experiment (2026-11-21): shared traversal,
+projection and coverage helpers serve the scalar reference and batches 4/8.
+Four/eight projection-preparation threads replace scalar preparation, and each
+batch uses three synchronization points instead of two per candidate. All three
+map resolutions retain their exact light sample sequence and lighting reduction.
+Pipelines specialize both grid and triangle batch, compile once and are shared
+across camera layers; no subgroup feature or higher GPU limits are requested.
+
+Run the correctness/lifecycle check with:
+
+```sh
+node spikes/webgpu-pathtracer/projection-batch-check.mjs
+```
+
+It compares 14 fixtures × BVH/brute force × 3 map sizes × 3 triangle batches =
+252 directed cases against independent any-hit rays. The extra fixtures exercise
+partial final batches and bounded full-map early exit, with prepared-candidate
+counts 2/4/8 proving that each path actually ran. Complete images and sampled
+per-camera masks agree exactly; additional checks cover independent budgets,
+validation atomicity, cache invalidation/reuse, seed determinism, profiling and
+submission-batching modes, fallback, resize/scene replacement and cancellation/
+disposal. No-timestamp devices are exercised separately.
+
+Native timing comparison is reproducible in an isolated idle browser session:
+
+```js
+const { compareProjectionBatches } = await import('./projection-benchmark.mjs');
+await compareProjectionBatches('tendrils', 512);
+```
+
+The helper warms each variant at 128×96, then alternates 1/4/8/1/8/4 at 512×384,
+8×8 maps, four camera samples, one shadow pass and direct-only output. It verifies
+bit-exact complete radiance and sampled masks, records GPU projection/setup-wall
+times and checks subsequent diffuse changes reuse maps. Readbacks are outside
+measured preparation. Timing is diagnostic, not a cross-hardware speed promise.
+
+Native Windows Chrome 157/NVIDIA Pascal comparison (2026-11-21) passes all
+252 directed references and exact full-image/mask comparisons on all three scenes.
+Measured GPU projection time across two alternating runs per variant:
+
+| Scene | 1 triangle reference | 4 triangles | 8 triangles |
+| --- | ---: | ---: | ---: |
+| Boxes | 175–258 ms | 151–152 ms | 140–141 ms |
+| Tendrils preview | 1.03–1.24 s | 0.93–1.07 s | 0.90–1.00 s |
+| Tendrils full detail | 12.42–15.39 s | 8.19–9.23 s | 8.03–8.32 s |
+
+Full-detail preparation wall time changes from 13.28–16.29 s to 8.90–9.13 s
+with batch8; complete images are bit-identical (max radiance delta0). Four camera
+samples/one shadow pass still use 72 MiB of cache, and subsequent eight-sample,
+three-interaction diffuse renders reuse maps and produce finite output. Based on
+these results, **8 triangles is now the default projection batch**. Map resolution
+stays **8×8 (64 directions)**. The two controls have separate meanings.
+First large-image runs may include cold-cache/clock effects; these headless
+ranges justify the local default but are not controlled cross-device benchmarks.
+The scalar/4-triangle options remain available for other adapters.
+Evidence: `/tmp/pathtracer-triangle-browser.log`, `/tmp/pathtracer-triangle-native.log`,
+`/tmp/modeler-triangle-native-result.json`. Screenshot
+`/tmp/modeler-triangle-native.png` inspected (last measured variant was batch4).
+
+Final-default validation: full `npm run check` passes (733 tests/189 files;
+three explicit browser-suite skips, all builds), plus dedicated strict spike
+TypeScript/Biome/spec lint. The final projection suite passes all 252 references
+and seven browser groups; existing map-size suite passes 84 references/nine groups;
+existing map suite passes 28 references/16 groups with the new default. Logs:
+`/tmp/pathtracer-triangle-check.log`, `/tmp/pathtracer-triangle-browser-final.log`,
+`/tmp/pathtracer-triangle-size.log`, `/tmp/pathtracer-triangle-maps.log`.
 
 6×6 extension (2026-11-21): Map resolution also offers 6×6 with 36 actual
 invocations/directions through the same shared shader. It uses 1/36 weighting,
