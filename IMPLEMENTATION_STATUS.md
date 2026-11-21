@@ -7,112 +7,99 @@
 
 ### Completed objective and implementation
 
-- Owner-authorized circular Cartesian raster experiment implemented (2026-11-21).
-  New Shadow mode -> Circular raster maps · approximate, API shadowMode raster-map.
-  Shadow rays stays the overall default; previous angular Occlusion maps is kept.
-  Default map resolution remains 8x8. Disk-center masks have 12/32/52 active cells
-  at 4/6/8; excluded corners are gray in the inspector, never counted as blocked
-  or included in the denominator. No blocker-normal refinement was implemented.
-- Separate raster-map.wgsl clips each candidate triangle to near/front-light
-  planes, perspective-projects the convex polygon and fills horizontal row spans
-  into two u32 mask words. No per-cell ray/triangle/plane intersection or ray
-  fallback. A fast path accepts already-contained triangles and rejects wholly
-  out-of-slab candidates before polygon clipping. Coverage is inclusive cell-center
-  coverage with 1e-5 raster-coordinate tolerance; it is not fractional cell area.
-- Opaque coverage is a bitwise union. Visibility is clearActive/activeCount.
-  Direct lighting is approximated once per map using center-direction Lambertian
-  lighting with inverse-square attenuation, multiplied by that count fraction.
-  Plane cutoff at lightDistance-radius can miss blockers between it and the
-  curved sphere; count weighting ignores perspective solid-angle/cosine variation
-  and can lose near-horizon light. These are explicit experimental approximations.
-  Normal capture and secondary diffuse paths still use the existing ray tracer.
-- Raster batching offers hits (64 independent map threads/workgroup) and triangles
-  (eight threads sharing one map, rasterizing up to eight triangle masks per round).
-  Native mesh results support triangles as the new mode's default; hits stays
-  selectable and is faster on boxes. Both produce bit-identical map-mode images.
-  Angular Projection batch is disabled in raster mode; raster controls disable
-  outside active raster mode. Unsupported strategies reject atomically.
-- Shared primary capture, cone bounds/traversal cursor, cache buffers/identity,
-  bounded preparation scheduling/query windows, diffuse transport and disposal.
-  Raster geometry kernel, lazy pipeline cache and disk helper are separate files. Map mode/strategy
-  invalidates maps while retaining geometry/BVH. Shadow passes rotate the raster
-  deterministically with pixel/camera/seed/pass dimension 8, average RGB and keep
-  the last mask. Diffuse/bounce/profiling changes reuse completed caches. Persistent
-  storage remains 96 bytes/pixel/camera (72 MiB at 512x384/four camera samples).
-- SPEC-0190 experimental notes amended before code; scheduling/default decisions
-  and evidence recorded there. SPEC-0190/0200 remain Draft. Runtime changes only
-  under spikes/, plus README/spec/handover. No src/, webapp, legacy, raytracer,
-  dependencies or production requirement IDs changed. Preserve pre-existing work.
+- Owner-authorized hardware raster-atlas experiment implemented (2026-11-21).
+  Shadow mode -> Hardware raster atlas · approximate; API shadowMode atlas-map.
+  Shadow rays stays the overall default. Existing angular/compute raster modes
+  and 8x8 default remain. atlasCandidates 16|64 (default 64) selects a streaming
+  window, never a total geometry limit. All 4/6/8 circular footprints work.
+- New raster-atlas.ts owns lazy/shared GPU resources, pipelines, bounded scheduling
+  and stage metrics. atlas-map.wgsl gathers candidates with resumable per-hit BVH
+  cursors, clips to the existing near/front-light slab plus four tile side planes,
+  and compacts clipped triangle fans into GPU storage. atlas-draw.wgsl uses actual
+  vertex/fragment stages and fixed-function rasterization, one drawIndirect per
+  window. Circle/tile guards, RGBA8 opaque union, no depth/blending/MSAA and no
+  per-cell geometry intersection calls. First instance is always zero.
+- One atlas handles 4096 hits (64x64 padded tiles, max 640x640 texture). Initial
+  1024-hit diagnostic exposed readback costs; increased only atlas chunk size.
+  Vertex capacity is 4096*64*7*3*16 = 84 MiB, within default storage-binding limits;
+  total workspace is about 87 MiB, reported separately from unchanged 96-byte/
+  pixel/camera cache. Workspace is reused across camera layers and retained until
+  renderer disposal. Emission overflow/stalled streams fail explicitly.
+- Each window resets indirect args, retains coverage/cursors, checks GPU completion
+  via small status readback and yields/checks cancellation. Full maps stop early;
+  unfinished maps stream all remaining candidates. Reduction writes/averages RGB
+  once per completed hit, keeping existing map ABI/inspector and diffuse reuse.
+  Capture, BVH, lighting, clipping helpers, cache/lifecycle and directed fixtures
+  are shared; the existing software raster WGSL remains unchanged. Compute-only
+  batching controls disable in atlas mode. New resources compile only on demand.
+- Completion-only metrics report candidates/clipping, hardware raster, reduction,
+  windows/candidates/fan triangles, workspace, status wait and CPU decode time.
+  Status wait includes GPU time. mapDispatches counts hardware windows; logical
+  preparation chunks have 4096 hits. Reused caches report no new atlas work.
+  Diagnostic snapshots clone atlas counters to prevent caller mutation.
+- SPEC-0190 experimental notes were amended before code, including measured
+  capacity decision. SPEC-0190/0200 stay Draft; runtime changes only in spikes/.
+  No production requirement IDs, src/, webapp, legacy, raytracer or dependencies
+  changed by this task. Pre-existing unrelated core work must be preserved.
 
-### Verification / next task / repo state
+### Verification / evidence / next task
 
-- Full npm run check PASS: 733 tests/189 files, three explicit browser-suite skips,
-  typecheck/lint/spec lint/traceability and ESM/UMD/declaration builds. Dedicated
-  spike strict tsc/Biome/spec lint and git diff check PASS. Log
-  /tmp/pathtracer-raster-check-final.log. Initial test rejected unimplemented shadowMode:
-  /tmp/pathtracer-raster-red.log.
-- Circular coverage/lifecycle suite PASS before final default change: 168 cases
-  (14 fixtures x 2 traversals x 2 raster schedules x 3 grid sizes) against independent
-  test-only rays clipped at the specified flat plane. Existing fixture harness
-  shared with angular tests; angular reference predicates/expectations retained.
-  Reversed brute-force geometry verifies order-independent union; near-apex,
-  degenerate/self/behind/inside-emitter cases, pass averaging, last mask, misses
-  and hit inside/on the light are checked. Teams/hits agree and extra work is
-  bounded by 7 candidates with actual batching witnesses. Raster source check
-  forbids intersection/fallback calls. Log /tmp/pathtracer-raster-fast-browser.log.
-- New browser groups cover controls/active counts, circle inspector, mode and
-  strategy round trips, complete-image/per-camera-mask equality, geometry/cache
-  retention, independent budgets, profiling/submission batching/no-timestamp,
-  validation/fallback, deterministic seed/resize, scene changes, cancellation and
-  disposal. Final lazy-pipeline raster suite PASS: 168 cases/six browser groups,
-  including analytical lighting at both hits/all grids and disposal during new-
-  grid compilation. Angular projection/batching PASS: 252 cases/seven groups
-  before the lazy startup change; final angular resolution/lifecycle suite below
-  verifies the final startup/host path with the unchanged angular shader.
-  Original resolution suite PASS: 84 cases/nine groups, retaining its 30s startup
-  timeout. Eager raster compilation had caused that startup check to time out;
-  source was fixed to compile only the selected raster pipeline on demand and
-  share it across camera layers. No test timeout or requirement was weakened.
-  Final logs /tmp/pathtracer-raster-{lazy-browser,angular,lazy-sizes}.log;
-  separate analytical-lighting rerun /tmp/pathtracer-raster-lighting.log PASS.
-- Native Windows Chrome 157/NVIDIA Pascal passes 168 cases and all three scenes.
-  At 512x384/four cameras/one shadow pass/direct-only, two alternating observations
-  per variant after 128x96 warmup: projection GPU ranges (angular / raster-hits /
-  raster-teams): boxes 145–166/71–74/159–160 ms; preview 0.732/2.133–2.135/0.602 s;
-  full 6.77–7.83/22.84–24.73/5.55–5.73 s. Full team preparation wall 6.90–7.39 s
-  versus angular 7.89–9.23 s. Separate 256 progressive-ray samples use 0.185/0.822/
-  2.18 s GPU trace for boxes/preview/full: raster is NOT an established ray-mode
-  speed win. Camera sampling and estimator differ, so these are not equal-quality
-  benchmarks. Portable tests overlapped part of final native diagnostic; timing
-  ranges are observational, not controlled hardware claims.
-- Both raster schedules give identical complete images/rebuilds. Readback RMSE
-  against finite angular maps ~0.00030/0.00036/0.00044; max local channel delta
-  ~0.016/0.015/0.020. Low aggregate error does not exclude local shadow loss.
-  Eight-sample/three-interaction diffuse passes reuse maps and remain finite.
-  Native result /tmp/modeler-raster-fast-native-result.json; log
-  /tmp/pathtracer-raster-fast-native.log; screenshot /tmp/modeler-raster-fast-native.png
-  inspected (teams and gray circle corners). Baseline before clip fast path:
-  /tmp/modeler-raster-baseline-native-result.json. Owned native Chrome/profile and
-  test server closed. A transient retry was needed after the first server session
-  ended; the completed run above succeeded. Temporary helpers/results are ephemeral.
-- Final native first-use/lazy smoke PASS: 56 default-grid references, both raster
-  schedules on boxes/preview/full, bit-exact schedule images, diffuse cache reuse
-  and finite full 512x384/eight-sample/three-interaction team render. Result
-  /tmp/modeler-raster-lazy-native-result.json; screenshot
-  /tmp/modeler-raster-lazy-native.png; log /tmp/pathtracer-raster-lazy-native.log.
-  The raster kernel is unchanged by lazy compilation. Native timing evidence
-  above is for warmed kernels. Task complete; all final checks passed.
-- Reproduce native comparisons with compareRasterModes(scene,width=512,cameras=4)
-  from raster-benchmark.mjs, loaded manually in an isolated spike browser. It is
-  not part of normal runtime startup. Use one shadow pass to start. Experiments
-  remain optional; owner can assess quality and hardware-specific scheduling.
-- Next optional work: profile cone/BVH candidate pruning and raster array/register
-  costs, or test multiple small map teams in one workgroup. Keep normal refinement
-  postponed and production tracer/material specs Draft unless separately approved.
-- Stage only this spike, SPEC-0190 and handover. Never stage pre-existing dirty/
-  untracked core work, push or rewrite history. Significant verified local commit
-  follows final review. Previous triangle-batch commit 1f083ce; size commits 44b3e26
-  (6x6) and 25960d3 (4x4/8x8). Earlier retained context is historical.
+- Full npm run check PASS: 733 tests in 189 files, three explicit browser skips;
+  typecheck/lint/spec lint/traceability and ESM/UMD/declaration builds pass. Log
+  /tmp/pathtracer-atlas-check-final.log. Dedicated strict spike tsc/Biome/spec lint
+  pass. Initial red test: /tmp/pathtracer-atlas-red.log (unrecognized atlas mode).
+- Portable atlas coverage/lifecycle PASS: 192 cases (16 fixtures x 2 traversals x
+  3 grid sizes x 2 quotas), six browser groups. Independent flat-cutoff test-ray
+  masks and analytical visible-cell lighting, reversed triangle order, overlap,
+  clipping/near-apex, degenerate/self/behind-light/inside-emitter cases, streaming
+  100 triangles beyond quota, adjacent tile isolation and pass averaging.
+  Final resize 129x97 exercises multiple 4096-hit chunks and a partial final chunk.
+  Controls, camera layers, cache/mode/quota round trips, deterministic seed/resize,
+  geometry retention, fallbacks/validation, profiling/no-timestamp, cancellation,
+  scene changes and disposal during first-use compilation are covered. Log
+  /tmp/pathtracer-atlas-final-browser.log. Independent review found no blockers;
+  explicit clipped-fan emission witness and snapshot-isolation check added after
+  review; reviewed 192-case/six-group suite PASS:
+  /tmp/pathtracer-atlas-reviewed-browser.log. Existing compute raster 168-case/
+  six-group regression PASS: /tmp/pathtracer-atlas-raster-regression.log.
+  Final angular 84-case/nine-group resolution regression PASS:
+  /tmp/pathtracer-atlas-angular-regression.log. Existing startup timeouts retained;
+  no test limits or reference expectations weakened. All final checks pass.
+- Native Windows Chrome 157 / NVIDIA Pascal: all 192 directed cases PASS; boxes,
+  tendrils preview and full detail complete at 512x384/four camera hits/one shadow
+  pass/8x8/direct-only, after 128x96 warmup. Atlas quota/rebuild images agree exactly;
+  atlas-vs-software RMSE ~0.0000105/0.0000153/0.0000194, max channel differences
+  ~0.00142/0.00130/0.00153. Hardware edge ownership/precision differs from inclusive
+  compute ties; flat cutoff/count-weighted lighting approximations still apply.
+- Hardware atlas is slower overall in this diagnostic. Software raster GPU/setup
+  wall: boxes 186/501 ms, preview 631/923 ms, full 4.30/5.05 s. Atlas64 GPU/wall:
+  boxes 251/844-879 ms, preview 1500-1508/5142-5160 ms, full 15.03-18.39/91.92-149.30 s.
+  Full: 21,718 windows, generation/clipping 13.59-16.59 GPU seconds, hardware draw
+  only 0.64-0.76 s, reduction 0.81-1.03 s, status waits including GPU 86.57-136.67 s.
+  Preview quota16 wall 17.90-18.26 s supports quota64 default. CPU checks overlapped
+  part of full diagnostic; earlier portable tests overlapped early observations.
+  These are observational workloads, not controlled/equal-quality benchmarks.
+- Eight-sample/three-interaction diffuse passes reuse cached maps and stay finite.
+  Separate 256-sample ray trace GPU observations: boxes 186 ms, preview 821 ms,
+  full 1759 ms, with different progressive camera sampling; not equal quality.
+  Result /tmp/modeler-atlas-batched-native-result.json, log
+  /tmp/pathtracer-atlas-batched-native.log, inspected screenshot
+  /tmp/modeler-atlas-batched-native.png (full tendrils, diffuse light, circular
+  inspector). Isolated native Chrome/profile closed automatically. Initial 1024
+  boxes/preview partial data: /tmp/modeler-atlas-1024-native-partial.json; its full
+  run was deliberately stopped, not passed. Temporary artifacts are ephemeral.
+- Reproduce native diagnostics via compareAtlasModes(scene,width=512,cameras=4)
+  in atlas-benchmark.mjs, imported manually in an isolated spike page. Full detail
+  omits the demonstrably slow quota16 comparison. Tests/benchmark helpers are not
+  loaded by normal runtime. Start smaller resolutions for interactive experiments.
+- Next optional work: compact active hits/candidates, improve cone/BVH pruning and
+  reduce host readback/submission round trips. Hardware coverage is already cheap;
+  avoid assuming it alone makes map preparation faster. Keep normal refinement
+  postponed, existing modes/defaults and production Draft status intact.
+- Repo state: task files only spike, SPEC-0190 and handover. Preserve extensive
+  pre-existing dirty/untracked core files. Stage explicit paths only; never push
+  or rewrite history. Previous circular raster commit 686ff95; triangle batching
+  1f083ce; grid commits 44b3e26 and 25960d3. Task complete; significant verified changes are committed locally after review.
 
 ### Earlier BVH and scene presets (preserve)
 

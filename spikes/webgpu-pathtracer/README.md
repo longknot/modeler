@@ -215,6 +215,115 @@ not new LIGHT syntax. It does not
 apply the raster hue/Phong profile or implement the proposed MATERIAL syntax.
 It is a lighting experiment, not an image-parity test.
 
+## Hardware raster-atlas experiment
+
+Select **Shadow mode → Hardware raster atlas · approximate**. This uses actual
+WebGPU vertex/fragment stages and the fixed-function triangle rasterizer. Shadow
+rays remains the overall default; all existing map modes remain selectable.
+The same 4×4/6×6/8×8 circular footprints and lighting approximations described
+below apply. Start at a small image resolution and one shadow pass.
+
+A compute pass resumes BVH traversal for up to **4096 surface hits** and gathers
+**16 or 64 candidate triangles per hit per window**. Another compute pass clips
+those triangles to the depth slab and tile side planes, then appends triangle
+fans to a GPU vertex buffer. One indirect draw rasterizes the fans into a shared
+atlas; its fragment shader writes opaque coverage only inside each tile's circle.
+A reduction pass counts clear active cells and writes the existing cached result.
+There are no per-cell geometry/ray intersection tests in this new coverage path.
+
+**Atlas candidate window** selects 16 or **64 (default)**. This is a streaming
+window, not a limit on total blockers or a light-sample count. Unfinished hits
+retain traversal cursors and accumulated atlas coverage across windows; full
+maps stop early. A small GPU status readback determines whether another window
+is needed. CPU candidate lists, per-hit render passes and CPU draw counts are
+avoided. Overflow is an explicit error rather than silently missing geometry.
+The atlas is cleared between chunks/shadow passes, and direct RGB is averaged
+once per completed map. Diffuse refinement reuses completed maps.
+
+Tiles have one guard texel on each side. At 8×8, the shared atlas is 640×640 RGBA8.
+No depth, blending or MSAA is required for opaque union. Workspace is allocated
+lazily on first use: approximately **87 MiB**, including an 84 MiB worst-case
+vertex buffer, separate from the existing 96 bytes/pixel/camera cache. Workspace
+is shared across sequential camera layers and retained until renderer disposal,
+even after selecting another mode. Only core default WebGPU limits are used.
+First-use shader compilation contributes to cold setup time.
+
+Hardware edge ownership and subpixel precision differ from inclusive software
+cell-center coverage. Small differences near triangle edges are expected; this
+is an approximation, not conservative fractional coverage. Atlas quotas produce
+identical images in the directed checks and native comparisons. The clipping,
+flat front-light cutoff and center-direction lighting have the same limitations
+as the software circular raster experiment below.
+
+**Batch shadow preparation**, **Projection batch** and **Raster batching** apply
+to compute map modes and are disabled here. Hardware mode keeps one window in
+flight and checks cancellation between windows/chunks. Final statistics expose
+candidate generation/clipping, hardware raster and reduction GPU totals,
+window/candidate/fan counts, workspace bytes and status wait/readback time through
+`mapPreparation.atlas`. The projection GPU total sums those three GPU stages.
+Status wait includes GPU execution and overlaps those stage totals; do not add
+it to them. `mapDispatches` counts hardware windows in this mode, while preparation
+`chunks` counts logical surface-hit chunks. Cached reuse reports no new atlas work.
+
+Run `node spikes/webgpu-pathtracer/atlas-check.mjs` for 192 independent coverage
+cases plus control/cache/lifecycle checks. Cases include streaming beyond the
+candidate window, adjacent-tile isolation, clipping, union, reversed geometry,
+all grid sizes and both quotas. Existing software/angular references remain in
+place. `atlas-benchmark.mjs` exports `compareAtlasModes(scene,width=512,cameras=4)`
+for manually loaded native diagnostics. It warms variants, compares software
+raster, atlas windows and angular maps, checks cache reuse and finite diffuse
+paths, and records a separate 256-sample ray workload. Full detail omits the
+already much slower 16-candidate run. These workloads do not establish equal
+image quality or a general hardware speedup.
+
+Native Windows Chrome 157 / NVIDIA Pascal diagnostic (2026-11-21), warmed at
+128×96, then 512×384 with four camera samples, one shadow pass, 8×8 maps and
+direct-only lighting:
+
+| Scene | Compute raster GPU / setup wall | Atlas 64 GPU / setup wall | Hardware raster portion |
+| --- | ---: | ---: | ---: |
+| Boxes | 186 / 501 ms | 251 / 844–879 ms | 1.1–1.3 ms |
+| Tendrils preview | 631 / 923 ms | 1500–1508 / 5142–5160 ms | 53 ms |
+| Tendrils full | 4.30 / 5.05 s | 15.03–18.39 / 91.92–149.30 s | 0.64–0.76 s |
+
+The hardware atlas is **slower overall** in this diagnostic. Full detail used
+21,718 windows; candidate generation/clipping consumed 13.59–16.59 GPU seconds,
+reduction 0.81–1.03 seconds, and status waits (including GPU work) 86.57–136.67
+seconds. Many windows and long candidate-list tails dominate. The next useful
+experiments are candidate pruning/compaction and fewer host round trips. The
+16-candidate preview took 17.90–18.26 seconds wall time, reinforcing 64 as the
+initial setting. Raising atlas capacity from an initial 1024 tiles to 4096 reduced
+round trips; it did not solve this bottleneck.
+
+Atlas-vs-compute linear RGBA RMSE was approximately 0.0000105/0.0000153/0.0000194
+for boxes/preview/full, with maximum channel differences 0.00142/0.00130/0.00153.
+Both quotas and rebuilds agree exactly. All 192 directed native cases pass, and
+subsequent eight-sample/three-interaction diffuse renders reuse caches and remain
+finite. Small aggregate errors do not rule out local shadow artifacts.
+
+Separate 256-sample ray runs used different progressive camera sampling and are
+not equal-quality comparisons. Timings above are diagnostics, not controlled
+benchmarks: portable/reference tests ran during early scene observations and CPU
+repository checks overlapped part of the full-detail run. The large full-scene
+wall-time variation should not be generalized to other adapters.
+
+Results: `/tmp/modeler-atlas-batched-native-result.json`; native log
+`/tmp/pathtracer-atlas-batched-native.log`; inspected screenshot
+`/tmp/modeler-atlas-batched-native.png` shows full tendrils, diffuse lighting and
+the circular inspector. Initial 1024-tile boxes/preview data is in
+`/tmp/modeler-atlas-1024-native-partial.json`; its full-detail run was deliberately
+stopped and is not a completed result. Temporary artifacts are ephemeral.
+
+Final verification passes: full `npm run check` (733 tests/189 files, three
+explicit browser skips and all builds), dedicated spike strict tsc/Biome/spec
+lint, 192 atlas cases/six lifecycle groups, existing 168 compute-raster cases/six
+groups and 84 angular cases/nine groups. Independent conformance review found no
+blocking defects; explicit clipped-fan and diagnostic-snapshot isolation checks
+pass. Startup timeouts and existing reference expectations were retained. Logs:
+`/tmp/pathtracer-atlas-check-final.log`, `/tmp/pathtracer-atlas-reviewed-browser.log`,
+`/tmp/pathtracer-atlas-raster-regression.log`,
+`/tmp/pathtracer-atlas-angular-regression.log`.
+
 ## Circular raster-map experiment
 
 Select **Shadow mode → Circular raster maps · approximate** for a separate

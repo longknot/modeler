@@ -8,6 +8,7 @@ import {
   type MapTriangleBatch,
   OcclusionMaps,
 } from './occlusion-maps.js';
+import type { AtlasCandidates } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import rasterSource from './raster-map.wgsl?raw';
 import traceSource from './trace.wgsl?raw';
@@ -16,6 +17,7 @@ export async function checkProjectedMaps(
   size: MapSize = 8,
   batch: MapTriangleBatch = 1,
   projection: MapProjection = 'angular',
+  quota: AtlasCandidates = 64,
 ) {
   const raster = projection !== 'angular';
   const disk = rasterGrid(size);
@@ -152,6 +154,18 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       { name: 'near apex', vertices: [-1, -1, -1, 1, -1, 2, 0, 1, 2] },
       { name: 'self plane', vertices: quad(0, -2, 2), blocked: 0 },
       { name: 'mixed triangles', vertices: mixed },
+      ...(projection === 'raster-atlas'
+        ? [
+            {
+              name: 'streaming tail',
+              vertices: Array.from({ length: 100 }, () => [
+                0, 0, 2, 0.0001, 0, 2, 0, 0.0001, 2,
+              ]).flat(),
+              blocked: 0,
+            },
+            { name: 'tile isolation', vertices: quad(0.1, -0.2, 0.2), blocked: cells },
+          ]
+        : []),
       {
         name: 'partial final batch',
         vertices: [...half, ...quad(6, -2, 2), 0, 0, 2, 0, 0, 2, 0, 0, 2],
@@ -204,6 +218,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         size,
         batch,
         projection,
+        quota,
       );
       await maps.initializeProjection();
       device.queue.writeBuffer(maps.hits, 0, hitData);
@@ -218,10 +233,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         device.queue.writeBuffer(sums, 0, new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]));
         integers[31] = (mode === 'bvh' ? 1 : 0) | 2;
         device.queue.writeBuffer(uniform, 0, integers);
-        const encoder = device.createCommandEncoder();
-        maps.encode(encoder, 0, 0, null);
-        device.queue.submit([encoder.finish()]);
-        await device.queue.onSubmittedWorkDone();
+        const atlas = await maps.projectFixture(count);
         const projected = await Promise.all([maps.read(0, 0), maps.read(1, 0)]);
         const capture = device.createCommandEncoder();
         capture.copyBufferToBuffer(sums, 0, accumulationRead, 0, 32);
@@ -315,7 +327,10 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
               pass.setBindGroup(0, fixtureMaps.groups[0] as GPUBindGroup);
               pass.dispatchWorkgroups(2);
               pass.end();
-            } else fixtureMaps.encode(encoder, 0, 0, null);
+            } else {
+              await fixtureMaps.projectFixture(count);
+              return await Promise.all([fixtureMaps.read(0, 0), fixtureMaps.read(1, 0)]);
+            }
             device.queue.submit([encoder.finish()]);
             await device.queue.onSubmittedWorkDone();
             return await Promise.all([fixtureMaps.read(0, 0), fixtureMaps.read(1, 0)]);
@@ -383,7 +398,11 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
               throw new Error('Raster lighting does not match analytical visible-cell fraction');
           }
         }
+        if (fixture.name === 'tile isolation' && projected[1]?.blockedCells !== 0)
+          throw new Error('Atlas tile leaked into its neighbor');
         results.push({
+          ...(atlas ? { atlas } : {}),
+          quota,
           projection,
           activeCells: raster ? disk.count : cells,
           size,
@@ -400,10 +419,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
       for (const z of [5, 4.5, 4]) {
         hitData.set([0, 0, z, 1], 0);
         device.queue.writeBuffer(maps.hits, 0, hitData);
-        const encoder = device.createCommandEncoder();
-        maps.encode(encoder, 0, 0, null);
-        device.queue.submit([encoder.finish()]);
-        await device.queue.onSubmittedWorkDone();
+        await maps.projectFixture(1);
         const inside = await maps.read(0, 0);
         if (inside.valid || inside.radiance.some((v) => v !== 0))
           throw new Error('Hit inside/on the light produced an active raster map');
@@ -412,10 +428,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
     hitData[3] = 0;
     hitData[19] = 0;
     device.queue.writeBuffer(maps.hits, 0, hitData);
-    const empty = device.createCommandEncoder();
-    maps.encode(empty, 0, 0, null);
-    device.queue.submit([empty.finish()]);
-    await device.queue.onSubmittedWorkDone();
+    await maps.projectFixture(1);
     const missing = await maps.read(0, 0);
     if (missing.valid || missing.radiance.some((value) => value !== 0))
       throw new Error('Missed primary hit retained stale map data');

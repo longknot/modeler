@@ -782,6 +782,64 @@ both raster schedules with angular maps and rays using explicit sample/camera
 counts, recording GPU/wall cost and image differences without an equal-quality
 or general speedup claim. Existing angular GPU references must continue passing.
 
+Owner-authorized hardware atlas experiment: add optional `shadowMode:
+'atlas-map'` (UI Hardware raster atlas · approximate), retaining every existing
+mode and Shadow rays default. Reuse circular raster geometry/lighting semantics,
+4|6|8/default 8 grid, 52 active cells at 8, seeded raster rotation, hit capture,
+cached diffuse reuse and inspector. Add `atlasCandidates: 16 | 64` (initial default 64)
+for streamed candidate windows; disable compute-only batching controls in this
+mode. Validate unsupported windows atomically and include quota/mode in cache keys.
+
+Use one reusable atlas for at most 4096 hit tiles per chunk after the initial
+1024-tile diagnostic exposed status-readback overhead. Tiles have one guard
+texel on each side, a shared atlas-wide viewport and shader-controlled placement.
+Compute gathers bounded candidate lists from resumable per-hit BVH cursors, clips
+triangles to the existing near/front-light slab and four tile-frustum side planes,
+and compacts a triangle fan into a bounded GPU vertex buffer. The vertex shader
+performs perspective projection and tile placement; the fragment shader guards
+tile boundaries/circular footprint and writes constant opaque coverage. Use the
+hardware triangle rasterizer with one indirect draw/window, no per-cell geometry
+or ray tests. No CPU candidate lists/draw counts or render pass per hit. Target
+RGBA8Unorm, no depth buffer/blending/MSAA needed for opaque union. Conventional
+hardware edge ownership may differ from inclusive compute-center ties; document
+edge/precision differences without weakening the existing compute/ray references.
+
+Candidate windows 16/64 cap per-hit emission; vertex capacity is sized for
+4096*64*7 fan triangles*3 vertices*16 bytes (84 MiB), plus bounded cursor/pair state
+and a maximum 640x640 RGBA8 atlas. Guard actual emission capacity and fail clearly
+on an invariant violation instead of dropping geometry. Read a small GPU status
+record/window; stream more windows for unfinished hits, stopping full masks or
+exhausted cursors. Reduce atlas cells into the existing 32-byte map ABI and apply
+shadow-pass averaging once per completed hit, not once per window. Clear atlas
+and cursors per chunk/pass, retain coverage between windows, reset indirect args
+per window; masks from previous chunks/passes must not leak. Dispose all scratch.
+
+Keep one window submission in flight, yield/check cancellation/disposal between
+windows/chunks. Existing primary capture/layers/cache lifecycle remain shared;
+atlas scheduling uses one logical chunk at a time, independently of compute
+submission batching. Create atlas shaders/pipelines/resources lazily and share
+workspace across sequential camera layers. Use only core default GPU limits,
+nonzero firstInstance is forbidden, optional timestamp-query only when already
+enabled. Never require raster resources for other modes.
+
+Report candidate-generation/clipping, hardware raster and reduction GPU totals,
+window/readback/submit counts, candidate/fan counts, scratch bytes and setup wall
+time on completion only. Existing projection GPU total sums those three stages;
+primary capture stays separate. Reused caches report zero new atlas work. Clarify
+hardware window counts versus existing logical chunk/projection counters.
+
+Verify independent flat-cutoff references across all sizes/quotas and traversals,
+streaming tails beyond 64 candidates without truncation, large clipped fan emission,
+adjacent-tile isolation, circle/unused bits, union/order, empty/inside-light hits,
+pass averaging, camera layers, quota/mode round trips, deterministic rebuilds,
+geometry/BVH retention, cache reuse/invalidation, partial final chunks, resize/
+scene changes, profiling/no-timestamp, invalid settings/fallback, cancellation
+and disposal including first-use compilation. Preserve existing raster/angular
+coverage checks. Native diagnostics compare hardware atlas with software raster,
+angular maps and rays on boxes/preview/full tendrils, recording exact workloads,
+quality differences and all stage costs without a general/equal-quality speed claim.
+This remains isolated throwaway code; production specs stay Draft.
+
 For angular Occlusion maps, the logical size-by-size mask partitions uniform
 solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
@@ -873,6 +931,36 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Native hardware-atlas diagnostic passes 192 independent cases and
+  all three scenes at 512x384/four camera hits/one shadow pass. Hardware coverage
+  agrees closely with software raster (RMSE ~0.00001-0.00002; quotas exact), but
+  setup is slower: full detail 91.92-149.30 s wall versus software 5.05 s; hardware
+  draw uses only 0.64-0.76 GPU seconds. Candidate generation and 21,718 status
+  windows dominate. Retain optional mode/default 64; prioritize pruning, active
+  compaction and fewer readbacks in future experiments. Document observational
+  timing conditions, approximation and extra ~87 MiB workspace in spike README.
+  Full check passes 733 tests/189 files plus builds; independent conformance review
+  found no blockers and requested explicit clipped-fan/snapshot witnesses, added.
+  Reviewed atlas suite passes 192 cases/six groups; existing compute raster
+  168/six and angular resolution 84/nine regressions pass with unchanged timeouts.
+  Spike strict tsc/Biome/spec lint pass. Production specifications remain Draft;
+  no new production requirements.
+
+- 2026-11-21 — First native diagnostic exposes status-readback overhead and
+  excessive small-window costs. Increase only atlas chunk capacity from 1024 to
+  4096 tiles, the next square batch whose 84 MiB vertex buffer fits core 128 MiB
+  storage-binding limits. Preserve old compute chunk sizes. Restore the existing
+  software raster kernel's in-place polygon setup after a slower diagnostic with
+  a shared array-return helper; atlas keeps in-place setup with shared clipping,
+  frame and lighting helpers and parity fixtures. Full-scene diagnostics omit the
+  already demonstrably slow 16-candidate setting; retain it for user comparison.
+
+- 2026-11-21 — Plan owner-authorized hardware-raster atlas spike before code:
+  bounded padded atlas, resumable 16/64-candidate windows, GPU-compacted clipped
+  fans and indirect draw, hardware coverage/circle guard, cached reductions,
+  separate stage timings and strict overflow/lifecycle/reference verification.
+  Preserve other modes/defaults and production Draft status.
 
 - 2026-11-21 — Final circular-raster verification complete: full check 733 tests/
   189 files plus spike strict tsc/Biome/spec lint pass. Raster 168 directed cases,

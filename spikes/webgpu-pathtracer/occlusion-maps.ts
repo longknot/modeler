@@ -1,6 +1,15 @@
 import { cameraFlags } from './camera-sampling.js';
 import { type TraceResources, traceGroups } from './compute-layout.js';
 import mapShader from './occlusion-map.wgsl?raw';
+import {
+  ATLAS_POINTS,
+  type AtlasCandidates,
+  type AtlasMetrics,
+  RasterAtlas,
+  addAtlas,
+  validateAtlasCandidates,
+  yieldAtlas,
+} from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import rasterShader from './raster-map.wgsl?raw';
 import { RasterPipelines } from './raster-pipelines.js';
@@ -8,7 +17,7 @@ import { mapBatchSize } from './scheduling.js';
 import { type GpuTimer, summarize } from './timing.js';
 
 export type MapSize = 4 | 6 | 8;
-export type MapProjection = 'angular' | 'raster-hits' | 'raster-triangles';
+export type MapProjection = 'angular' | 'raster-hits' | 'raster-triangles' | 'raster-atlas';
 export type MapTriangleBatch = 1 | 4 | 8;
 export function validateMapTriangleBatch(batch: unknown): asserts batch is MapTriangleBatch {
   if (batch !== 1 && batch !== 4 && batch !== 8)
@@ -34,6 +43,7 @@ export interface MapPreparation {
   captureMs: number | null;
   projection: ReturnType<typeof summarize>;
   invalidChunks: number;
+  atlas: AtlasMetrics | null;
 }
 export function emptyPreparation(reused = false): MapPreparation {
   return {
@@ -48,6 +58,7 @@ export function emptyPreparation(reused = false): MapPreparation {
     captureMs: null,
     projection: null,
     invalidChunks: 0,
+    atlas: null,
   };
 }
 type BaseResources = Omit<TraceResources, 'hits' | 'maps'>;
@@ -59,6 +70,7 @@ class OcclusionLayer {
   private ranges: GPUBindGroup[] = [];
   private rangeBuffer: GPUBuffer | null = null;
   private width = 0;
+  private capacity = POINTS_PER_DISPATCH;
   private height = 0;
   private cacheKey = '';
   private prepareGroup: GPUBindGroup | null = null;
@@ -70,6 +82,7 @@ class OcclusionLayer {
   private mapSize: MapSize = 8;
   private projection: MapProjection = 'angular';
   private triangleBatch: MapTriangleBatch = 1;
+  private atlasCandidates: AtlasCandidates = 64;
 
   private constructor(
     private readonly device: GPUDevice,
@@ -78,6 +91,7 @@ class OcclusionLayer {
     private readonly capture: GPUComputePipeline,
     private readonly projections: ProjectionPipelines,
     private readonly rasters: RasterPipelines,
+    readonly atlas: RasterAtlas,
     private readonly combine: GPUComputePipeline,
     private readonly rangeLayout: GPUBindGroupLayout,
   ) {
@@ -126,6 +140,12 @@ class OcclusionLayer {
       mapLayout,
       `${source}\n${mapShader}\n${rasterShader}`,
     );
+    const atlas = new RasterAtlas(
+      device,
+      layout,
+      rangeLayout,
+      `${source}\n${mapShader}\n${rasterShader}`,
+    );
     const [trace, capture, projection4, projection6, projection8, combine] = await Promise.all([
       device.createComputePipelineAsync({
         layout: baseLayout,
@@ -150,6 +170,7 @@ class OcclusionLayer {
       capture,
       { 4: projection4, 6: projection6, 8: projection8 },
       rasters,
+      atlas,
       combine,
       rangeLayout,
     );
@@ -163,6 +184,7 @@ class OcclusionLayer {
       this.capture,
       this.projections,
       this.rasters,
+      this.atlas,
       this.combine,
       this.rangeLayout,
     );
@@ -187,21 +209,26 @@ class OcclusionLayer {
     size: MapSize = 8,
     triangleBatch: MapTriangleBatch = 1,
     projection: MapProjection = 'angular',
+    atlasCandidates: AtlasCandidates = 64,
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
-    if (!['angular', 'raster-hits', 'raster-triangles'].includes(projection))
+    validateAtlasCandidates(atlasCandidates);
+    if (!['angular', 'raster-hits', 'raster-triangles', 'raster-atlas'].includes(projection))
       throw new Error('Unknown map projection');
     if (
       size !== this.mapSize ||
       triangleBatch !== this.triangleBatch ||
+      atlasCandidates !== this.atlasCandidates ||
       projection !== this.projection
     )
       this.cacheKey = '';
     this.mapSize = size;
     this.projection = projection;
     this.triangleBatch = triangleBatch;
-    if (width !== this.width || height !== this.height) {
+    this.atlasCandidates = atlasCandidates;
+    const capacity = projection === 'raster-atlas' ? ATLAS_POINTS : POINTS_PER_DISPATCH;
+    if (width !== this.width || height !== this.height || capacity !== this.capacity) {
       this.cacheKey = '';
       const pixels = width * height;
       const limit = Math.min(
@@ -224,16 +251,11 @@ class OcclusionLayer {
         created.push(output);
         const alignment = this.device.limits.minUniformBufferOffsetAlignment;
         const rangeStride = Math.ceil(16 / alignment) * alignment;
-        const chunks = Math.ceil(pixels / POINTS_PER_DISPATCH);
+        const chunks = Math.ceil(pixels / capacity);
         const data = new Uint32Array((chunks * rangeStride) / 4);
         for (let i = 0; i < chunks; i++)
           data.set(
-            [
-              i * POINTS_PER_DISPATCH,
-              Math.min(POINTS_PER_DISPATCH, pixels - i * POINTS_PER_DISPATCH),
-              0,
-              0,
-            ],
+            [i * capacity, Math.min(capacity, pixels - i * capacity), 0, 0],
             (i * rangeStride) / 4,
           );
         const ranges = this.device.createBuffer({
@@ -257,6 +279,7 @@ class OcclusionLayer {
         this.resultBuffer = output;
         this.rangeBuffer = ranges;
         this.ranges = groups;
+        this.capacity = capacity;
         this.width = width;
         this.height = height;
       } catch (error) {
@@ -276,7 +299,8 @@ class OcclusionLayer {
   }
 
   async initializeProjection(): Promise<void> {
-    if (this.projection !== 'angular')
+    if (this.projection === 'raster-atlas') await this.atlas.initialize(this.mapSize);
+    else if (this.projection !== 'angular')
       await this.rasters.ensure(this.mapSize, this.projection === 'raster-triangles');
   }
 
@@ -302,9 +326,11 @@ class OcclusionLayer {
     integers[27] = 0;
     this.device.queue.writeBuffer(this.prepareUniform, 0, data);
     const capture = this.device.createCommandEncoder();
-    const pass = capture.beginComputePass(
-      timer ? { timestampWrites: timer.writes(0, 'compute') } : {},
-    );
+    const captureWrites =
+      this.projection === 'raster-atlas'
+        ? this.atlas.captureTiming(timer !== null)
+        : timer?.writes(0, 'compute');
+    const pass = capture.beginComputePass(captureWrites ? { timestampWrites: captureWrites } : {});
     pass.setPipeline(this.capture);
     pass.setBindGroup(0, group);
     pass.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8));
@@ -316,6 +342,41 @@ class OcclusionLayer {
     for (let shadow = 0; shadow < budget; shadow++) {
       integers[27] = shadow;
       this.device.queue.writeBuffer(this.prepareUniform, 0, data);
+      if (this.projection === 'raster-atlas') {
+        let gpu = 0;
+        let valid = true;
+        for (let chunk = 0; chunk < this.ranges.length; chunk++) {
+          const result = await this.atlas.run(
+            group,
+            this.ranges[chunk] as GPUBindGroup,
+            Math.min(this.capacity, this.width * this.height - chunk * this.capacity),
+            this.atlasCandidates,
+            integers[26] as number,
+            timer !== null,
+            shadow === 0 && chunk === 0,
+            current,
+            () => {
+              this.dispatches++;
+            },
+          );
+          if (!result || !current()) return null;
+          metrics.atlas = addAtlas(metrics.atlas, result.metrics);
+          metrics.submissions += result.metrics.windows;
+          metrics.batches += result.metrics.windows;
+          metrics.chunks++;
+          metrics.firstBatchChunks = 1;
+          metrics.maxBatchChunks = 1;
+          metrics.invalidChunks += result.metrics.invalidWindows;
+          if (result.captureMs !== null) metrics.captureMs = result.captureMs;
+          if (result.gpuMs === null) valid = false;
+          else gpu += result.gpuMs;
+          await yieldAtlas();
+        }
+        if (valid && timer) durations.push(gpu);
+        this.passes++;
+        metrics.passes++;
+        continue;
+      }
       let nanoseconds = 0n;
       let valid = true;
       let chunk = 0;
@@ -401,12 +462,40 @@ class OcclusionLayer {
     );
     pass.setBindGroup(0, group);
     pass.setBindGroup(1, this.ranges[chunk] as GPUBindGroup);
-    const points = Math.min(
-      POINTS_PER_DISPATCH,
-      this.width * this.height - chunk * POINTS_PER_DISPATCH,
-    );
+    const points = Math.min(this.capacity, this.width * this.height - chunk * this.capacity);
     pass.dispatchWorkgroups(this.projection === 'raster-hits' ? Math.ceil(points / 64) : points);
     pass.end();
+  }
+
+  async projectFixture(triangles: number): Promise<AtlasMetrics | null> {
+    await this.initializeProjection();
+    let metrics: AtlasMetrics | null = null;
+    if (this.projection === 'raster-atlas') {
+      for (let chunk = 0; chunk < this.ranges.length; chunk++) {
+        const result = await this.atlas.run(
+          this.groups[0] as GPUBindGroup,
+          this.ranges[chunk] as GPUBindGroup,
+          Math.min(this.capacity, this.width * this.height - chunk * this.capacity),
+          this.atlasCandidates,
+          triangles,
+          false,
+          false,
+          () => true,
+          () => {},
+        );
+        if (!result) throw new Error('Fixture atlas canceled');
+        metrics = addAtlas(metrics, result.metrics);
+      }
+      const encoder = this.device.createCommandEncoder();
+      this.encodeCombine(encoder, 0, 0, null);
+      this.device.queue.submit([encoder.finish()]);
+    } else {
+      const encoder = this.device.createCommandEncoder();
+      this.encode(encoder, 0, 0, null);
+      this.device.queue.submit([encoder.finish()]);
+    }
+    await this.device.queue.onSubmittedWorkDone();
+    return metrics;
   }
 
   // Directed fixtures project tiny maps without the host preparation/cache loop.
@@ -509,8 +598,12 @@ export class OcclusionMaps {
   private mapSize: MapSize = 8;
   private projection: MapProjection = 'angular';
   private triangleBatch: MapTriangleBatch = 1;
+  private atlasCandidates: AtlasCandidates = 64;
   private width = 0;
   private height = 0;
+  get atlasBytes(): number {
+    return (this.layers[0] as OcclusionLayer).atlas.bytes;
+  }
   get cacheBytes(): number {
     return this.layers.reduce((sum, layer) => sum + layer.cacheBytes, 0);
   }
@@ -550,14 +643,17 @@ export class OcclusionMaps {
     size: MapSize = 8,
     triangleBatch: MapTriangleBatch = 1,
     projection: MapProjection = 'angular',
+    atlasCandidates: AtlasCandidates = 64,
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
-    if (!['angular', 'raster-hits', 'raster-triangles'].includes(projection))
+    validateAtlasCandidates(atlasCandidates);
+    if (!['angular', 'raster-hits', 'raster-triangles', 'raster-atlas'].includes(projection))
       throw new Error('Unknown map projection');
     cameraFlags(0, cameras, 0);
     if (
       size !== this.mapSize ||
+      atlasCandidates !== this.atlasCandidates ||
       projection !== this.projection ||
       triangleBatch !== this.triangleBatch ||
       this.layers.length !== cameras ||
@@ -568,6 +664,7 @@ export class OcclusionMaps {
     this.mapSize = size;
     this.projection = projection;
     this.triangleBatch = triangleBatch;
+    this.atlasCandidates = atlasCandidates;
     this.width = width;
     this.height = height;
     while (this.layers.length < cameras)
@@ -590,6 +687,7 @@ export class OcclusionMaps {
         size,
         triangleBatch,
         projection,
+        atlasCandidates,
       );
     this.groups = [];
     for (let camera = 0; camera < cameras; camera++) {
@@ -636,6 +734,7 @@ export class OcclusionMaps {
         metrics.firstBatchChunks = result.firstBatchChunks;
       metrics.maxBatchChunks = Math.max(metrics.maxBatchChunks, result.maxBatchChunks);
       metrics.invalidChunks += result.invalidChunks;
+      if (result.atlas) metrics.atlas = addAtlas(metrics.atlas, result.atlas);
       if (result.captureMs !== null)
         metrics.captureMs = (metrics.captureMs ?? 0) + result.captureMs;
       durations.push(...result.projectionMs);
@@ -646,6 +745,9 @@ export class OcclusionMaps {
     metrics.projection = summarize(durations);
     metrics.wallMs = performance.now() - started;
     return metrics;
+  }
+  projectFixture(triangles: number) {
+    return (this.layers[0] as OcclusionLayer).projectFixture(triangles);
   }
   encode(encoder: GPUCommandEncoder, sample: number, slot: number, timer: GpuTimer | null): void {
     (this.layers[0] as OcclusionLayer).encode(encoder, sample, slot, timer);
@@ -672,6 +774,7 @@ export class OcclusionMaps {
     return (this.layers[camera] as OcclusionLayer).read(x, y);
   }
   dispose(): void {
+    (this.layers[0] as OcclusionLayer).atlas.dispose();
     for (const layer of this.layers) layer.dispose();
     this.groups = [];
     this.cacheKey = '';

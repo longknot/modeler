@@ -1,0 +1,427 @@
+import drawSource from './atlas-draw.wgsl?raw';
+import atlasSource from './atlas-map.wgsl?raw';
+import type { MapSize } from './occlusion-maps.js';
+import { rasterGrid } from './raster-grid.js';
+
+export type AtlasCandidates = 16 | 64;
+export function validateAtlasCandidates(value: unknown): asserts value is AtlasCandidates {
+  if (value !== 16 && value !== 64) throw new Error('Atlas candidate window must be 16 or 64');
+}
+export const ATLAS_POINTS = 4096;
+const HITS = ATLAS_POINTS;
+const COLUMNS = Math.sqrt(HITS);
+const VERTEX_BYTES = HITS * 64 * 7 * 3 * 16;
+const SCRATCH_BYTES = 32 + HITS * 32 + HITS * 80 + HITS * 64 * 4;
+export interface AtlasMetrics {
+  windows: number;
+  candidates: number;
+  triangles: number;
+  generationMs: number | null;
+  rasterMs: number | null;
+  reductionMs: number | null;
+  statusWaitMs: number;
+  readbackMs: number;
+  invalidWindows: number;
+  bytes: number;
+}
+export function addAtlas(a: AtlasMetrics | null, b: AtlasMetrics): AtlasMetrics {
+  if (!a) return { ...b };
+  for (const key of [
+    'windows',
+    'candidates',
+    'triangles',
+    'statusWaitMs',
+    'readbackMs',
+    'invalidWindows',
+  ] as const)
+    a[key] += b[key];
+  for (const key of ['generationMs', 'rasterMs', 'reductionMs'] as const)
+    if (b[key] !== null) a[key] = (a[key] ?? 0) + (b[key] as number);
+  a.bytes = Math.max(a.bytes, b.bytes);
+  return a;
+}
+export async function yieldAtlas(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      channel.port2.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+interface Pipelines {
+  generate: GPUComputePipeline;
+  emit: GPUComputePipeline;
+  reduce: GPUComputePipeline;
+}
+interface Core {
+  scratch: GPUBuffer;
+  vertices: GPUBuffer;
+  info: GPUBuffer;
+  defaults: GPUBuffer;
+  readback: GPUBuffer;
+  queries: GPUQuerySet | null;
+  resolve: GPUBuffer | null;
+  texture: GPUTexture;
+  size: MapSize;
+  group: GPUBindGroup;
+  computeLayout: GPUBindGroupLayout;
+  pipelineLayout: GPUPipelineLayout;
+  renderGroup: GPUBindGroup;
+  render: Promise<GPURenderPipeline>;
+  module: Promise<GPUShaderModule>;
+}
+export class RasterAtlas {
+  private core: Core | undefined;
+  private disposed = false;
+  private pending = new Map<MapSize, Promise<Pipelines>>();
+  private ready = new Map<MapSize, Pipelines>();
+  constructor(
+    private device: GPUDevice,
+    private base: GPUBindGroupLayout,
+    private range: GPUBindGroupLayout,
+    private source: string,
+  ) {}
+  get bytes(): number {
+    const c = this.core;
+    return c
+      ? VERTEX_BYTES +
+          SCRATCH_BYTES +
+          16 +
+          32 +
+          96 +
+          (c.resolve?.size ?? 0) +
+          (COLUMNS * (c.size + 2)) ** 2 * 4
+      : 0;
+  }
+  private make(size: MapSize): Core {
+    if (
+      VERTEX_BYTES >
+      Math.min(this.device.limits.maxStorageBufferBindingSize, this.device.limits.maxBufferSize)
+    )
+      throw new Error('Atlas scratch exceeds device limits');
+    const buffer = (bytes: number, usage: GPUBufferUsageFlags) =>
+      this.device.createBuffer({ size: bytes, usage });
+    const scratch = buffer(
+      SCRATCH_BYTES,
+      GPUBufferUsage.STORAGE |
+        GPUBufferUsage.INDIRECT |
+        GPUBufferUsage.COPY_DST |
+        GPUBufferUsage.COPY_SRC,
+    );
+    const vertices = buffer(VERTEX_BYTES, GPUBufferUsage.STORAGE);
+    const info = buffer(16, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
+    const defaults = buffer(32, GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST);
+    this.device.queue.writeBuffer(defaults, 0, new Uint32Array([0, 1, 0, 0, 0, 0, 0, 0]));
+    const readback = buffer(96, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+    const queries = this.device.features.has('timestamp-query')
+      ? this.device.createQuerySet({ type: 'timestamp', count: 8 })
+      : null;
+    const resolve = queries
+      ? buffer(64, GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC)
+      : null;
+    const computeLayout = this.device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 2, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: 'float' } },
+        {
+          binding: 3,
+          visibility: GPUShaderStage.COMPUTE,
+          buffer: { type: 'uniform', minBindingSize: 16 },
+        },
+      ],
+    });
+    const pipelineLayout = this.device.createPipelineLayout({
+      bindGroupLayouts: [this.base, this.range, computeLayout],
+    });
+    const renderLayout = this.device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        {
+          binding: 1,
+          visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+          buffer: { type: 'uniform', minBindingSize: 16 },
+        },
+      ],
+    });
+    const renderGroup = this.device.createBindGroup({
+      layout: renderLayout,
+      entries: [
+        { binding: 0, resource: { buffer: vertices } },
+        { binding: 1, resource: { buffer: info } },
+      ],
+    });
+    const renderModule = this.device.createShaderModule({ code: drawSource });
+    const render = this.device.createRenderPipelineAsync({
+      layout: this.device.createPipelineLayout({ bindGroupLayouts: [renderLayout] }),
+      vertex: { module: renderModule, entryPoint: 'atlasVertex' },
+      fragment: {
+        module: renderModule,
+        entryPoint: 'atlasFragment',
+        targets: [{ format: 'rgba8unorm' }],
+      },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+    });
+    // Register a rejection handler immediately; initialize() awaits the same promise.
+    void render.catch(() => {});
+    const shader = this.device.createShaderModule({
+      code: `${this.source}\nconst ATLAS_HITS: u32 = ${HITS}u;\n${atlasSource}`,
+    });
+    const module = (async () => {
+      const result = await shader.getCompilationInfo();
+      const errors = result.messages.filter((m) => m.type === 'error');
+      if (errors.length) throw new Error(errors.map((m) => m.message).join('\n'));
+      return shader;
+    })();
+    void module.catch(() => {});
+    const texture = this.texture(size);
+    const group = this.group(computeLayout, scratch, vertices, info, texture);
+    return {
+      scratch,
+      vertices,
+      info,
+      defaults,
+      readback,
+      queries,
+      resolve,
+      texture,
+      size,
+      group,
+      computeLayout,
+      pipelineLayout,
+      renderGroup,
+      render,
+      module,
+    };
+  }
+  private texture(size: MapSize) {
+    const edge = COLUMNS * (size + 2);
+    return this.device.createTexture({
+      size: [edge, edge],
+      format: 'rgba8unorm',
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  }
+  private group(
+    layout: GPUBindGroupLayout,
+    scratch: GPUBuffer,
+    vertices: GPUBuffer,
+    info: GPUBuffer,
+    texture: GPUTexture,
+  ) {
+    return this.device.createBindGroup({
+      layout,
+      entries: [
+        { binding: 0, resource: { buffer: scratch } },
+        { binding: 1, resource: { buffer: vertices } },
+        { binding: 2, resource: texture.createView() },
+        { binding: 3, resource: { buffer: info } },
+      ],
+    });
+  }
+  async initialize(size: MapSize): Promise<void> {
+    if (this.disposed) throw new Error('Atlas unavailable');
+    this.core ??= this.make(size);
+    const c = this.core;
+    if (c.size !== size) {
+      c.texture.destroy();
+      c.texture = this.texture(size);
+      c.size = size;
+      c.group = this.group(c.computeLayout, c.scratch, c.vertices, c.info, c.texture);
+    }
+    let pending = this.pending.get(size);
+    if (!pending) {
+      pending = (async () => {
+        const module = await c.module;
+        const disk = rasterGrid(size);
+        const pipeline = (entryPoint: string) =>
+          this.device.createComputePipelineAsync({
+            layout: c.pipelineLayout,
+            compute: {
+              module,
+              entryPoint,
+              constants: {
+                RASTER_EDGE: size,
+                DISK_LOW: disk.bits[0] as number,
+                DISK_HIGH: disk.bits[1] as number,
+                DISK_CELLS: disk.count,
+              },
+            },
+          });
+        const [generate, emit, reduce] = await Promise.all([
+          pipeline('atlasCandidates'),
+          pipeline('atlasEmit'),
+          pipeline('atlasReduce'),
+        ]);
+        const result = { generate, emit, reduce };
+        this.ready.set(size, result);
+        return result;
+      })();
+      this.pending.set(size, pending);
+    }
+    await Promise.all([pending, c.render]);
+    if (this.disposed) throw new Error('Atlas unavailable');
+  }
+  private writes(
+    stage: number,
+    enabled: boolean,
+    begin = true,
+    end = true,
+  ): GPUComputePassTimestampWrites | undefined {
+    const queries = this.core?.queries;
+    return enabled && queries
+      ? {
+          querySet: queries,
+          ...(begin ? { beginningOfPassWriteIndex: stage * 2 } : {}),
+          ...(end ? { endOfPassWriteIndex: stage * 2 + 1 } : {}),
+        }
+      : undefined;
+  }
+  captureTiming(enabled: boolean) {
+    return this.writes(0, enabled);
+  }
+  async run(
+    group: GPUBindGroup,
+    range: GPUBindGroup,
+    points: number,
+    quota: AtlasCandidates,
+    triangles: number,
+    profiling: boolean,
+    capture: boolean,
+    current: () => boolean,
+    submitted: () => void,
+  ) {
+    const c = this.core;
+    const p = c && this.ready.get(c.size);
+    if (!c || !p) throw new Error('Initialize atlas before encoding');
+    const render = await c.render;
+    this.device.queue.writeBuffer(c.info, 0, new Uint32Array([c.size, c.size + 2, COLUMNS, quota]));
+    const metrics: AtlasMetrics = {
+      windows: 0,
+      candidates: 0,
+      triangles: 0,
+      generationMs: null,
+      rasterMs: null,
+      reductionMs: null,
+      statusWaitMs: 0,
+      readbackMs: 0,
+      invalidWindows: 0,
+      bytes: this.bytes,
+    };
+    let captureMs: number | null = null;
+    try {
+      for (let window = 0; window <= Math.ceil(triangles / quota) + 1; window++) {
+        if (!current()) return null;
+        const encoder = this.device.createCommandEncoder();
+        if (window === 0) encoder.clearBuffer(c.scratch, 32);
+        encoder.copyBufferToBuffer(c.defaults, 0, c.scratch, 0, 32);
+        const compute = (
+          pipeline: GPUComputePipeline,
+          groups: number,
+          writes: GPUComputePassTimestampWrites | undefined,
+        ) => {
+          const pass = encoder.beginComputePass(writes ? { timestampWrites: writes } : {});
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, group);
+          pass.setBindGroup(1, range);
+          pass.setBindGroup(2, c.group);
+          pass.dispatchWorkgroups(groups);
+          pass.end();
+        };
+        compute(p.generate, Math.ceil(points / 64), this.writes(1, profiling, true, false));
+        compute(p.emit, Math.ceil((points * quota) / 64), this.writes(1, profiling, false, true));
+        const writes = this.writes(2, profiling);
+        const pass = encoder.beginRenderPass({
+          ...(writes ? { timestampWrites: writes } : {}),
+          colorAttachments: [
+            {
+              view: c.texture.createView(),
+              loadOp: window === 0 ? 'clear' : 'load',
+              storeOp: 'store',
+              clearValue: [0, 0, 0, 0],
+            },
+          ],
+          maxDrawCount: 1,
+        });
+        pass.setPipeline(render);
+        pass.setViewport(0, 0, COLUMNS * (c.size + 2), COLUMNS * (c.size + 2), 0, 1);
+        pass.setBindGroup(0, c.renderGroup);
+        pass.drawIndirect(c.scratch, 0);
+        pass.end();
+        compute(p.reduce, points, this.writes(3, profiling));
+        encoder.copyBufferToBuffer(c.scratch, 0, c.readback, 0, 32);
+        if (profiling && c.queries && c.resolve) {
+          encoder.resolveQuerySet(c.queries, 0, 8, c.resolve, 0);
+          encoder.copyBufferToBuffer(c.resolve, 0, c.readback, 32, 64);
+        }
+        const start = performance.now();
+        this.device.queue.submit([encoder.finish()]);
+        submitted();
+        await c.readback.mapAsync(GPUMapMode.READ, 0, profiling && c.queries ? 96 : 32);
+        metrics.statusWaitMs += performance.now() - start;
+        const readStart = performance.now();
+        let data: ArrayBuffer;
+        try {
+          data = c.readback.getMappedRange(0, profiling && c.queries ? 96 : 32).slice(0);
+        } finally {
+          c.readback.unmap();
+        }
+        metrics.readbackMs += performance.now() - readStart;
+        const header = new Uint32Array(data, 0, 8);
+        metrics.windows++;
+        metrics.candidates += header[5] as number;
+        metrics.triangles += (header[0] as number) / 3;
+        if (header[6])
+          throw new Error('Atlas emission capacity invariant failed; no complete cache published');
+        if (profiling && c.queries) {
+          const times = new BigUint64Array(data, 32, 8);
+          let valid = true;
+          for (const [stage, key] of [
+            [1, 'generationMs'],
+            [2, 'rasterMs'],
+            [3, 'reductionMs'],
+          ] as const) {
+            const a = times[stage * 2] as bigint;
+            const b = times[stage * 2 + 1] as bigint;
+            if (b < a) {
+              valid = false;
+              continue;
+            }
+            metrics[key] = (metrics[key] ?? 0) + Number(b - a) / 1e6;
+          }
+          if (!valid) metrics.invalidWindows++;
+          if (capture && window === 0 && (times[1] as bigint) >= (times[0] as bigint))
+            captureMs = Number((times[1] as bigint) - (times[0] as bigint)) / 1e6;
+        }
+        if (!current()) return null;
+        if (header[4] === 0)
+          return {
+            metrics,
+            captureMs,
+            gpuMs:
+              metrics.invalidWindows || metrics.generationMs === null
+                ? null
+                : metrics.generationMs + (metrics.rasterMs ?? 0) + (metrics.reductionMs ?? 0),
+          };
+        if (header[5] === 0) throw new Error('Atlas candidate stream stopped making progress');
+        await yieldAtlas();
+      }
+      throw new Error('Atlas candidate stream exceeded the triangle bound');
+    } catch (error) {
+      if (this.disposed || !current()) return null;
+      throw error;
+    }
+  }
+  dispose() {
+    this.disposed = true;
+    const c = this.core;
+    if (!c) return;
+    for (const b of [c.scratch, c.vertices, c.info, c.defaults, c.readback, c.resolve])
+      b?.destroy();
+    c.texture.destroy();
+    c.queries?.destroy();
+  }
+}

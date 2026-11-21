@@ -20,6 +20,7 @@ import {
   validateMapSize,
   validateMapTriangleBatch,
 } from './occlusion-maps.js';
+import { type AtlasCandidates, validateAtlasCandidates } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
@@ -38,7 +39,8 @@ interface Settings {
   lightRadius: number;
   traversal: 'bvh' | 'brute-force';
   shadowTraversal: 'any-hit' | 'closest-hit';
-  shadowMode: 'rays' | 'occlusion-map' | 'raster-map';
+  shadowMode: 'rays' | 'occlusion-map' | 'raster-map' | 'atlas-map';
+  atlasCandidates: AtlasCandidates;
   rasterBatch: 'hits' | 'triangles';
   gpuTiming: boolean;
   batching: boolean;
@@ -238,9 +240,14 @@ class TracingExperiment implements RenderBackend {
   }
 
   private mapProjection(): MapProjection {
+    if (this.settings.shadowMode === 'atlas-map') return 'raster-atlas';
     return this.settings.shadowMode === 'raster-map'
       ? `raster-${this.settings.rasterBatch}`
       : 'angular';
+  }
+
+  private circular(): boolean {
+    return this.settings.shadowMode === 'raster-map' || this.settings.shadowMode === 'atlas-map';
   }
 
   private ensureMaps(): void {
@@ -252,8 +259,9 @@ class TracingExperiment implements RenderBackend {
       this.canvas.height,
       this.settings.cameraSamples,
       this.settings.mapSize,
-      this.settings.shadowMode === 'raster-map' ? 1 : this.settings.mapTriangleBatch,
+      this.circular() ? 1 : this.settings.mapTriangleBatch,
       this.mapProjection(),
+      this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 64,
     );
   }
 
@@ -263,24 +271,25 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#map-size').disabled = !this.mapActive();
     for (const size of [4, 6, 8] as const) {
       const option = element<HTMLOptionElement>(`#map-size option[value="${size}"]`);
-      option.textContent =
-        this.settings.shadowMode === 'raster-map'
-          ? `${size}×${size} · ${rasterGrid(size).count} active cells`
-          : `${size}×${size} · ${size * size} directions`;
+      option.textContent = this.circular()
+        ? `${size}×${size} · ${rasterGrid(size).count} active cells`
+        : `${size}×${size} · ${size * size} directions`;
     }
     element<HTMLSelectElement>('#map-triangle-batch').value = String(
       this.settings.mapTriangleBatch,
     );
     element<HTMLSelectElement>('#map-triangle-batch').disabled =
-      !this.mapActive() || this.settings.shadowMode === 'raster-map';
+      !this.mapActive() || this.circular();
     element<HTMLSelectElement>('#raster-batch').value = this.settings.rasterBatch;
     element<HTMLSelectElement>('#raster-batch').disabled =
       !this.mapActive() || this.settings.shadowMode !== 'raster-map';
-    element('#raster-note').hidden = this.settings.shadowMode !== 'raster-map';
-    element('#map-grid-note').textContent =
-      this.settings.shadowMode === 'raster-map'
-        ? 'Cartesian cell centers; gray corners are outside the light cone.'
-        : 'Columns: radial cosine; rows: azimuth.';
+    element('#raster-note').hidden = !this.circular();
+    element<HTMLSelectElement>('#atlas-candidates').value = String(this.settings.atlasCandidates);
+    element<HTMLSelectElement>('#atlas-candidates').disabled =
+      !this.mapActive() || this.settings.shadowMode !== 'atlas-map';
+    element('#map-grid-note').textContent = this.circular()
+      ? 'Cartesian cell centers; gray corners are outside the light cone.'
+      : 'Columns: radial cosine; rows: azimuth.';
     const preview = element<HTMLCanvasElement>('#map-canvas');
     if (preview.width !== this.settings.mapSize) {
       preview.width = preview.height = this.settings.mapSize;
@@ -291,7 +300,8 @@ class TracingExperiment implements RenderBackend {
       `${this.settings.mapSize} by ${this.settings.mapSize} ${this.mapProjection()} occlusion map`,
     );
     element<HTMLInputElement>('#map-batching').checked = this.settings.mapBatching;
-    element<HTMLInputElement>('#map-batching').disabled = !this.mapActive();
+    element<HTMLInputElement>('#map-batching').disabled =
+      !this.mapActive() || this.settings.shadowMode === 'atlas-map';
     element<HTMLSelectElement>('#camera-samples').value = String(this.settings.cameraSamples);
     element<HTMLSelectElement>('#camera-samples').disabled = !this.mapActive();
     const inspector = element<HTMLSelectElement>('#map-camera');
@@ -403,6 +413,7 @@ class TracingExperiment implements RenderBackend {
     const next = { ...this.settings, ...patch };
     validateCameraSamples(next.cameraSamples);
     validateMapSize(next.mapSize);
+    validateAtlasCandidates(next.atlasCandidates);
     validateMapTriangleBatch(next.mapTriangleBatch);
     if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
       throw new Error('Samples must be an integer in 1..1024');
@@ -422,7 +433,8 @@ class TracingExperiment implements RenderBackend {
     if (
       next.shadowMode !== 'rays' &&
       next.shadowMode !== 'occlusion-map' &&
-      next.shadowMode !== 'raster-map'
+      next.shadowMode !== 'raster-map' &&
+      next.shadowMode !== 'atlas-map'
     )
       throw new Error('Unknown shadow mode');
     if (next.shadowMode !== 'rays' && next.traversal !== 'bvh')
@@ -442,19 +454,20 @@ class TracingExperiment implements RenderBackend {
     return {
       ...this.settings,
       mapProjection: this.mapProjection(),
-      mapActiveCells:
-        this.settings.shadowMode === 'raster-map'
-          ? rasterGrid(this.settings.mapSize).count
-          : this.settings.mapSize * this.settings.mapSize,
+      mapActiveCells: this.circular()
+        ? rasterGrid(this.settings.mapSize).count
+        : this.settings.mapSize * this.settings.mapSize,
       mapActive: this.mapActive(),
       mapCells: this.settings.mapSize * this.settings.mapSize,
       cameraPaths: this.samples * (this.mapActive() ? this.settings.cameraSamples : 1),
       mapCacheBytes: this.maps.cacheBytes,
+      atlasScratchBytes: this.maps.atlasBytes,
       mapBuilds: this.maps.builds,
       mapPasses: this.maps.passes,
       mapDispatches: this.maps.dispatches,
       mapPreparation: {
         ...this.mapPreparation,
+        atlas: this.mapPreparation.atlas ? { ...this.mapPreparation.atlas } : null,
         projection: this.mapPreparation.projection ? { ...this.mapPreparation.projection } : null,
       },
       completedSamples: this.samples,
@@ -644,8 +657,9 @@ class TracingExperiment implements RenderBackend {
             this.settings.lightRadius,
             this.settings.shadowSamples,
             this.settings.mapSize,
-            this.settings.shadowMode === 'raster-map' ? 1 : this.settings.mapTriangleBatch,
+            this.circular() ? 1 : this.settings.mapTriangleBatch,
             this.mapProjection(),
+            this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 0,
             cameras,
             this.settings.mapBatching,
           ]);
@@ -778,7 +792,14 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : '8-triangle teams') : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'atlas-map' ? `${this.settings.atlasCandidates} candidates/window` : this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : '8-triangle teams') : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+          ]
+        : []),
+      ...(this.mapPreparation.atlas
+        ? [
+            `Hardware atlas: ${this.mapPreparation.atlas.windows} windows/draws · ${this.mapPreparation.atlas.candidates} candidates · ${this.mapPreparation.atlas.triangles} fan triangles · ${(this.maps.atlasBytes / 1048576).toFixed(2)} MiB scratch`,
+            `Atlas GPU: candidates/clipping ${this.mapPreparation.atlas.generationMs?.toFixed(2) ?? 'off'} ms · hardware raster ${this.mapPreparation.atlas.rasterMs?.toFixed(2) ?? 'off'} ms · reduction ${this.mapPreparation.atlas.reductionMs?.toFixed(2) ?? 'off'} ms`,
+            `Atlas status wait ${this.mapPreparation.atlas.statusWaitMs.toFixed(2)} ms (includes GPU) · CPU readback ${this.mapPreparation.atlas.readbackMs.toFixed(2)} ms`,
           ]
         : []),
       ...(stats.enabled
@@ -860,6 +881,7 @@ async function start() {
       shadowTraversal: 'any-hit',
       shadowMode: 'rays',
       rasterBatch: 'triangles',
+      atlasCandidates: 64,
       gpuTiming: timestamps,
       batching: true,
       mapBatching: true,
@@ -980,6 +1002,13 @@ async function start() {
         mapTriangleBatch: Number(
           element<HTMLSelectElement>('#map-triangle-batch').value,
         ) as MapTriangleBatch,
+      }),
+    );
+    element('#atlas-candidates').addEventListener('change', () =>
+      experiment.configure({
+        atlasCandidates: Number(
+          element<HTMLSelectElement>('#atlas-candidates').value,
+        ) as AtlasCandidates,
       }),
     );
     element('#raster-batch').addEventListener('change', () =>
