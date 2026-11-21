@@ -13,7 +13,7 @@ fn rasterActive(cell: u32) -> bool { return (diskMask()[cell/32u] & (1u<<(cell%3
 fn makeRasterFrame(pixel: u32) -> RasterFrame {
   var frame: RasterFrame;
   let hit=primaryHits[pixel];
-  if (hit.position.w==0.0 || state.lightPosition.w<=0.0) { return frame; }
+  if (hit.position.w==0.0 || hit.albedo.w!=0.0 || state.lightPosition.w<=0.0) { return frame; }
   if (length(state.lightPosition.xyz-hit.position.xyz)<=state.lightPosition.w+EPSILON) { return frame; }
   frame.origin=mapOrigin(hit);
   let delta=state.lightPosition.xyz-frame.origin;

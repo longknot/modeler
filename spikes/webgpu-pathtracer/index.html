@@ -62,7 +62,8 @@
         <label>Camera samples <select id="camera-samples" disabled><option value="1">1 · 1×1</option><option value="4" selected>4 · 2×2</option><option value="9">9 · 3×3</option><option value="16">16 · 4×4</option></select></label>
         <label>Shadow passes <select id="shadow-samples" disabled><option selected>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
         <p id="map-mode-note" hidden>Camera samples smooth edges with a subpixel grid. Each camera hit gets its own cached shadows and diffuse paths. 4×4 maps use fewer light directions; thin shadows may need more shadow passes. Start at 128×96 or 256×192, 4 camera samples and one shadow pass. More camera samples increase work and memory.</p>
-        <label>Surface interactions <select id="bounces"><option value="1">1 · direct only</option><option value="3" selected>3 · diffuse bounces</option></select></label>
+        <label>Surface interactions <select id="bounces"><option value="1">1 · direct only</option><option value="3" selected>3 · diffuse / reflected paths</option><option value="8">8 · longer paths</option></select></label>
+        <p>Select 3 or 8 interactions to see reflected paths in the Mirrors scene. At 1 interaction mirrors appear black. Mirror panels are perfectly smooth, with flat geometric normals.</p>
         <label>Diffuse / path samples <select id="samples"><option>8</option><option selected>32</option><option>128</option><option>256</option><option>512</option><option>1024</option></select></label>
         <label class="toggle"><input type="checkbox" id="shadows" checked> Shadows</label>
         <label class="toggle"><input type="checkbox" id="gpu-timing"> GPU profiling</label>

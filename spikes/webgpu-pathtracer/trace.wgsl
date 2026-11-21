@@ -100,7 +100,7 @@ fn occluded(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> bool {
 }
 struct Surface {
   position: vec3<f32>, normal: vec3<f32>, geometricNormal: vec3<f32>,
-  albedo: vec3<f32>, frontFacing: bool,
+  albedo: vec3<f32>, frontFacing: bool, material: u32,
 }
 fn surfaceAt(hit: Hit, origin: vec3<f32>, direction: vec3<f32>) -> Surface {
   let tri = triangles[hit.triangle]; let bary = vec3<f32>(1.0-hit.barycentric.x-hit.barycentric.y, hit.barycentric);
@@ -111,7 +111,7 @@ fn surfaceAt(hit: Hit, origin: vec3<f32>, direction: vec3<f32>) -> Surface {
   if (dot(normal,geometric) < 0.0) { normal = -normal; }
   if (!front) { normal = -normal; }
   let color = tri.a.color.xyz*bary.x + tri.b.color.xyz*bary.y + tri.c.color.xyz*bary.z;
-  return Surface(origin+direction*hit.distance, normal, geometric, clamp(color,vec3<f32>(0),vec3<f32>(1)), front);
+  return Surface(origin+direction*hit.distance, normal, geometric, clamp(color,vec3<f32>(0),vec3<f32>(1)), front, u32(tri.a.normal.w));
 }
 fn offsetOrigin(surface: Surface, direction: vec3<f32>) -> vec3<f32> {
   return surface.position + surface.geometricNormal * select(-EPSILON, EPSILON, dot(direction,surface.geometricNormal)>=0.0);
@@ -126,6 +126,31 @@ fn sampleDiffuse(surface: Surface, u: f32, v: f32) -> Scatter {
   let direction=normalize(tangent*radius*cos(angle)+bitangent*radius*sin(angle)+surface.normal*cosine);
   // Lambertian f*cos/pdf simplifies to albedo. Retain pdf/event explicitly.
   return Scatter(direction,surface.albedo,cosine/PI,0u);
+}
+fn sampleSurface(surface: Surface, incoming: vec3<f32>, u: f32, v: f32) -> Scatter {
+  if (surface.material==1u) {
+    // Delta event: pdf is its discrete selection probability, not a solid-angle density.
+    return Scatter(normalize(reflect(incoming,surface.geometricNormal)),surface.albedo,1.0,1u);
+  }
+  return sampleDiffuse(surface,u,v);
+}
+// The light is visible after delta reflection. Diffuse paths retain explicit light sampling.
+fn reflectedEmitter(origin: vec3<f32>, direction: vec3<f32>, limit: f32) -> vec4<f32> {
+  let radius=state.lightPosition.w;
+  // Below the intersection tolerance the emitter follows the point-light convention.
+  if (radius<=EPSILON) { return vec4<f32>(0); }
+  let delta=state.lightPosition.xyz-origin;
+  let along=dot(delta,direction);
+  let perpendicular=cross(delta,direction);
+  let discriminant=radius*radius-dot(perpendicular,perpendicular);
+  if (discriminant<0.0) { return vec4<f32>(0); }
+  let root=sqrt(discriminant);
+  var distance=along-root;
+  if (distance<=EPSILON) { distance=along+root; }
+  if (distance<=EPSILON || distance>=limit) { return vec4<f32>(0); }
+  let outward=dot(origin+direction*distance-state.lightPosition.xyz,direction)<0.0;
+  let radiance=select(vec3<f32>(0),state.lightColor.xyz/(PI*radius*radius),outward);
+  return vec4<f32>(radiance,distance);
 }
 struct LightSample { direction: vec3<f32>, distance: f32, radianceOverPdf: vec3<f32> }
 fn sampleLight(position: vec3<f32>, u: f32, v: f32) -> LightSample {
@@ -157,18 +182,23 @@ fn sampleLight(position: vec3<f32>, u: f32, v: f32) -> LightSample {
 fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32) -> vec3<f32> {
   var origin=originIn; var direction=directionIn; var limit=farLimit;
   var throughput=vec3<f32>(1); var radiance=vec3<f32>(0);
+  var previousEvent=0u;
   for (var bounce=0u; bounce<state.options.x; bounce++) {
     var surface: Surface;
     if (DEFER_PRIMARY && bounce==0u) {
       let h=primaryHits[pixel];
       if (h.position.w==0.0) { radiance+=throughput*ENVIRONMENT; break; }
-      surface=Surface(h.position.xyz,h.normal.xyz,h.geometric.xyz,h.albedo.xyz,h.normal.w!=0.0);
+      surface=Surface(h.position.xyz,h.normal.xyz,h.geometric.xyz,h.albedo.xyz,h.normal.w!=0.0,u32(h.albedo.w));
     } else {
       let hit=closest(origin,direction,limit);
+      if (previousEvent==1u) {
+        let emitter=reflectedEmitter(origin,direction,hit.distance);
+        if (emitter.w>0.0) { radiance+=throughput*emitter.xyz; break; }
+      }
       if (hit.triangle==0xffffffffu) { radiance+=throughput*ENVIRONMENT; break; }
       surface=surfaceAt(hit,origin,direction);
     }
-    if (!DEFER_PRIMARY || bounce>0u) {
+    if ((!DEFER_PRIMARY || bounce>0u) && surface.material==0u) {
     let light=sampleLight(surface.position,random(pixel,state.size.w,bounce,4u),random(pixel,state.size.w,bounce,5u));
     let cosine=max(dot(surface.normal,light.direction),0.0);
     if (cosine>0.0 && light.distance>2.0*EPSILON) {
@@ -180,7 +210,8 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
     }
     }
     if (bounce+1u==state.options.x) { break; }
-    let scatter=sampleDiffuse(surface,random(pixel,state.size.w,bounce,2u),random(pixel,state.size.w,bounce,3u));
+    let scatter=sampleSurface(surface,direction,random(pixel,state.size.w,bounce,2u),random(pixel,state.size.w,bounce,3u));
+    previousEvent=scatter.event;
     throughput*=scatter.weight; direction=scatter.direction;
     origin=offsetOrigin(surface,direction); limit=1e20;
   }
@@ -208,7 +239,7 @@ fn capturePrimary(@builtin(global_invocation_id) id: vec3<u32>) {
   if (hit.triangle==0xffffffffu) { return; }
   let surface=surfaceAt(hit,ray.origin,ray.direction);
   primaryHits[pixel]=PrimaryHit(vec4<f32>(surface.position,1),
-    vec4<f32>(surface.normal,f32(surface.frontFacing)),surface.geometricNormal,hit.triangle,vec4<f32>(surface.albedo,0));
+    vec4<f32>(surface.normal,f32(surface.frontFacing)),surface.geometricNormal,hit.triangle,vec4<f32>(surface.albedo,f32(surface.material)));
 }
 @compute @workgroup_size(8,8)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

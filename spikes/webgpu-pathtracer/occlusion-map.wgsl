@@ -104,7 +104,7 @@ fn projectMap(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation
   if (lane==0u) {
     mapHit=primaryHits[pixel]; mapActive=0u; candidateCount=0u; atomicStore(&remaining,MAP_EDGE*MAP_EDGE);
     let delta=state.lightPosition.xyz-mapHit.position.xyz;
-    if (mapHit.position.w!=0.0 && length(delta)>state.lightPosition.w+EPSILON) {
+    if (mapHit.position.w!=0.0 && mapHit.albedo.w==0.0 && length(delta)>state.lightPosition.w+EPSILON) {
       origin=mapOrigin(mapHit); let d=state.lightPosition.xyz-origin; centerDistance=length(d);
       if (centerDistance>state.lightPosition.w+EPSILON && state.lightPosition.w>0.0) {
         axis=d/centerDistance;

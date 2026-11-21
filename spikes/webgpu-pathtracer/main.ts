@@ -13,6 +13,7 @@ import {
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
 import displayShader from './display.wgsl?raw';
 import { type LoopMode, loopModeFromQuery, loopSource } from './loop-source.js';
+import { appendMirrorPanels, packTriangles } from './mirror-geometry.js';
 import {
   type MapProjection,
   type MapSize,
@@ -108,6 +109,7 @@ class TracingExperiment implements RenderBackend {
   private offset: readonly [number, number, number] = [0, 0, 0];
   private suspended = false;
   private triangles = 0;
+  private mirrorTriangles = 0;
   private frame: RenderFrame | null = null;
   private key = '';
   private samples = 0;
@@ -384,7 +386,9 @@ class TracingExperiment implements RenderBackend {
     if (input.bones.some((bone) => bone !== 0))
       throw new Error('This experiment accepts static bone-zero geometry only');
     const prepared = prepareStudio(input, SCENES[this.sceneName].studio);
-    const buffers = prepared.buffers;
+    const mirror = this.sceneName === 'mirrors' ? appendMirrorPanels(prepared.buffers) : null;
+    const buffers = mirror?.buffers ?? prepared.buffers;
+    this.mirrorTriangles = mirror ? buffers.positions.length / 12 - mirror.firstMirror : 0;
     this.scale = prepared.scale;
     this.offset = prepared.offset;
     const start = performance.now();
@@ -397,13 +401,7 @@ class TracingExperiment implements RenderBackend {
     this.bvhIndices?.destroy();
     this.triangles = Math.floor(buffers.positions.length / 12);
     if (!this.triangles) throw new Error('The experiment needs at least one triangle');
-    // Three vertices per triangle, each with three vec4s: position, normal, RGB.
-    const packed = new Float32Array(this.triangles * 36);
-    for (let vertex = 0; vertex < this.triangles * 3; vertex++) {
-      packed.set(buffers.positions.subarray(vertex * 4, vertex * 4 + 4), vertex * 12);
-      packed.set(buffers.normals.subarray(vertex * 3, vertex * 3 + 3), vertex * 12 + 4);
-      packed.set(buffers.colors.subarray(vertex * 4, vertex * 4 + 4), vertex * 12 + 8);
-    }
+    const packed = packTriangles(buffers, mirror?.firstMirror);
     this.geometry = this.device.createBuffer({
       size: packed.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -460,7 +458,7 @@ class TracingExperiment implements RenderBackend {
       throw new Error('Samples must be an integer in 1..1024');
     if (!Number.isInteger(next.shadowSamples) || next.shadowSamples < 1 || next.shadowSamples > 16)
       throw new Error('Shadow passes must be an integer in 1..16');
-    if (![1, 3].includes(next.bounces)) throw new Error('Surface budget must be 1 or 3');
+    if (![1, 3, 8].includes(next.bounces)) throw new Error('Surface budget must be 1, 3 or 8');
     if (!Number.isInteger(next.seed) || next.seed < 0 || next.seed > 0xffffffff)
       throw new Error('Seed must be uint32');
     if (typeof next.shadows !== 'boolean') throw new Error('Shadows must be boolean');
@@ -523,6 +521,7 @@ class TracingExperiment implements RenderBackend {
       bvhBuilds: this.builds,
       bvhBuildMs: this.buildMs,
       triangles: this.triangles,
+      mirrorTriangles: this.mirrorTriangles,
       available: this.available,
       elapsedMs: this.elapsed,
       width: this.canvas.width,
@@ -997,7 +996,7 @@ async function start() {
       element<HTMLOptionElement>('#brute-option').disabled =
         stats.shadowMode !== 'rays' || stats.triangles > 20000;
       element('#scene-info').textContent =
-        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhStrategy} BVH · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
+        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles${stats.mirrorTriangles ? ` · ${stats.mirrorTriangles} mirror triangles` : ''} · ${stats.bvhStrategy} BVH · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
       experiment.resume();
       element<HTMLFieldSetElement>('#controls').disabled = false;
     };

@@ -476,6 +476,65 @@ software-adapter correctness tests.
 
 ### Isolated proof of concept
 
+Perfect-mirror milestone (owner authorized 2026-11-21): extend only the spike
+with an explicit diffuse/mirror surface tag and a selectable `mirrors` scene.
+The scene reuses the boxes grammar and appends finite floor/wall mirror panels
+in the adapter, with linear RGB reflectance [0.95,0.95,0.95]. Original scenes
+remain entirely diffuse. No new DSL syntax, public geometry/material ABI,
+glossiness/specularity/metallicity, Fresnel, transmission or refraction is added.
+SPEC-0200 stays Draft and its production material profile is not implemented.
+
+Store tag 0 (diffuse) or 1 (mirror) in the private packed vertex normal.w padding,
+uniform across a triangle. Do not reinterpret source normals, RGBA/alpha or
+generic weights. Preserve triangle IDs and the BVH layout. Capture the tag in
+the private PrimaryHit.albedo.w padding for cached camera hits. Mirror scattering
+uses normalized reflection about the triangle's geometric normal, reflectance
+RGB as throughput weight, and a distinct delta-reflection event (selection
+probability 1). Mirrors are opaque and two-sided, with flat facets. Skip the
+Lambertian direct-light/shadow query at mirror hits. Share the path loop, offsets,
+closest-hit traversal and accumulation with diffuse transport; sample one
+continuation per interaction, with no ray tree or separate mirror integrator.
+
+After a mirror event, intersect the existing spherical emitter analytically
+before accepting a more distant geometry hit or environment escape. For radius
+greater than zero, return the same sphere radiance I/(pi*r^2) used by light
+sampling; geometry before the emitter occludes it. An outward emitter is dark
+from inside, and point lights have no finite intersectable surface. Keep emitter
+visibility limited to paths whose preceding event was mirror: primary/diffuse
+paths retain their existing light-sampling behavior, avoiding double counting
+and preserving old diffuse image fingerprints. Reflected environment uses the
+existing constant environment. Shadow disabling bypasses visibility queries for
+diffuse light samples; it does not make scene geometry transparent to reflection.
+
+Cached primary hits preserve mirror identity. Angular/circular map preparation
+skips mirror receivers with zero cached diffuse RGB while keeping valid primary
+hits for reflected transport. Mirror triangles still occlude other receivers.
+No atlas optimization/workflow is resumed; its shared frame guard inherits the
+same receiver rule. Changing scene invalidates old resources/cache through the
+existing lifecycle; orbit, sample/interactions changes retain geometry/BVH.
+Offer interaction budgets 1/3/8 (existing 1/3 preserved). At one interaction a
+mirror contributes black because no continuation is traced. Show this limit in
+the UI and report mirror triangle count in scene info/stats.
+
+Focused plan/tests: capture pre-change ray and circular hashes; CPU-test appended
+panel geometry/tags/input preservation. Directed actual-WGSL tests compare mirror
+direction/weight/event and reflected environment, diffuse target, emitter and
+nearer blocker against analytic values; include front/back hits, finite outputs,
+interaction cutoff, BVH/brute and original/bounded agreement. Test-only counters
+witness no Lambertian light/shadow calls at mirrors. Browser tests cover demo
+selection, deterministic repeat/batching, ray and cached angular/circular paths,
+zero mirror direct maps, geometry retention, scene round trips and disposal.
+Verify visually in Chromium. Run focused spike tsc/Biome/source/browser and spec
+lint checks only, not the repository-wide suite. Record review/results below.
+Independent spec review approved this spike scope before implementation. An
+inside-emitter reflected ray must terminate at the emitter exit with zero
+emission, rather than see through it; include a directed witness for this case.
+Numerical follow-up, recorded before code: for reflected visibility, a sphere
+radius at or below the existing EPSILON (0.0001 world units) uses the point-light
+convention and has no intersectable emitter surface. Keep its stable direct-light
+sampling unchanged. This avoids unrepresentable radiance and sub-resolution
+sphere intersections for tiny valid API radii; add a 1e-20-radius regression.
+
 The throwaway [diffuse tracing experiment](../spikes/webgpu-pathtracer/README.md)
 uses existing DSL geometry and quaternion camera controls, with direct triangle
 traversal, diffuse bounces, shadows and progressive sampling. On 2026-11-19 its
@@ -1286,6 +1345,22 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Perfect-mirror milestone completed and independently reviewed:
+  shared delta transport, private tags, four mirror triangles in the demo, emitter
+  visibility and cached receiver guards. CPU geometry/source, spike tsc/Biome
+  and spec lint pass. SwiftShader/native NVIDIA each pass 20 directed cases in
+  both loop modes; native output agrees exactly. SwiftShader scene/cache and
+  replacement/disposal checks pass, with pre-change diffuse hashes unchanged.
+  Native replacement/disposal and visual 256-sample demo pass. Review's tiny
+  emitter issue was reproduced before adding the documented EPSILON point-light
+  policy and regression. Evidence in spike README; production status stays
+  Draft, atlas remains parked, full repository suite intentionally not run.
+
+- 2026-11-21 — Plan owner-authorized perfect-mirror spike before code: private
+  surface tags, shared delta scattering, reflected emitter/environment, cache
+  receiver guards, boxes/mirror-panel scene and focused analytic/image checks.
+  Glossiness/specularity/metallicity and refraction remain deferred.
 
 - 2026-11-21 — Independent spec and final conformance reviews approve the
   retained spike experiments. Focused CPU/GPU, source-loop, type/lint and spec

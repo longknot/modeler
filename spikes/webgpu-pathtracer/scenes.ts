@@ -4,6 +4,7 @@ import boxes from './scene.mdg?raw';
 
 export const SCENES = {
   boxes: { label: 'Boxes', source: boxes, studio: false },
+  mirrors: { label: 'Mirrors · colored boxes', source: boxes, studio: false },
   'tendrils-preview': {
     label: 'Tendrils · preview',
     // A later minsize directive is an existing DSL override, not a source preprocessor.

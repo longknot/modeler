@@ -32,6 +32,64 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Perfect mirrors
+
+Select **Mirrors · colored boxes**, or open
+`/spikes/webgpu-pathtracer/?scene=mirrors`. Floor and wall panels reflect the
+colored boxes, each other, the environment and the spherical light. Select
+**3** surface interactions for ordinary reflections or **8** for longer paths.
+At one interaction mirrors appear black because no reflected continuation is
+traced. More samples reduce noise from indirect paths involving mirrors.
+
+This first milestone is an opaque, two-sided, perfectly smooth mirror with
+linear RGB reflectance 0.95. Reflection uses flat geometric normals. Glossiness,
+specularity controls, metallicity, Fresnel, refraction and material DSL authoring
+remain future work. The scene adapter appends four mirror triangles to the
+existing boxes fixture; the original source and other scenes stay diffuse.
+The scene information and `spike.stats().mirrorTriangles` identify the panels.
+
+Mirror and diffuse events share one transport loop, BVH, origin-offset logic
+and accumulation. A mirror samples one reflected continuation and contributes
+no Lambertian direct light. Its material tag occupies private packed normal.w
+padding, and cached camera hits carry it in private albedo.w padding; source
+normals, alpha and generic weights keep their meanings. Angular/circular maps
+skip mirror receivers while mirror geometry still blocks other surfaces.
+
+The spherical emitter is intersectable after a mirror event, with the same
+radiance used by light sampling. Nearer geometry occludes it; its outward-only
+surface is dark from inside. To preserve existing diffuse rendering, direct
+camera and diffuse paths retain their original explicit light sampling.
+Radii at or below the ray epsilon (0.0001 world units) have no intersectable
+emitter surface, following the point-light convention while retaining direct
+light sampling. Disabling Shadows skips diffuse-light visibility queries;
+geometry still occludes reflected paths.
+
+Focused checks:
+
+```sh
+npx tsx spikes/webgpu-pathtracer/mirror-geometry-check.ts
+node spikes/webgpu-pathtracer/mirror-check.mjs
+```
+
+The CPU check covers panel winding, deterministic packing/tags and preservation
+of source attributes. The browser check pins pre-change diffuse image hashes,
+compares BVH/brute and original/bounded images, verifies mirror cache guards and
+reuse, and checks replacement/disposal. Directed WGSL probes cover oblique and
+back-face reflection, two-mirror throughput, environment, diffuse targets,
+emitter occlusion/interior/tiny-radius handling and interaction cutoff. Query
+counters exist only in the test shader. Production material/tracer specs remain
+Draft; all code is confined to the spike.
+
+Verified on Chromium/SwiftShader and native Windows Chrome 157 / NVIDIA Pascal:
+20 directed transport cases per loop mode (original and bounded), with exact
+native loop agreement. SwiftShader additionally passes the scene/control/cache
+checks and unchanged ray/circular diffuse fingerprints. Native checks include
+replacement/disposal and a visually inspected 384×288, 256-sample demo. Spike
+type/lint/source checks and spec lint pass; no repository-wide suite was run.
+Evidence: `/tmp/pathtracer-mirror-final.log`,
+`/tmp/pathtracer-mirror-native-final.log`, `/tmp/modeler-mirror-native-result.json`
+and `/tmp/modeler-mirror-native.png`. These artifacts are temporary.
+
 ## Current circular compute defaults
 
 The spike now uses a **16-bin SAH BVH** and **32 triangles per cooperative team**.

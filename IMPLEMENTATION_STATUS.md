@@ -7,107 +7,87 @@
 
 ### Current completed work and owner-directed workflow (2026-11-21)
 
-- Circular compute optimization run complete. New spike defaults: SAH BVH and
-  32 triangles per cooperative hit team. Original median tree remains selectable
-  by ?bvh=median, with ?bvh=sah explicit new default. Triangles per team control
-  offers 8/16/32/64, with 8 as reference. Overall Shadow rays, original loop mode, 8×8 map
-  and optional packet status unchanged. Atlas stays parked. Runtime only in
-  spikes/webgpu-pathtracer; production tracer/material specs remain Draft.
-- Latest owner instruction remains: no automatic full repository suite for
-  spike-only edits. Use focused tsc/Biome, the smallest relevant CPU/GPU check,
-  spec lint for experiment notes. Broaden only for a changed shared shader path
-  or unresolved concern. Full repository tests are for production/shared code or
-  promotion. No atlas regression or full suite was run in this task.
+- Owner-authorized perfect-mirror spike milestone complete. Select
+  “Mirrors · colored boxes” or ?scene=mirrors. It reuses the boxes source and
+  appends floor/wall panels (4 mirror triangles, 32 total). Choose 3 or 8 surface
+  interactions; at 1 interaction mirrors are black. Perfect, opaque, two-sided,
+  flat geometric reflection with 0.95 linear RGB reflectance. Glossiness,
+  specularity/metallicity controls, Fresnel, refraction and material DSL deferred.
+- Runtime changes only in spikes/webgpu-pathtracer. SPEC-0190 experiment notes
+  precede code and record independent spec/conformance approval. SPEC-0190 and
+  SPEC-0200 production profiles remain Draft. No new production requirement IDs.
+- Latest owner workflow still applies: no automatic full repository suite for
+  spike-only edits. Use focused tsc/Biome, relevant CPU/GPU and source checks,
+  plus spec lint. Broaden only for shared-library work, promotion or unresolved
+  findings. No full repository suite or atlas regression run for this milestone.
 
-### Retained implementation and focused evidence
+### Mirror implementation and evidence
 
-- bvh-sah.ts implements 16-bin area*count partitioning with stable original IDs,
-  fixed axis/descending-bin strict-cost ties, finite/empty-split fallback and
-  depth 32 median fallback. bvh.ts shares the original padded f32 bound writer,
-  <=4-triangle leaves and preorder escapes. Low-level buildBvh default remains
-  median for reference fixtures; main passes the page-startup strategy explicitly.
-  bvh-strategy.ts owns new default/query validation, reflected in stats/scene info.
-- raster-team.ts owns default 32/validation. RasterPipelines lazily specializes
-  workgroup size, 4*team shared arrays, gather size and lane/team indexing together
-  with RASTER_TEAM. Max packet 4*64 = 256 threads. Independent hits/angular/atlas
-  normalize the setting to 8 for bindings and map keys, so irrelevant changes reuse
-  maps. No extra persistent hit/map buffers. Geometry/BVH remain uploaded across
-  team changes. Existing clip/projection/lighting/sampling math is unchanged.
-- Completed-render readMapWork returns candidates/validMaps across camera layers
-  for the LAST shadow pass, not the sum of passes. It reads result buffers after
-  timing, with no hot shader counters or DOM measurements. Benchmark readbacks
-  and hashes are outside preparation times. No geometry simplification.
-- Focused CPU bvh-check.ts median/--sah PASS: deterministic 2,000 triangles / 1,000 rays,
-  fixed pre-change median SHA256, parent/leaf containment, unique IDs/escapes,
-  coincident nearest-ID ties, collapsed geometry and direct depth 32 fallback.
-- SwiftShader/native NVIDIA PASS: 84 team ray-oracle cases at 8×8, 42 maximum-width
-  packet cases across 4/6/8, 112 retained-width 4/6 cases across both builders, exact
-  multi-camera/pass/odd-size images, cache identity/geometry retention, invalid
-  setting atomicity, interruption/disposal/noTimestamp/cold pipeline checks.
-  SAH references also pass 84 all-grid native cases and six exact boxes/preview
-  schedule images. Full native images AND eight-sample diffuse hashes/masks
-  match across median8/median32/SAH32 for all final matched seeds.
-- New quick circular-smoke.mjs verifies actual new defaults/UI, explicit median,
-  team32/reference8 images and geometry-retention diagnostics. Post-default
-  SwiftShader smoke PASS, as does the post-default bounded-loop quick comparison.
-  Focused source-loop/type/lint/spec checks pass.
-  Useful checks: npx tsx spikes/webgpu-pathtracer/bvh-check.ts [--sah],
-  node spikes/webgpu-pathtracer/{circular-smoke,team-check,circular-final-check}.mjs.
-  Select relevant check, do not run them all per edit. Independent spec and
-  conformance reviews approve all retained algorithms and specializations.
+- mirror-geometry.ts appends panels and centralizes private triangle packing.
+  Source position/normal/RGBA/weight/bone channels remain intact. Explicit tag
+  0/1 occupies packed normal.w padding; cached primary tag uses albedo.w padding.
+  No new GPU buffers/bindings or material ABI. Original triangles/IDs/BVH stay.
+- trace.wgsl sampleSurface selects existing diffuse or delta mirror scattering.
+  A mirror skips Lambertian light/shadow work and samples one continuation in
+  the shared transport loop. After a mirror event, the spherical emitter is
+  intersected before farther geometry, using I/(pi*r^2). Inside exits terminate
+  dark. Radius<=EPSILON(0.0001) is point-like for reflected visibility only;
+  stable direct sampling remains unchanged. Environment/reflection offsets and
+  accumulation use existing mechanisms. Previous diffuse light behavior remains.
+- Angular/circular map guards reject mirror receivers with zero cached diffuse
+  RGB/candidates while retaining valid captured mirror hits for transport.
+  Mirror geometry still occludes other receivers. Atlas inherits the shared
+  frame guard only; its optimization/workflow remains parked.
+- Tests-first evidence: mirror-geometry CPU check initially failed missing module;
+  browser baseline fingerprints matched, then failed missing scene. Tiny-emitter
+  review finding reproduced with 1e-20 radius before the EPSILON policy/guard.
+- Final mirror-geometry-check.ts and loop-source-check.ts PASS, as do dedicated
+  spike tsc/Biome and spec lint. No traversal rewrite changed (nine targets).
+- mirror-check.mjs PASS on SwiftShader: original/bounded mode, exact old boxes
+  ray/circular hashes, deterministic batching/BVH-brute mirror image, 1,466
+  reflected pixels, three zero-RGB/zero-candidate receiver witnesses per angular/
+  circular path, cache reuse, orbit/scene resource retention and scene round trip.
+  Replacement/disposal also pass with and without timestamp support.
+- mirror-fixtures.ts probes the actual transport with test-only private counters:
+  20 directed cases per loop mode on BOTH SwiftShader and native NVIDIA Pascal
+  (Chrome157.0.8103.79). Includes oblique/front/back reflection, two-mirror RGB
+  throughput, environment, diffuse target, emitter, nearer blocker, inside exit,
+  interaction cutoff and tiny-radius fallback. Native loop output matches exactly.
+- Native 384×288 / 256 samples / 3 interactions demo screenshot visually inspected;
+  floor/wall reflect colored boxes and spherical light. Longer/indirect paths can
+  be noisy; no denoising, clamping or artificial roughness added. No mirror
+  performance improvement claimed. Independent final conformance: no blockers.
+- Reproduce relevant check only: npx tsx spikes/webgpu-pathtracer/mirror-geometry-check.ts
+  or node spikes/webgpu-pathtracer/mirror-check.mjs. Evidence is temporary:
+  /tmp/pathtracer-mirror-{red,first,final,tiny-red,native-final}.log,
+  /tmp/modeler-mirror-native-result.json and /tmp/modeler-mirror-native.png.
+  Two intermediate native launches lost their external test server and timed
+  out; final paired server/native process completed successfully and cleaned up.
+- Next work owner-directed. Reflection/refraction/glossy material extensions need
+  recorded decisions/spec notes first. Earlier shadow-caching scope question was
+  superseded by mirror work; no secondary shadow cache/controls implemented.
 
-### Measurements, discarded attempts and tradeoffs
+### Retained circular defaults and repository cautions
 
-- Native Chrome 157/NVIDIA Pascal, full 455,048-triangle tendrils, 512×384,
-  four camera samples/one shadow pass/8×8, original loops. Warmed pipeline widths,
-  full-resolution conditioning with distinct seed, foreground matched viewports,
-  varied order for seeds 0/1/2, no concurrent verification. Final medians:
-  median/8 setup wall 8.158 s / projection GPU 6.784 s / cached eight-sample,
-  three-interaction diffuse GPU 1.182 s; median/32: 6.086/5.006/1.181 s;
-  SAH/32: 5.616/4.614/0.596 s.
-  Optimized wall 29–37% less/projection 30–39% less/diffuse 42–56% less per pair.
-  Candidates 346.52 M → 334.53 M mean (~3.46% fewer). 72 MiB hit/map cache retained.
-- SAH 288,983 nodes versus 262,143 (+0.82MiB GPU storage). Its final cold full-tree
-  build 7.49 s versus median 1.80 s, earlier warmed observations ~1.76 s for both.
-  This variable one-time startup latency is documented; median query retained.
-  32-team screens on median trees improve boxes/preview projection ~23% at 256×192.
-- Team screen 8/16/32/64 projection seconds at seed 0: 5.950/5.203/4.277/5.167,
-  reversed seed 1: 5.996/5.404/4.704/5.288. 32 wins, 64 loses to 32. Larger early-exit
-  tails explain the tiny candidate increase at 32 on the same tree, yet net GPU
-  work is faster. No assumption of a universal hardware subgroup width.
-- Discarded runtime AABB depth/frustum/hybrid tests after 84 focused oracle passes
-  and native exact images/cache checks. Seed 0 reference 5.841 s / 346.59 M candidates,
-  depth 6.509/346.55 M, frustum 9.833/433.59 M, hybrid 9.104/343.08 M, reverse order also
-  lost. Prototypes removed from runtime and controls, snapshots only in
-  /tmp/modeler-culling-prototype. No false culling or weakened masks retained.
-- Evidence: /tmp/modeler-{culling,sah,team}-native-result.json,
-  /tmp/modeler-circular-final-native-result.json and corresponding
-  /tmp/pathtracer-{culling,sah,team,circular-final}-*.log, plus
-  /tmp/pathtracer-circular-default-smoke.log. Helpers sah-benchmark.mjs and
-  team-benchmark.mjs reproduce warm/matched-seed phase measurements. Candidate
-  diagnostic is last-pass only; benchmark uses one shadow pass. Initial red
-  checks failed missing culling/team control and unchanged SAH grouping.
-- Current circular diagram source/Markdown updated for SAH32 and latest timings.
-  User atlas diagram files remain untouched. Next work is owner-directed; cold
-  SAH build latency remains an opportunity. Do not resume atlas without direction.
-
-### Prior experiments and repository cautions
-
-- Keep optional loops=bounded from 842383e: nine literal-bound source rewrites,
-  original default retained after mixed native results. Default32 compatibility
-  smoke is separate from the exhaustive loop matrix; avoid broad reruns.
-- Keep shared 2×2 frontier from e7aeb86 optional rasterBatch:'packets'. Its earlier
-  eight-lane setup was ~40% slower. Generic teams now support the same validated
-  packet path with selected width, without claiming new packet performance wins.
-- Hardware clip atlas 84c28bc retains unresolved SwiftShader near-apex 4×4/hit 1/
-  cell 7 mismatch (actual 28528,0 / expected 28656,0), native passes 192 strict cases.
-  No oracle weakening/fix claim. Compute clipping remains atlas default.
-- Owned native Chrome/profiles close automatically and owned Vite closes at task
-  completion. /tmp artifacts ephemeral. Preserve extensive unrelated dirty core/
-  spec/test work and TRACEABILITY.md. Stage explicit task files only, plus the
-  agent-created circular diagram pair. User misc/diagram-atlas.* stays unstaged.
-  No legacy/raytracer/webapp/third-party/dependency/control-plane edits, no push/
-  reset/history rewrite. Significant experiment committed locally after review.
+- Previous circular optimization a74cf27: SAH BVH / 32-triangle teams are spike
+  defaults. ?bvh=median and team8 preserve references; 8/16/32/64 remain selectable.
+  Overall Shadow rays, original loop mode and 8×8 map default unchanged.
+  Low-level buildBvh default stays median for fixtures. Native full-tendrils
+  512×384 medians: setup8.158→5.616s, projection6.784→4.614s, cached diffuse
+  1.182→0.596s; images/masks exact. Cold SAH build7.49s versus median1.80s and
+  +0.82MiB nodes documented. AABB depth/frustum/hybrid culling prototypes discarded.
+- Keep optional loops=bounded from842383e after mixed timings. Keep optional
+  2×2 packet frontiers frome7aeb86; earlier eight-lane version ~40% slower.
+  No universal GPU subgroup or performance guarantee. See spike README for data.
+- Atlas84c28bc remains parked with unresolved SwiftShader hardware-clip near-apex
+  4×4/hit1/cell7 mismatch (actual28528,0 / expected28656,0); native passed192cases.
+  No oracle weakening or fix claim; compute clipping stays its default.
+- Owned native Chrome/profiles and temporary Vite server cleaned up. /tmp evidence
+  is ephemeral. Preserve extensive unrelated dirty core/spec/test work and
+  TRACEABILITY.md. Stage explicit mirror task files only; user untracked
+  misc/diagram-atlas.md remains untouched. No legacy/raytracer/webapp/third-party/
+  dependency/control-plane changes, no push/reset/history rewrite. Local commit
+  checkpoints significant verified spike work.
 
 ### Earlier BVH and scene presets (preserve)
 
