@@ -2,6 +2,7 @@ import { createModeler } from '../../src/api/index.js';
 import { attachOrbitControls } from '../../src/camera/index.js';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
+import { BvhDiffuse, emptyDiffusePreparation } from './bvh-diffuse.js';
 import { type BvhStrategy, DEFAULT_BVH_STRATEGY, bvhStrategyFromQuery } from './bvh-strategy.js';
 import { buildBvh } from './bvh.js';
 import {
@@ -11,6 +12,7 @@ import {
   validateCameraSamples,
 } from './camera-sampling.js';
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
+import { type IndirectMode, validateIndirect } from './diffuse-summary.js';
 import displayShader from './display.wgsl?raw';
 import { type LoopMode, loopModeFromQuery, loopSource } from './loop-source.js';
 import { appendMirrorPanels, packTriangles } from './mirror-geometry.js';
@@ -37,6 +39,9 @@ import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
 import traceShader from './trace.wgsl?raw';
 
 interface Settings {
+  indirectMode: IndirectMode;
+  proxyAngle: number;
+  proxySamples: number;
   samples: number;
   shadowSamples: number;
   mapSize: MapSize;
@@ -126,6 +131,8 @@ class TracingExperiment implements RenderBackend {
   private readonly uniformStride: number;
   private groups: GPUBindGroup[] = [];
   private readonly timer: GpuTimer | null;
+  private readonly diffuse: BvhDiffuse;
+  private diffusePreparation = emptyDiffusePreparation();
   private readonly dummyHits: GPUBuffer;
   private readonly dummyMaps: GPUBuffer;
   private timing = new TimingRun();
@@ -147,6 +154,7 @@ class TracingExperiment implements RenderBackend {
     private readonly bvhStrategy: BvhStrategy = DEFAULT_BVH_STRATEGY,
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
+    this.diffuse = new BvhDiffuse(device, compute.getBindGroupLayout(0), loopMode);
     const alignment = device.limits.minUniformBufferOffsetAlignment;
     this.uniformStride = Math.ceil(128 / alignment) * alignment;
     // Each queued dispatch reads a separate immutable aligned slot. The final
@@ -291,6 +299,14 @@ class TracingExperiment implements RenderBackend {
   }
 
   private syncMapControls(): void {
+    element<HTMLSelectElement>('#indirect-mode').value = this.settings.indirectMode;
+    element<HTMLSelectElement>('#proxy-angle').value = String(this.settings.proxyAngle);
+    element<HTMLSelectElement>('#proxy-samples').value = String(this.settings.proxySamples);
+    element<HTMLSelectElement>('#proxy-angle').disabled =
+      this.settings.indirectMode !== 'bvh-proxies';
+    element<HTMLSelectElement>('#proxy-samples').disabled =
+      this.settings.indirectMode !== 'bvh-proxies';
+    element('#indirect-note').hidden = this.settings.indirectMode === 'paths';
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
     element<HTMLSelectElement>('#map-size').value = String(this.settings.mapSize);
     element<HTMLSelectElement>('#map-size').disabled = !this.mapActive();
@@ -353,7 +369,9 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#shadow-samples').value = String(this.settings.shadowSamples);
     element<HTMLSelectElement>('#shadow-samples').disabled = !this.mapActive();
     element<HTMLOptionElement>('#brute-option').disabled =
-      this.settings.shadowMode !== 'rays' || this.triangles > 20000;
+      this.settings.shadowMode !== 'rays' ||
+      this.settings.indirectMode !== 'paths' ||
+      this.triangles > 20000;
     element('#map-inspector').hidden = !this.mapActive();
     element('#map-mode-note').hidden = this.settings.shadowMode === 'rays';
   }
@@ -418,6 +436,7 @@ class TracingExperiment implements RenderBackend {
     });
     this.device.queue.writeBuffer(this.bvhNodes, 0, bvh.nodes);
     this.device.queue.writeBuffer(this.bvhIndices, 0, bvh.indices);
+    this.diffuse.setGeometry(packed, bvh);
     this.createGroups();
     this.uploads++;
     this.restart();
@@ -445,6 +464,9 @@ class TracingExperiment implements RenderBackend {
 
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
+    validateIndirect(next.indirectMode, next.proxyAngle, next.proxySamples);
+    if (next.indirectMode !== 'paths' && next.traversal !== 'bvh')
+      throw new Error('Experimental indirect modes require BVH traversal');
     validateCameraSamples(next.cameraSamples);
     validateMapSize(next.mapSize);
     validateAtlasCandidates(next.atlasCandidates);
@@ -493,6 +515,7 @@ class TracingExperiment implements RenderBackend {
   stats() {
     return {
       ...this.settings,
+      diffuseProxies: { ...this.diffuse.stats(), ...this.diffusePreparation },
       loopMode: this.loopMode,
       bvhStrategy: this.bvhStrategy,
       mapProjection: this.mapProjection(),
@@ -584,6 +607,7 @@ class TracingExperiment implements RenderBackend {
     this.sums.destroy();
     this.uniform.destroy();
     this.maps.dispose();
+    this.diffuse.dispose();
     this.dummyHits.destroy();
     this.dummyMaps.destroy();
     this.timer?.dispose();
@@ -604,6 +628,7 @@ class TracingExperiment implements RenderBackend {
     this.elapsed = 0;
     this.timing = new TimingRun();
     this.mapPreparation = emptyPreparation();
+    this.diffusePreparation = emptyDiffusePreparation();
     this.sampleMs = 0;
     this.previousBatch = 1;
     this.lastPreview = 0;
@@ -690,6 +715,23 @@ class TracingExperiment implements RenderBackend {
           );
         }
         let preparationMs = 0;
+        const indirectStart = performance.now();
+        const indirect =
+          this.settings.indirectMode === 'paths'
+            ? null
+            : await this.diffuse.prepare(
+                this.settings.indirectMode,
+                this.settings.proxyAngle,
+                this.settings.proxySamples,
+                mapped,
+                this.resources(),
+                new Uint8Array(data, 0, 128),
+                timer !== null,
+                () => this.available && !this.suspended && revision === this.revision,
+              );
+        if (!this.available || this.suspended || revision !== this.revision) continue;
+        preparationMs += performance.now() - indirectStart;
+        if (indirect && first === 0) this.diffusePreparation = indirect.preparation;
         if (mapped && first === 0) {
           const preparationStart = performance.now();
           this.ensureMaps();
@@ -722,7 +764,7 @@ class TracingExperiment implements RenderBackend {
           if (!preparation || !this.available || this.suspended || revision !== this.revision)
             continue;
           this.mapPreparation = preparation;
-          preparationMs = performance.now() - preparationStart;
+          preparationMs += performance.now() - preparationStart;
         }
         this.device.queue.writeBuffer(this.uniform, 0, data);
         const encoder = this.device.createCommandEncoder();
@@ -742,8 +784,12 @@ class TracingExperiment implements RenderBackend {
                   }
                 : {},
             );
-            pass.setPipeline(mapped ? this.maps.trace : this.compute);
+            pass.setPipeline(indirect?.pipeline ?? (mapped ? this.maps.trace : this.compute));
             pass.setBindGroup(0, groups[slot * cameras + camera] as GPUBindGroup);
+            if (indirect) {
+              pass.setBindGroup(1, this.diffuse.emptyGroup);
+              pass.setBindGroup(2, indirect.group);
+            }
             pass.dispatchWorkgroups(
               Math.ceil(this.canvas.width / 8),
               Math.ceil(this.canvas.height / 8),
@@ -833,6 +879,12 @@ class TracingExperiment implements RenderBackend {
         ? `${name}: ${value.totalMs.toFixed(2)} ms total · ${value.meanMs.toFixed(3)} ms/${unit} (min ${value.minMs.toFixed(3)}, p95 ${value.p95Ms.toFixed(3)}, max ${value.maxMs.toFixed(3)})`
         : `${name}: waiting for measurements`;
     element('#timing-status').textContent = [
+      `Indirect lighting: ${this.settings.indirectMode}${this.settings.indirectMode === 'paths' ? '' : ' · one diffuse bounce'}`,
+      ...(this.settings.indirectMode === 'bvh-proxies'
+        ? [
+            `Diffuse proxies: ${this.diffuse.stats().eligibleNodes} eligible nodes · ${this.diffusePreparation.reused ? 'cached lighting' : `${this.diffusePreparation.wallMs.toFixed(1)} ms lighting setup / ${this.diffusePreparation.gpuMs?.toFixed(2) ?? 'unavailable'} ms GPU`} · ${this.diffusePreparation.buildMs.toFixed(1)} ms CPU summaries · ${this.diffusePreparation.compileMs.toFixed(1)} ms pipeline lookup/compile`,
+          ]
+        : []),
       !stats.supported
         ? 'GPU timestamps unavailable; CPU/wall measurements only.'
         : !stats.enabled
@@ -926,6 +978,9 @@ async function start() {
       present,
       maps,
       {
+        indirectMode: 'paths',
+        proxyAngle: 0.2,
+        proxySamples: 4,
         samples: 32,
         shadowSamples: 1,
         mapSize: 8,
@@ -1000,7 +1055,7 @@ async function start() {
       const stats = experiment.stats();
       element<HTMLSelectElement>('#traversal').value = stats.traversal;
       element<HTMLOptionElement>('#brute-option').disabled =
-        stats.shadowMode !== 'rays' || stats.triangles > 20000;
+        stats.shadowMode !== 'rays' || stats.indirectMode !== 'paths' || stats.triangles > 20000;
       element('#scene-info').textContent =
         `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles${stats.mirrorTriangles ? ` · ${stats.mirrorTriangles} mirror triangles` : ''} · ${stats.bvhStrategy} BVH · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
       experiment.resume();
@@ -1018,6 +1073,22 @@ async function start() {
     };
     await applySelection();
     const detach = attachOrbitControls(view, canvas, { invertY: true });
+    element('#indirect-mode').addEventListener('change', () =>
+      experiment.configure({
+        indirectMode: element<HTMLSelectElement>('#indirect-mode').value as IndirectMode,
+        traversal: 'bvh',
+      }),
+    );
+    element('#proxy-angle').addEventListener('change', () =>
+      experiment.configure({
+        proxyAngle: Number(element<HTMLSelectElement>('#proxy-angle').value),
+      }),
+    );
+    element('#proxy-samples').addEventListener('change', () =>
+      experiment.configure({
+        proxySamples: Number(element<HTMLSelectElement>('#proxy-samples').value),
+      }),
+    );
     for (const selector of ['#samples', '#bounces', '#shadows']) {
       element(selector).addEventListener('change', () =>
         experiment.configure({

@@ -7,6 +7,88 @@
 
 ### Current completed work and owner-directed workflow (2026-11-21)
 
+- Completed owner-authorized BVH diffuse illumination experiment. New Indirect
+  lighting selector: paths (unchanged default), one-bounce (exact-ray reference),
+  bvh-proxies (approximate one-bounce). Proxy angle 0.05/0.1/0.2/0.4 (default 0.2),
+  cached light samples 1/4/16 (default 4). Use 3/8 interactions and compare the two
+  one-bounce modes at equal budgets; they are not equivalent to longer full paths.
+- Result: working approximation with no reliable speed or grain reduction yet.
+  Keep opt-in; do not promote defaults or imply quality/speed gains. No atlas,
+  photon mapping, refraction or production backend/material work in this run.
+  Production SPEC-0190/0200 remain Draft; no new production requirement IDs.
+
+### BVH diffuse implementation and evidence
+
+- diffuse-summary.ts lazily builds five vec4s/node: actual representative centroid/
+  ID, area, normalized weighted normal/coherence, mean centroid-clamped albedo,
+  front/back outgoing RGB, count/eligibility. Only 8–64 triangle clusters with
+  coherence >= 0.9, no mirrors/degenerates qualify. Preserves BVH/triangle inputs.
+- bvh-diffuse.ts owns retained packed geometry/BVH CPU references, lazy summary
+  buffer/pipelines, separate light-preparation uniform/timer and revision-safe
+  cache. Geometry/light/radius/seed/shadows/shadow traversal/light budget invalidate;
+  camera/diffuse samples/interaction budget/proxy angle retain lighting. Geometry
+  replacement/disposal destroys old buffers/cache. No proxy GPU buffer/pipeline
+  allocated by default paths; CPU source references are retained even in paths.
+- diffuse-source.ts uses three unique checked hooks in shared transport, adding
+  one-bounce stopping and proxy lookup only after diffuse events. Exact camera/
+  mirror continuations stay on existing closest-hit code. diffuse-proxy.wgsl
+  chooses nearest accepted representative-plane proxy/exact hit; coverage derives
+  projected surface/box area and is clamped. Ancestors/descendants are not summed.
+  Partial proxy returns cached outgoing RGB plus uncovered environment; explicitly
+  biased, can leak light/lose detail, does not reconstruct farther visibility.
+- trace.wgsl factors existing arithmetic into shared directLighting without
+  changing default results. Base compute layouts/atlas files untouched; optional
+  pipelines add only their own group2 summary binding, and work with existing
+  deferred-primary angular/circular groups. No duplicate transport loop.
+- Tests-first evidence: missing indirect control/module red checks, then CPU
+  albedo regression reproduced raw [2,-1,.5] before clamp [1,0,.5] correction. A GPU
+  test readback initially lacked COPY_SRC (fixed in fixture only, not runtime).
+- Final diffuse-summary-check.ts, loop-source-check.ts, dedicated spike tsc/Biome
+  and spec lint PASS. Eight actual-WGSL cases in original/bounded modes pass on
+  SwiftShader AND native NVIDIA Pascal. Witnesses: partial coverage ~0.25 with zero
+  triangle tests, angle-zero/near-field exact fallback, front/back RGB, nearer and
+  equal-depth exact hits, mirror exclusion and primary/mirror query guards. Real
+  shade pass returns analytic front [.5,.5,.5]/back [0,0,0]. Native loop output exact.
+- diffuse-proxy-check.mjs PASS: unchanged original ray hash, default lazy GPU
+  allocation, finite/repeatable optional modes, batching, cache key changes/reuse,
+  angle/sample/orbit reuse, validation atomicity, angular/circular primary paths,
+  scene replacement and cold cancellation/disposal without timestamps. Shared
+  mirror-check.mjs PASS both loop modes, 40 mirror transport probes, old ray/
+  circular/mirror fingerprints and mirror cache/lifecycle checks unchanged.
+
+### Native comparison and limitations
+
+- Chrome 157.0.8103.79 / NVIDIA Pascal; 384×288 / 64 samples / 3 interactions / shadow
+  rays / 4 representative-light samples per side. Warm pipelines, full-resolution
+  conditioning seed 12346 excluded, matched seeds 0/1 with reversed order, no
+  concurrent verification. Compare against one-bounce reference, not full paths.
+- At angle 0.2: tendrils reference 339–379 ms GPU versus proxies 332–345 ms; mirror
+  tendrils reference 334–489 ms versus proxies 340–408 ms. Variation precludes a
+  consistent speedup claim. Two seeds only; no statistical performance guarantee.
+  Whole-image relative RGB RMSE 0.62–0.63% / 0.21–0.24% respectively, about 0.2–0.8%
+  across angles 0.1–0.4. These are finite-sample, direct-light-dominated image errors,
+  not converged indirect-only ground truth or a noise metric. Visually inspected
+  128-sample mirror pair looks close; no clear grain improvement established.
+- Full tendrils has 54,693 eligible nodes (mirrors 54,692). About 22.05 MiB GPU summary
+  storage and 73.05 MiB retained CPU source; summary build 0.59–0.66 s per geometry,
+  cached lighting refresh 30–40 ms GPU. Cold compilation/setup adds latency. Existing
+  summary buffers remain allocated across mode changes until scene/disposal.
+- Evidence: /tmp/pathtracer-diffuse-proxy-{red,first,complete,native-final,mirror-regression}.log,
+  /tmp/pathtracer-diffuse-{summary-red,albedo-red}.log,
+  /tmp/modeler-diffuse-proxy-native-result.json and
+  /tmp/modeler-diffuse-{one-bounce,bvh-proxies}.png. Artifacts temporary.
+  Reusable native timing helper: diffuse-proxy-benchmark.mjs.
+- Independent spec and conformance reviews approve after albedo fix. Owner's
+  focused-spike workflow retained: no full repository suite/atlas regression.
+  Next work owner-directed; investigate proxy acceptance/cost or a better light/
+  coverage representation before claiming improvement. Preserve exact references.
+- Temporary native browser/profiles/server cleaned up together. Preserve unrelated
+  dirty core/spec/test/TRACEABILITY work and user misc/diagram-atlas.md. Stage
+  explicit experiment files only; no push/reset/history rewrite. Local checkpoint
+  records significant verified experiment changes.
+
+### Previous tendrils mirror preset (preserve)
+
 - Added `tendrils-mirrors`: “Tendrils · full detail + mirrors”, also selectable
   by ?scene=tendrils-mirrors. Reuses the exact full tendrils source and normalized
   studio, then appends four mirror triangles (455,052 total). Floor panel lies

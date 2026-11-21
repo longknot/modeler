@@ -179,6 +179,18 @@ fn sampleLight(position: vec3<f32>, u: f32, v: f32) -> LightSample {
   let weight=2.0*state.lightColor.rgb/(distanceSquared*(1.0+cosMax));
   return LightSample(direction,targetDistance,weight);
 }
+fn directLighting(surface:Surface, pixel:u32, sampleIndex:u32, bounce:u32, throughput:vec3<f32>) -> vec3<f32> {
+    let light=sampleLight(surface.position,random(pixel,sampleIndex,bounce,4u),random(pixel,sampleIndex,bounce,5u));
+    let cosine=max(dot(surface.normal,light.direction),0.0);
+    if (cosine>0.0 && light.distance>2.0*EPSILON) {
+      var visible=true;
+      if (state.options.y!=0u) {
+        visible=!occluded(offsetOrigin(surface,light.direction),light.direction,light.distance-2.0*EPSILON);
+      }
+      if (visible) { return throughput*surface.albedo/PI*light.radianceOverPdf*cosine; }
+    }
+  return vec3<f32>(0);
+}
 fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32) -> vec3<f32> {
   var origin=originIn; var direction=directionIn; var limit=farLimit;
   var throughput=vec3<f32>(1); var radiance=vec3<f32>(0);
@@ -199,15 +211,7 @@ fn trace(originIn: vec3<f32>, directionIn: vec3<f32>, farLimit: f32, pixel: u32)
       surface=surfaceAt(hit,origin,direction);
     }
     if ((!DEFER_PRIMARY || bounce>0u) && surface.material==0u) {
-    let light=sampleLight(surface.position,random(pixel,state.size.w,bounce,4u),random(pixel,state.size.w,bounce,5u));
-    let cosine=max(dot(surface.normal,light.direction),0.0);
-    if (cosine>0.0 && light.distance>2.0*EPSILON) {
-      var visible=true;
-      if (state.options.y!=0u) {
-        visible=!occluded(offsetOrigin(surface,light.direction),light.direction,light.distance-2.0*EPSILON);
-      }
-      if (visible) { radiance+=throughput*surface.albedo/PI*light.radianceOverPdf*cosine; }
-    }
+      radiance+=directLighting(surface,pixel,state.size.w,bounce,throughput);
     }
     if (bounce+1u==state.options.x) { break; }
     let scatter=sampleSurface(surface,direction,random(pixel,state.size.w,bounce,2u),random(pixel,state.size.w,bounce,3u));

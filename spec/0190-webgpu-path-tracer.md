@@ -476,6 +476,78 @@ software-adapter correctness tests.
 
 ### Isolated proof of concept
 
+BVH diffuse proxy experiment (owner authorized 2026-11-21): add optional indirect
+lighting modes `paths` (unchanged default), `one-bounce` (exact-ray reference),
+and `bvh-proxies` (approximate one-bounce). Both new modes stop after shading
+the second diffuse surface; intervening mirror events consume the existing
+interaction budget but retain exact triangle traversal/reflection. Primary rays
+and rays leaving mirrors never use proxies. No photon mapping or atlas work.
+
+Build deterministic, area-weighted summaries alongside the existing BVH, lazily
+on first proxy use. Retain packed geometry/BVH CPU inputs for this preparation;
+report retained/summary bytes and preparation cost. Summaries contain actual
+representative-triangle centroid/ID, total area, mean albedo, average geometric
+normal/coherence, triangle count and two cached outgoing diffuse RGB values
+(front/back). Only mirror-free clusters with 8–64 triangles, finite positive
+area and normal coherence>=0.9 are eligible. Degenerate/mixed/mirror clusters
+refine. Default tracing allocates no proxy GPU buffer or pipeline.
+
+Proxy shading uses shared diffuse direct-light evaluation and existing exact
+shadow queries at a representative surface. Average 1/4/16 light samples per
+side (default4) once per lighting revision. This is representative direct light,
+not a converged radiosity solution. Its cache key includes geometry, world light
+position/color/radius, seed, shadows, shadow traversal and proxy-light budget;
+camera/orbit, diffuse sample count, interaction budget and proxy angle do not
+invalidate it. Geometry replacement/disposal destroys old resources. Avoid
+per-frame DOM counters; report CPU build, cache preparation wall/GPU time and
+reuse separately from transport. Pipeline compilation is cold setup, not GPU
+transport timing. Cancellation must not publish stale caches/results.
+
+At a diffuse continuation, traverse BVH bounds and refine unless an eligible
+node's bounding diagonal/distance is below a selectable angle (0.05/0.1/0.2/0.4,
+default0.2 radians). Never substitute a node containing the ray origin. Intersect
+its representative tangent plane inside its padded box and use directional
+coverage clamp(area*abs(dot(meanNormal,rayDirection))/projectedBoxArea,0,1).
+Refine if coverage<0.05, parallel, nonfinite or intersection is outside the ray
+range. Compare candidate proxy-plane depth with exact hits/other proxies and
+keep only the nearest event; equal-depth exact geometry wins. Skip descendants
+only after accepting a proxy candidate, so ancestors and descendants are not
+counted together. A proxy terminates that continuation with
+coverage*cachedOutgoingRGB+(1-coverage)*environment. Choosing front/back uses
+the outgoing direction. The uncovered part intentionally uses environment,
+not a reconstruction of farther surfaces. This can leak light/lose thin detail
+and is explicitly an approximation, not conservative visibility or full GI.
+
+Compile the new modes lazily from the shared transport source with narrowly
+checked hooks for secondary lookup/one-bounce stopping, plus a separate proxy
+WGSL module. Preserve the original default pipeline and bind layouts; additional
+proxy bindings belong only to the optional pipelines, including deferred-primary
+tracing for existing angular/circular maps. Factor direct diffuse evaluation
+without changing the existing arithmetic order. No duplicated transport loop.
+Unknown modes/budgets/angles reject atomically; non-path indirect modes require
+BVH traversal. Show the one-bounce/approximation scope in controls and reports.
+Independent spec review approved the experiment before code. Freeze numerical
+details: coherence=length(sum(area*unitGeometricNormal))/totalArea; normalize
+that weighted normal for coverage. ProjectedBoxArea is
+abs(dx)*ey*ez+abs(dy)*ex*ez+abs(dz)*ex*ey for padded extents e. Angular distance
+uses box center and diagonal. Equal-depth proxy ties choose the lower node ID,
+while exact triangle hits win proxy ties. Include angle-zero refinement and a
+nearer exact mirror/triangle witness. Representative ID is the first nondegenerate
+triangle in deterministic BVH order; cached position is its actual centroid.
+Mean albedo averages each triangle's centroid RGB after clamping to [0,1],
+matching existing surfaceAt semantics rather than raw authored HDR/negative RGB.
+Any cluster containing a degenerate or nonfinite triangle is ineligible.
+
+Focused tests first: CPU area/coherence/eligibility, deterministic summary
+construction, mirror exclusion, representative validity and input preservation;
+actual-WGSL coverage/nearest-event/refinement/front-back tests with approximation
+witnesses and exact primary/mirror guards. Browser checks preserve old ray/map
+fingerprints and mirror fixtures, validate controls, finite repeatable outputs,
+sample/budget/camera cache behavior, scene replacement, cancellation/disposal and
+timestamps-off. Compare native equal-budget one-bounce rays/proxies on tendrils
+and tendrils-mirrors, report setup separately and inspect quality. No guaranteed
+speedup or noise improvement. Run focused spike checks only, not the full suite.
+
 Tendrils mirror scene (owner authorized 2026-11-21): add `tendrils-mirrors`,
 labelled “Tendrils · full detail + mirrors”. Reuse the unmodified full tendrils
 source and existing normalized studio, then append four mirror triangles using
@@ -1366,6 +1438,27 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — BVH diffuse proxy experiment complete with independent spec and
+  conformance approval. Default paths, base binding layouts and atlas unchanged;
+  direct-light evaluation shared with optional one-bounce/proxy pipelines.
+  CPU summaries/validation, spike type/lint/source/spec checks, SwiftShader
+  cache/control/cold lifecycle and original/bounded GPU probes pass. Probes
+  witness partial coverage with zero triangle tests, exact refinement/ties/mirror
+  guards and analytic prepared front/back RGB. Existing mirror/ray/circular
+  fingerprints and mirror fixtures remain unchanged. Review's raw-albedo issue
+  was reproduced before clamping centroid RGB; degenerate clusters also refine.
+  Native Chrome 157/NVIDIA Pascal paired 384×288/64-sample runs and visual
+  comparisons complete: no consistent speed/grain improvement established;
+  whole-image relative RGB RMSE about 0.2–0.8% against finite-sample one-bounce
+  references. About 22.05 MiB GPU summaries/73.05 MiB retained CPU source, 0.59–0.66 s
+  CPU build and 30–40 ms GPU lighting refresh. Keep experimental opt-in and paths
+  default. Full repository suite/atlas regression not run; evidence in README.
+
+- 2026-11-21 — Plan owner-authorized BVH diffuse experiment before code: lazy
+  coherent-cluster proxies with directional partial coverage/cached direct RGB,
+  explicit one-bounce ray reference, exact primary/mirror traversal and separate
+  cache/performance/error evidence. Default paths and atlas remain unchanged.
 
 - 2026-11-21 — Tendrils mirror preset complete, with independent spec and
   conformance approval. Focused CPU placement, spike tsc/Biome, spec lint and

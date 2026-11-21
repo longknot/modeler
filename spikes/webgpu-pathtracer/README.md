@@ -32,6 +32,95 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## BVH diffuse illumination experiment
+
+**Indirect lighting** now offers three modes:
+
+- **Path tracing · reference** is the unchanged default transport.
+- **One-bounce rays · reference** shades up to two diffuse surfaces, retaining
+  intervening exact mirror events within the selected interaction budget.
+- **BVH diffuse proxies · approximate** uses the same one-bounce scope, replacing
+  eligible small clusters reached after diffuse scattering with cached lighting.
+
+Use 3 or 8 interactions and compare the two one-bounce modes at the same scene,
+resolution, samples, shadows and seed. They work with shadow rays and cached
+angular/circular primary lighting. They do not replace primary shadows. This is
+an optional feasibility experiment: **no consistent speed or grain reduction
+has been established**, and the normal path tracer remains the default.
+
+Summaries are built lazily for coherent, mirror-free clusters of 8–64 triangles.
+They contain representative position, area, normal/coherence, mean clamped
+albedo and front/back outgoing direct-light RGB. Lighting uses exact shadow
+queries at the representative and **Proxy light samples** (1/4/16, default 4),
+independently of diffuse samples. Geometry, world lighting/radius, seed, Shadows,
+shadow traversal or the proxy-light budget invalidate that lighting cache;
+camera motion, diffuse samples, interaction budget and proxy angle retain it.
+
+**Proxy angular size** (0.05/0.1/0.2/0.4, default 0.2) controls refinement. Smaller
+values preserve more triangle detail. A qualifying node is represented by its
+tangent plane inside its box, with partial coverage estimated from projected
+surface area divided by projected box area. The nearest proxy or exact surface
+wins; hierarchy levels are not added together. Near-field, incoherent, degenerate
+and mirror-containing clusters refine to triangles. Primary and mirror-generated
+rays always use exact traversal. Mirror directions/materials stay unchanged.
+
+The terminal proxy returns coverage × cached light + uncovered × environment.
+This avoids treating boxes as solid, but it does **not** reconstruct occluders
+behind the uncovered region. Light leaks, lost detail, representative-shadow
+errors and approximation bias are expected risks. This is not a multi-bounce
+radiosity solution. One-bounce results are not equivalent to the full path mode
+at larger interaction budgets.
+
+Native Chrome 157 / NVIDIA Pascal, 384×288, 64 path samples, three interactions,
+shadow rays, four cached light samples/side, seeds 0/1 with reversed order, warmed
+pipelines and excluded full-resolution conditioning. Observed transport GPU
+ranges for angle 0.2:
+
+| Scene | One-bounce rays | BVH proxies | Whole-image relative RGB RMSE |
+| --- | --- | --- | --- |
+| Tendrils full | 339–379 ms | 332–345 ms | 0.62–0.63% |
+| Tendrils full + mirrors | 334–489 ms | 340–408 ms | 0.21–0.24% |
+
+Timing variation prevents a reliable speedup claim. Across angles 0.1–0.4, errors
+were roughly 0.2–0.8%. These compare finite-sample whole images, dominated by
+direct lighting, not converged indirect-only ground truth or a noise metric.
+Visually inspected 128-sample mirror images were close without a clear grain
+improvement. Geometry summaries add about 22.05 MiB GPU storage; retained CPU
+packed geometry/BVH inputs are about 73.05 MiB on full tendrils, including when
+path mode is selected. CPU summary build was 0.59–0.66 s once per geometry, and
+lighting refresh cost 30–40 ms GPU in this run. Existing summaries remain allocated
+across mode changes until geometry replacement/disposal. Cold shader compilation
+adds setup latency. No proxy GPU buffer/pipeline is allocated by default paths.
+
+Completed reports and `spike.stats().diffuseProxies` expose setup wall/GPU,
+CPU build, pipeline lookup/compile, reuse and memory separately from transport.
+There are no hot profiling counters or per-frame DOM measurements.
+
+Focused checks (select the relevant one):
+
+```sh
+npx tsx spikes/webgpu-pathtracer/diffuse-summary-check.ts
+node spikes/webgpu-pathtracer/diffuse-proxy-check.mjs
+```
+
+CPU tests cover area, coherence, representative choice, clamped albedo,
+degenerates, mirrors, determinism and validation. Actual-WGSL fixtures verify
+partial coverage with zero triangle tests, angle-zero/near-field refinement,
+front/back RGB, nearer/equal-depth exact hits and primary/mirror guards. A real
+lighting pass checks analytic front/back radiance. Browser tests cover cache
+invalidation/reuse, deterministic batching, deferred primary maps, scene changes,
+atomic settings and cold replacement/disposal without timestamps. Native probes
+agree exactly between original/bounded loops. Shared mirror regression preserves
+old ray/circular fingerprints. Spike tsc/Biome/source/spec checks pass; the full
+repository suite and atlas regression were not run. Production specs stay Draft.
+
+For native comparisons, import `diffuse-proxy-benchmark.mjs` and call
+`benchmarkDiffuseProxies(384)` in a fresh hardware-GPU page, with verification
+jobs finished. Readbacks and error calculations occur after measured renders.
+Evidence is temporary: `/tmp/pathtracer-diffuse-proxy-{complete,native-final,mirror-regression}.log`,
+`/tmp/modeler-diffuse-proxy-native-result.json` and
+`/tmp/modeler-diffuse-{one-bounce,bvh-proxies}.png`.
+
 ## Perfect mirrors
 
 For the full tendrils model, select **Tendrils · full detail + mirrors**, or open
