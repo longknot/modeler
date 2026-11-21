@@ -937,6 +937,68 @@ and no concurrent GPU/CPU verification workload. Separate setup wall/GPU stage
 costs, window/batch counts and callback waits; keep the compute-raster comparison.
 This remains isolated throwaway code; production specs stay Draft.
 
+Circular shared-frontier experiment (owner authorized 2026-11-21): add an
+optional `rasterBatch: packets` / “2×2 shared BVH frontier” schedule beside the
+unchanged independent-hit and eight-triangle-team schedules. Keep triangles as
+the initial default. A 32-thread workgroup handles one actual 2×2 image block,
+eight lanes per hit, including odd image edges. Primary-hit cache retains the
+original triangle index as an integer in previously unused metadata, preserving
+64-byte stride and front-facing data. Receiver identity is a coherence hint,
+never a license to omit another receiver's cone or nearby occluders.
+
+Build a depth-bounded (eight levels), capacity-64 frontier in workgroup memory.
+Visit the union of all valid member cones with the existing conservative BVH
+predicate; store disjoint subtree roots and per-hit membership bits (not excluded by the conservative cone
+predicate) in preorder. Coherence gating uses actual epsilon-offset origins and
+is only a performance heuristic; it never truncates coverage. Every participating cone must remain covered. Each hit traverses only
+its member subtrees, stopping at each root's escape link, and independently
+clips/projects/unions triangles, exits on full coverage, and shades its own map.
+Reuse common rasterization and team-loop code. The frontier is temporary per
+block/pass; persistent map caching still separates diffuse samples from shadows.
+Do not copy a neighbor's coverage, radiance, or early-exited triangle list.
+
+Use independent traversal if fewer than two valid hits, the receiver spread is
+large (maximum distance from the block mean exceeds light radius for a single
+receiver triangle, or half the radius across distinct triangles), brute-force
+fixture traversal is selected, or the bounded frontier overflows. All fallbacks
+preserve every receiver. No extra persistent map allocations or production API
+changes. Existing angular, circular-reference and atlas modes remain available.
+
+Verification plan: first add failing GPU/browser assertions for the new option;
+compare all 4/6/8 masks and RGB against independent flat-cutoff rays and existing
+schedules, including BVH/brute force. Add directed 2×2/odd-edge, mixed-miss,
+large same-triangle floor, nearby distinct-triangle, depth-discontinuity and
+forced-frontier-overflow cases. Test-only instrumentation must witness shared
+frontiers and fallbacks, without normal-render per-triangle atomics. Check
+per-camera/pass independence, deterministic seeds, cache reuse, retained geometry,
+controls/atomic validation, cancellation, resize, scene changes, feature-off and
+disposal. Run the full repository check and independent conformance review.
+Benchmark warmed alternating schedules on native Chrome/NVIDIA, full tendrils,
+512×384/four camera samples/one shadow pass/8×8, with no concurrent verification
+work. Report complete map setup wall/GPU timings and exact output comparison;
+retain the experiment as optional unless repeated measurements justify a default
+change. Production path tracing and materials specifications remain Draft.
+
+Shared-frontier outcome (2026-11-21): strict 84 independent-ray comparisons
+and 42 directed cases pass on SwiftShader and native Chrome 157/NVIDIA Pascal,
+plus controls/cache/lifecycle/no-timestamp checks and actual 65×49 host scheduling.
+The deep fixture witnesses seven non-leaf roots, six with partial membership, at
+each grid size; integer threshold cases distinguish adjacent IDs above 2^24.
+Independent spec/conformance review has no remaining blockers. Existing 168
+circular and 192 fan-atlas cases and full repository checks/builds pass.
+
+Warmed native full-tendrils alternating runs at the settings above: independent
+teams 5.61/6.27 seconds setup wall and 4.65/5.35 seconds projection GPU; shared
+frontier 7.99/8.77 wall and 6.95/7.81 GPU. Complete images are bit-identical, four
+camera masks match, caches remain 72 MiB and diffuse refinement reuses maps.
+This prototype is roughly 40% slower in setup wall time, not an optimization win.
+Keep it optional and retain independent eight-triangle teams as default. It
+shares node loading/tree control but still tests each member cone, pays an eager
+upper-tree walk and couples hit completion through packet barriers; timings do
+not isolate the individual costs. Any redesign should measure those costs first.
+Production status remains Draft; the separate hardware-clip portability finding
+below remains open and was not weakened or claimed fixed by this experiment.
+
 For angular Occlusion maps, the logical size-by-size mask partitions uniform
 solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
@@ -1035,6 +1097,19 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Complete optional circular shared-frontier experiment after
+  independent conformance review: strict reference/deep-membership/ID/overflow/
+  odd-edge/lifecycle checks pass on software and native NVIDIA; full checks and
+  regressions pass. Native paired setup is slower (7.99-8.77 s versus5.61-6.27 s)
+  with exact images and unchanged72MiB cache; retain independent-team default.
+
+- 2026-11-21 — Independent spec review found no blockers; clarified conservative
+  membership semantics and offset-origin coherence gating before implementation.
+- 2026-11-21 — Plan owner-authorized circular 2×2 shared BVH frontier experiment
+  before code: bounded complete cutsets, per-hit membership and projection,
+  integer receiver IDs, conservative independent fallbacks, strict comparison
+  fixtures and native full-tendrils measurements; initial defaults unchanged.
 
 - 2026-11-21 — Hardware clip-plane spike complete on native NVIDIA: 192 unchanged
   directed cases and shared client lifecycle/capability/memory checks pass,

@@ -48,7 +48,7 @@ interface Settings {
   atlasCandidates: AtlasCandidates;
   atlasCompaction: boolean;
   atlasClipping: AtlasClipping;
-  rasterBatch: 'hits' | 'triangles';
+  rasterBatch: 'hits' | 'triangles' | 'packets';
   gpuTiming: boolean;
   batching: boolean;
   mapBatching: boolean;
@@ -450,8 +450,8 @@ class TracingExperiment implements RenderBackend {
     if (typeof next.batching !== 'boolean') throw new Error('Batching must be boolean');
     if (!Number.isFinite(next.lightRadius) || next.lightRadius < 0 || next.lightRadius > 1)
       throw new Error('Light radius must be finite and in 0..1');
-    if (next.rasterBatch !== 'hits' && next.rasterBatch !== 'triangles')
-      throw new Error('Raster batching must be hits or triangles');
+    if (!['hits', 'triangles', 'packets'].includes(next.rasterBatch))
+      throw new Error('Raster batching must be hits, triangles or packets');
     if (
       next.shadowMode !== 'rays' &&
       next.shadowMode !== 'occlusion-map' &&
@@ -818,7 +818,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'atlas-map' ? `${this.settings.atlasCandidates} candidates/window` : this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : '8-triangle teams') : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'atlas-map' ? `${this.settings.atlasCandidates} candidates/window` : this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : this.settings.rasterBatch === 'packets' ? '2×2 shared BVH frontier' : '8-triangle teams') : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(this.mapPreparation.atlas

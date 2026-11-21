@@ -129,38 +129,127 @@ fn rasterHits(@builtin(global_invocation_id) id: vec3<u32>) {
   }
   storeRaster(pixel,frame,mask,candidates);
 }
-var<workgroup> rasterFrame: RasterFrame;
-var<workgroup> rasterMask: vec2<u32>;
-var<workgroup> rasterCount: u32;
-var<workgroup> rasterCandidates: u32;
-var<workgroup> rasterIndices: array<u32,8>;
-var<workgroup> rasterMasks: array<vec2<u32>,8>;
-@compute @workgroup_size(8)
+// Single-hit teams and 2x2 packets share projection, union and early-exit logic.
+override RASTER_PACKET: u32 = 1u;
+const PACKET_CAPACITY: u32 = 64u;
+var<workgroup> rasterFrames: array<RasterFrame,4>;
+var<workgroup> rasterMasks: array<vec2<u32>,32>;
+var<workgroup> rasterIndices: array<u32,32>;
+var<workgroup> rasterCounts: array<u32,4>;
+var<workgroup> rasterLive: u32;
+var<workgroup> packetRoots: array<vec2<u32>,64>;
+var<workgroup> packetCount: u32;
+var<workgroup> packetMode: u32;
+var<private> packetCursor: u32;
+var<private> packetEnd: u32;
+var<private> packetRoot: u32;
+fn packetPixel(packet: u32, team: u32) -> u32 {
+  let columns=(state.size.x+1u)/2u;
+  let xy=vec2<u32>((packet%columns)*2u+team%2u,(packet/columns)*2u+team/2u);
+  if (any(xy>=state.size.xy)) { return 0xffffffffu; }
+  return xy.y*state.size.x+xy.x;
+}
+fn buildPacket(packet: u32) {
+  packetCount=0u; packetMode=2u;
+  var members=0u; var count=0u; var mean=vec3<f32>(0);
+  var first=0xffffffffu; var same=true;
+  for(var i=0u;i<4u;i++) {
+    if (rasterFrames[i].valid==0u) { continue; }
+    members |= 1u<<i; count++; mean+=rasterFrames[i].origin;
+    let triangle=primaryHits[packetPixel(packet,i)].triangle;
+    if (first==0xffffffffu) { first=triangle; } else { same=same && first==triangle; }
+  }
+  if (count<2u) { return; }
+  if ((state.options.w & 1u)==0u) { packetMode=5u; return; }
+  mean/=f32(count);
+  var spread=0.0;
+  for(var i=0u;i<4u;i++) {
+    if (rasterFrames[i].valid!=0u) { spread=max(spread,length(rasterFrames[i].origin-mean)); }
+  }
+  packetMode=3u;
+  if (spread>state.lightPosition.w*select(0.5,1.0,same)) { return; }
+  // DFS creates an ordered, disjoint cutset. Never truncate on overflow.
+  var stack: array<vec3<u32>,10>;
+  stack[0]=vec3<u32>(0u,0u,members); var pending=1u;
+  loop {
+    if (pending==0u) { break; }
+    pending--; let item=stack[pending]; let node=nodes[item.x];
+    var membership=0u;
+    for(var i=0u;i<4u;i++) {
+      let frame=rasterFrames[i];
+      if ((item.z & (1u<<i))!=0u && coneBounds(node,frame.origin,frame.axis,frame.distance)) { membership |= 1u<<i; }
+    }
+    if (membership==0u) { continue; }
+    if (item.y>=8u || (node.leaf & 7u)!=0u) {
+      if (packetCount==PACKET_CAPACITY) { packetCount=0u; packetMode=4u; return; }
+      packetRoots[packetCount]=vec2<u32>(item.x,membership); packetCount++;
+    } else {
+      let left=item.x+1u; let right=nodes[left].escape;
+      stack[pending]=vec3<u32>(right,item.y+1u,membership);
+      stack[pending+1u]=vec3<u32>(left,item.y+1u,membership); pending+=2u;
+    }
+  }
+  packetMode=1u;
+}
+fn rasterNext(frame: RasterFrame, team: u32) -> u32 {
+  if (RASTER_PACKET==1u || packetMode!=1u) { return nextCandidate(frame.origin,frame.axis,frame.distance); }
+  loop {
+    if (nextCount>0u) { let result=triangleIndices[nextFirst]; nextFirst++; nextCount--; return result; }
+    if (nextNode>=packetEnd) {
+      loop {
+        if (packetCursor>=packetCount) { return 0xffffffffu; }
+        let root=packetRoots[packetCursor]; packetCursor++;
+        if ((root.y & (1u<<team))==0u) { continue; }
+        nextNode=root.x; packetRoot=root.x; packetEnd=nodes[root.x].escape; break;
+      }
+    }
+    let node=nodes[nextNode];
+    if (nextNode!=packetRoot && !coneBounds(node,frame.origin,frame.axis,frame.distance)) { nextNode=node.escape; continue; }
+    nextCount=node.leaf & 7u;
+    if (nextCount==0u) { nextNode++; } else { nextFirst=node.leaf >> 3u; nextNode=node.escape; }
+  }
+  return 0xffffffffu;
+}
+@compute @workgroup_size(8*RASTER_PACKET)
 fn rasterTeams(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
   if (group.x>=mapRange.y) { return; }
-  let pixel=mapRange.x+group.x;
-  if (lane==0u) { rasterFrame=makeRasterFrame(pixel); rasterMask=vec2<u32>(0); rasterCandidates=0u; }
-  if (workgroupUniformLoad(&rasterFrame.valid)==0u) {
-    if (lane==0u) { mapResults[pixel]=MapResult(vec4<f32>(0),vec4<u32>(0)); } return;
-  }
+  let team=lane/8u; let thread=lane%8u;
+  var pixel=mapRange.x+group.x;
+  if (RASTER_PACKET==4u) { pixel=packetPixel(pixel,team); }
+  if (thread==0u && pixel!=0xffffffffu) { rasterFrames[team]=makeRasterFrame(pixel); }
+  workgroupBarrier();
+  if (RASTER_PACKET==4u && lane==0u) { buildPacket(mapRange.x+group.x); }
+  workgroupBarrier();
+  let frame=rasterFrames[team];
+  var mask=vec2<u32>(0); var candidates=0u;
   loop {
-    if (lane==0u) {
-      rasterCount=0u;
-      if (!all(rasterMask==diskMask())) {
+    if (thread==0u) {
+      rasterCounts[team]=0u;
+      if (frame.valid!=0u && !all(mask==diskMask())) {
         for(var i=0u;i<8u;i++) {
-          let index=nextCandidate(rasterFrame.origin,rasterFrame.axis,rasterFrame.distance);
+          let index=rasterNext(frame,team);
           if (index==0xffffffffu) { break; }
-          rasterIndices[i]=index; rasterCount++;
+          rasterIndices[team*8u+i]=index; rasterCounts[team]++;
         }
       }
-      rasterCandidates+=rasterCount;
+      candidates+=rasterCounts[team];
     }
-    let count=workgroupUniformLoad(&rasterCount);
-    if (count==0u) { break; }
-    if (lane<count) { rasterMasks[lane]=rasterTriangle(rasterIndices[lane],rasterFrame); }
+    var live=0u;
+    if (RASTER_PACKET==1u) { live=workgroupUniformLoad(&rasterCounts[0]); }
+    else {
+      workgroupBarrier();
+      if (lane==0u) { rasterLive=rasterCounts[0]+rasterCounts[1]+rasterCounts[2]+rasterCounts[3]; }
+      live=workgroupUniformLoad(&rasterLive);
+    }
+    if (live==0u) { break; }
+    let count=rasterCounts[team];
+    if (thread<count) { rasterMasks[lane]=rasterTriangle(rasterIndices[lane],frame); }
     workgroupBarrier();
-    if (lane==0u) { for(var i=0u;i<count;i++) { rasterMask |= rasterMasks[i]; } }
+    if (thread==0u) { for(var i=0u;i<count;i++) { mask |= rasterMasks[team*8u+i]; } }
     workgroupBarrier();
   }
-  if (lane==0u) { storeRaster(pixel,rasterFrame,rasterMask,rasterCandidates); }
+  if (thread==0u && pixel!=0xffffffffu) {
+    if (frame.valid!=0u) { storeRaster(pixel,frame,mask,candidates); }
+    else { mapResults[pixel]=MapResult(vec4<f32>(0),vec4<u32>(0)); }
+  }
 }

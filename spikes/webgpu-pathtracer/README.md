@@ -32,6 +32,73 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Circular raster: shared BVH frontier experiment
+
+Select **Shadow mode → Circular raster maps**, then **Raster batching →
+2×2 shared BVH frontier · experimental**. The API equivalent is
+`spike.render({ shadowMode: 'raster-map', rasterBatch: 'packets' })`.
+Independent surface hits and eight-triangle teams remain selectable; the latter
+is still the default circular schedule. The overall shadow default remains rays.
+
+A 32-thread workgroup handles four neighboring image pixels, with eight threads
+per hit. It walks the upper BVH once for the union of their light cones and
+stores up to 64 disjoint subtree roots, with a membership mask for each root.
+Each hit then traverses its own relevant subtrees and independently projects
+triangles into its circular coverage mask. Neither visibility nor lighting is
+copied between neighbors. The frontier is temporary workgroup memory, rebuilt
+per block/shadow pass; completed maps remain cached across diffuse samples.
+No extra persistent hit/map storage is allocated.
+
+The primary-hit cache now preserves the original triangle ID in a u32 metadata
+lane at byte44, retaining its 64-byte stride and front-facing value. Nearby hits
+on different triangles may share; a large same-triangle floor patch need not.
+Spread from the mean epsilon-offset origin must fit within one light radius for
+same-triangle hits, or half a radius for distinct triangles. Fewer than two
+valid hits, excessive spread, frontier overflow or brute-force fixture traversal
+use independent traversal. These gates only affect performance. The depth-eight
+frontier preserves preorder and subtree escape limits, including odd image edges.
+
+Run `node spikes/webgpu-pathtracer/packet-check.mjs` for independent flat-cutoff
+ray references at 4×4/6×6/8×8, directed shared/non-leaf/membership/fallback cases,
+integer receiver IDs, controls, image equivalence, cache and lifecycle checks.
+Test-only shader instrumentation witnesses frontier creation and fallback;
+normal rendering adds no per-triangle diagnostic atomics. For native GPU timing,
+import `packet-benchmark.mjs` in a browser and call `comparePacketTraversal(512)`.
+It warms both pipelines, alternates full-detail tendrils schedules, compares the
+entire linear image exactly, and checks map reuse for diffuse rendering. Stop
+other benchmark/verification work before recording performance.
+
+2026-11-21 measurements: native Windows Chrome 157/NVIDIA Pascal, full tendrils
+(455,048 triangles), 512×384, four camera samples, one shadow pass, 8×8 disk,
+seed 0, direct-only. Both pipelines were warmed at 128×96, then alternated with no
+concurrent verification workload. GPU columns measure projection only; setup
+wall includes capture, projection, submissions/readbacks and yields.
+
+| Schedule | Setup wall (two runs) | Projection GPU (two runs) |
+| --- | --- | --- |
+| Eight-triangle teams | 5.61 / 6.27 s | 4.65 / 5.35 s |
+| 2×2 shared frontier | 7.99 / 8.77 s | 6.95 / 7.81 s |
+
+Images matched exactly, as did all four inspected camera masks. Geometry/BVH
+were retained, persistent caches stayed 72 MiB, and eight-sample/three-interaction
+diffuse refinement reused maps. The prototype is about 40% slower in wall time;
+keep it optional. It still evaluates each member cone, eagerly builds a cutset
+before early exits, and synchronizes all four hits until the slowest completes.
+These are plausible sources of the added GPU cost, not separately measured
+stage timings. This result does not rule out other forms of traversal reuse.
+
+Verification: SwiftShader and native NVIDIA pass 84 independent flat-cutoff ray
+cases and 42 directed cases, including a successful deep frontier with seven
+non-leaf roots/six partial memberships, forced/natural overflow and adjacent
+integer receiver IDs above 2^24. Actual 65×49 host scheduling, per-camera/pass
+images, cache reuse, resize/scene/cancel/dispose and no-timestamp checks pass.
+Existing 168 circular/192 fan-atlas cases pass; full repository check passes 733
+tests/189 files, three explicit browser-suite skips and builds. Independent
+spec/conformance review has no remaining blockers. Results/logs are ephemeral:
+`/tmp/modeler-packets-native-result.json`, `/tmp/modeler-packets-native-client.json`,
+`/tmp/modeler-packets-native.png`, `/tmp/pathtracer-packets-{final,directed-final,odd-cold,raster-regression,atlas-regression,check}.log`.
+The separate strict SwiftShader hardware-clip oracle issue remains open.
+
 ## Rendering resolution
 
 Resolution selects actual pixel dimensions, independently of the canvas's CSS

@@ -7,7 +7,7 @@ struct State {
   options: vec4<u32>, // budget, shadows, seed, flags: bit0 BVH, bit1 any-hit; bits8..11 grid width, bits12..15 camera index
 }
 struct BvhNode { lower: vec3<f32>, escape: u32, upper: vec3<f32>, leaf: u32 }
-struct PrimaryHit { position: vec4<f32>, normal: vec4<f32>, geometric: vec4<f32>, albedo: vec4<f32> }
+struct PrimaryHit { position: vec4<f32>, normal: vec4<f32>, geometric: vec3<f32>, triangle: u32, albedo: vec4<f32> }
 override DEFER_PRIMARY: bool = false;
 @group(0) @binding(0) var<storage, read> triangles: array<Triangle>;
 @group(0) @binding(1) var<storage, read_write> accumulation: array<vec4<f32>>;
@@ -208,7 +208,7 @@ fn capturePrimary(@builtin(global_invocation_id) id: vec3<u32>) {
   if (hit.triangle==0xffffffffu) { return; }
   let surface=surfaceAt(hit,ray.origin,ray.direction);
   primaryHits[pixel]=PrimaryHit(vec4<f32>(surface.position,1),
-    vec4<f32>(surface.normal,f32(surface.frontFacing)),vec4<f32>(surface.geometricNormal,0),vec4<f32>(surface.albedo,0));
+    vec4<f32>(surface.normal,f32(surface.frontFacing)),surface.geometricNormal,hit.triangle,vec4<f32>(surface.albedo,0));
 }
 @compute @workgroup_size(8,8)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {

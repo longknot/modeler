@@ -21,8 +21,8 @@ export class RasterPipelines {
     })();
     return this.module;
   }
-  ensure(size: MapSize, teams: boolean): Promise<GPUComputePipeline> {
-    const key = `${size}:${teams}`;
+  ensure(size: MapSize, teams: boolean, packets = false): Promise<GPUComputePipeline> {
+    const key = `${size}:${teams}:${packets}`;
     let task = this.pending.get(key);
     if (!task) {
       task = (async () => {
@@ -35,6 +35,7 @@ export class RasterPipelines {
             entryPoint: teams ? 'rasterTeams' : 'rasterHits',
             constants: {
               RASTER_EDGE: size,
+              RASTER_PACKET: packets ? 4 : 1,
               DISK_LOW: disk.bits[0] as number,
               DISK_HIGH: disk.bits[1] as number,
               DISK_CELLS: disk.count,
@@ -48,8 +49,8 @@ export class RasterPipelines {
     }
     return task;
   }
-  get(size: MapSize, teams: boolean): GPUComputePipeline {
-    const pipeline = this.ready.get(`${size}:${teams}`);
+  get(size: MapSize, teams: boolean, packets = false): GPUComputePipeline {
+    const pipeline = this.ready.get(`${size}:${teams}:${packets}`);
     if (!pipeline) throw new Error('Initialize the raster projection before encoding');
     return pipeline;
   }

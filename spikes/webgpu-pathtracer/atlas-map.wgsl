@@ -1,3 +1,5 @@
+// Atlas reduction owns its frame independently of circular team scheduling.
+var<workgroup> atlasFrame: RasterFrame;
 // GPU candidate streaming -> clipped fans -> hardware draw -> mask reduction.
 override ATLAS_COMPACT: u32 = 1u;
 const ATLAS_QUOTA: u32 = 64u;
@@ -64,9 +66,9 @@ fn atlasReduce(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocatio
   // Both dispatch paths launch exactly the live group count; avoid a storage-
   // dependent early return before workgroup barriers (WGSL uniformity).
   let slot=atlasSlot(group.x); let pixel=mapRange.x+slot;
-  if (lane==0u) { atlasActive=u32(atlasState.cursors[slot].state!=2u); rasterFrame=atlasState.frames[slot]; }
+  if (lane==0u) { atlasActive=u32(atlasState.cursors[slot].state!=2u); atlasFrame=atlasState.frames[slot]; }
   if (workgroupUniformLoad(&atlasActive)==0u) { return; }
-  if (workgroupUniformLoad(&rasterFrame.valid)==0u) {
+  if (workgroupUniformLoad(&atlasFrame.valid)==0u) {
     if (lane==0u) { mapResults[pixel]=MapResult(vec4<f32>(0),vec4<u32>(0)); atlasState.cursors[slot].state=2u; } return;
   }
   var blocked=0u;
@@ -80,7 +82,7 @@ fn atlasReduce(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocatio
     var bits=vec2<u32>(0);
     for(var i=0u;i<RASTER_EDGE*RASTER_EDGE;i++) { bits[i/32u] |= covered[i]<<(i%32u); }
     if (atlasState.cursors[slot].state==1u || all(bits==diskMask())) {
-      storeRaster(pixel,rasterFrame,bits,atlasState.cursors[slot].prepared);
+      storeRaster(pixel,atlasFrame,bits,atlasState.cursors[slot].prepared);
       atlasState.cursors[slot].state=2u;
     } else {
       let next=atomicAdd(&atlasState.unfinished,1u);
