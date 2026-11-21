@@ -32,6 +32,112 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Spike iteration checks
+
+Owner instruction (2026-11-21): spike-only updates use focused checks instead
+of automatically running the full repository suite. Use the spike TypeScript
+and Biome checks, plus the smallest relevant CPU/GPU check for the changed path.
+Experimental-spec note edits need spec lint. Run broader spike matrices when
+shared shader behavior changes or a focused result leaves an unresolved concern.
+Reserve the full repository suite for production/shared-library changes or
+promotion out of this spike. Documentation-only edits need no GPU run.
+
+For a quick loop-experiment check, use `node spikes/webgpu-pathtracer/loop-check.mjs --quick`.
+This compares original/bounded images for BVH rays and circular eight-triangle
+teams, plus query validation. Omitting `--quick` retains the exhaustive matrix
+and lifecycle checks; no existing oracle or test expectation is relaxed.
+
+## Compiler-friendly traversal loops experiment
+
+Append `&loops=bounded` to a spike URL with query parameters, or open
+`/spikes/webgpu-pathtracer/?width=128&loops=bounded`. The initial default is
+`loops=original`. This is a page-startup compiler choice; reload to switch.
+The scene information and `spike.stats().loopMode` identify the compiled mode.
+Unknown values reject before requesting a device.
+
+The bounded variant replaces nine loops across `trace.wgsl`,
+`occlusion-map.wgsl` and `raster-map.wgsl` with constant-bounded `for` loops.
+The original BVH-node while condition becomes the first body guard, preserving
+it after every continue. All breaks, returns, barriers, traversal order, sample
+indices and floating-point expressions stay the same. The literal bound is
+0xffffffff iterations: admitted binary trees have fewer than 2^30 nodes,
+candidate streams fewer than 2^29 triangles, and packet frontiers at most 64
+roots. No valid work reaches that limit. Existing shader files remain the
+reference; one source transform selects the alternative at compilation.
+
+This tests a compiler issue described in the local
+`third-party/pathtracer/packages/raytracer/src/trace/modules.ts` and its
+`docs/internal/design/bvh-walk-loops-issue.md`: the browser compiler may insert
+64-bit loop counters when termination cannot be established, and loop shape
+can affect generated code. A speed change here does not establish the exact
+machine-code cause. No browser robustness flags are changed. Materials, BVH,
+sampling and work scheduling are outside this experiment.
+
+From `modeler-v2/`:
+
+```sh
+npx tsx spikes/webgpu-pathtracer/loop-source-check.ts
+node spikes/webgpu-pathtracer/loop-check.mjs --quick
+```
+
+The CPU check asserts byte-identical original source, all nine literal-bound
+loops, unique counter names, idempotence and unchanged exits/barriers. The exhaustive
+browser check compares ten seeded whole-image hashes and per-camera masks,
+528 bounded map cases against original independent ray oracles, packet subtree/
+overflow witnesses, directed ray visibility, and lifecycle/odd-size/no-timestamp
+behavior. Its harness uses SwiftShader, so its durations are not hardware GPU
+performance measurements. The separate hardware-clipping boundary finding
+remains open; these atlas tests use the compute-clipping reference.
+
+For native timing, use a fresh original page and bounded page. Import
+`loop-benchmark.mjs` and call `prepareLoopBenchmark(512)` on each to warm the
+pipelines and load full tendrils. Run `measureLoopBenchmark(12345)` once on each
+page as excluded full-resolution conditioning. Alternate `measureLoopBenchmark(seed)` for
+seeds 0/1/2, reversing order in the middle pair. Keep the measured page in front
+and finish other verification jobs first. Returned records separate four-camera
+circular setup (one shadow pass/8×8), eight-sample cached diffuse refinement
+(three interactions), and eight-sample ray-only transport (one camera path,
+three interactions). Readbacks and hashes run after timing; compilation and
+scene building are warm-up. Paired hashes/masks must match exactly.
+
+2026-11-21 result: no repeatable overall speedup on native Chrome 157/NVIDIA
+Pascal. Full tendrils (455,048 triangles), 512×384, seeds 0/1/2, reversed order in
+the middle pair, foreground pages with matching 1440×1100 viewports and excluded
+full-resolution conditioning. Medians across the three paired runs:
+
+| Phase | Original | Bounded |
+| --- | --- | --- |
+| Circular setup wall, four camera samples/one pass/8×8 |7.199s|6.995s|
+| Circular projection GPU |6.175s|6.089s|
+| Cached diffuse GPU, eight samples/three interactions/four cameras |1.050s|1.148s|
+| Ray-only GPU, eight samples/three interactions/one camera path |0.353s|0.318s|
+
+Projection GPU changes per matched seed:−18.5%,+1.9%,+1.1%; diffuse:+8.0%,+2.9%,
++14.8%; ray-only:−9.9%,+4.5%,−8.0%. Negative means less time. The median projection
+change is small and inconsistent, diffuse regresses, and ray-only gains vary.
+Keep `original` as default; `bounded` remains an experiment. No generated driver
+code was inspected, so these timings do not establish the machine-code cause.
+
+The initial session warmed at 128×96 before resizing and had different UI
+viewports (both image buffers were 512×384). Its results were also mixed; bounded
+seed 1 recorded 8.568s projection, 2.366s diffuse and 1.117s ray GPU against original
+6.767/1.458/0.384s. The later repeat adds matching UI viewports and a full-resolution
+conditioning pass. Both sets of evidence are retained; the first outlier is not
+removed from the record.
+
+All image hashes and four inspected camera masks match in both sessions. Scene
+geometry/BVH were retained and the 72 MiB map cache was reused for diffuse samples.
+SwiftShader/native NVIDIA pass ten original/bounded image cases, 528 directed
+map cases, 42 packet cases, ray visibility and lifecycle/no-timestamp/odd-size
+checks. Source checks and spike strict tsc/Biome pass. The initial full repository
+check passed 733 tests/189 files (three explicit browser skips) and builds; future
+spike-only changes use the focused workflow above. Independent reviews approve.
+
+Ephemeral evidence: `/tmp/modeler-loops-native-{client,result,conditioned-result}.json`,
+`/tmp/pathtracer-loops-{browser,native-client,native-benchmark,native-conditioned,check,quick}.log`.
+The portable full driver remains `node spikes/webgpu-pathtracer/loop-check.mjs`;
+`--quick` is the fast two-image smoke path. Neither path relaxes an oracle.
+
 ## Circular raster: shared BVH frontier experiment
 
 Select **Shadow mode → Circular raster maps**, then **Raster batching →

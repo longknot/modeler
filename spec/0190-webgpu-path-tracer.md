@@ -999,6 +999,77 @@ not isolate the individual costs. Any redesign should measure those costs first.
 Production status remains Draft; the separate hardware-clip portability finding
 below remains open and was not weakened or claimed fixed by this experiment.
 
+Compiler-friendly traversal-loop experiment (owner authorized 2026-11-21):
+compare the existing shader source with a constant-bounded variant, isolated
+under spikes/webgpu-pathtracer. Select at page startup with `?loops=original`
+(initial default) or `?loops=bounded`; reject unknown values before requesting
+the device, and expose the effective loop mode in spike stats. No public library
+API, material, sampler, BVH, shadow estimator or scheduling change is included.
+
+Use one small source transform for trace, angular and circular/atlas shader
+assembly. In bounded mode replace the monotonic BVH-node `while` with a literal
+u32-bound `for`, retaining its original condition as the first body guard; rewrite
+the eight bare traversal/projection `loop` statements as literal-bound `for`
+loops with fresh local counters. Preserve every existing break, return, continue,
+barrier and arithmetic operation. The literal bound is 0xffffffff iterations,
+well above every valid admitted tree/candidate/frontier visit count: buildBvh
+admits fewer than 0x20000000 triangles (fewer than 2^30 binary nodes), device
+allocation limits tighten that bound, tree escape links advance, and
+per-hit coverage/candidate loops consume a finite triangle stream. This bound
+must never truncate valid work; retain existing post-loop returns. Do not change
+browser robustness flags. Assert source shapes/counts in test-only checks, so
+shader changes cannot silently turn the experiment into a different comparison.
+
+Verification plan: write failing source/URL/browser checks before implementation.
+Assert original source byte identity, bounded literal counters, retained while
+guard, unique names, idempotence and no bare target loops. Compile both variants;
+compare seeded whole images, hit behavior, masks and last-pass/mean lighting
+against existing independent oracles across all map grids and BVH/reversed brute
+force, including packet coherence/escape/overflow witnesses. Exercise ray
+any-hit/closest-hit, cache reuse, camera/pass budgets, geometry retention, odd
+sizes, cancellation/disposal and optional timestamp absence. Keep existing
+hardware-clip portability failure visible; compute/fan atlas is the regression
+reference. Run focused spike checks and independent spec/conformance review.
+The owner subsequently authorized focused spike-only iteration instead of an
+automatic full repository suite; broader checks apply to production/shared code
+or promotion. Keep the exhaustive spike matrix available as a separate check.
+
+Benchmark native Windows Chrome/NVIDIA with timestamp queries, warmed pipelines,
+the identical full-detail tendrils scene at 512×384 and matching seeds/budgets.
+Alternate original and bounded variants in both orders with no concurrent CPU/
+GPU verification workload. Report circular independent-team map setup wall and
+projection GPU (four camera samples, one shadow pass, 8×8), cached-map diffuse
+refinement and ray-only transport separately; exclude compilation, scene build,
+image readback and correctness comparisons from timed phases. Compare images and
+camera masks strictly and preserve bounded submissions/cancellation. Keep the
+reference selectable and record measurements before any default decision. This
+is a compiler-shape performance experiment, not evidence that the browser uses
+our expected generated machine code. Production specifications remain Draft.
+
+Loop-experiment outcome (2026-11-21): source-shape checks pass; native NVIDIA
+and SwiftShader produce identical hashes for ten seeded image variants and
+matching camera masks. All 528 bounded map-oracle cases, 42 packet subtree cases,
+directed ray visibility and lifecycle/odd-size/no-timestamp checks pass. Full
+repository check initially passed 733 tests/189 files plus builds before the owner
+requested faster iteration. Independent reviews have no blockers. A separate
+`loop-check.mjs --quick` now checks two representative original/bounded images
+(BVH rays and circular teams) and query validation; exhaustive tests remain
+unchanged and selectable without this flag.
+
+Native Chrome 157/NVIDIA Pascal full tendrils at 512×384, three paired seeds,
+reversed middle order, matching foreground viewports and excluded full-resolution
+conditioning: median setup wall 7.199→6.995s, projection GPU 6.175→6.089s, cached
+eight-sample diffuse GPU 1.050→1.148s, ray-only eight-sample GPU 0.353→0.318s
+(original→bounded). Images/masks match; diffuse reuses the 72 MiB map cache and
+geometry/BVH stay uploaded. Per-pair projection changes are−18.5%,+1.9%,+1.1%;
+diffuse+8.0%,+2.9%,+14.8%; ray−9.9%,+4.5%,−8.0%. An earlier128×96-only-warm
+session was also mixed, with a bounded seed 1 outlier at8.568s projection,
+2.366s diffuse and 1.117s ray GPU; retain that evidence rather than hiding it.
+The repeat adds full-resolution conditioning and identical UI viewports while
+keeping512×384 image dimensions in both sessions. This is not a repeatable broad
+speedup. Keep original as default and bounded opt-in; no sampler/material/BVH
+change or production promotion. Timings do not establish generated-code causes.
+
 For angular Occlusion maps, the logical size-by-size mask partitions uniform
 solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
@@ -1097,6 +1168,20 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Loop experiment verified on software/native NVIDIA with strict
+  image/mask/reference checks. Paired timings remain mixed after full-resolution
+  conditioning; keep original default, bounded opt-in. Record both timing sessions.
+  Owner directs focused checks for future spike-only iteration; add explicit
+  quick smoke mode while retaining exhaustive oracles and production checks.
+
+- 2026-11-21 — Independent loop-experiment spec review approved; clarified the
+  explicit builder triangle/node admission bounds before implementation.
+
+- 2026-11-21 — Plan owner-authorized compiler-friendly loop experiment before
+  code: optional source variant with retained traversal guards/termination,
+  strict source and GPU reference checks, isolated native paired measurements
+  for circular preparation, cached diffuse and ray-only transport.
 
 - 2026-11-21 — Complete optional circular shared-frontier experiment after
   independent conformance review: strict reference/deep-membership/ID/overflow/

@@ -1,5 +1,6 @@
 import { cameraFlags } from './camera-sampling.js';
 import { type TraceResources, traceGroups } from './compute-layout.js';
+import { type LoopMode, loopSource } from './loop-source.js';
 import mapShader from './occlusion-map.wgsl?raw';
 import {
   ATLAS_POINTS,
@@ -116,8 +117,11 @@ class OcclusionLayer {
     layout: GPUBindGroupLayout,
     traceModule: GPUShaderModule,
     source: string,
+    loops: LoopMode = 'original',
   ) {
-    const module = device.createShaderModule({ code: `${source}\n${mapShader}` });
+    const module = device.createShaderModule({
+      code: loopSource(`${source}\n${mapShader}`, loops),
+    });
     const info = await module.getCompilationInfo();
     const errors = info.messages.filter((message) => message.type === 'error');
     if (errors.length) throw new Error(errors.map((message) => message.message).join('\n'));
@@ -145,17 +149,9 @@ class OcclusionLayer {
       const [single, four, eight] = await Promise.all([pipeline(1), pipeline(4), pipeline(8)]);
       return { 1: single, 4: four, 8: eight };
     };
-    const rasters = new RasterPipelines(
-      device,
-      mapLayout,
-      `${source}\n${mapShader}\n${rasterShader}`,
-    );
-    const atlas = new RasterAtlas(
-      device,
-      layout,
-      rangeLayout,
-      `${source}\n${mapShader}\n${rasterShader}`,
-    );
+    const rasterCode = loopSource(`${source}\n${mapShader}\n${rasterShader}`, loops);
+    const rasters = new RasterPipelines(device, mapLayout, rasterCode);
+    const atlas = new RasterAtlas(device, layout, rangeLayout, rasterCode);
     const [trace, capture, projection4, projection6, projection8, combine] = await Promise.all([
       device.createComputePipelineAsync({
         layout: baseLayout,
@@ -661,8 +657,9 @@ export class OcclusionMaps {
     layout: GPUBindGroupLayout,
     module: GPUShaderModule,
     source: string,
+    loops: LoopMode = 'original',
   ) {
-    return new OcclusionMaps([await OcclusionLayer.create(device, layout, module, source)]);
+    return new OcclusionMaps([await OcclusionLayer.create(device, layout, module, source, loops)]);
   }
   get trace() {
     return (this.layers[0] as OcclusionLayer).trace;

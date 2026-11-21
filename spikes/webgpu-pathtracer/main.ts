@@ -11,6 +11,7 @@ import {
 } from './camera-sampling.js';
 import { type TraceResources, traceGroups, tracingLayout } from './compute-layout.js';
 import displayShader from './display.wgsl?raw';
+import { type LoopMode, loopModeFromQuery, loopSource } from './loop-source.js';
 import {
   type MapProjection,
   type MapSize,
@@ -137,6 +138,7 @@ class TracingExperiment implements RenderBackend {
     private readonly present: GPURenderPipeline,
     private readonly maps: OcclusionMaps,
     private settings: Settings,
+    private readonly loopMode: LoopMode = 'original',
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
     const alignment = device.limits.minUniformBufferOffsetAlignment;
@@ -475,6 +477,7 @@ class TracingExperiment implements RenderBackend {
   stats() {
     return {
       ...this.settings,
+      loopMode: this.loopMode,
       mapProjection: this.mapProjection(),
       mapActiveCells: this.circular()
         ? rasterGrid(this.settings.mapSize).count
@@ -863,6 +866,7 @@ async function start() {
   const adapter = await gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter available');
   const query = new URLSearchParams(location.search);
+  const loopMode = loopModeFromQuery(query);
   const timestamps = adapter.features.has('timestamp-query') && query.get('timing') !== 'off';
   const features: GPUFeatureName[] = timestamps ? ['timestamp-query'] : [];
   if (adapter.features.has('clip-distances') && query.get('clip') !== 'off')
@@ -876,7 +880,7 @@ async function start() {
     const context = canvas.getContext('webgpu');
     if (!context) throw new Error('WebGPU canvas unavailable');
     const format = gpu.getPreferredCanvasFormat();
-    const module = device.createShaderModule({ code: traceShader });
+    const module = device.createShaderModule({ code: loopSource(traceShader, loopMode) });
     const compilation = await module.getCompilationInfo();
     const errors = compilation.messages.filter((message) => message.type === 'error');
     if (errors.length) throw new Error(errors.map((error) => error.message).join('\n'));
@@ -885,7 +889,7 @@ async function start() {
       layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
       compute: { module, entryPoint: 'main' },
     });
-    const maps = await OcclusionMaps.create(device, layout, module, traceShader);
+    const maps = await OcclusionMaps.create(device, layout, module, traceShader, loopMode);
     const displayModule = device.createShaderModule({ code: displayShader });
     const present = await device.createRenderPipelineAsync({
       layout: 'auto',
@@ -894,27 +898,36 @@ async function start() {
       primitive: { topology: 'triangle-list' },
     });
     context.configure({ device, format, alphaMode: 'opaque' });
-    const experiment = new TracingExperiment(canvas, device, context, compute, present, maps, {
-      samples: 32,
-      shadowSamples: 1,
-      mapSize: 8,
-      mapTriangleBatch: 8,
-      cameraSamples: 4,
-      bounces: 3,
-      shadows: true,
-      seed: 0,
-      lightRadius: 0.5,
-      traversal: 'bvh',
-      shadowTraversal: 'any-hit',
-      shadowMode: 'rays',
-      rasterBatch: 'triangles',
-      atlasCandidates: 64,
-      atlasCompaction: false,
-      atlasClipping: 'compute',
-      gpuTiming: timestamps,
-      batching: true,
-      mapBatching: true,
-    });
+    const experiment = new TracingExperiment(
+      canvas,
+      device,
+      context,
+      compute,
+      present,
+      maps,
+      {
+        samples: 32,
+        shadowSamples: 1,
+        mapSize: 8,
+        mapTriangleBatch: 8,
+        cameraSamples: 4,
+        bounces: 3,
+        shadows: true,
+        seed: 0,
+        lightRadius: 0.5,
+        traversal: 'bvh',
+        shadowTraversal: 'any-hit',
+        shadowMode: 'rays',
+        rasterBatch: 'triangles',
+        atlasCandidates: 64,
+        atlasCompaction: false,
+        atlasClipping: 'compute',
+        gpuTiming: timestamps,
+        batching: true,
+        mapBatching: true,
+      },
+      loopMode,
+    );
     element<HTMLInputElement>('#gpu-timing').checked = timestamps;
     element<HTMLInputElement>('#gpu-timing').disabled = !timestamps;
     const view = createModeler({ backend: experiment });
@@ -962,7 +975,7 @@ async function start() {
       element<HTMLOptionElement>('#brute-option').disabled =
         stats.shadowMode !== 'rays' || stats.triangles > 20000;
       element('#scene-info').textContent =
-        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build`;
+        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
       experiment.resume();
       element<HTMLFieldSetElement>('#controls').disabled = false;
     };

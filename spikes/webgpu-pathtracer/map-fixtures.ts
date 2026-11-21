@@ -1,6 +1,7 @@
 // Browser-only reference checks, independent any-hit rays versus projected maps.
 import { buildBvh } from './bvh.js';
 import { tracingLayout } from './compute-layout.js';
+import { type LoopMode, loopSource } from './loop-source.js';
 import mapSource from './occlusion-map.wgsl?raw';
 import {
   type MapProjection,
@@ -21,6 +22,7 @@ export async function checkProjectedMaps(
   atlasBatching = true,
   atlasCompaction = true,
   atlasClipping: AtlasClipping = 'compute',
+  loops: LoopMode = 'original',
 ) {
   const raster = projection !== 'angular';
   const disk = rasterGrid(size);
@@ -50,8 +52,9 @@ export async function checkProjectedMaps(
     maps = await OcclusionMaps.create(
       device,
       layout,
-      device.createShaderModule({ code: traceSource }),
+      device.createShaderModule({ code: loopSource(traceSource, loops) }),
       traceSource,
+      loops,
     );
     const referenceCode = `var<private> triangleTests: u32;\n${traceSource.replace('var hit = previous;', 'triangleTests += 1u; var hit = previous;')}\n${mapSource}\n${raster ? rasterSource : ''}
 @compute @workgroup_size(1)

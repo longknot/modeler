@@ -1,13 +1,14 @@
 // Directed packet tests. Instrumentation is injected only into this test module.
 import { buildBvh } from './bvh.js';
 import { traceGroups, tracingLayout } from './compute-layout.js';
+import { type LoopMode, loopSource } from './loop-source.js';
 import mapSource from './occlusion-map.wgsl?raw';
 import { rasterGrid } from './raster-grid.js';
 import rasterSource from './raster-map.wgsl?raw';
 import { RasterPipelines } from './raster-pipelines.js';
 import traceSource from './trace.wgsl?raw';
 
-export async function checkPacketFixtures() {
+export async function checkPacketFixtures(loops: LoopMode = 'original') {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw Error('Packet fixtures require WebGPU');
   const device = await adapter.requestDevice();
@@ -50,11 +51,11 @@ export async function checkPacketFixtures() {
     );
     if (measured === instrumented) throw Error('Frontier witness marker changed');
     const source = `var<workgroup> fixtureNonleaf:u32; var<workgroup> fixturePartial:u32;\n${traceSource}\n${mapSource}\n${measured}`;
-    const pipelines = new RasterPipelines(device, pipelineLayout, source);
+    const pipelines = new RasterPipelines(device, pipelineLayout, loopSource(source, loops));
     const forced = new RasterPipelines(
       device,
       pipelineLayout,
-      source.replace('PACKET_CAPACITY: u32 = 64u', 'PACKET_CAPACITY: u32 = 1u'),
+      loopSource(source.replace('PACKET_CAPACITY: u32 = 64u', 'PACKET_CAPACITY: u32 = 1u'), loops),
     );
     const rows: {
       name: string;

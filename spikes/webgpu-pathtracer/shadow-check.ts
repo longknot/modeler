@@ -1,6 +1,7 @@
 // Browser-only directed checks of the actual WGSL. Instrumentation is injected
 // only here; the renderer never loads this module or counts triangle tests.
 import { buildBvh } from './bvh.js';
+import { type LoopMode, loopSource } from './loop-source.js';
 import source from './trace.wgsl?raw';
 
 interface Segment {
@@ -93,7 +94,7 @@ const segments: readonly Segment[] = [
   },
 ];
 
-export async function checkShadowVisibility() {
+export async function checkShadowVisibility(loops: LoopMode = 'original') {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Directed shadow checks need real WebGPU');
   const device = await adapter.requestDevice();
@@ -165,7 +166,7 @@ fn check(@builtin(global_invocation_id) id: vec3<u32>) {
   let blocked = occluded(ray.origin.xyz, ray.direction.xyz, ray.origin.w);
   results[id.x] = vec4<u32>(hit.triangle, u32(blocked), closestTests, triangleTests);
 }`;
-    const module = device.createShaderModule({ code });
+    const module = device.createShaderModule({ code: loopSource(code, loops) });
     const diagnostics = await module.getCompilationInfo();
     const failures = diagnostics.messages.filter((message) => message.type === 'error');
     if (failures.length) throw new Error(failures.map((message) => message.message).join('\n'));
