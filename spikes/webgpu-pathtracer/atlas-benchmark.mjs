@@ -70,3 +70,78 @@ export async function compareAtlasModes(scene, width = 512, cameras = 4) {
   });
   return { scene, width, cameras, adapter: api.adapter, runs, diffuse, rays, final };
 }
+
+// Isolate scheduling on full tendrils. Call in an otherwise idle native browser.
+export async function compareAtlasScheduling(width = 512, cameras = 4, compareCompaction = false) {
+  const api = window.spike;
+  await api.render({
+    shadowMode: 'rays',
+    samples: 1,
+    bounces: 1,
+    seed: 0,
+    shadows: true,
+    lightRadius: 0.5,
+    traversal: 'bvh',
+    shadowTraversal: 'any-hit',
+    cameraSamples: cameras,
+    shadowSamples: 1,
+    mapSize: 8,
+    atlasCandidates: 64,
+    atlasCompaction: false,
+    rasterBatch: 'triangles',
+    gpuTiming: true,
+  });
+  await api.selectScene('tendrils');
+  await api.setResolution(128);
+  await api.idle();
+  const variants = compareCompaction
+    ? [
+        { mapBatching: true, atlasCompaction: false },
+        { mapBatching: true, atlasCompaction: true },
+      ]
+    : [
+        { mapBatching: false, atlasCompaction: false },
+        { mapBatching: true, atlasCompaction: false },
+      ];
+  for (const variant of variants) await api.render({ shadowMode: 'atlas-map', ...variant });
+  await api.render({ shadowMode: 'raster-map', mapBatching: true });
+  await api.setResolution(width);
+  await api.idle();
+  const software = api.stats();
+  const runs = [];
+  let reference;
+  let counts;
+  let masks;
+  for (const variant of [...variants, ...variants]) {
+    const stats = await api.render({ shadowMode: 'atlas-map', ...variant });
+    if (stats.mapPreparation.reused) throw Error('Scheduling comparison reused maps');
+    const pixels = await api.readRadiance();
+    if (!pixels.every(Number.isFinite)) throw Error('Nonfinite scheduling image');
+    reference ??= pixels;
+    if (pixels.some((v, i) => v !== reference[i])) throw Error('Scheduling changed image');
+    const atlas = stats.mapPreparation.atlas;
+    counts ??= [atlas.candidates, atlas.triangles];
+    if (counts[0] !== atlas.candidates || counts[1] !== atlas.triangles)
+      throw Error('Scheduling changed candidate/fan work');
+    const maps = [];
+    for (let camera = 0; camera < cameras; camera++)
+      for (const x of [0.25, 0.5, 0.75]) {
+        const m = await api.readOcclusionMap(
+          Math.floor(width * x),
+          Math.floor(stats.height * 0.5),
+          camera,
+        );
+        maps.push({ bits: m.bits, radiance: m.radiance, candidates: m.candidates });
+      }
+    masks ??= JSON.stringify(maps);
+    if (JSON.stringify(maps) !== masks) throw Error('Scheduling changed per-camera maps');
+    runs.push({ ...variant, stats });
+    window.atlasSchedulingProgress = { adapter: api.adapter, software, runs };
+  }
+  const before = api.stats();
+  const diffuse = await api.render({ samples: 8, bounces: 3 });
+  if (!diffuse.mapPreparation.reused || diffuse.mapDispatches !== before.mapDispatches)
+    throw Error('Diffuse rebuilt scheduled atlas');
+  if (!(await api.readRadiance()).every(Number.isFinite)) throw Error('Nonfinite diffuse image');
+  return { adapter: api.adapter, software, runs, diffuse };
+}

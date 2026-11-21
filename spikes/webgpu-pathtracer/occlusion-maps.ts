@@ -83,6 +83,7 @@ class OcclusionLayer {
   private projection: MapProjection = 'angular';
   private triangleBatch: MapTriangleBatch = 1;
   private atlasCandidates: AtlasCandidates = 64;
+  private atlasCompaction = true;
 
   private constructor(
     private readonly device: GPUDevice,
@@ -210,16 +211,19 @@ class OcclusionLayer {
     triangleBatch: MapTriangleBatch = 1,
     projection: MapProjection = 'angular',
     atlasCandidates: AtlasCandidates = 64,
+    atlasCompaction = true,
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
     validateAtlasCandidates(atlasCandidates);
+    if (typeof atlasCompaction !== 'boolean') throw new Error('Atlas compaction must be boolean');
     if (!['angular', 'raster-hits', 'raster-triangles', 'raster-atlas'].includes(projection))
       throw new Error('Unknown map projection');
     if (
       size !== this.mapSize ||
       triangleBatch !== this.triangleBatch ||
       atlasCandidates !== this.atlasCandidates ||
+      atlasCompaction !== this.atlasCompaction ||
       projection !== this.projection
     )
       this.cacheKey = '';
@@ -227,6 +231,7 @@ class OcclusionLayer {
     this.projection = projection;
     this.triangleBatch = triangleBatch;
     this.atlasCandidates = atlasCandidates;
+    this.atlasCompaction = atlasCompaction;
     const capacity = projection === 'raster-atlas' ? ATLAS_POINTS : POINTS_PER_DISPATCH;
     if (width !== this.width || height !== this.height || capacity !== this.capacity) {
       this.cacheKey = '';
@@ -299,7 +304,8 @@ class OcclusionLayer {
   }
 
   async initializeProjection(): Promise<void> {
-    if (this.projection === 'raster-atlas') await this.atlas.initialize(this.mapSize);
+    if (this.projection === 'raster-atlas')
+      await this.atlas.initialize(this.mapSize, this.atlasCompaction);
     else if (this.projection !== 'angular')
       await this.rasters.ensure(this.mapSize, this.projection === 'raster-triangles');
   }
@@ -355,14 +361,15 @@ class OcclusionLayer {
             timer !== null,
             shadow === 0 && chunk === 0,
             current,
-            () => {
-              this.dispatches++;
+            (windows) => {
+              this.dispatches += windows;
             },
+            adaptive,
           );
           if (!result || !current()) return null;
           metrics.atlas = addAtlas(metrics.atlas, result.metrics);
-          metrics.submissions += result.metrics.windows;
-          metrics.batches += result.metrics.windows;
+          metrics.submissions += result.metrics.batches;
+          metrics.batches += result.metrics.batches;
           metrics.chunks++;
           metrics.firstBatchChunks = 1;
           metrics.maxBatchChunks = 1;
@@ -467,7 +474,7 @@ class OcclusionLayer {
     pass.end();
   }
 
-  async projectFixture(triangles: number): Promise<AtlasMetrics | null> {
+  async projectFixture(triangles: number, adaptive = true): Promise<AtlasMetrics | null> {
     await this.initializeProjection();
     let metrics: AtlasMetrics | null = null;
     if (this.projection === 'raster-atlas') {
@@ -482,6 +489,7 @@ class OcclusionLayer {
           false,
           () => true,
           () => {},
+          adaptive,
         );
         if (!result) throw new Error('Fixture atlas canceled');
         metrics = addAtlas(metrics, result.metrics);
@@ -599,6 +607,7 @@ export class OcclusionMaps {
   private projection: MapProjection = 'angular';
   private triangleBatch: MapTriangleBatch = 1;
   private atlasCandidates: AtlasCandidates = 64;
+  private atlasCompaction = true;
   private width = 0;
   private height = 0;
   get atlasBytes(): number {
@@ -644,16 +653,19 @@ export class OcclusionMaps {
     triangleBatch: MapTriangleBatch = 1,
     projection: MapProjection = 'angular',
     atlasCandidates: AtlasCandidates = 64,
+    atlasCompaction = true,
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
     validateAtlasCandidates(atlasCandidates);
+    if (typeof atlasCompaction !== 'boolean') throw new Error('Atlas compaction must be boolean');
     if (!['angular', 'raster-hits', 'raster-triangles', 'raster-atlas'].includes(projection))
       throw new Error('Unknown map projection');
     cameraFlags(0, cameras, 0);
     if (
       size !== this.mapSize ||
       atlasCandidates !== this.atlasCandidates ||
+      atlasCompaction !== this.atlasCompaction ||
       projection !== this.projection ||
       triangleBatch !== this.triangleBatch ||
       this.layers.length !== cameras ||
@@ -665,6 +677,7 @@ export class OcclusionMaps {
     this.projection = projection;
     this.triangleBatch = triangleBatch;
     this.atlasCandidates = atlasCandidates;
+    this.atlasCompaction = atlasCompaction;
     this.width = width;
     this.height = height;
     while (this.layers.length < cameras)
@@ -688,6 +701,7 @@ export class OcclusionMaps {
         triangleBatch,
         projection,
         atlasCandidates,
+        atlasCompaction,
       );
     this.groups = [];
     for (let camera = 0; camera < cameras; camera++) {
@@ -746,8 +760,8 @@ export class OcclusionMaps {
     metrics.wallMs = performance.now() - started;
     return metrics;
   }
-  projectFixture(triangles: number) {
-    return (this.layers[0] as OcclusionLayer).projectFixture(triangles);
+  projectFixture(triangles: number, adaptive = true) {
+    return (this.layers[0] as OcclusionLayer).projectFixture(triangles, adaptive);
   }
   encode(encoder: GPUCommandEncoder, sample: number, slot: number, timer: GpuTimer | null): void {
     (this.layers[0] as OcclusionLayer).encode(encoder, sample, slot, timer);

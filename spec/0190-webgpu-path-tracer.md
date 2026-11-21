@@ -787,8 +787,8 @@ Owner-authorized hardware atlas experiment: add optional `shadowMode:
 mode and Shadow rays default. Reuse circular raster geometry/lighting semantics,
 4|6|8/default 8 grid, 52 active cells at 8, seeded raster rotation, hit capture,
 cached diffuse reuse and inspector. Add `atlasCandidates: 16 | 64` (initial default 64)
-for streamed candidate windows; disable compute-only batching controls in this
-mode. Validate unsupported windows atomically and include quota/mode in cache keys.
+for streamed candidate windows; disable compute-only projection/raster strategy
+controls in this mode. Shadow-preparation batching also applies to atlas windows. Validate unsupported windows atomically and include quota/mode in cache keys.
 
 Use one reusable atlas for at most 4096 hit tiles per chunk after the initial
 1024-tile diagnostic exposed status-readback overhead. Tiles have one guard
@@ -807,15 +807,31 @@ edge/precision differences without weakening the existing compute/ray references
 Candidate windows 16/64 cap per-hit emission; vertex capacity is sized for
 4096*64*7 fan triangles*3 vertices*16 bytes (84 MiB), plus bounded cursor/pair state
 and a maximum 640x640 RGBA8 atlas. Guard actual emission capacity and fail clearly
-on an invariant violation instead of dropping geometry. Read a small GPU status
-record/window; stream more windows for unfinished hits, stopping full masks or
+on an invariant violation instead of dropping geometry. Snapshot a small GPU status
+record per window and read the snapshots back once per submission batch; stream more windows for unfinished hits, stopping full masks or
 exhausted cursors. Reduce atlas cells into the existing 32-byte map ABI and apply
 shadow-pass averaging once per completed hit, not once per window. Clear atlas
 and cursors per chunk/pass, retain coverage between windows, reset indirect args
 per window; masks from previous chunks/passes must not leak. Dispose all scratch.
 
-Keep one window submission in flight, yield/check cancellation/disposal between
-windows/chunks. Existing primary capture/layers/cache lifecycle remain shared;
+Keep one bounded submission in flight, yield/check cancellation/disposal between
+batches/chunks. With shadow-preparation batching disabled, retain one window per
+submission/readback as a reference. When enabled (default), use the shared 20 ms
+map budget, adaptation reset per logical chunk, first batch one window, at most
+twofold growth and at most 16 windows
+per submission. Reuse existing mapBatchSize scheduling. GPU completion predicates
+must make extra encoded windows harmless: finished hits emit no geometry and
+never repeat map averaging. Keep coverage/cursors between windows; reset only
+per-window counters/indirect arguments, and record every header before resetting.
+Read back once per batch; detect overflow/stalls in any constituent window, even
+if later headers are clear. Preserve per-window stage timings in disjoint query
+slots and distinguish encoded windows, submission/readback batches and maximum
+batch windows. Report maximum batch status wait (including GPU/driver latency)
+to assess responsiveness; the 20 ms target is not a hard execution deadline.
+Profiling-off/no-timestamp uses batch completion wall time for cost estimation.
+Windows count all encoded windows, including harmless completion-tail windows;
+candidate/fan counts represent actual emitted work. Scheduling changes must
+preserve masks, candidate totals and radiance exactly. Existing primary capture/layers/cache lifecycle remain shared;
 atlas scheduling uses one logical chunk at a time, independently of compute
 submission batching. Create atlas shaders/pipelines/resources lazily and share
 workspace across sequential camera layers. Use only core default GPU limits,
@@ -838,6 +854,37 @@ and disposal including first-use compilation. Preserve existing raster/angular
 coverage checks. Native diagnostics compare hardware atlas with software raster,
 angular maps and rays on boxes/preview/full tendrils, recording exact workloads,
 quality differences and all stage costs without a general/equal-quality speed claim.
+The next isolated GPU experiment adds `atlasCompaction: boolean` with a spike
+checkbox, retaining static slot dispatches as a reference. Use GPU-produced
+ping-pong lists of unfinished tile IDs and indirect dispatch arguments for
+candidate gathering, fan emission and reduction. Preserve tile identity and each
+hit's traversal order; list order may vary without changing opaque coverage.
+Initialize from the full chunk, append each still-unfinished hit once, swap lists
+between windows, and issue zero-group hit dispatches after completion. Keep the existing
+8-storage-binding limit by placing lists/arguments inside atlas scratch; add only
+bounded list/argument storage, retain vertex capacity and explicit error handling.
+Include setup/argument passes in generation/reduction timings, expose scheduled
+hit slots to witness reduced work, and ensure the static and compact paths share
+all geometry/lighting code. Compaction is part of map identity but never rebuilds
+geometry/BVH. Validate the boolean atomically and disable its control in fallback
+modes. Compare static/compact masks, radiance and candidate/fan totals; test both
+quotas, all grids, adjacent tiles, multi-window tails, completion padding, camera
+layers, pass averaging, zero indirect dispatch, profiling and disposal. Native
+full-detail diagnostics compare both scheduling and compaction independently;
+choose the atlas compaction default from recorded results. Native full-tendrils
+measurements select false: compact dispatch removes idle slots but increases setup
+wall time without reducing measured GPU stage totals; batching remains enabled.
+
+For the owner-authorized tendrils-full performance iteration, test batched and
+single-window scheduling against the same independent references, including
+completion mid-batch, multi-window streaming and errors in an early batch window.
+Compare complete images/per-camera masks and candidate/fan counts across schedules,
+validate fewer readbacks and real multi-window submissions on a streaming fixture,
+and preserve cancellation, first-use disposal, pass averaging and cache reuse.
+Benchmark full tendrils at 512x384/four camera samples/one shadow pass/8x8/quota64
+on native Chrome, with warmed single-window and batched runs, identical output
+and no concurrent GPU/CPU verification workload. Separate setup wall/GPU stage
+costs, window/batch counts and callback waits; keep the compute-raster comparison.
 This remains isolated throwaway code; production specs stay Draft.
 
 For angular Occlusion maps, the logical size-by-size mask partitions uniform
@@ -931,6 +978,34 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Native scheduling-only full-tendrils repeat confirms 97.53-98.67 s
+  single-window versus 24.39-26.86 s batched, exact images/work, readbacks reduced
+  from 21,718 to 2,423-2,473. Keep shared batching enabled. Initial paired GPU
+  compaction observation is slower (~34.4 versus 24.6 s), despite fewer scheduled
+  slots and exact output; select atlasCompaction false as default and retain the
+  optional reference experiment. Final paired compaction repeat: 33.24-34.41 s
+  versus static 24.63-25.92 s; scheduled hits fall from 92,332,032 to 6,060,293,
+  but actual 347,279,672 candidates/335,333,146 fan triangles and images agree
+  exactly. Compute raster reference is 5.07 s. Keep batching on/compaction off;
+  native diffuse refinement reuses maps and stays finite. Independent 576-case
+  static/batched/compact coverage, injected early-window errors, deterministic
+  zero-work tail and 84 angular regressions pass, plus full 733-test check/builds,
+  spike tsc/Biome and independent conformance review. Details in spike README.
+
+- 2026-11-21 — Plan active-hit compaction before GPU code changes. Existing full
+  data has 347 million candidates but 5.69 billion fixed candidate slots (~6.1%
+  filled). Preserve the static path and add optional GPU ping-pong active lists
+  with indirect dispatch, stable tile IDs, shared shaders, bounded scratch and
+  exact-output/work checks. Benchmark separately from submission batching.
+
+- 2026-11-21 — Plan owner-authorized full-tendrils atlas performance experiment
+  before code. First isolate synchronization: shared adaptive scheduling of up to
+  16 windows per submission/readback, completion predicates, per-window snapshots
+  and timestamps, one-window reference via existing batching control, exact
+  output/work parity and directed streaming/lifecycle/error checks. Then use
+  native full-detail measurements to decide whether GPU work needs compaction.
+  Keep production Draft status and spike-only scope.
 
 - 2026-11-21 — Native hardware-atlas diagnostic passes 192 independent cases and
   all three scenes at 512x384/four camera hits/one shadow pass. Hardware coverage

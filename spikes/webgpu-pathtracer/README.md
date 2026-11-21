@@ -234,8 +234,8 @@ There are no per-cell geometry/ray intersection tests in this new coverage path.
 **Atlas candidate window** selects 16 or **64 (default)**. This is a streaming
 window, not a limit on total blockers or a light-sample count. Unfinished hits
 retain traversal cursors and accumulated atlas coverage across windows; full
-maps stop early. A small GPU status readback determines whether another window
-is needed. CPU candidate lists, per-hit render passes and CPU draw counts are
+maps stop early. Per-window GPU status snapshots are read back once per bounded batch to
+determine whether more windows are needed. CPU candidate lists, per-hit render passes and CPU draw counts are
 avoided. Overflow is an explicit error rather than silently missing geometry.
 The atlas is cleared between chunks/shadow passes, and direct RGB is averaged
 once per completed map. Diffuse refinement reuses completed maps.
@@ -255,15 +255,33 @@ identical images in the directed checks and native comparisons. The clipping,
 flat front-light cutoff and center-direction lighting have the same limitations
 as the software circular raster experiment below.
 
-**Batch shadow preparation**, **Projection batch** and **Raster batching** apply
-to compute map modes and are disabled here. Hardware mode keeps one window in
-flight and checks cancellation between windows/chunks. Final statistics expose
+**Batch shadow preparation** also applies to atlas mode. Enabled by default,
+it groups up to 16 windows into one submission/readback, targeting 20 ms with
+at most twofold growth and a first batch of one window per chunk. The shared
+map scheduler uses GPU stage costs, or completion wall time without profiling.
+Uncheck it for the original one-window reference. Only one batch stays in flight;
+cancellation is checked between batches/chunks. Extra windows after completion
+emit no geometry and never repeat direct-light averaging. Every window keeps its
+own status snapshot and timestamp slots, so later resets cannot hide an earlier
+overflow or stalled stream. The budget is a target, not a hard GPU deadline.
+
+**Compact atlas work** (off by default) selects GPU lists of unfinished hit/tile IDs and indirect
+compute dispatches. Each hit retains its tile and traversal cursor; completed
+hits disappear from subsequent dispatches. The first window uses the entire
+chunk, then GPU list compaction limits candidate, emission and reduction work.
+After all hits finish, candidate/emission/reduction dispatches contain zero groups. The lists/arguments
+add about 32 KiB of scratch and a 36-byte indirect buffer, retaining default GPU
+limits and the existing vertex capacity. Uncheck for the static-slot reference.
+Projection batch and Raster batching remain compute-map-specific controls. Final statistics expose
 candidate generation/clipping, hardware raster and reduction GPU totals,
-window/candidate/fan counts, workspace bytes and status wait/readback time through
+window/readback-batch/scheduled-hit/candidate/fan counts, workspace bytes and status wait/readback time through
 `mapPreparation.atlas`. The projection GPU total sums those three GPU stages.
 Status wait includes GPU execution and overlaps those stage totals; do not add
 it to them. `mapDispatches` counts hardware windows in this mode, while preparation
-`chunks` counts logical surface-hit chunks. Cached reuse reports no new atlas work.
+`chunks` counts logical surface-hit chunks. Window counts include harmless
+completion-tail windows, while candidate/fan totals reflect actual work. Maximum
+batch wait includes GPU/driver/callback latency and helps assess responsiveness.
+Cached reuse reports no new atlas work.
 
 Run `node spikes/webgpu-pathtracer/atlas-check.mjs` for 192 independent coverage
 cases plus control/cache/lifecycle checks. Cases include streaming beyond the
@@ -276,9 +294,9 @@ paths, and records a separate 256-sample ray workload. Full detail omits the
 already much slower 16-candidate run. These workloads do not establish equal
 image quality or a general hardware speedup.
 
-Native Windows Chrome 157 / NVIDIA Pascal diagnostic (2026-11-21), warmed at
-128×96, then 512×384 with four camera samples, one shadow pass, 8×8 maps and
-direct-only lighting:
+Initial atlas baseline, Windows Chrome 157 / NVIDIA Pascal (2026-11-21),
+before window batching/active-hit compaction: warmed at 128×96, then 512×384 with
+four camera samples, one shadow pass, 8×8 maps and direct-only lighting:
 
 | Scene | Compute raster GPU / setup wall | Atlas 64 GPU / setup wall | Hardware raster portion |
 | --- | ---: | ---: | ---: |
@@ -286,7 +304,7 @@ direct-only lighting:
 | Tendrils preview | 631 / 923 ms | 1500–1508 / 5142–5160 ms | 53 ms |
 | Tendrils full | 4.30 / 5.05 s | 15.03–18.39 / 91.92–149.30 s | 0.64–0.76 s |
 
-The hardware atlas is **slower overall** in this diagnostic. Full detail used
+The initial hardware atlas was **slower overall** in that diagnostic. Full detail used
 21,718 windows; candidate generation/clipping consumed 13.59–16.59 GPU seconds,
 reduction 0.81–1.03 seconds, and status waits (including GPU work) 86.57–136.67
 seconds. Many windows and long candidate-list tails dominate. The next useful
@@ -323,6 +341,87 @@ pass. Startup timeouts and existing reference expectations were retained. Logs:
 `/tmp/pathtracer-atlas-check-final.log`, `/tmp/pathtracer-atlas-reviewed-browser.log`,
 `/tmp/pathtracer-atlas-raster-regression.log`,
 `/tmp/pathtracer-atlas-angular-regression.log`.
+
+### Full-detail performance follow-up
+
+Full tendrils remains the target: 512×384, four camera hits, one shadow pass,
+8×8, 64 candidates/window, seed 0, direct-only lighting. The same native adapter
+runs alternating warmed variants with full-image, per-camera map and candidate/
+fan-count equality checks. No portable browser or full repository check runs
+concurrently with these timing comparisons.
+
+The first scheduling-only comparison measured **97.53–98.67 s** setup with
+21,718 single-window readbacks versus **24.39–26.86 s** with 2,423–2,473 batched
+readbacks. GPU work was 15.64–15.85 s and 15.03–16.08 s respectively: the primary
+benefit was fewer synchronization round trips. Batches reached 16 windows; max
+observed batch waits were 32–33 ms. Images and all 347,279,672 candidate /
+335,333,146 emitted-fan counts matched exactly. Batched encoded-window totals
+were 22,540–22,542 because some completion-tail windows were harmlessly padded.
+
+The subsequent paired compaction comparison, with batching enabled throughout:
+
+| Full tendrils strategy | Setup wall | GPU stage sum | Scheduled hit slots |
+| --- | ---: | ---: | ---: |
+| Static dispatch (default) | 24.63–25.92 s | 15.99–16.86 s | 92,332,032 |
+| Compact indirect dispatch | 33.24–34.41 s | 16.80–16.97 s | 6,060,293 |
+| Compute raster reference | 5.07 s | 4.30 s | Different kernel |
+
+Compaction removes about 93.4% of scheduled hit slots but **does not improve this
+full-detail workload**. Actual candidate/fan work is unchanged. Reduction drops
+from 0.90–1.02 GPU seconds to 0.46–0.47 seconds, while generation/argument/emission
+work remains dominant (14.37–15.09 versus 15.64–15.82 seconds). The extra indirect
+and pass machinery increases overall wait time; these timings do not isolate
+which driver/pass gaps account for the difference. Status waits (including GPU)
+were 23.89–24.85 s static and 32.02–33.08 s compact. The 20 ms batch target remains
+soft: maximum observed waits were 40–53 ms in this comparison.
+
+**Keep Batch shadow preparation on and Compact atlas work off.** The overall
+Shadow rays default is unchanged. This gives about a fourfold atlas setup
+improvement over the original one-window scheduler on the tested full scene,
+while compute raster maps remain considerably faster. Future work should reduce
+actual candidate/clipping/vertex traffic, or measure pass gaps, rather than assume
+that fewer dispatched threads alone imply a speedup. Other adapters/workloads
+may have different tradeoffs; the compact path remains optional for experiments.
+
+All paired full images, per-camera inspected masks/RGB and candidate/fan totals
+match exactly. Both variants reuse maps for eight-sample/three-interaction diffuse
+refinement and stay finite. No portable/browser/full-check job ran concurrently
+with native timing measurements. Result
+`/tmp/modeler-atlas-compact-native-result.json`; log
+`/tmp/pathtracer-atlas-compact-native.log`; inspected screenshot
+`/tmp/modeler-atlas-compact-native.png` shows full tendrils and the circular
+inspector with compact mode explicitly selected during the diagnostic.
+
+Results `/tmp/modeler-atlas-windows-native-result.json`; log
+`/tmp/pathtracer-atlas-windows-native.log`. Native injected early-window overflow/
+stall checks pass even after later headers reset, and a deterministic completion
+fixture produces three encoded windows in two readbacks for two useful windows.
+These are local diagnostic observations, not guarantees for other scenes/adapters.
+
+Run `node spikes/webgpu-pathtracer/atlas-scheduling-check.mjs` for independent
+coverage and exact-work/image comparisons across single/static, batched/static
+and batched/compact modes. `atlas-batch-fixtures.ts` injects a clock and private
+shader faults only in browser tests; normal shaders contain no fault hooks.
+`compareAtlasScheduling(512,4)` compares scheduling alone;
+`compareAtlasScheduling(512,4,true)` compares static and compact work with batching
+on. Both are exported by `atlas-benchmark.mjs` and loaded manually in an isolated
+native spike page; diffuse cache reuse is checked after the comparisons.
+
+Performance-iteration verification: full `npm run check` passes 733 tests in
+189 files (three explicit browser skips) and all builds; spike strict tsc/Biome
+pass. Expanded independent coverage passes **576 cases** across single/static,
+batched/static and batched/compact, all sizes/quotas/traversals, plus exact image/
+work checks and deterministic early-error/completion-tail tests. The compact tail
+schedules four hit slots versus six static slots, explicitly witnessing zero
+indirect work in the final window. Existing angular resolution/control/lifecycle
+regression passes 84 cases/nine groups. Separate 192-case atlas lifecycle checks
+cover cancellation and first-use disposal. Logs:
+`/tmp/pathtracer-atlas-performance-check.log`,
+`/tmp/pathtracer-atlas-compact-scheduling.log`,
+`/tmp/pathtracer-atlas-compact-browser.log`,
+`/tmp/pathtracer-atlas-performance-angular.log`.
+The final default/checkbox/lifecycle run is recorded in
+`/tmp/pathtracer-atlas-performance-final-browser.log`.
 
 ## Circular raster-map experiment
 

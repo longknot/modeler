@@ -18,6 +18,7 @@ await withBrowser(async ({ browser, url }) => {
     cameraSamples: 1,
   });
   assert.equal(initial.mapProjection, 'raster-atlas');
+  assert.equal(initial.atlasCompaction, false);
   assert.equal(initial.mapActiveCells, 52);
   assert.equal(
     await page.evaluate(() => {
@@ -41,6 +42,10 @@ await withBrowser(async ({ browser, url }) => {
   assert.doesNotMatch(source, /intersectTriangle|intersectScene|coveredByProjection/);
   assert.match(readFileSync(new URL('./atlas-draw.wgsl', import.meta.url), 'utf8'), /@fragment/);
   const image = await read();
+  await page.locator('#atlas-compaction').check();
+  await page.evaluate(() => window.spike.idle());
+  assert.equal((await page.evaluate(() => window.spike.stats())).atlasCompaction, true);
+  assert.deepEqual(await read(), image);
   const before = await page.evaluate(() => window.spike.stats());
   await page.selectOption('#atlas-candidates', '16');
   await page.evaluate(() => window.spike.idle());
@@ -50,7 +55,7 @@ await withBrowser(async ({ browser, url }) => {
   assert.equal(small.uploads, before.uploads);
   assert.deepEqual(await read(), image);
   assert.equal(await page.locator('#raster-batch').isDisabled(), true);
-  assert.equal(await page.locator('#map-batching').isDisabled(), true);
+  assert.equal(await page.locator('#map-batching').isDisabled(), false);
   await page.locator('#map-inspect').click();
   await page.waitForFunction(() => document.querySelector('#map-info').textContent.includes('/52'));
   await render({ cameraSamples: 4, shadowSamples: 2, samples: 2, bounces: 3 });
@@ -83,6 +88,7 @@ await withBrowser(async ({ browser, url }) => {
     await render({ atlasCandidates: 64 });
     assert.deepEqual(await read(), ref);
     assert.equal(await page.locator('#atlas-candidates').isDisabled(), true);
+    assert.equal(await page.locator('#atlas-compaction').isDisabled(), true);
   }
   await render({ shadowMode: 'atlas-map', shadows: true, lightRadius: 0.5, seed: 91 });
   const seeded = await read();

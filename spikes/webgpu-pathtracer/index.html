@@ -56,6 +56,7 @@
         <label>Raster batching <select id="raster-batch" disabled><option value="hits">Independent surface hits</option><option value="triangles" selected>8-triangle teams</option></select></label>
         <p id="raster-note" hidden>Approximate primary shadows from triangle rasterization inside a circle. Secondary bounces use shadow rays.</p>
         <label>Atlas candidate window <select id="atlas-candidates" disabled><option value="16">16 per hit</option><option value="64" selected>64 per hit</option></select></label>
+        <label class="toggle"><input id="atlas-compaction" type="checkbox" disabled> Compact atlas work</label>
         <label>Camera samples <select id="camera-samples" disabled><option value="1">1 · 1×1</option><option value="4" selected>4 · 2×2</option><option value="9">9 · 3×3</option><option value="16">16 · 4×4</option></select></label>
         <label>Shadow passes <select id="shadow-samples" disabled><option selected>1</option><option>2</option><option>4</option><option>8</option><option>16</option></select></label>
         <p id="map-mode-note" hidden>Camera samples smooth edges with a subpixel grid. Each camera hit gets its own cached shadows and diffuse paths. 4×4 maps use fewer light directions; thin shadows may need more shadow passes. Start at 128×96 or 256×192, 4 camera samples and one shadow pass. More camera samples increase work and memory.</p>

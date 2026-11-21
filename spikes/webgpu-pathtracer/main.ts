@@ -41,6 +41,7 @@ interface Settings {
   shadowTraversal: 'any-hit' | 'closest-hit';
   shadowMode: 'rays' | 'occlusion-map' | 'raster-map' | 'atlas-map';
   atlasCandidates: AtlasCandidates;
+  atlasCompaction: boolean;
   rasterBatch: 'hits' | 'triangles';
   gpuTiming: boolean;
   batching: boolean;
@@ -262,6 +263,7 @@ class TracingExperiment implements RenderBackend {
       this.circular() ? 1 : this.settings.mapTriangleBatch,
       this.mapProjection(),
       this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 64,
+      this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCompaction : true,
     );
   }
 
@@ -287,6 +289,9 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#atlas-candidates').value = String(this.settings.atlasCandidates);
     element<HTMLSelectElement>('#atlas-candidates').disabled =
       !this.mapActive() || this.settings.shadowMode !== 'atlas-map';
+    element<HTMLInputElement>('#atlas-compaction').checked = this.settings.atlasCompaction;
+    element<HTMLInputElement>('#atlas-compaction').disabled =
+      !this.mapActive() || this.settings.shadowMode !== 'atlas-map';
     element('#map-grid-note').textContent = this.circular()
       ? 'Cartesian cell centers; gray corners are outside the light cone.'
       : 'Columns: radial cosine; rows: azimuth.';
@@ -300,8 +305,7 @@ class TracingExperiment implements RenderBackend {
       `${this.settings.mapSize} by ${this.settings.mapSize} ${this.mapProjection()} occlusion map`,
     );
     element<HTMLInputElement>('#map-batching').checked = this.settings.mapBatching;
-    element<HTMLInputElement>('#map-batching').disabled =
-      !this.mapActive() || this.settings.shadowMode === 'atlas-map';
+    element<HTMLInputElement>('#map-batching').disabled = !this.mapActive();
     element<HTMLSelectElement>('#camera-samples').value = String(this.settings.cameraSamples);
     element<HTMLSelectElement>('#camera-samples').disabled = !this.mapActive();
     const inspector = element<HTMLSelectElement>('#map-camera');
@@ -414,6 +418,8 @@ class TracingExperiment implements RenderBackend {
     validateCameraSamples(next.cameraSamples);
     validateMapSize(next.mapSize);
     validateAtlasCandidates(next.atlasCandidates);
+    if (typeof next.atlasCompaction !== 'boolean')
+      throw new Error('Atlas compaction must be boolean');
     validateMapTriangleBatch(next.mapTriangleBatch);
     if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
       throw new Error('Samples must be an integer in 1..1024');
@@ -660,6 +666,7 @@ class TracingExperiment implements RenderBackend {
             this.circular() ? 1 : this.settings.mapTriangleBatch,
             this.mapProjection(),
             this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 0,
+            this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCompaction : true,
             cameras,
             this.settings.mapBatching,
           ]);
@@ -797,9 +804,9 @@ class TracingExperiment implements RenderBackend {
         : []),
       ...(this.mapPreparation.atlas
         ? [
-            `Hardware atlas: ${this.mapPreparation.atlas.windows} windows/draws · ${this.mapPreparation.atlas.candidates} candidates · ${this.mapPreparation.atlas.triangles} fan triangles · ${(this.maps.atlasBytes / 1048576).toFixed(2)} MiB scratch`,
+            `Hardware atlas: ${this.mapPreparation.atlas.windows} windows/draws · ${this.mapPreparation.atlas.batches} readback batches · ${this.mapPreparation.atlas.maxBatchWindows} max windows/batch · ${this.mapPreparation.atlas.scheduledHits} scheduled hits · ${this.mapPreparation.atlas.candidates} candidates · ${this.mapPreparation.atlas.triangles} fan triangles · ${(this.maps.atlasBytes / 1048576).toFixed(2)} MiB scratch`,
             `Atlas GPU: candidates/clipping ${this.mapPreparation.atlas.generationMs?.toFixed(2) ?? 'off'} ms · hardware raster ${this.mapPreparation.atlas.rasterMs?.toFixed(2) ?? 'off'} ms · reduction ${this.mapPreparation.atlas.reductionMs?.toFixed(2) ?? 'off'} ms`,
-            `Atlas status wait ${this.mapPreparation.atlas.statusWaitMs.toFixed(2)} ms (includes GPU) · CPU readback ${this.mapPreparation.atlas.readbackMs.toFixed(2)} ms`,
+            `Atlas status wait ${this.mapPreparation.atlas.statusWaitMs.toFixed(2)} ms (includes GPU; max batch ${this.mapPreparation.atlas.maxBatchWaitMs.toFixed(2)} ms) · CPU readback ${this.mapPreparation.atlas.readbackMs.toFixed(2)} ms`,
           ]
         : []),
       ...(stats.enabled
@@ -882,6 +889,7 @@ async function start() {
       shadowMode: 'rays',
       rasterBatch: 'triangles',
       atlasCandidates: 64,
+      atlasCompaction: false,
       gpuTiming: timestamps,
       batching: true,
       mapBatching: true,
@@ -1002,6 +1010,11 @@ async function start() {
         mapTriangleBatch: Number(
           element<HTMLSelectElement>('#map-triangle-batch').value,
         ) as MapTriangleBatch,
+      }),
+    );
+    element('#atlas-compaction').addEventListener('change', () =>
+      experiment.configure({
+        atlasCompaction: element<HTMLInputElement>('#atlas-compaction').checked,
       }),
     );
     element('#atlas-candidates').addEventListener('change', () =>

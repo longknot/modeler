@@ -1,9 +1,11 @@
 // GPU candidate streaming -> clipped fans -> hardware draw -> mask reduction.
+override ATLAS_COMPACT: u32 = 1u;
 const ATLAS_QUOTA: u32 = 64u;
 struct AtlasCursor { node: u32, first: u32, count: u32, brute: u32, state: u32, prepared: u32, emitted: u32, initialized: u32 }
 struct AtlasState {
   vertices: atomic<u32>, instances: u32, firstVertex: u32, firstInstance: u32,
-  unfinished: atomic<u32>, candidates: atomic<u32>, overflow: atomic<u32>, pad: u32,
+  unfinished: atomic<u32>, candidates: atomic<u32>, overflow: atomic<u32>, scheduled: u32,
+  dispatch: array<u32,16>, activeTiles: array<u32,ATLAS_HITS*2u>,
   cursors: array<AtlasCursor,ATLAS_HITS>, frames: array<RasterFrame,ATLAS_HITS>, pairs: array<u32>,
 }
 @group(2) @binding(0) var<storage, read_write> atlasState: AtlasState;
@@ -23,10 +25,34 @@ fn clipAtlasSide(input: AtlasPolygon, plane: vec3<f32>) -> AtlasPolygon {
   }
   return output;
 }
+// dispatch[0..8]: indirect generate/emit/reduce triples; 9=count, 10=iteration, 11=list.
+@compute @workgroup_size(1)
+fn atlasBegin() {
+  if (atlasState.dispatch[10]==0u) { atlasState.dispatch[9]=mapRange.y; }
+  let count=atlasState.dispatch[9];
+  atlasState.scheduled=count;
+  atlasState.dispatch[0]=(count+63u)/64u;
+  atlasState.dispatch[1]=1u; atlasState.dispatch[2]=1u;
+  atlasState.dispatch[3]=(count*atlasInfo.w+63u)/64u;
+  atlasState.dispatch[4]=1u; atlasState.dispatch[5]=1u;
+  atlasState.dispatch[6]=count;
+  atlasState.dispatch[7]=1u; atlasState.dispatch[8]=1u;
+}
+@compute @workgroup_size(1)
+fn atlasEnd() {
+  atlasState.dispatch[9]=atomicLoad(&atlasState.unfinished);
+  atlasState.dispatch[10]++;
+  atlasState.dispatch[11]=1u-atlasState.dispatch[11];
+}
+fn atlasCount() -> u32 { return select(mapRange.y,atlasState.dispatch[9],ATLAS_COMPACT!=0u); }
+fn atlasSlot(index: u32) -> u32 {
+  if (ATLAS_COMPACT==0u || atlasState.dispatch[10]==0u) { return index; }
+  return atlasState.activeTiles[atlasState.dispatch[11]*ATLAS_HITS+index];
+}
 @compute @workgroup_size(64)
 fn atlasCandidates(@builtin(global_invocation_id) id: vec3<u32>) {
-  let slot=id.x;
-  if (slot>=mapRange.y) { return; }
+  if (id.x>=atlasCount()) { return; }
+  let slot=atlasSlot(id.x);
   var cursor=atlasState.cursors[slot]; cursor.emitted=0u;
   if (cursor.state==2u) { atlasState.cursors[slot]=cursor; return; }
   if (cursor.initialized==0u) {
@@ -47,8 +73,10 @@ fn atlasCandidates(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 @compute @workgroup_size(64)
 fn atlasEmit(@builtin(global_invocation_id) id: vec3<u32>) {
-  let slot=id.x/atlasInfo.w; let item=id.x%atlasInfo.w;
-  if (slot>=mapRange.y || item>=atlasState.cursors[slot].emitted) { return; }
+  let indexInList=id.x/atlasInfo.w; let item=id.x%atlasInfo.w;
+  if (indexInList>=atlasCount()) { return; }
+  let slot=atlasSlot(indexInList);
+  if (item>=atlasState.cursors[slot].emitted) { return; }
   let frame=atlasState.frames[slot];
   // Keep the reference setup in place and avoid array-return intermediates.
   // Frame construction, slab clipping and lighting remain shared with raster maps.
@@ -88,8 +116,9 @@ fn atlasEmit(@builtin(global_invocation_id) id: vec3<u32>) {
 var<workgroup> atlasActive: u32;
 @compute @workgroup_size(64)
 fn atlasReduce(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
-  let slot=group.x; let pixel=mapRange.x+slot;
-  if (slot>=mapRange.y) { return; }
+  // Both dispatch paths launch exactly the live group count; avoid a storage-
+  // dependent early return before workgroup barriers (WGSL uniformity).
+  let slot=atlasSlot(group.x); let pixel=mapRange.x+slot;
   if (lane==0u) { atlasActive=u32(atlasState.cursors[slot].state!=2u); rasterFrame=atlasState.frames[slot]; }
   if (workgroupUniformLoad(&atlasActive)==0u) { return; }
   if (workgroupUniformLoad(&rasterFrame.valid)==0u) {
@@ -108,6 +137,9 @@ fn atlasReduce(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocatio
     if (atlasState.cursors[slot].state==1u || all(bits==diskMask())) {
       storeRaster(pixel,rasterFrame,bits,atlasState.cursors[slot].prepared);
       atlasState.cursors[slot].state=2u;
-    } else { atomicAdd(&atlasState.unfinished,1u); }
+    } else {
+      let next=atomicAdd(&atlasState.unfinished,1u);
+      if (ATLAS_COMPACT!=0u) { atlasState.activeTiles[(1u-atlasState.dispatch[11])*ATLAS_HITS+next]=slot; }
+    }
   }
 }
