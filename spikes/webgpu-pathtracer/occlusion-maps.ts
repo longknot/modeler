@@ -16,6 +16,7 @@ import {
 import { rasterGrid } from './raster-grid.js';
 import rasterShader from './raster-map.wgsl?raw';
 import { RasterPipelines } from './raster-pipelines.js';
+import { type RasterTeam, validateRasterTeam } from './raster-team.js';
 import { mapBatchSize } from './scheduling.js';
 import { type GpuTimer, summarize } from './timing.js';
 
@@ -90,6 +91,7 @@ class OcclusionLayer {
   shadowSamples = 0;
   private mapSize: MapSize = 8;
   private projection: MapProjection = 'angular';
+  private rasterTeam: RasterTeam = 8;
   private triangleBatch: MapTriangleBatch = 1;
   private atlasCandidates: AtlasCandidates = 64;
   private atlasCompaction = true;
@@ -218,11 +220,13 @@ class OcclusionLayer {
     atlasCandidates: AtlasCandidates = 64,
     atlasCompaction = true,
     atlasClipping: AtlasClipping = 'compute',
+    rasterTeam: RasterTeam = 8,
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
     validateAtlasCandidates(atlasCandidates);
     validateAtlasClipping(atlasClipping);
+    validateRasterTeam(rasterTeam);
     if (typeof atlasCompaction !== 'boolean') throw new Error('Atlas compaction must be boolean');
     if (
       !['angular', 'raster-hits', 'raster-triangles', 'raster-packets', 'raster-atlas'].includes(
@@ -236,6 +240,7 @@ class OcclusionLayer {
       atlasCandidates !== this.atlasCandidates ||
       atlasCompaction !== this.atlasCompaction ||
       atlasClipping !== this.atlasClipping ||
+      rasterTeam !== this.rasterTeam ||
       projection !== this.projection
     )
       this.cacheKey = '';
@@ -245,6 +250,7 @@ class OcclusionLayer {
     this.atlasCandidates = atlasCandidates;
     this.atlasCompaction = atlasCompaction;
     this.atlasClipping = atlasClipping;
+    this.rasterTeam = rasterTeam;
     const packets = projection === 'raster-packets';
     const capacity =
       projection === 'raster-atlas'
@@ -332,6 +338,7 @@ class OcclusionLayer {
         this.mapSize,
         this.projection !== 'raster-hits',
         this.projection === 'raster-packets',
+        this.rasterTeam,
       );
   }
 
@@ -494,6 +501,7 @@ class OcclusionLayer {
             this.mapSize,
             this.projection !== 'raster-hits',
             this.projection === 'raster-packets',
+            this.rasterTeam,
           ),
     );
     pass.setBindGroup(0, group);
@@ -561,6 +569,31 @@ class OcclusionLayer {
     pass.setBindGroup(0, this.groups[slot] as GPUBindGroup);
     pass.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8));
     pass.end();
+  }
+
+  // Completed-render diagnostic. Counts describe the last shadow pass, not a pass sum.
+  async work() {
+    if (!this.resultBuffer) throw new Error('Occlusion maps not allocated');
+    const buffer = this.device.createBuffer({
+      size: this.resultBuffer.size,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    try {
+      const encoder = this.device.createCommandEncoder();
+      encoder.copyBufferToBuffer(this.resultBuffer, 0, buffer, 0, buffer.size);
+      this.device.queue.submit([encoder.finish()]);
+      await buffer.mapAsync(GPUMapMode.READ);
+      const data = new Uint32Array(buffer.getMappedRange());
+      let candidates = 0;
+      let validMaps = 0;
+      for (let i = 0; i < data.length; i += 8) {
+        candidates += data[i + 7] as number;
+        validMaps += Number(data[i + 6] !== 0);
+      }
+      return { candidates, validMaps };
+    } finally {
+      buffer.destroy();
+    }
   }
 
   async read(x: number, y: number) {
@@ -634,6 +667,7 @@ export class OcclusionMaps {
   private cacheKey = '';
   private mapSize: MapSize = 8;
   private projection: MapProjection = 'angular';
+  private rasterTeam: RasterTeam = 8;
   private triangleBatch: MapTriangleBatch = 1;
   private atlasCandidates: AtlasCandidates = 64;
   private atlasCompaction = true;
@@ -689,11 +723,13 @@ export class OcclusionMaps {
     atlasCandidates: AtlasCandidates = 64,
     atlasCompaction = true,
     atlasClipping: AtlasClipping = 'compute',
+    rasterTeam: RasterTeam = 8,
   ): void {
     validateMapSize(size);
     validateMapTriangleBatch(triangleBatch);
     validateAtlasCandidates(atlasCandidates);
     validateAtlasClipping(atlasClipping);
+    validateRasterTeam(rasterTeam);
     if (typeof atlasCompaction !== 'boolean') throw new Error('Atlas compaction must be boolean');
     if (
       !['angular', 'raster-hits', 'raster-triangles', 'raster-packets', 'raster-atlas'].includes(
@@ -707,6 +743,7 @@ export class OcclusionMaps {
       atlasCandidates !== this.atlasCandidates ||
       atlasCompaction !== this.atlasCompaction ||
       atlasClipping !== this.atlasClipping ||
+      rasterTeam !== this.rasterTeam ||
       projection !== this.projection ||
       triangleBatch !== this.triangleBatch ||
       this.layers.length !== cameras ||
@@ -720,6 +757,7 @@ export class OcclusionMaps {
     this.atlasCandidates = atlasCandidates;
     this.atlasCompaction = atlasCompaction;
     this.atlasClipping = atlasClipping;
+    this.rasterTeam = rasterTeam;
     this.width = width;
     this.height = height;
     while (this.layers.length < cameras)
@@ -745,6 +783,7 @@ export class OcclusionMaps {
         atlasCandidates,
         atlasCompaction,
         atlasClipping,
+        rasterTeam,
       );
     this.groups = [];
     for (let camera = 0; camera < cameras; camera++) {
@@ -824,6 +863,15 @@ export class OcclusionMaps {
       camera === 0,
       camera === this.layers.length - 1,
     );
+  }
+  async work() {
+    const total = { candidates: 0, validMaps: 0 };
+    for (const layer of this.layers) {
+      const value = await layer.work();
+      total.candidates += value.candidates;
+      total.validMaps += value.validMaps;
+    }
+    return total;
   }
   read(x: number, y: number, camera = 0) {
     if (!Number.isInteger(camera) || camera < 0 || camera >= this.layers.length)

@@ -32,6 +32,94 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Current circular compute defaults
+
+The spike now uses a **16-bin SAH BVH** and **32 triangles per cooperative team**.
+The scene mesh, circular sampling pattern, 8×8 default grid and lighting estimator
+are unchanged. The overall shadow default is still Shadow rays, and loop mode
+is still `original`. Atlas is parked.
+
+Use **Triangles per team** to compare 8 (reference), 16, 32 and 64. The setting
+applies to circular triangle teams and the optional 2×2 packet schedule, while
+independent-hit and other shadow modes ignore it. It specializes workgroup size,
+shared arrays and gather length together. The largest packet is 4×64 = 256
+threads. A larger batch can prepare up to team size minus one extra triangles
+before a full-mask exit, while preserving the exact mask and RGB.
+
+Append `bvh=median` to the page query for the original builder, or `bvh=sah` for
+the new default. This is a page-startup choice shown in scene info and
+`spike.stats().bvhStrategy`. Both builders preserve original triangle IDs,
+padded f32 bounds, <=4-triangle leaves and the same preorder escape ABI. SAH
+stably partitions 16 bins by area-weighted triangle count, with fixed tie order
+and deterministic median fallback for degenerate splits or at depth 32. The
+low-level `buildBvh` and directed-fixture defaults remain median as a reference.
+
+Native Windows Chrome 157 / NVIDIA Pascal, full tendrils (455,048 triangles),
+512×384, four camera samples, one shadow pass, 8×8, original loops. Three matched
+seeds, varied order, warmed pipelines and excluded full-resolution conditioning,
+no concurrent verification. Medians of the final paired run:
+
+| Builder and team | Map setup wall | Map projection GPU | Cached diffuse GPU | Candidates processed |
+| --- | --- | --- | --- | --- |
+| Median, 8 | 8.158 s | 6.784 s | 1.182 s | 346.52 M |
+| Median, 32 | 6.086 s | 5.006 s | 1.181 s | 346.84 M |
+| SAH, 32 | 5.616 s | 4.614 s | 0.596 s | 334.53 M |
+
+Diffuse is a separate eight-sample, three-interaction render that reuses the
+four-camera direct-light maps. Candidate columns are means of last-pass totals.
+SAH+32 reduces setup wall by 29–37% per seed, projection by 30–39%, and cached
+diffuse GPU time by 42–56%. Complete primary and diffuse image hashes and the
+four inspected camera masks match exactly across all variants and seeds. The
+persistent hit/map cache stays 72 MiB. Geometry is not simplified.
+
+SAH has 288,983 nodes versus 262,143, about 0.82 MiB more GPU node storage. Its
+cold full-tree build took 7.49 s versus 1.80 s for median in the final run;
+earlier warmed observations were about 1.76 s for both. This is a one-time,
+variable startup cost, so `bvh=median` remains useful when build latency matters.
+32-team screens on median trees also improved boxes and preview GPU time by
+about 23% at 256×192, with matching images.
+
+Discarded attempts: AABB axial depth, six-plane box frustum and hybrid cone tests
+passed focused correctness checks but increased full-scene GPU time. Seed 0:
+reference 5.84 s / 346.59 M candidates, depth 6.51 s / 346.55 M, frustum 9.83 s /
+433.59 M, hybrid 9.10 s / 343.08 M. Reverse-order measurements also lost. Those
+runtime paths and controls were removed. Generic team widths remain cheap lazy
+specializations, with 64 slower than 32 on this adapter.
+
+Optional `await spike.readMapWork()` reads completed map results once and returns
+`candidates` and `validMaps`, summed across camera layers for the **last shadow
+pass**, not all passes. It does no hot shader atomics or per-frame DOM profiling.
+The benchmark performs this readback, image readback and hashing after timing.
+
+Focused checks, choose the one relevant to an edit rather than running them all:
+
+- `node spikes/webgpu-pathtracer/circular-smoke.mjs`: fast default/reference UI,
+  image, geometry-retention and candidate-readback check.
+- `npx tsx spikes/webgpu-pathtracer/bvh-check.ts --sah` (omit the flag for median):
+  deterministic structure, exact median fingerprint, unique IDs, parent/leaf
+  containment, 1,000 brute-force ray comparisons, ties and depth fallback.
+- `node spikes/webgpu-pathtracer/team-check.mjs`: 84 width/reference ray cases,
+  42 maximum-width packet cases, exact images and control/cache/odd-size checks.
+- `node spikes/webgpu-pathtracer/circular-final-check.mjs`: 112 retained-width
+  4×4/6×6 cases across both builders, cancellation and no-timestamp/cold disposal.
+
+The GPU oracle/lifecycle checks pass on SwiftShader and native NVIDIA, together
+with SAH 8×8 ray oracles and exact boxes/preview images. The post-default UI smoke
+also passes on SwiftShader. Spike tsc/Biome, source-loop check and spec
+lint pass. No repository-wide suite or atlas regression was run for this work.
+Independent spec/conformance reviews approve. Earlier benchmark sections below
+are historical: reproduce their median/eight-team baseline with `bvh=median`
+and `spike.render({rasterTeam:8})` before invoking the older benchmark helper.
+
+Evidence is ephemeral under `/tmp`: `modeler-culling-native-result.json`,
+`modeler-sah-native-result.json`, `modeler-team-native-result.json`,
+`modeler-circular-final-native-result.json`, and corresponding
+`pathtracer-{culling,sah,team,circular-final}-*.log` files. Reusable browser helpers
+are `sah-benchmark.mjs` and `team-benchmark.mjs`; warm both strategies and relevant
+widths, then condition at full size with a different seed before measuring fresh
+matched seeds. Keep the measured page foreground and verification jobs finished.
+The separate strict SwiftShader hardware-clip boundary issue remains open.
+
 ## Spike iteration checks
 
 Owner instruction (2026-11-21): spike-only updates use focused checks instead
@@ -43,7 +131,7 @@ Reserve the full repository suite for production/shared-library changes or
 promotion out of this spike. Documentation-only edits need no GPU run.
 
 For a quick loop-experiment check, use `node spikes/webgpu-pathtracer/loop-check.mjs --quick`.
-This compares original/bounded images for BVH rays and circular eight-triangle
+This compares original/bounded images for BVH rays and circular triangle
 teams, plus query validation. Omitting `--quick` retains the exhaustive matrix
 and lifecycle checks; no existing oracle or test expectation is relaxed.
 
@@ -143,11 +231,12 @@ The portable full driver remains `node spikes/webgpu-pathtracer/loop-check.mjs`;
 Select **Shadow mode → Circular raster maps**, then **Raster batching →
 2×2 shared BVH frontier · experimental**. The API equivalent is
 `spike.render({ shadowMode: 'raster-map', rasterBatch: 'packets' })`.
-Independent surface hits and eight-triangle teams remain selectable; the latter
-is still the default circular schedule. The overall shadow default remains rays.
+Independent surface hits and triangle teams remain selectable. The current
+default uses 32 triangles per hit, while the historical frontier benchmark below
+used eight. The overall shadow default remains rays.
 
-A 32-thread workgroup handles four neighboring image pixels, with eight threads
-per hit. It walks the upper BVH once for the union of their light cones and
+A workgroup handles four neighboring image pixels with the selected team width
+per hit, currently 128 threads at the 32-triangle default. It walks the upper BVH once for the union of their light cones and
 stores up to 64 disjoint subtree roots, with a membership mask for each root.
 Each hit then traverses its own relevant subtrees and independently projects
 triangles into its circular coverage mask. Neither visibility nor lighting is
@@ -336,12 +425,13 @@ replaces that sample's distant headlight for this experiment. Normals and origin
 triangle order are preserved, with four studio triangles appended. No webapp
 sample or engine source is edited, and model rules are not duplicated here.
 
-BVH is the default traversal mode. The CPU builds a deterministic median-split
-tree with at most four triangles per leaf. GPU nodes use 32-byte records and
+BVH is the default traversal mode. The CPU builds a deterministic SAH tree by
+default, with median splitting selectable as a reference. Both builders keep at
+most four triangles per leaf. GPU nodes use 32-byte records and
 preorder escape links for stackless traversal. Leaves reference original triangle
 IDs through an index buffer, so equal-distance hit selection can stay consistent
 with brute force. Conservative bounds and parallel-ray slab handling avoid
-dropping edge hits. This is a simple baseline, not an optimized SAH builder.
+dropping edge hits. See the current defaults above for the measured SAH tradeoffs.
 
 Brute force remains selectable up to 20,000 triangles for correctness comparison;
 the full-detail model disables it. Neither changing traversal mode nor orbiting

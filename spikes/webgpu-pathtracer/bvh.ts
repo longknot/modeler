@@ -1,3 +1,5 @@
+import { sahSplitter } from './bvh-sah.js';
+import type { BvhStrategy } from './bvh-strategy.js';
 // Experiment-only object-split BVH. Preorder escape links permit stackless GPU traversal.
 export interface Bvh {
   readonly nodes: ArrayBuffer;
@@ -6,7 +8,8 @@ export interface Bvh {
   readonly maxDepth: number;
 }
 
-export function buildBvh(positions: Float32Array): Bvh {
+export function buildBvh(positions: Float32Array, strategy: BvhStrategy = 'median'): Bvh {
+  if (strategy !== 'median' && strategy !== 'sah') throw Error('Unknown BVH builder');
   const count = Math.floor(positions.length / 12);
   if (!count || count >= 0x20000000) throw new Error('Unsupported BVH triangle count');
   const bounds = new Float32Array(count * 6);
@@ -28,6 +31,7 @@ export function buildBvh(positions: Float32Array): Bvh {
   const data = new ArrayBuffer((2 * count - 1) * 32);
   const floats = new Float32Array(data);
   const integers = new Uint32Array(data);
+  const sah = strategy === 'sah' ? sahSplitter(bounds, centers, indices) : null;
   let nodeCount = 0;
   let maxDepth = 0;
   const build = (begin: number, end: number, depth: number): void => {
@@ -71,19 +75,23 @@ export function buildBvh(positions: Float32Array): Bvh {
     if (end - begin <= 4) {
       integers[node * 8 + 7] = (begin << 3) | (end - begin);
     } else {
-      let axis = 0;
-      for (let candidate = 1; candidate < 3; candidate++)
-        if (
-          (centroidHigh[candidate] as number) - (centroidLow[candidate] as number) >
-          (centroidHigh[axis] as number) - (centroidLow[axis] as number)
-        )
-          axis = candidate;
-      indices
-        .subarray(begin, end)
-        .sort(
-          (a, b) => (centers[a * 3 + axis] as number) - (centers[b * 3 + axis] as number) || a - b,
-        );
-      const middle = begin + Math.floor((end - begin) / 2);
+      let middle = sah?.(begin, end, depth, centroidLow, centroidHigh) ?? null;
+      if (middle === null) {
+        let axis = 0;
+        for (let candidate = 1; candidate < 3; candidate++)
+          if (
+            (centroidHigh[candidate] as number) - (centroidLow[candidate] as number) >
+            (centroidHigh[axis] as number) - (centroidLow[axis] as number)
+          )
+            axis = candidate;
+        indices
+          .subarray(begin, end)
+          .sort(
+            (a, b) =>
+              (centers[a * 3 + axis] as number) - (centers[b * 3 + axis] as number) || a - b,
+          );
+        middle = begin + Math.floor((end - begin) / 2);
+      }
       build(begin, middle, depth + 1);
       build(middle, end, depth + 1);
     }

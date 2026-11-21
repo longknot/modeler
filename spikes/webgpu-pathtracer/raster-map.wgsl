@@ -131,10 +131,11 @@ fn rasterHits(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 // Single-hit teams and 2x2 packets share projection, union and early-exit logic.
 override RASTER_PACKET: u32 = 1u;
+override RASTER_TEAM: u32 = 8u;
 const PACKET_CAPACITY: u32 = 64u;
 var<workgroup> rasterFrames: array<RasterFrame,4>;
-var<workgroup> rasterMasks: array<vec2<u32>,32>;
-var<workgroup> rasterIndices: array<u32,32>;
+var<workgroup> rasterMasks: array<vec2<u32>,4*RASTER_TEAM>;
+var<workgroup> rasterIndices: array<u32,4*RASTER_TEAM>;
 var<workgroup> rasterCounts: array<u32,4>;
 var<workgroup> rasterLive: u32;
 var<workgroup> packetRoots: array<vec2<u32>,64>;
@@ -210,10 +211,10 @@ fn rasterNext(frame: RasterFrame, team: u32) -> u32 {
   }
   return 0xffffffffu;
 }
-@compute @workgroup_size(8*RASTER_PACKET)
+@compute @workgroup_size(RASTER_TEAM*RASTER_PACKET)
 fn rasterTeams(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
   if (group.x>=mapRange.y) { return; }
-  let team=lane/8u; let thread=lane%8u;
+  let team=lane/RASTER_TEAM; let thread=lane%RASTER_TEAM;
   var pixel=mapRange.x+group.x;
   if (RASTER_PACKET==4u) { pixel=packetPixel(pixel,team); }
   if (thread==0u && pixel!=0xffffffffu) { rasterFrames[team]=makeRasterFrame(pixel); }
@@ -226,10 +227,10 @@ fn rasterTeams(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocatio
     if (thread==0u) {
       rasterCounts[team]=0u;
       if (frame.valid!=0u && !all(mask==diskMask())) {
-        for(var i=0u;i<8u;i++) {
+        for(var i=0u;i<RASTER_TEAM;i++) {
           let index=rasterNext(frame,team);
           if (index==0xffffffffu) { break; }
-          rasterIndices[team*8u+i]=index; rasterCounts[team]++;
+          rasterIndices[team*RASTER_TEAM+i]=index; rasterCounts[team]++;
         }
       }
       candidates+=rasterCounts[team];
@@ -245,7 +246,7 @@ fn rasterTeams(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocatio
     let count=rasterCounts[team];
     if (thread<count) { rasterMasks[lane]=rasterTriangle(rasterIndices[lane],frame); }
     workgroupBarrier();
-    if (thread==0u) { for(var i=0u;i<count;i++) { mask |= rasterMasks[team*8u+i]; } }
+    if (thread==0u) { for(var i=0u;i<count;i++) { mask |= rasterMasks[team*RASTER_TEAM+i]; } }
     workgroupBarrier();
   }
   if (thread==0u && pixel!=0xffffffffu) {

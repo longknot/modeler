@@ -1,3 +1,4 @@
+import type { BvhStrategy } from './bvh-strategy.js';
 // Browser-only reference checks, independent any-hit rays versus projected maps.
 import { buildBvh } from './bvh.js';
 import { tracingLayout } from './compute-layout.js';
@@ -12,6 +13,7 @@ import {
 import type { AtlasCandidates, AtlasClipping } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import rasterSource from './raster-map.wgsl?raw';
+import type { RasterTeam } from './raster-team.js';
 import traceSource from './trace.wgsl?raw';
 
 export async function checkProjectedMaps(
@@ -23,6 +25,8 @@ export async function checkProjectedMaps(
   atlasCompaction = true,
   atlasClipping: AtlasClipping = 'compute',
   loops: LoopMode = 'original',
+  builder: BvhStrategy = 'median',
+  team: RasterTeam = 8,
 ) {
   const raster = projection !== 'angular';
   const disk = rasterGrid(size);
@@ -211,7 +215,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         positions.set(p, vertex * 4);
         packed.set(p, vertex * 12);
       }
-      const bvh = buildBvh(positions);
+      const bvh = buildBvh(positions, builder);
       const geometry = upload(packed, GPUBufferUsage.STORAGE);
       const nodes = upload(new Uint32Array(bvh.nodes), GPUBufferUsage.STORAGE);
       const indices = upload(bvh.indices, GPUBufferUsage.STORAGE);
@@ -229,6 +233,7 @@ fn referenceMap(@builtin(global_invocation_id) id: vec3<u32>) {
         quota,
         atlasCompaction,
         atlasClipping,
+        team,
       );
       await maps.initializeProjection();
       device.queue.writeBuffer(maps.hits, 0, hitData);

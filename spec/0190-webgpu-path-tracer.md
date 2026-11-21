@@ -1070,6 +1070,124 @@ keeping512×384 image dimensions in both sessions. This is not a repeatable broa
 speedup. Keep original as default and bounded opt-in; no sampler/material/BVH
 change or production promotion. Timings do not establish generated-code causes.
 
+Circular candidate-pruning run (owner authorized 2026-11-21): keep atlas parked.
+Within the spike, test conservative early rejection before circular triangle
+batches. Preserve the current cone predicate as a selectable reference. Compare
+AABB axial support against the circular near/far planes, a six-plane AABB frustum
+predicate, and their combination with the existing cone predicate. Precompute
+per-hit constants where useful, retaining numerical/coverage slack. Near and far
+are the actual compute-raster slab (EPSILON and distance minus light radius),
+not the angular sphere endpoint. Do not tighten shared angular/atlas predicates.
+
+A node may be rejected only when its entire padded box is outside the query.
+Touching/crossing bounds and ambiguous numeric cases stay candidates. Side-plane
+slack must include the scan converter's raster-coordinate coverage tolerance.
+Surviving triangles retain the exact existing clip/projection/union/shading code,
+opaque two-sided semantics, seeded grid, and per-hit early exit. Implement a
+circular-only culling setting with reference retained, participation in map cache
+identity, validation and lazy pipeline specialization. Switching culling must
+retain uploaded geometry/BVH and have no effect on angular or atlas maps.
+
+If warranted after the first measurements, test a conservative projected-node
+footprint against uncovered disk cells, falling back on near-plane crossings or
+ambiguous projection, and/or a deterministic binned-SAH builder beside the median
+reference. No mesh simplification or triangle removal is authorized by these
+exact-coverage experiments. SAH changes grouping/order only, preserves original
+triangle IDs and bounds, and uses bounded-depth median fallback for degenerate or
+pathological splits. Record each follow-up decision before its code.
+
+Use focused spike type/lint/source checks, directed GPU fixtures and small image
+comparisons, not the full repository suite. Establish missing-feature tests
+first. Compare masks/RGB against independent flat-slab rays at4/6/8 and BVH/brute
+traversal, including near/far/side crossings, thin/degenerate/self blockers,
+coherence/frontier overflow, cache/geometry retention, odd sizes, interruption
+and feature-off operation. Pruning/candidate counters are test-only or read back
+once at completion, never per-frame DOM profiling. Native Windows Chrome/NVIDIA
+measurements use full tendrils512×384/four camera samples/one pass/8×8 with warmed
+pipelines and reversed paired order, no concurrent verification. Report wall and
+GPU projection time, candidate work and exact output comparisons. Recheck boxes
+and preview for material regressions. Discard variants that do not improve net
+performance, retain a reference for review, and record evidence before selecting
+an improved default. Do not resurrect atlas, alter production code/spec status,
+weaken oracles or change approximation semantics.
+
+Candidate-pruning decision before follow-up code (2026-11-21): the initial
+AABB rejection variants pass84 focused independent-ray cases and exact image/
+mask/cache checks on software/native NVIDIA, but lose on full tendrils. At seed0,
+reference projection5.841s/346594331 candidates, depth6.509s/346546018,
+frustum9.833s/433591042, hybrid9.104s/343079949. Reversed-order seed1 confirms
+no win. Remove those runtime variants and controls rather than add their cost.
+Retain the completed-render candidate-count readback diagnostic (no hot atomics).
+
+Next test a16-bin surface-area-heuristic split strategy in the existing builder,
+using the same padded f32 bounds, <=4-triangle leaves, preorder escape serialization
+and original triangle IDs. Choose the minimum finite area-weighted bin split;
+stably partition IDs and use deterministic median fallback for degenerate/empty
+splits or after depth32. Keep median selectable with a page-startup `bvh` query,
+initially default median, expose strategy in stats/scene info. This changes tree
+partitioning only. Validate node/leaf containment, monotonic subtree escapes,
+complete unique triangle coverage and deterministic output with CPU ray oracles,
+then compare whole circular-map images and candidate counts in matched native
+runs. Require exact primary map masks and report secondary rounding differences
+without relaxing existing ray/lighting oracles. All atlas code stays parked.
+
+SAH screening and team-size follow-up decision (before code,2026-11-21):
+native paired seeds0/1/2 preserve exact primary images/masks. Median candidates
+346.43–346.59M versus SAH334.23–334.27M (~3.6% less), projectionGPU median5.792s
+versus5.612s (~3.1% less), with individual GPU gains2.4–4.9%. Wall changes are
+smaller/mixed, and SAH uses288983nodes versus262143. Keep the median reference
+and defer a default choice until one complementary scheduling experiment.
+
+Test8/16/32/64 triangles per cooperative hit team, keeping the exact per-triangle
+raster math. Specialize workgroup size, candidate/mask arrays and gather length
+consistently. The four-hit packet variant remains bounded at256 threads for64
+lanes/hit. Independent-hit scheduling ignores the team setting. Add an explicit
+spike team-size setting/control with atomic validation and map-cache identity;
+retain uploaded geometry/BVH and existing camera/shadow/diffuse separation.
+Early full-mask exit may prepare up to teamSize minus1 extra candidates; coverage
+and radiance must be unchanged. Default8 initially. The hypothesis is lower
+barrier frequency and better lane utilization, not guaranteed subgroup width.
+Compare matched native runs across team widths, then compare median/SAH at the
+winning width. Discard regressions, preserve a reference, record final default
+choice before changing it. Focused ray/mask fixtures and packet depth/overflow
+checks cover retained widths, with no atlas work or full repository suite.
+
+Team-width screening result and final comparison plan (2026-11-21): on median
+full-tendrils trees, seed0/1 projectionGPU8 lanes5.950/5.996s,16 lanes5.203/5.404s,
+32 lanes4.277/4.704s,64 lanes5.167/5.288s. Whole images and four camera masks are
+exact. Candidate work increases by~0.1% at32 due to larger early-exit tails, while
+projection time falls22–28%. Retain the generic width setting and compare median8,
+median32 and SAH32 in reversed matched final runs before selecting defaults.
+Also screen boxes/preview and run focused retained-width4×4/6×6, cancellation,
+no-timestamp/cold-dispose checks. Atlas remains parked.
+
+Final default decision, recorded before changing defaults (2026-11-21): choose
+SAH at page startup and32-triangle cooperative teams for the spike. Median remains
+selectable with `?bvh=median` and8/16/32/64 widths remain selectable. The low-level
+builder/fixture default stays median for a stable reference. Overall shadow mode
+stays rays, map resolution8×8, loop mode original, packet mode optional and atlas
+parked. No production promotion.
+
+Final native Chrome157/NVIDIA Pascal matched three-seed runs at512×384/four camera
+samples/one shadow pass/8×8: median-tree8-team reference median setup8.158s /
+projection6.784s /cached eight-sample three-interaction diffuse GPU1.182s. Median32:
+6.086/5.006/1.181s. SAH32:5.616/4.614/0.596s. Compared with reference, SAH32 lowers
+setup wall29–37% and projection GPU30–39% per seed, with diffuse42–56% faster.
+Primary and diffuse whole-image hashes and four camera masks match exactly in
+all pairs. Processed candidates average346.52M→334.53M (~3.46% less), persistent
+hit/map cache stays72MiB.32-team small-scene screens on median trees improve
+boxes and preview kernel times too, with exact images. SAH uses288983 nodes versus
+262143 (+0.82MiB GPU node storage). Its cold full-tree build measured7.49s versus
+1.80s for median in this run, while earlier warmed builds were~1.76s for both.
+Report that one-time latency variation as an actual tradeoff, not hidden timing.
+
+Focused CPU structure/ray tests, fixed median fingerprint, direct depth32 fallback,
+84 team ray-reference cases,42 maximum-team packet cases,112 retained-width4/6
+cases across both builders, exact seeded images, cache/validation/odd-size and
+interruption/no-timestamp/cold-disposal checks pass on software/native NVIDIA.
+Do not run the full repository suite for the final default-only changes. Update
+current docs and confirm default UI/pipeline behavior with a focused smoke check.
+
 For angular Occlusion maps, the logical size-by-size mask partitions uniform
 solid-angle cone coordinates (radial
 cosine and azimuth), not uniformly spaced perspective pixels. Seeded stratified
@@ -1168,6 +1286,29 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-21 — Independent spec and final conformance reviews approve the
+  retained spike experiments. Focused CPU/GPU, source-loop, type/lint and spec
+  checks pass. Post-default UI smoke and bounded-loop quick comparison pass.
+  Atlas remains parked; production status remains Draft; no full suite run.
+
+- 2026-11-21 — Final native comparison selects SAH+32-team defaults before code:
+  setup median8.16→5.62s, projection6.78→4.61s, cached diffuse1.18→0.60s,
+  exact images/masks and~3.46% fewer processed candidates. Retain references,
+  document cold SAH build latency/node-memory cost and discarded culling losses.
+
+- 2026-11-21 — SAH screening yields~3.6% fewer candidates and2–5% GPU gain.
+  Before code, plan8/16/32/64 cooperative triangle teams to amortize barriers,
+  preserve exact coverage, and compare the best width across both tree builders.
+
+- 2026-11-21 — Discard early AABB culling prototypes after focused correctness
+  passes but native full-tendrils losses. Before follow-up code, choose16-bin SAH
+  with stable partitions, shared bounds/serialization and depth32 median fallback.
+
+- 2026-11-21 — Plan owner-directed circular candidate-pruning experiments before
+  code: exact AABB slab/frustum tests with conservative coverage slack, optional
+  measured footprint/SAH follow-ups, focused checks only, retain reference and
+  park atlas. Discard net regressions and record any default decision.
 
 - 2026-11-21 — Loop experiment verified on software/native NVIDIA with strict
   image/mask/reference checks. Paired timings remain mixed after full-resolution

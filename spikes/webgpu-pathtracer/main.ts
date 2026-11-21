@@ -2,6 +2,7 @@ import { createModeler } from '../../src/api/index.js';
 import { attachOrbitControls } from '../../src/camera/index.js';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
+import { type BvhStrategy, DEFAULT_BVH_STRATEGY, bvhStrategyFromQuery } from './bvh-strategy.js';
 import { buildBvh } from './bvh.js';
 import {
   MAX_CAMERA_SAMPLES,
@@ -28,6 +29,7 @@ import {
   validateAtlasClipping,
 } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
+import { DEFAULT_RASTER_TEAM, type RasterTeam, validateRasterTeam } from './raster-team.js';
 import { SCENES, type SceneName, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
@@ -50,6 +52,7 @@ interface Settings {
   atlasCompaction: boolean;
   atlasClipping: AtlasClipping;
   rasterBatch: 'hits' | 'triangles' | 'packets';
+  rasterTeam: RasterTeam;
   gpuTiming: boolean;
   batching: boolean;
   mapBatching: boolean;
@@ -139,6 +142,7 @@ class TracingExperiment implements RenderBackend {
     private readonly maps: OcclusionMaps,
     private settings: Settings,
     private readonly loopMode: LoopMode = 'original',
+    private readonly bvhStrategy: BvhStrategy = DEFAULT_BVH_STRATEGY,
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
     const alignment = device.limits.minUniformBufferOffsetAlignment;
@@ -256,6 +260,12 @@ class TracingExperiment implements RenderBackend {
       : 'angular';
   }
 
+  private rasterTeamSize(): RasterTeam {
+    return this.settings.shadowMode === 'raster-map' && this.settings.rasterBatch !== 'hits'
+      ? this.settings.rasterTeam
+      : 8;
+  }
+
   private circular(): boolean {
     return this.settings.shadowMode === 'raster-map' || this.settings.shadowMode === 'atlas-map';
   }
@@ -274,6 +284,7 @@ class TracingExperiment implements RenderBackend {
       this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 64,
       this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCompaction : true,
       this.settings.shadowMode === 'atlas-map' ? this.settings.atlasClipping : 'compute',
+      this.rasterTeamSize(),
     );
   }
 
@@ -295,6 +306,11 @@ class TracingExperiment implements RenderBackend {
     element<HTMLSelectElement>('#raster-batch').value = this.settings.rasterBatch;
     element<HTMLSelectElement>('#raster-batch').disabled =
       !this.mapActive() || this.settings.shadowMode !== 'raster-map';
+    element<HTMLSelectElement>('#raster-team').value = String(this.settings.rasterTeam);
+    element<HTMLSelectElement>('#raster-team').disabled =
+      !this.mapActive() ||
+      this.settings.shadowMode !== 'raster-map' ||
+      this.settings.rasterBatch === 'hits';
     element('#raster-note').hidden = !this.circular();
     element<HTMLSelectElement>('#atlas-candidates').value = String(this.settings.atlasCandidates);
     element<HTMLSelectElement>('#atlas-candidates').disabled =
@@ -372,7 +388,7 @@ class TracingExperiment implements RenderBackend {
     this.scale = prepared.scale;
     this.offset = prepared.offset;
     const start = performance.now();
-    const bvh = buildBvh(buffers.positions);
+    const bvh = buildBvh(buffers.positions, this.bvhStrategy);
     this.buildMs = performance.now() - start;
     this.nodeCount = bvh.nodeCount;
     this.builds++;
@@ -439,6 +455,7 @@ class TracingExperiment implements RenderBackend {
     if (typeof next.atlasCompaction !== 'boolean')
       throw new Error('Atlas compaction must be boolean');
     validateMapTriangleBatch(next.mapTriangleBatch);
+    validateRasterTeam(next.rasterTeam);
     if (!Number.isInteger(next.samples) || next.samples < 1 || next.samples > 1024)
       throw new Error('Samples must be an integer in 1..1024');
     if (!Number.isInteger(next.shadowSamples) || next.shadowSamples < 1 || next.shadowSamples > 16)
@@ -478,6 +495,7 @@ class TracingExperiment implements RenderBackend {
     return {
       ...this.settings,
       loopMode: this.loopMode,
+      bvhStrategy: this.bvhStrategy,
       mapProjection: this.mapProjection(),
       mapActiveCells: this.circular()
         ? rasterGrid(this.settings.mapSize).count
@@ -689,6 +707,7 @@ class TracingExperiment implements RenderBackend {
             this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCandidates : 0,
             this.settings.shadowMode === 'atlas-map' ? this.settings.atlasCompaction : true,
             this.settings.shadowMode === 'atlas-map' ? this.settings.atlasClipping : 'compute',
+            this.rasterTeamSize(),
             cameras,
             this.settings.mapBatching,
           ]);
@@ -821,7 +840,7 @@ class TracingExperiment implements RenderBackend {
           : `GPU timestamps: ${stats.measuredSamples}/${this.samples} samples measured · ${stats.invalidSamples} invalid · ${stats.readbackBatches} batched readbacks`,
       ...(this.mapActive()
         ? [
-            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'atlas-map' ? `${this.settings.atlasCandidates} candidates/window` : this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : this.settings.rasterBatch === 'packets' ? '2×2 shared BVH frontier' : '8-triangle teams') : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
+            `Shadow maps (${this.mapProjection()}): ${this.settings.mapSize}×${this.settings.mapSize} · ${this.settings.shadowMode === 'atlas-map' ? `${this.settings.atlasCandidates} candidates/window` : this.settings.shadowMode === 'raster-map' ? (this.settings.rasterBatch === 'hits' ? 'independent hits' : this.settings.rasterBatch === 'packets' ? '2×2 shared BVH frontier' : `${this.settings.rasterTeam}-triangle teams`) : `${this.settings.mapTriangleBatch} triangles/batch`} · ${this.settings.cameraSamples} camera samples × ${this.settings.shadowSamples} passes/hit · ${this.mapPreparation.reused ? 'cached' : `${this.mapPreparation.submissions} preparation submissions · ${this.mapPreparation.maxBatchChunks} max chunks/batch · ${this.mapPreparation.wallMs.toFixed(0)} ms setup`}`,
           ]
         : []),
       ...(this.mapPreparation.atlas
@@ -867,6 +886,7 @@ async function start() {
   if (!adapter) throw new Error('No WebGPU adapter available');
   const query = new URLSearchParams(location.search);
   const loopMode = loopModeFromQuery(query);
+  const bvhStrategy = bvhStrategyFromQuery(query);
   const timestamps = adapter.features.has('timestamp-query') && query.get('timing') !== 'off';
   const features: GPUFeatureName[] = timestamps ? ['timestamp-query'] : [];
   if (adapter.features.has('clip-distances') && query.get('clip') !== 'off')
@@ -919,6 +939,7 @@ async function start() {
         shadowTraversal: 'any-hit',
         shadowMode: 'rays',
         rasterBatch: 'triangles',
+        rasterTeam: DEFAULT_RASTER_TEAM,
         atlasCandidates: 64,
         atlasCompaction: false,
         atlasClipping: 'compute',
@@ -927,6 +948,7 @@ async function start() {
         mapBatching: true,
       },
       loopMode,
+      bvhStrategy,
     );
     element<HTMLInputElement>('#gpu-timing').checked = timestamps;
     element<HTMLInputElement>('#gpu-timing').disabled = !timestamps;
@@ -975,7 +997,7 @@ async function start() {
       element<HTMLOptionElement>('#brute-option').disabled =
         stats.shadowMode !== 'rays' || stats.triangles > 20000;
       element('#scene-info').textContent =
-        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
+        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles · ${stats.bvhStrategy} BVH · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
       experiment.resume();
       element<HTMLFieldSetElement>('#controls').disabled = false;
     };
@@ -1063,6 +1085,11 @@ async function start() {
         ) as AtlasCandidates,
       }),
     );
+    element('#raster-team').addEventListener('change', () =>
+      experiment.configure({
+        rasterTeam: Number(element<HTMLSelectElement>('#raster-team').value) as RasterTeam,
+      }),
+    );
     element('#raster-batch').addEventListener('change', () =>
       experiment.configure({
         rasterBatch: element<HTMLSelectElement>('#raster-batch').value as Settings['rasterBatch'],
@@ -1105,6 +1132,11 @@ async function start() {
       },
       idle: () => experiment.idle(),
       readRadiance: () => experiment.readRadiance(),
+      readMapWork: async () => {
+        await experiment.idle();
+        if (!experiment.stats().mapActive) throw new Error('Occlusion maps inactive');
+        return await maps.work();
+      },
       readOcclusionMap: (x: number, y: number, camera = 0) =>
         experiment.readOcclusionMap(x, y, camera),
       selectScene,

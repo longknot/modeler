@@ -6,9 +6,10 @@ import mapSource from './occlusion-map.wgsl?raw';
 import { rasterGrid } from './raster-grid.js';
 import rasterSource from './raster-map.wgsl?raw';
 import { RasterPipelines } from './raster-pipelines.js';
+import type { RasterTeam } from './raster-team.js';
 import traceSource from './trace.wgsl?raw';
 
-export async function checkPacketFixtures(loops: LoopMode = 'original') {
+export async function checkPacketFixtures(loops: LoopMode = 'original', team: RasterTeam = 8) {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw Error('Packet fixtures require WebGPU');
   const device = await adapter.requestDevice();
@@ -91,8 +92,8 @@ export async function checkPacketFixtures(loops: LoopMode = 'original') {
     for (const size of [4, 6, 8] as const) {
       await Promise.all([
         pipelines.ensure(size, false),
-        pipelines.ensure(size, true, true),
-        forced.ensure(size, true, true),
+        pipelines.ensure(size, true, true, team),
+        forced.ensure(size, true, true, team),
       ]);
       for (const fixture of fixtures) {
         const start = owned.length;
@@ -185,7 +186,9 @@ export async function checkPacketFixtures(loops: LoopMode = 'original') {
             device.queue.writeBuffer(range, 0, new Uint32Array([first, amount, 0, 0]));
             const encoder = device.createCommandEncoder();
             const pass = encoder.beginComputePass();
-            pass.setPipeline(packets ? active.get(size, true, true) : pipelines.get(size, false));
+            pass.setPipeline(
+              packets ? active.get(size, true, true, team) : pipelines.get(size, false),
+            );
             pass.setBindGroup(0, group);
             pass.setBindGroup(1, rangeGroup);
             pass.dispatchWorkgroups(packets ? amount : Math.ceil(amount / 64));

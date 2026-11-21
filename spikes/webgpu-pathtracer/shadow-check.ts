@@ -1,3 +1,4 @@
+import type { BvhStrategy } from './bvh-strategy.js';
 // Browser-only directed checks of the actual WGSL. Instrumentation is injected
 // only here; the renderer never loads this module or counts triangle tests.
 import { buildBvh } from './bvh.js';
@@ -94,7 +95,10 @@ const segments: readonly Segment[] = [
   },
 ];
 
-export async function checkShadowVisibility(loops: LoopMode = 'original') {
+export async function checkShadowVisibility(
+  loops: LoopMode = 'original',
+  builder: BvhStrategy = 'median',
+) {
   const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new Error('Directed shadow checks need real WebGPU');
   const device = await adapter.requestDevice();
@@ -128,7 +132,7 @@ export async function checkShadowVisibility(loops: LoopMode = 'original') {
         packed.set(point, tri * 36 + vertex * 12);
       }
     }
-    const bvh = buildBvh(positions);
+    const bvh = buildBvh(positions, builder);
     const triangles = upload(packed, GPUBufferUsage.STORAGE);
     const nodes = upload(new Uint32Array(bvh.nodes), GPUBufferUsage.STORAGE);
     const indices = upload(bvh.indices, GPUBufferUsage.STORAGE);

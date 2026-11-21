@@ -5,91 +5,109 @@
 
 ## Handover
 
-### Current objective and owner-directed workflow (2026-11-21)
+### Current completed work and owner-directed workflow (2026-11-21)
 
-- Compiler-friendly traversal-loop experiment complete. Optional page-startup
-  ?loops=bounded rewrites nine WGSL loops to literal-bound for loops; original
-  remains default (?loops=original). Mode appears in scene info/stats.loopMode.
-  Runtime confined to spikes/webgpu-pathtracer; SPEC-0190 experiment plan preceded
-  code and independent reviews approve. Production tracer/materials stay Draft.
-- IMPORTANT latest owner instruction: iterate spike-only changes faster. Do not
-  automatically run npm run check/full repository tests for spike updates. Use
-  focused spike tsc/Biome and the smallest relevant CPU/GPU checks, spec lint for
-  experiment-note edits. Reserve full repository checks for production/shared
-  code changes or promotion. Broaden spike matrices only for shared shader
-  behavior changes or unresolved concerns; no GPU run for prose-only edits.
-- New loop-check.mjs --quick compares two original/bounded whole images (BVH rays
-  and circular teams), camera masks and invalid-query rejection. Passed after
-  adding this flag. Omitting it retains the exhaustive matrix/lifecycle checks.
-  CPU: npx tsx spikes/webgpu-pathtracer/loop-source-check.ts. Dedicated typecheck:
-  npx tsc -p spikes/webgpu-pathtracer/tsconfig.json; Biome targets spike directory.
+- Circular compute optimization run complete. New spike defaults: SAH BVH and
+  32 triangles per cooperative hit team. Original median tree remains selectable
+  by ?bvh=median, with ?bvh=sah explicit new default. Triangles per team control
+  offers 8/16/32/64, with 8 as reference. Overall Shadow rays, original loop mode, 8×8 map
+  and optional packet status unchanged. Atlas stays parked. Runtime only in
+  spikes/webgpu-pathtracer; production tracer/material specs remain Draft.
+- Latest owner instruction remains: no automatic full repository suite for
+  spike-only edits. Use focused tsc/Biome, the smallest relevant CPU/GPU check,
+  spec lint for experiment notes. Broaden only for a changed shared shader path
+  or unresolved concern. Full repository tests are for production/shared code or
+  promotion. No atlas regression or full suite was run in this task.
 
-### Implementation and verification evidence
+### Retained implementation and focused evidence
 
-- loop-source.ts owns query validation and one private source rewrite; raw WGSL
-  files remain untouched. One BVH-node while retains its guard as first body
-  statement; eight bare loops become for loops bounded by 0xffffffffu. Keeps all
-  exits/continues/barriers/arithmetic, original source byte identity and idempotence.
-  Valid triangles <2^29/nodes <2^30, monotonic escape links, finite candidates and
-  capacity 64/depth 8 frontiers never reach that limit. No browser robustness flags,
-  sampling, BVH format, material or submission policy changed. Assembled circular
-  source is shared by raster and atlas factories. Loop mode is fixed per page.
-- SwiftShader/native Windows Chrome 157/NVIDIA Pascal: ten exact image hashes and
-  per-camera masks agree; all 528 bounded angular/circular/fan-atlas oracle cases
-  pass at 4/6/8 with BVH/reversed brute force. 42 directed packet cases cover deep
-  non-leaf/partial membership, integer IDs, coherence/overflow and odd edges.
-  Ray visibility, independent budgets/cache reuse, geometry retention, scene,
-  cancellation/disposal, actual 65×49/noTimestamp/cold checks pass unchanged.
-- Logs: /tmp/pathtracer-loops-browser.log and
-  /tmp/pathtracer-loops-native-client.log; native assertions data
-  /tmp/modeler-loops-native-client.json. Initial red source check failed missing
-  transform as intended (/tmp/pathtracer-loops-red.log). Quick check
-  /tmp/pathtracer-loops-quick.log. Initial full npm run check PASS: 733 tests/189 files,
-  three explicit browser skips and builds (/tmp/pathtracer-loops-check.log), run
-  before owner requested faster iteration; no full suite rerun for final edits.
-  Dedicated spike tsc/Biome and source checks pass. No orphan IDs or new production
-  requirements. Independent spec/conformance review found no blockers.
+- bvh-sah.ts implements 16-bin area*count partitioning with stable original IDs,
+  fixed axis/descending-bin strict-cost ties, finite/empty-split fallback and
+  depth 32 median fallback. bvh.ts shares the original padded f32 bound writer,
+  <=4-triangle leaves and preorder escapes. Low-level buildBvh default remains
+  median for reference fixtures; main passes the page-startup strategy explicitly.
+  bvh-strategy.ts owns new default/query validation, reflected in stats/scene info.
+- raster-team.ts owns default 32/validation. RasterPipelines lazily specializes
+  workgroup size, 4*team shared arrays, gather size and lane/team indexing together
+  with RASTER_TEAM. Max packet 4*64 = 256 threads. Independent hits/angular/atlas
+  normalize the setting to 8 for bindings and map keys, so irrelevant changes reuse
+  maps. No extra persistent hit/map buffers. Geometry/BVH remain uploaded across
+  team changes. Existing clip/projection/lighting/sampling math is unchanged.
+- Completed-render readMapWork returns candidates/validMaps across camera layers
+  for the LAST shadow pass, not the sum of passes. It reads result buffers after
+  timing, with no hot shader counters or DOM measurements. Benchmark readbacks
+  and hashes are outside preparation times. No geometry simplification.
+- Focused CPU bvh-check.ts median/--sah PASS: deterministic 2,000 triangles / 1,000 rays,
+  fixed pre-change median SHA256, parent/leaf containment, unique IDs/escapes,
+  coincident nearest-ID ties, collapsed geometry and direct depth 32 fallback.
+- SwiftShader/native NVIDIA PASS: 84 team ray-oracle cases at 8×8, 42 maximum-width
+  packet cases across 4/6/8, 112 retained-width 4/6 cases across both builders, exact
+  multi-camera/pass/odd-size images, cache identity/geometry retention, invalid
+  setting atomicity, interruption/disposal/noTimestamp/cold pipeline checks.
+  SAH references also pass 84 all-grid native cases and six exact boxes/preview
+  schedule images. Full native images AND eight-sample diffuse hashes/masks
+  match across median8/median32/SAH32 for all final matched seeds.
+- New quick circular-smoke.mjs verifies actual new defaults/UI, explicit median,
+  team32/reference8 images and geometry-retention diagnostics. Post-default
+  SwiftShader smoke PASS, as does the post-default bounded-loop quick comparison.
+  Focused source-loop/type/lint/spec checks pass.
+  Useful checks: npx tsx spikes/webgpu-pathtracer/bvh-check.ts [--sah],
+  node spikes/webgpu-pathtracer/{circular-smoke,team-check,circular-final-check}.mjs.
+  Select relevant check, do not run them all per edit. Independent spec and
+  conformance reviews approve all retained algorithms and specializations.
 
-### Native measurement, decision and next task
+### Measurements, discarded attempts and tradeoffs
 
-- Full455048-triangle tendrils, 512×384, matched seed pairs 0/1/2 with reversed
-  middle order. No concurrent verification jobs. Both pages warm128×96 pipelines,
-  then excluded full-resolution seed 12345 conditioning; matched 1440×1100
-  foreground viewports. Medians original→bounded: map setup wall7.199→6.995s,
-  projection GPU 6.175→6.089s; cached 8-sample/3-interaction/four-camera diffuse
-  GPU 1.050→1.148s; ray-only 8-sample/3-interaction/one-camera GPU 0.353→0.318s.
-- Per-seed projection time changes−18.5%,+1.9%,+1.1%; diffuse+8.0%,+2.9%,+14.8%;
-  rays−9.9%,+4.5%,−8.0%. Earlier 128×96-only warm session also mixed, with bounded
-  seed 1 GPU outlier 8.568projection/2.366diffuse/1.117ray seconds. Preserve both;
-  later repeat adds full-resolution conditioning and matched UI viewports.
-  All images/masks match; 72 MiB map cache, geometry and BVH retained. Readbacks/
-  hashes and compilation/scene build are outside the phase measurements.
-- Results /tmp/modeler-loops-native-result.json and
-  /tmp/modeler-loops-native-conditioned-result.json; logs
-  /tmp/pathtracer-loops-native-{benchmark,conditioned}.log. Browser-only
-  loop-benchmark.mjs exports prepareLoopBenchmark(512), measureLoopBenchmark(seed).
-  Run excluded 12345 once per page, then alternate matched seeds 0/1/2; keep active
-  page foreground and other verification finished. Helpers under /tmp ephemeral.
-- Decision: no dependable broad win on this adapter. Keep original default and
-  bounded opt-in; no production promotion. Timings do not prove generated-code
-  causes. Next experiment is owner-directed; BVH quality remains a candidate.
+- Native Chrome 157/NVIDIA Pascal, full 455,048-triangle tendrils, 512×384,
+  four camera samples/one shadow pass/8×8, original loops. Warmed pipeline widths,
+  full-resolution conditioning with distinct seed, foreground matched viewports,
+  varied order for seeds 0/1/2, no concurrent verification. Final medians:
+  median/8 setup wall 8.158 s / projection GPU 6.784 s / cached eight-sample,
+  three-interaction diffuse GPU 1.182 s; median/32: 6.086/5.006/1.181 s;
+  SAH/32: 5.616/4.614/0.596 s.
+  Optimized wall 29–37% less/projection 30–39% less/diffuse 42–56% less per pair.
+  Candidates 346.52 M → 334.53 M mean (~3.46% fewer). 72 MiB hit/map cache retained.
+- SAH 288,983 nodes versus 262,143 (+0.82MiB GPU storage). Its final cold full-tree
+  build 7.49 s versus median 1.80 s, earlier warmed observations ~1.76 s for both.
+  This variable one-time startup latency is documented; median query retained.
+  32-team screens on median trees improve boxes/preview projection ~23% at 256×192.
+- Team screen 8/16/32/64 projection seconds at seed 0: 5.950/5.203/4.277/5.167,
+  reversed seed 1: 5.996/5.404/4.704/5.288. 32 wins, 64 loses to 32. Larger early-exit
+  tails explain the tiny candidate increase at 32 on the same tree, yet net GPU
+  work is faster. No assumption of a universal hardware subgroup width.
+- Discarded runtime AABB depth/frustum/hybrid tests after 84 focused oracle passes
+  and native exact images/cache checks. Seed 0 reference 5.841 s / 346.59 M candidates,
+  depth 6.509/346.55 M, frustum 9.833/433.59 M, hybrid 9.104/343.08 M, reverse order also
+  lost. Prototypes removed from runtime and controls, snapshots only in
+  /tmp/modeler-culling-prototype. No false culling or weakened masks retained.
+- Evidence: /tmp/modeler-{culling,sah,team}-native-result.json,
+  /tmp/modeler-circular-final-native-result.json and corresponding
+  /tmp/pathtracer-{culling,sah,team,circular-final}-*.log, plus
+  /tmp/pathtracer-circular-default-smoke.log. Helpers sah-benchmark.mjs and
+  team-benchmark.mjs reproduce warm/matched-seed phase measurements. Candidate
+  diagnostic is last-pass only; benchmark uses one shadow pass. Initial red
+  checks failed missing culling/team control and unchanged SAH grouping.
+- Current circular diagram source/Markdown updated for SAH32 and latest timings.
+  User atlas diagram files remain untouched. Next work is owner-directed; cold
+  SAH build latency remains an opportunity. Do not resume atlas without direction.
 
 ### Prior experiments and repository cautions
 
-- Preserve e7aeb86 shared 2×2 frontier optional rasterBatch:'packets'. Eight-triangle
-  teams stay circular default; shadows overall default rays. Packet output exact
-  but setup ~40% slower than independent teams in prior paired test.64B PrimaryHit
-  stores integer receiving triangle byte 44; frontFacing normal.w preserved.
-- Preserve hardware-clip atlas experiment 84c28bc and open SwiftShader near-apex
-  4×4/hit1/cell7 mismatch (actual 28528,0 /expected 28656,0); native passes 192 strict
-  cases. No oracle weakening or claim of a fix. Compute/fan clipping stays default;
-  atlas tuning parked because it trails circular. Production specs remain Draft.
-- Owned native Chrome/profiles close automatically; owned Vite server is closed
-  at completion. Preserve extensive unrelated dirty/untracked core/spec/test work
-  and generated TRACEABILITY.md, plus user misc/diagram-atlas.* files. Stage only
-  explicit spike task paths, SPEC-0190 and handover. No legacy/raytracer/webapp/
-  third-party/dependency/control-plane edits, no push/reset/history rewrite.
-  Significant isolated experiment committed locally after staged-diff review.
+- Keep optional loops=bounded from 842383e: nine literal-bound source rewrites,
+  original default retained after mixed native results. Default32 compatibility
+  smoke is separate from the exhaustive loop matrix; avoid broad reruns.
+- Keep shared 2×2 frontier from e7aeb86 optional rasterBatch:'packets'. Its earlier
+  eight-lane setup was ~40% slower. Generic teams now support the same validated
+  packet path with selected width, without claiming new packet performance wins.
+- Hardware clip atlas 84c28bc retains unresolved SwiftShader near-apex 4×4/hit 1/
+  cell 7 mismatch (actual 28528,0 / expected 28656,0), native passes 192 strict cases.
+  No oracle weakening/fix claim. Compute clipping remains atlas default.
+- Owned native Chrome/profiles close automatically and owned Vite closes at task
+  completion. /tmp artifacts ephemeral. Preserve extensive unrelated dirty core/
+  spec/test work and TRACEABILITY.md. Stage explicit task files only, plus the
+  agent-created circular diagram pair. User misc/diagram-atlas.* stays unstaged.
+  No legacy/raytracer/webapp/third-party/dependency/control-plane edits, no push/
+  reset/history rewrite. Significant experiment committed locally after review.
 
 ### Earlier BVH and scene presets (preserve)
 

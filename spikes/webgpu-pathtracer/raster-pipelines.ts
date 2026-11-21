@@ -1,5 +1,6 @@
 import type { MapSize } from './occlusion-maps.js';
 import { rasterGrid } from './raster-grid.js';
+import type { RasterTeam } from './raster-team.js';
 
 // Share lazy pipelines across camera layers; existing modes pay no compilation cost.
 export class RasterPipelines {
@@ -21,8 +22,13 @@ export class RasterPipelines {
     })();
     return this.module;
   }
-  ensure(size: MapSize, teams: boolean, packets = false): Promise<GPUComputePipeline> {
-    const key = `${size}:${teams}:${packets}`;
+  ensure(
+    size: MapSize,
+    teams: boolean,
+    packets = false,
+    team: RasterTeam = 8,
+  ): Promise<GPUComputePipeline> {
+    const key = `${size}:${teams}:${packets}:${team}`;
     let task = this.pending.get(key);
     if (!task) {
       task = (async () => {
@@ -35,6 +41,7 @@ export class RasterPipelines {
             entryPoint: teams ? 'rasterTeams' : 'rasterHits',
             constants: {
               RASTER_EDGE: size,
+              RASTER_TEAM: team,
               RASTER_PACKET: packets ? 4 : 1,
               DISK_LOW: disk.bits[0] as number,
               DISK_HIGH: disk.bits[1] as number,
@@ -49,8 +56,8 @@ export class RasterPipelines {
     }
     return task;
   }
-  get(size: MapSize, teams: boolean, packets = false): GPUComputePipeline {
-    const pipeline = this.ready.get(`${size}:${teams}:${packets}`);
+  get(size: MapSize, teams: boolean, packets = false, team: RasterTeam = 8): GPUComputePipeline {
+    const pipeline = this.ready.get(`${size}:${teams}:${packets}:${team}`);
     if (!pipeline) throw new Error('Initialize the raster projection before encoding');
     return pipeline;
   }
