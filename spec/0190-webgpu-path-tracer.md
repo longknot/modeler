@@ -4,7 +4,7 @@ title: WebGPU Progressive Path Tracer
 status: Draft
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-21
+updated: 2026-11-22
 ---
 
 # SPEC-0190 — WebGPU Progressive Path Tracer
@@ -475,6 +475,96 @@ animated solar refit costs must be measured on physical GPUs separately from
 software-adapter correctness tests.
 
 ### Isolated proof of concept
+
+Surface-probe irradiance experiment (owner authorized 2026-11-22): add optional
+`surface-probes` indirect mode, default paths unchanged. This isolated spike has
+an approximate one-bounce irradiance cache and an exact one-bounce fallback for
+receivers without compatible probes. No production status/requirement changes,
+ray guiding, photon mapping, temporal history, or revival of the atlas pipeline.
+
+Use 64/256/1024 deterministic world-space surface probes (default64), selected
+by triangle-area strata with low-discrepancy barycentric positions; exclude
+mirrors/degenerates. Store position, normal, irradiance and metadata in four vec4s
+(64 bytes/probe), with a bounded uniform-grid index in the same packed GPU buffer.
+Use radius 2*sqrt(total diffuse area/probe count), grid cells at least that radius, enlarged to keep each dimension <=64 and
+total grid cells <=262144 (4 MiB cell records). Empty eligible area produces an
+empty cache and exact fallback. Header records cell size separately from radius.
+At a primary diffuse receiver, blend probes within radius using (1-distance/r)^2
+and normalDot^32, normalDot>=0.95 and tangent-plane offset <=max(0.0004,0.1*distance).
+Apply interpolated irradiance times receiver albedo/pi. Missing probes fall back
+to the existing exact one-bounce tracer. Primary mirror/background and budget1
+retain existing behavior. Cache hits terminate indirect transport once, replacing
+rather than adding the fallback contribution. Deeper primary-mirror paths keep
+the exact one-bounce reference. Denoising remains
+compatible through shared transport instrumentation, with no duplicate integrator.
+
+Build temporary 16x16 cosine-projected RGB hemisphere maps serially per probe.
+Hardware projection uses five temporary 16x16 cube faces (RGBA32F and depth32F),
+then a compute reduction samples those faces into the 16x16 disk (cell centers
+inside unit circle, equal normalized projected-area weights pi/activeCount).
+RGBA32F avoids half-float overflow for bright emitters. Scratch textures plus
+16-byte/cell disk buffer cost 29 KiB, reused for all probes; actual allocations,
+CPU preparation, selected triangle totals, GPU bake time and wall time reported.
+Face matrices/uniforms/index streams are bounded by a small serial batch; no
+per-pixel or persistent directional maps. Disk sampling of diffuse geometry is
+an explicitly biased low-resolution approximation, including cell-center aliasing.
+
+Select a receiver-dependent, nonoverlapping BVH cut: retain exact near/large or
+incoherent/mirror nodes, replace eligible coherent8–64-triangle clusters only
+when boxDiagonal/distance <=0.05 and receiver outside box. Proxy vertices use
+area-scaled representative triangles clamped inside node bounds; shading uses
+original representative material/normals. Cull only bounds wholly behind receiver
+hemisphere. Rasterized nearest geometry writes depth and directly-lit outgoing
+RGB with four fixed-budget importance-sampled sphere-light shadow queries per
+fragment against full original BVH. This costs more than unlit RGB but preserves
+shading/occlusion. Background is the environment; mirror texels black here, with
+only their directly reflected emitter contribution treated explicitly below.
+Mirror-reflected environment/diffuse surfaces and multiple-mirror lighting are
+outside this approximation; primary mirrors themselves remain exact reference.
+
+For every contiguous, coplanar, equal-reflectance mirror triangle group, reflect
+probe position across its plane. Groups MUST NOT span interleaved triangles from
+another material/plane (prevents overlapping membership/double counting). Then
+then use the existing spherical-light sampler there; reflect its sampled direction
+back to obtain a direction toward the virtual emitter. Use 64 deterministic 8x8
+light-cone strata, independent of image samples. Radius<=EPSILON disables virtual
+emission, matching existing non-intersectable point-emitter reflection semantics. Accept only a positive mirror-plane crossing before the sampled emitter,
+with a finite-triangle intersection in that mirror group. When shadows are
+enabled also require closest full-BVH hit there and exact outgoing visibility
+from the mirror to the real emitter. Apply mirror RGB reflectance and cosine,
+using the sampler's radianceOverPdf normalization. Deposit weighted contribution
+into the corresponding hemisphere cell as its cell-average radiance, preserving
+the integrated energy even for sub-cell bright footprints. Ordinary map integration uses center-active disk cells; virtual deposits are
+integrated over all256 square cells (including boundary cells with inactive
+centers), preserving grazing sub-cell contributions. This is directed source
+quadrature (with residual visibility aliasing), not random hemisphere discovery
+or an exact analytic raster coverage claim. Respect Shadows toggle for segment
+occluders while always enforcing finite mirror footprint and emitter ordering.
+Do not count ordinary direct emitter light in these indirect maps.
+
+Reuse baked cache across camera, resolution, diffuse sample/bounce and denoise
+changes. Invalidate on geometry, light position/colour/radius, seed, shadow settings,
+probe budget, simplification choice. Optional full-geometry reference cut versus
+simplified cut; controls label approximation/one-bounce/fallback honestly. Compile
+and allocate only when selected; revision guards prevent stale preparation or
+cache publication, and GPU scratch is destroyed after completed/cancelled bake.
+Keep <=8 storage buffers per stage, including denoise. No hot DOM profiling.
+
+Plan/tests before implementation: CPU deterministic area probes/grid packing,
+projection bases, cut coverage/nonoverlap/near-field and material preservation;
+actual GPU constant-environment pi normalization, simple diffuse shading,
+finite-mirror point/sphere energy and sub-cell deposit, occluded segments and
+rejected mirror crossing, interpolation normal/plane/radius and missing fallback.
+Add a small light/mirror/floor scene before full tendrils. Browser checks default
+fingerprint, optional finite/repeatable/batch equality, exact primary mirrors and
+budget1, cache invalidation/reuse across camera/resolution/samples, denoise and
+circular-primary integration, atomic settings and cold cancellation/disposal.
+Use owner-requested focused spike tsc/Biome/spec/source/browser checks, no full
+suite. Independently review spec and conformance; measure native preparation plus
+rendering and bright-outlier/error metrics against higher-sample one-bounce
+reference before claiming firefly or performance improvement. Keep opt-in if no
+net benefit; document unsupported transport/approximation and actual memory costs.
+
 
 Diffuse denoising experiment (owner authorized 2026-11-21): optional spatial-only
 `denoise: boolean` (default false), under the isolated spike. Spike API
@@ -1504,6 +1594,32 @@ only under spikes/ if investigation is needed. No runtime changes are authorized
 by this Draft.
 
 ## Changelog
+
+- 2026-11-22 — Surface-probe experiment complete with independent conformance
+  approval. Focused CPU checks, 17 SwiftShader GPU projection/energy/lookup cases,
+  browser transport/cache/lifecycle and original/bounded identity pass. Fifteen
+  energy/lookup cases and scene measurements pass on native NVIDIA Pascal.
+  Cached mode reduces same-sample mirror-scene outliers, with approximate image
+  bias and unchanged maximum positive error. 64-probe full tendrils cache is
+  7.2 KiB, peak GPU scratch 4.27 MiB, bake 0.91–1.39 s wall. No equal-time/net-speed
+  win established; exact primary mirrors/fallback retain documented noise.
+  Existing one-bounce/proxy generated WGSL is byte-identical after factoring;
+  default paths and legacy/production/atlas code remain unchanged. Owner's
+  focused-spike workflow retained; full repository suite not run. README records
+  definitions, measurements, limitations and temporary evidence paths.
+
+- 2026-11-22 — Native prototype evidence selects 64 as initial probe budget:
+  256 probes did not improve this tendrils case (6.29% versus 6.27% whole-image
+  RMSE) but cost 3.65 s versus 0.91–1.39 s bake. Keep 256/1024 selectable. Simplified
+  cut preserves measured quality while selecting 5.5M versus 27.0M triangles
+  across 64 probes; full-cut reference remains available. Independent review's
+  interleaved mirror membership regression fixed before final verification.
+
+- 2026-11-22 — Plan owner-authorized surface-probe irradiance experiment before
+  code: bounded temporary hemisphere projections, receiver-dependent BVH cuts,
+  explicit finite-mirror source quadrature and world-space irradiance reuse.
+  Independent spec review approved after clarifying shadow-toggle visibility,
+  bounded/empty probe grids, point-emitter parity and grazing-cell energy.
 
 - 2026-11-21 — Diffuse denoising experiment implemented with independent plan and
   conformance review, default disabled. Shared transport instrumentation splits

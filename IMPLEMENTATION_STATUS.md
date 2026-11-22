@@ -5,7 +5,74 @@
 
 ## Handover
 
-### Current completed work and owner-directed workflow (2026-11-21)
+### Current completed work and owner-directed workflow (2026-11-22)
+
+- Completed owner-authorized surface-probe irradiance experiment, spike only.
+  Independent spec/conformance reviews approve after mirror-group and grazing
+  energy fixes. Production SPEC-0190 remains Draft, no new requirement IDs or
+  public-library API/dependency changes. Atlas/legacy files untouched.
+- Select Surface probes · cached one-bounce; new Probe test · floor + mirrors
+  scene. Probe budgets 64/256/1024, initial 64 based on native evidence; simplify
+  checkbox retains full-geometry reference. Paths remains unchanged default.
+- Area-stratified deterministic world-space probes, 64 bytes each plus bounded
+  grid/mirror metadata. Receiver-dependent nonoverlapping BVH cuts keep exact
+  near/large/incoherent/mirror geometry and approximate small coherent clusters.
+  One shared one-bounce transport loop; misses fall back to one-bounce rays.
+- Five temporary 16×16 hardware RGBA32F/depth faces reduce into a 16×16 cosine-disk
+  RGB map then irradiance; no persistent directional maps. Fragments shade actual
+  nearest geometry with four sphere-light samples/full-BVH shadows. Cached mirror
+  cells use 64 explicit virtual-sphere strata with finite mirror footprint and
+  two-segment visibility. All-cell deposits preserve grazing sub-cell energy.
+  Point emitter convention preserved. No random rare-hit emitter discovery here.
+- Cache replaces primary diffuse indirect contribution; receiver albedo applies
+  after irradiance interpolation. Direct lighting, exact primary-mirror reference
+  paths and budget 1 behavior preserved. Cached mirror-reflected environment,
+  diffuse objects and multiple-mirror paths omitted. Fixed density/interpolation
+  can blur or leak light; fine/missing probes and primary reflections stay noisy.
+- Cache reuses camera/resolution/samples/bounces/denoise; invalidates geometry,
+  world lighting/radius/seed/shadow flags, budget/cut. Revision-safe partial-bake
+  cancellation; scratch explicitly freed. <=8 storage buffers including denoise.
+  Stats surfaceProbes separate CPU/compile/wall/GPU last-bake costs, selected
+  triangles, persistent bytes, scratch peak, reuse/builds. DOM reports on completion.
+- CPU checks pass placement/grid bounds/empty/far-near cuts/interleaved A-B-A
+  mirror materials (only contiguous matching groups merge). Existing proxy and
+  one-bounce generated WGSL compared byte-identical to prior HEAD after factoring
+  oneBounceSource. Default ray fingerprint unchanged. Spec-first/checks-first red
+  evidence at /tmp/pathtracer-surface-probe-red.log. Initial WGSL active keyword
+  renamed; empty proxy buffer minimum 16 fixed before final checks.
+- Final surface-probe-check.mjs PASS: 17 actual GPU cases (nine bake energy/shadow/
+  finite-mirror/point/grazing, six lookup RGB/normal/plane/radius/unpublished/empty,
+  two real hardware enclosure projection/shading). Browser cache/control/denoise/
+  circular, actual primary mirrors, budget 1, atomic settings, original/bounded
+  hash 85750b45..., cancellation/disposal during partial bake pass. Spike tsc,
+  Biome 90 files, source/loop checks and spec lint PASS. No full suite per owner.
+- Native Chrome 157 / NVIDIA Pascal, 256×192/16 samples/3 interactions/rays versus
+  independent 512-sample one-bounce reference, two seeds, denoise off: full mirror
+  tendrils outliers 103→43 and 89→35; whole RGB RMSE 6.70→6.27%, 6.55→6.16%.
+  Outlier means luminance >4× reference AND excess >0.5. Finite-reference diagnostic,
+  not ground truth; maximum positive error unchanged. Simple scene 225→3 / 193→0.
+  Inspected screenshots confirm floor/wall speckles reduced, remaining fine/exact
+  reflection/fallback grain. No equal-time quality or net speed claim.
+- 64-probe tendrils: 7,392 bytes persistent GPU, 4,476,528 bytes peak scratch (includes
+  proxies/index stream; maps alone 29 KiB); bake 0.91–1.39 s wall / 196–212 ms GPU,
+  CPU 0.56–1.02 s; cold pipelines ~0.9 s. Warm 16-sample transport 41–45 ms GPU for both
+  rays/cache. Reused 64-sample frame 193 ms wall without rebuild. Budget 256 cache
+  26,640 bytes, bake 3.65 s, RMSE 6.29%, 45 outliers (no improvement), so default 64.
+  Full-cut 64 quality effectively identical; 27.0M selected triangles versus 5.5M
+  simplified, 1.95 s wall / 289 ms GPU. Selected counts exclude five-face multiplier.
+  CPU BVH selection/build is the main measured next optimization opportunity.
+- GPU scratch freed after bake; original CPU geometry/BVH references shared with
+  existing experiment. CPU proxy vertices/node lookup retain ~3.6 MiB extra on full
+  tendrils, plus temporary summary-build allocations. No per-pixel probe map cost.
+- Evidence: /tmp/pathtracer-surface-probe-{final,native,default}.log,
+  /tmp/modeler-surface-probe-{native,default}-result.json and
+  /tmp/modeler-surface-probe-{one-bounce,surface-probes}.png. Helpers reusable in
+  spike; artifacts temporary. Owned native profiles/browser/server jobs cleaned up.
+  Next work owner-directed; keep opt-in and preserve approximation/reference modes.
+  Stage explicit task files only; preserve unrelated dirty core/spec/test and
+  user misc/diagram-atlas.md. Local verified checkpoint only; never push/reset.
+
+### Previous diffuse denoising experiment (preserve)
 
 - Owner authorized optional diffuse denoising experiment after review of newly
   added third-party GI/Three.js sources. Implemented only in pathtracer spike,

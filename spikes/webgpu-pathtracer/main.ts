@@ -37,11 +37,15 @@ import { rasterGrid } from './raster-grid.js';
 import { DEFAULT_RASTER_TEAM, type RasterTeam, validateRasterTeam } from './raster-team.js';
 import { SCENES, type SceneName, type ScenePreset, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
+import { validateProbeSettings } from './surface-probe-data.js';
+import { SurfaceProbes } from './surface-probes.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
 import traceShader from './trace.wgsl?raw';
 
 interface Settings {
   denoise: boolean;
+  probeBudget: number;
+  probeSimplified: boolean;
   indirectMode: IndirectMode;
   proxyAngle: number;
   proxySamples: number;
@@ -136,6 +140,7 @@ class TracingExperiment implements RenderBackend {
   private readonly timer: GpuTimer | null;
   private readonly diffuse: BvhDiffuse;
   private readonly denoiser: DiffuseDenoiser;
+  private readonly probes: SurfaceProbes;
   private diffusePreparation = emptyDiffusePreparation();
   private readonly dummyHits: GPUBuffer;
   private readonly dummyMaps: GPUBuffer;
@@ -159,6 +164,12 @@ class TracingExperiment implements RenderBackend {
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
     this.denoiser = new DiffuseDenoiser(device, compute.getBindGroupLayout(0), loopMode);
+    this.probes = new SurfaceProbes(
+      device,
+      compute.getBindGroupLayout(0),
+      this.denoiser.layout,
+      loopMode,
+    );
     this.diffuse = new BvhDiffuse(
       device,
       compute.getBindGroupLayout(0),
@@ -309,6 +320,13 @@ class TracingExperiment implements RenderBackend {
   }
 
   private syncMapControls(): void {
+    element<HTMLSelectElement>('#probe-budget').value = String(this.settings.probeBudget);
+    element<HTMLInputElement>('#probe-simplified').checked = this.settings.probeSimplified;
+    element<HTMLSelectElement>('#probe-budget').disabled =
+      this.settings.indirectMode !== 'surface-probes';
+    element<HTMLInputElement>('#probe-simplified').disabled =
+      this.settings.indirectMode !== 'surface-probes';
+    element('#probe-note').hidden = this.settings.indirectMode !== 'surface-probes';
     element<HTMLInputElement>('#denoise').checked = this.settings.denoise;
     element<HTMLSelectElement>('#indirect-mode').value = this.settings.indirectMode;
     element<HTMLSelectElement>('#proxy-angle').value = String(this.settings.proxyAngle);
@@ -317,7 +335,9 @@ class TracingExperiment implements RenderBackend {
       this.settings.indirectMode !== 'bvh-proxies';
     element<HTMLSelectElement>('#proxy-samples').disabled =
       this.settings.indirectMode !== 'bvh-proxies';
-    element('#indirect-note').hidden = this.settings.indirectMode === 'paths';
+    element('#indirect-note').hidden = !['one-bounce', 'bvh-proxies'].includes(
+      this.settings.indirectMode,
+    );
     element<HTMLSelectElement>('#shadow-mode').value = this.settings.shadowMode;
     element<HTMLSelectElement>('#map-size').value = String(this.settings.mapSize);
     element<HTMLSelectElement>('#map-size').disabled = !this.mapActive();
@@ -448,6 +468,7 @@ class TracingExperiment implements RenderBackend {
     this.device.queue.writeBuffer(this.bvhNodes, 0, bvh.nodes);
     this.device.queue.writeBuffer(this.bvhIndices, 0, bvh.indices);
     this.diffuse.setGeometry(packed, bvh);
+    this.probes.setGeometry(packed, bvh);
     this.createGroups();
     this.uploads++;
     this.restart();
@@ -476,6 +497,7 @@ class TracingExperiment implements RenderBackend {
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
     validateDenoise(next.denoise);
+    validateProbeSettings(next.probeBudget, next.probeSimplified);
     validateIndirect(next.indirectMode, next.proxyAngle, next.proxySamples);
     if (next.indirectMode !== 'paths' && next.traversal !== 'bvh')
       throw new Error('Experimental indirect modes require BVH traversal');
@@ -528,6 +550,7 @@ class TracingExperiment implements RenderBackend {
     return {
       ...this.settings,
       denoising: this.denoiser.stats(),
+      surfaceProbes: this.probes.stats(),
       diffuseProxies: { ...this.diffuse.stats(), ...this.diffusePreparation },
       loopMode: this.loopMode,
       bvhStrategy: this.bvhStrategy,
@@ -604,6 +627,20 @@ class TracingExperiment implements RenderBackend {
     return this.readBuffer('guides');
   }
 
+  async readSurfaceProbes() {
+    await this.idle();
+    if (
+      this.settings.indirectMode !== 'surface-probes' ||
+      this.running ||
+      this.samples !== this.settings.samples
+    )
+      throw Error('Complete a surface-probe render first');
+    const revision = this.revision;
+    const data = await this.probes.read();
+    if (!this.available || revision !== this.revision) throw Error('Image changed; read again');
+    return data;
+  }
+
   private async readBuffer(kind: 'raw' | 'filtered' | 'guides'): Promise<number[]> {
     await this.idle();
     if (this.running || this.samples !== this.settings.samples)
@@ -644,6 +681,7 @@ class TracingExperiment implements RenderBackend {
     this.maps.dispose();
     this.diffuse.dispose();
     this.denoiser.dispose();
+    this.probes.dispose();
     this.dummyHits.destroy();
     this.dummyMaps.destroy();
     this.timer?.dispose();
@@ -771,20 +809,35 @@ class TracingExperiment implements RenderBackend {
         const indirect =
           this.settings.indirectMode === 'paths'
             ? null
-            : await this.diffuse.prepare(
-                this.settings.indirectMode,
-                this.settings.proxyAngle,
-                this.settings.proxySamples,
-                mapped,
-                this.resources(),
-                new Uint8Array(data, 0, 128),
-                timer !== null,
-                current,
-                this.settings.denoise,
-              );
+            : this.settings.indirectMode === 'surface-probes'
+              ? await this.probes.prepare(
+                  this.settings.probeBudget,
+                  this.settings.probeSimplified,
+                  mapped,
+                  this.resources(),
+                  new Uint8Array(data, 0, 128),
+                  timer !== null,
+                  current,
+                  this.settings.denoise,
+                  first === 0,
+                )
+              : await this.diffuse.prepare(
+                  this.settings.indirectMode,
+                  this.settings.proxyAngle,
+                  this.settings.proxySamples,
+                  mapped,
+                  this.resources(),
+                  new Uint8Array(data, 0, 128),
+                  timer !== null,
+                  current,
+                  this.settings.denoise,
+                );
         if (!this.available || this.suspended || revision !== this.revision) continue;
         preparationMs += performance.now() - indirectStart;
-        if (indirect && first === 0) this.diffusePreparation = indirect.preparation;
+        if (indirect && 'preparation' in indirect && first === 0)
+          this.diffusePreparation = indirect.preparation as ReturnType<
+            typeof emptyDiffusePreparation
+          >;
         if (mapped && first === 0) {
           const preparationStart = performance.now();
           this.ensureMaps();
@@ -845,7 +898,13 @@ class TracingExperiment implements RenderBackend {
             pass.setBindGroup(0, groups[slot * cameras + camera] as GPUBindGroup);
             if (denoising) pass.setBindGroup(1, denoising.group);
             if (indirect) {
-              if (!denoising) pass.setBindGroup(1, this.diffuse.emptyGroup);
+              if (!denoising)
+                pass.setBindGroup(
+                  1,
+                  this.settings.indirectMode === 'surface-probes'
+                    ? this.probes.emptyGroup
+                    : this.diffuse.emptyGroup,
+                );
               pass.setBindGroup(2, indirect.group);
             }
             pass.dispatchWorkgroups(
@@ -945,6 +1004,11 @@ class TracingExperiment implements RenderBackend {
         ? `${name}: ${value.totalMs.toFixed(2)} ms total · ${value.meanMs.toFixed(3)} ms/${unit} (min ${value.minMs.toFixed(3)}, p95 ${value.p95Ms.toFixed(3)}, max ${value.maxMs.toFixed(3)})`
         : `${name}: waiting for measurements`;
     element('#timing-status').textContent = [
+      ...(this.settings.indirectMode === 'surface-probes'
+        ? [
+            `Surface probes: ${this.probes.stats().probeCount} · ${this.probes.stats().reused ? 'cached' : `${this.probes.stats().wallMs.toFixed(0)} ms bake / ${this.probes.stats().gpuMs?.toFixed(2) ?? 'unavailable'} ms GPU`} · ${this.probes.stats().selectedTriangles} projected triangles over probes · ${(this.probes.stats().probeBytes / 1024).toFixed(1)} KiB cache · ${(this.probes.stats().scratchPeakBytes / 1048576).toFixed(2)} MiB peak scratch · ${this.probes.stats().compileMs.toFixed(0)} ms compile`,
+          ]
+        : []),
       ...(this.settings.denoise
         ? [
             `Diffuse denoise: 5×5 spatial · ${this.denoiser.stats().dispatches} preview filters · ${this.denoiser.stats().gpuMs?.toFixed(2) ?? 'unavailable'} ms GPU total · ${(this.denoiser.stats().bytes / 1048576).toFixed(2)} MiB · ${this.denoiser.stats().compileMs.toFixed(1)} ms pipeline lookup/compile`,
@@ -1050,6 +1114,8 @@ async function start() {
       maps,
       {
         denoise: false,
+        probeBudget: 64,
+        probeSimplified: true,
         indirectMode: 'paths',
         proxyAngle: 0.2,
         proxySamples: 4,
@@ -1145,6 +1211,16 @@ async function start() {
     };
     await applySelection();
     const detach = attachOrbitControls(view, canvas, { invertY: true });
+    element('#probe-budget').addEventListener('change', () =>
+      experiment.configure({
+        probeBudget: Number(element<HTMLSelectElement>('#probe-budget').value),
+      }),
+    );
+    element('#probe-simplified').addEventListener('change', () =>
+      experiment.configure({
+        probeSimplified: element<HTMLInputElement>('#probe-simplified').checked,
+      }),
+    );
     element('#denoise').addEventListener('change', () =>
       experiment.configure({ denoise: element<HTMLInputElement>('#denoise').checked }),
     );
@@ -1284,6 +1360,7 @@ async function start() {
       idle: () => experiment.idle(),
       readRadiance: (filtered = false) => experiment.readRadiance(filtered),
       readDenoiseGuides: () => experiment.readDenoiseGuides(),
+      readSurfaceProbes: () => experiment.readSurfaceProbes(),
       readMapWork: async () => {
         await experiment.idle();
         if (!experiment.stats().mapActive) throw new Error('Occlusion maps inactive');

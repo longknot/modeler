@@ -1,5 +1,6 @@
 import tendrils from '../../../webapp/public/samples/tendrils.mdg?raw';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
+import probeScene from './probe-scene.mdg?raw';
 import boxes from './scene.mdg?raw';
 
 export interface ScenePreset {
@@ -11,6 +12,12 @@ export interface ScenePreset {
 }
 
 export const SCENES = {
+  'probe-mirrors': {
+    label: 'Probe test · floor + mirrors',
+    source: probeScene,
+    studio: false,
+    mirrors: true,
+  },
   boxes: { label: 'Boxes', source: boxes, studio: false },
   mirrors: { label: 'Mirrors · colored boxes', source: boxes, studio: false, mirrors: true },
   'tendrils-preview': {

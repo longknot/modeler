@@ -1,7 +1,7 @@
 import type { Bvh } from './bvh.js';
-export type IndirectMode = 'paths' | 'one-bounce' | 'bvh-proxies';
+export type IndirectMode = 'paths' | 'one-bounce' | 'bvh-proxies' | 'surface-probes';
 export function validateIndirect(mode: unknown, angle: unknown, samples: unknown): void {
-  if (!['paths', 'one-bounce', 'bvh-proxies'].includes(mode as string))
+  if (!['paths', 'one-bounce', 'bvh-proxies', 'surface-probes'].includes(mode as string))
     throw Error('Unknown indirect mode');
   if (typeof angle !== 'number' || ![0.05, 0.1, 0.2, 0.4].includes(angle))
     throw Error('Proxy angle must be 0.05, 0.1, 0.2 or 0.4');

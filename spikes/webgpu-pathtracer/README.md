@@ -32,6 +32,128 @@ integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
 
+## Cached surface-probe illumination experiment
+
+Select **Indirect lighting → Surface probes · cached one-bounce**. Start with
+**Probe test · floor + mirrors**, then **Tendrils · full detail + mirrors**.
+The initial budget is **64 probes**; 256/1024 and a **Simplify probe geometry**
+checkbox allow comparisons. Path tracing remains the default. This experiment is
+an approximate one-bounce indirect-light cache with one-bounce ray fallback where
+no compatible probe exists. Compare against **One-bounce rays**, not longer full
+paths. Direct illumination and primary mirror paths retain their existing logic.
+
+Probes are deterministic, area-distributed world-space points on diffuse surfaces.
+They store position, normal, geometric offset and RGB irradiance before receiver
+albedo, with a bounded uniform-grid index. Receivers blend nearby probes only
+within radius, normal and tangent-plane thresholds. Missing probes fall back to
+exact one-bounce rays. Fixed probe density can blur indirect detail or leak light
+between geometrically compatible but mutually occluded points; coverage boundaries
+can change the approximation. Fine geometry and primary reflections may stay noisy.
+No adaptive placement or interpolation-visibility validation is implemented yet.
+
+Each probe renders a receiver-dependent BVH cut into five temporary 16×16 cube
+faces, then reduces those into a **16×16 cosine-projected RGB hemisphere map** and
+irradiance. Near/large/incoherent/mirror clusters stay detailed; eligible small
+coherent clusters can use area-scaled/clamped representative triangles. The depth
+test keeps nearest geometry. Fragments evaluate directly lit outgoing RGB with
+four sphere-light samples and full-BVH shadows. Background is the environment.
+Ordinary geometry is center-sampled, so silhouettes/thin bright features can alias.
+The old atlas experiment and its scheduling/bitmask pipeline remain untouched.
+
+Mirror cells receive explicitly sampled virtual spherical lights: reflect the
+probe across each finite planar mirror, importance-sample its light cone with
+64 deterministic strata, and check both physical visibility segments. Contributions
+are deposited with cell-average energy normalization, including grazing boundary
+cells. This prevents a tiny reflected source being discovered only by rare random
+hemisphere rays. It is directed source quadrature, not exact analytic footprint
+rasterization. Finite mirror boundaries always apply; Shadows controls occluders.
+Point emitters preserve the existing non-intersectable reflection convention.
+Cached mirrors represent direct emitter reflection only; reflected environment,
+diffuse objects and multiple-mirror lighting are omitted. Primary mirror paths
+remain exact one-bounce transport. Cached RGB replaces the corresponding indirect
+path contribution, avoiding duplicate lighting. Optional denoising still works.
+
+The cache survives camera, resolution, diffuse sample/bounce and denoise changes.
+Geometry, world lighting/radius, seed, shadows/traversal, probe budget and cut choice
+invalidate it. Scratch is reused serially and explicitly destroyed after bake or
+cancellation; partial caches are never published. First shader compilation adds
+latency. Preparation can be slower than an ordinary low-sample render, so this is
+opt-in. No equal-time quality, traversal-speed or end-to-end performance win is established;
+the same-sample quality benefit must be weighed against preparation cost.
+
+Memory: logical RGB map scratch is 4 KiB (RGBA32F); five render faces plus depth
+add 25 KiB. Float32 preserves HDR range. The cache uses 64 bytes/probe plus headers,
+mirror records and a bounded grid. CPU-built proxy geometry and a bounded index
+stream add separate temporary GPU scratch. On full mirror tendrils:
+
+| Budget | Persistent GPU cache | Peak temporary GPU scratch |
+| --- | --- | --- |
+| 64 | 7.2 KiB | 4.27 MiB |
+| 256 | 26.0 KiB | 4.27 MiB |
+
+The simple scene uses 8.2 KiB cache and 30.4 KiB scratch at 64 probes. These exclude
+existing scene/BVH, shadow-map and denoising allocations. Original CPU geometry/BVH
+references are shared with the existing experiment, rather than copied. Retained
+CPU proxy vertices/node lookup add about 3.6 MiB on full tendrils; summary construction
+also has temporary CPU allocations. No directional maps persist per pixel/probe.
+
+Completed reports and `spike.stats().surfaceProbes` expose cache reuse/builds,
+CPU/compile/wall/GPU bake costs, cache bytes, scratch peak, proxy count and selected
+triangle instances. The latter sums one cut per probe; each cut is rendered into
+five faces. Profiling is optional; measurements update the DOM at completion.
+`await spike.readSurfaceProbes()` reads packed records after completion for inspection.
+
+Native Chrome 157 / NVIDIA Pascal, 256×192, 16 samples, 3 interactions, shadow rays,
+seeds 0/1 versus a separate 512-sample one-bounce reference, denoising disabled:
+
+| Scene | Bright outliers, rays → cache | Whole-image relative RGB RMSE, rays → cache |
+| --- | --- | --- |
+| Floor + mirrors | 225 → 3 / 193 → 0 | 6.74 → 5.50% / 6.61 → 5.53% |
+| Tendrils full + mirrors | 103 → 43 / 89 → 35 | 6.70 → 6.27% / 6.55 → 6.16% |
+
+An outlier here means linear luminance  >4× reference and excess >0.5. This is a
+finite-reference diagnostic, not proof every flagged pixel is erroneous; global
+error includes unfiltered primary mirrors/fallback. Maximum positive luminance
+error did not fall. The inspected 16-sample pair shows floor/wall speckles strongly
+reduced while fine/fallback/primary-reflection noise remains; some indirect detail
+is approximated. These are preliminary two-seed measurements, not converged truth.
+
+At 64 probes, full-tendrils bake took 0.91–1.39 s wall / 196–212 ms GPU, including
+0.56–1.02 s CPU work; first optional trace/render pipeline compilation added ~0.9 s.
+Warm 16-sample transport was 41–45 ms GPU for both rays/cache. A 64-sample cache-reuse
+render took 193 ms wall / 163 ms transport GPU without rebaking. Budget 256 took 3.65 s
+bake (673 ms GPU), with 6.29% RMSE and 45 outliers on seed 0, so 64 remains the initial
+budget. A full-geometry 64-probe cut had effectively equal error (6.2727%) but
+selected 27.0M triangle instances versus 5.5M simplified, taking 1.95 s wall / 289 ms GPU.
+Preparation CPU selection/build costs are the main measured optimization target.
+
+Focused checks:
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/surface-probe-data-check.ts
+node spikes/webgpu-pathtracer/surface-probe-check.mjs
+```
+
+CPU tests cover deterministic placement, bounded/empty grids, coherent near/far
+BVH cuts and interleaved mirror materials. Actual GPU fixtures cover constant
+irradiance, finite-sphere mirror energy, sub-cell grazing deposits, both shadow
+segments, finite footprint, point parity, interpolation rejection and hardware
+projection/shading. Browser checks cover unchanged default ray fingerprint,
+cache reuse/invalidation, raw/denoise/circular integration, direct-only and actual
+primary-mirror preservation, invalid settings, bounded-loop agreement and partial
+bake cancellation/disposal. Shared one-bounce/proxy WGSL is byte-identical after
+factoring its source extension. Full repository suite/atlas regression are excluded
+per owner; spike type/lint/source/spec checks are used.
+
+Repeat native comparisons with `benchmarkSurfaceProbes(256,64)` imported from
+`surface-probe-benchmark.mjs`, with other GPU checks finished. Reference/readbacks
+are outside timed rendering; bake/compile cost is retained separately and included
+in end-to-end elapsed time. Evidence: `/tmp/pathtracer-surface-probe-{final,native,default}.log`,
+`/tmp/modeler-surface-probe-native-result.json`,
+`/tmp/modeler-surface-probe-default-result.json`, and
+`/tmp/modeler-surface-probe-{one-bounce,surface-probes}.png`. Temporary artifacts
+are not committed. Production specs stay Draft.
+
 ## Diffuse denoising experiment
 
 Enable **Denoise diffuse · experimental** to smooth bounced lighting with a
