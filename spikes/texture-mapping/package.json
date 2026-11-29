@@ -1,0 +1,11 @@
+{
+  "name": "modeler-texture-mapping-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "../../node_modules/.bin/vite --host 127.0.0.1 --port 5177",
+    "build": "../../node_modules/.bin/vite build",
+    "test": "node --input-type=module -e \"await import('./texture.test.mjs'); await import('./geometry.test.mjs')\"",
+    "test:browser": "node check.mjs"
+  }
+}

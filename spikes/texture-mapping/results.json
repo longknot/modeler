@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-29",
+  "status": "verified spike; production textures not implemented",
+  "cpuTests": {
+    "pass": 4,
+    "log": "/tmp/texture-unit-final.log"
+  },
+  "browser": {
+    "chrome": "158.0.8127.88",
+    "adapter": "NVIDIA/Pascal",
+    "fallback": false,
+    "log": "/tmp/texture-browser-final.log",
+    "checks": [
+      "UV axes and sRGB linear sampling",
+      "exact texture-off baseline equivalence",
+      "optional hue",
+      "repeat versus clamp",
+      "nearest versus linear",
+      "local PNG loading and invalid rejection",
+      "scene PNG capture",
+      "explicit context loss and restore",
+      "swept profile and mobile layout"
+    ]
+  },
+  "coreCheck": {
+    "pass": 828,
+    "optionalSkipped": 12,
+    "log": "/tmp/texture-core-check.log"
+  },
+  "buildLog": "/tmp/texture-build-final.log",
+  "lintLog": "/tmp/texture-lint-final.log",
+  "reference": {
+    "file": "reference.png",
+    "width": 384,
+    "height": 384,
+    "backend": "WebGL2",
+    "texture": "original asymmetric 2x2 reference",
+    "sha256": "bceed2aab3888a987905513da799431de29588b09e98a209cfffeaf32c77edde"
+  },
+  "review": "Independent docs_spec_review approved specification and conformance",
+  "limits": [
+    "throwaway spike only",
+    "one host-bound scene texture",
+    "no production DSL or webapp integration",
+    "no WebGPU/path-tracer textures",
+    "no generated UVs/mipmaps/alpha",
+    "public backend adapter draws twice"
+  ]
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Texture mapping · Modeler spike</title>
+<style>
+*{box-sizing:border-box}section,aside,label{min-width:0}input[type=file]{width:100%}:root{font:16px system-ui;color:#e3eee7;background:#101713}body{max-width:1120px;margin:24px auto;padding:0 16px}h1{font-size:1.8rem;margin-bottom:8px}p{color:#b4c5bb;line-height:1.5}main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px}canvas{width:100%;aspect-ratio:1;border:1px solid #3b5244;border-radius:8px;background:#000}aside{display:flex;flex-direction:column;gap:16px}label{display:block}input,select,button{font:inherit;max-width:100%;padding:6px;accent-color:#67df9c}input[type=number]{width:70px}button{cursor:pointer}pre{white-space:pre-wrap;background:#18271e;padding:16px;border-radius:8px}#status{min-height:3em}small{line-height:1.5;color:#b4c5bb}a{color:#67df9c}@media(max-width:720px){main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style></head><body>
+<h1>Texture mapping <small>— feasibility spike</small></h1>
+<p>One local image, existing <code>u/v</code> weights and the actual Modeler WebGL2 renderer. Production DSL and path-tracer textures are not implemented here.</p>
+<main><section><canvas id="scene" width="640" height="640" aria-label="Textured scene"></canvas><p id="status" role="status"></p></section><aside>
+<label>Scene <select id="model"><option value="quad">UV reference quad</option><option value="sweep">Swept profile</option></select></label>
+<label>Local PNG/JPEG <input id="file" type="file" accept="image/png,image/jpeg"></label>
+<button id="checker">Restore reference image</button>
+<label><input id="enabled" type="checkbox" checked> Texture enabled</label>
+<label><input id="hue" type="checkbox"> Also apply weight hue</label>
+<label>Edges <select id="wrap"><option value="repeat">Repeat</option><option value="clamp">Clamp</option></select></label>
+<label>Filtering <select id="filter"><option value="nearest">Nearest</option><option value="linear">Linear</option></select></label>
+<label>Scale U / V <input id="scaleU" type="number" value="1" step=".25" min=".01"><input id="scaleV" aria-label="Scale V" type="number" value="1" step=".25" min=".01"></label>
+<label>Offset U / V <input id="offsetU" type="number" value="0" step=".125"><input id="offsetV" aria-label="Offset V" type="number" value="0" step=".125"></label>
+<button id="reset">Reset camera</button><button id="export">Save scene PNG</button>
+<small>Reference: top red/green, bottom blue/yellow. U → right, V → up. UV = weights × scale + offset. Texture off retains legacy hue. Textured colors use linear lighting; alpha ignored. No mipmaps in this spike.</small>
+</aside></main><details><summary>Complete model source</summary><pre id="source"></pre></details>
+<script type="module" src="/main.mjs"></script></body></html>
