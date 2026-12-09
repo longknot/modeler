@@ -4,12 +4,15 @@ title: WebGPU Raster Renderer
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-05
 ---
 
 # SPEC-0140 — WebGPU Raster Renderer
 
 ## Summary
+
+SPEC-0650 adds an explicit environmentMap option selecting a separate built-in
+material/IBL profile. The no-map profile and custom WGSL ABI below are unchanged.
 
 An explicit asynchronous WebGPU raster factory implementing SPEC-0130 through
 `./render`, retaining the default WebGL2 API and CPU scene pipeline.
@@ -27,6 +30,12 @@ shadows, AO, progressive refinement, device recovery and webapp backend UI.
 ## Terminology
 
 Device: exclusively owned GPUDevice. Target: color and depth texture pair.
+
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
 
 ## Requirements
 
@@ -171,6 +180,9 @@ Effects and progressive modes require separate specifications. No blocking quest
 
 ## Changelog
 
+- 2026-12-05 — SPEC0650 adds opt-in mapped material/background shading before
+  implementation; RND-R029 legacy Phong/black output remains the no-map profile.
+
 - 2026-11-18 — Added separate webapp integration evidence: 11 browser cases
   pass with WebGPU required; all 668 library tests still pass. Wrapper lifecycle
   and WGSL studio-lighting review PASS. No library semantics/API changes.
@@ -190,3 +202,27 @@ Effects and progressive modes require separate specifications. No blocking quest
   per owner request.
 
 - 2026-11-18 — Created for owner-requested WebGPU raster implementation.
+
+
+### Native color tint amendment (2026-11-29)
+
+Approved SPEC0320 supersedes built-in u-driven hue and wrapper H lighting-switch
+interpretation. H/L use native hue turns/signed HSL lightness after attribute
+interpolation; zero is identity, u/v do not tint, and explicit material baseColor/
+emission remain unchanged. This intentionally changes native legacy appearance;
+no public API/geometry/IR or custom shader ABI change. Lighting contracts remain
+separate. Changelog:2026-11-29 — Added owner-authorized SPEC0320 cross-reference.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
+
+### Material base-color textures — 2026-12-05
+
+SPEC0740 adds optional material texture/UV/sampler fields, WebGPU options.images
+with copied RGBA8 TextureImage records, render snapshot/mip helpers and optional
+BackendCapabilities.supportedMaterialTextures boolean. The opt-in images profile
+uses mapped surface shading even without an environment, with the same limits.
+Other backends reject textures. Assets supports PNG/JPEG and portable dependencies.
+Existing non-opt-in behavior and material records remain unchanged. MATERIAL gains
+texture STRING, uvscale numeric numeric, uvoffset numeric numeric, wrap STRING and
+filter STRING. Empty texture clears inherited mapping. See0740 for exact semantics.

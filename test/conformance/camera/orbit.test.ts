@@ -10,13 +10,15 @@ describe('camera orbit', () => {
     view.dispose();
   });
 
-  it('[CAM-R003] dragging down increases pitch and clamps it', () => {
-    const { view } = createCameraHarness();
+  it('[CAM-R003] vertical input continues beyond the old pole limit', () => {
+    const { view, backend } = createCameraHarness();
     view.orbit(0, -0.25);
     expect(view.getCamera().pitch).toBeCloseTo(Math.PI / 4, 12);
-    view.orbit(0, -100);
-    expect(view.getCamera().pitch).toBeLessThan(Math.PI / 2);
+    view.orbit(0, -0.5);
+    expect(view.getCamera().pitch).toBeCloseTo((3 * Math.PI) / 4, 12);
     expect(Number.isFinite(view.getCamera().pitch)).toBe(true);
+    expect(backend.state.renders.at(-1)?.cameraPosition?.[2]).toBeLessThan(0);
+    expect(backend.state.renders.at(-1)?.viewProjection.every(Number.isFinite)).toBe(true);
     view.dispose();
   });
 

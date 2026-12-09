@@ -13,8 +13,8 @@ function caughtCode(run: () => void): string | undefined {
 }
 
 describe('bone indices and matrices', () => {
-  it('[RND-R003] caps bones at 32', () => {
-    expect(BONE_CAP).toBe(32);
+  it('[RND-R003] exposes the Uint16 representation ceiling', () => {
+    expect(BONE_CAP).toBe(65536);
   });
 
   it('[RND-R003] uploads bone indices as uint16 integer attributes', () => {
@@ -27,7 +27,7 @@ describe('bone indices and matrices', () => {
     backend.dispose();
   });
 
-  it('[RND-R003] uploads a contiguous mat4[32] bone uniform', () => {
+  it('[RND-R003] uploads column-major bone texels with zero padding', () => {
     const gl = new FakeGL();
     const backend = createWebGL2Backend(fakeCanvas(gl).asCanvas());
     backend.upload(geometryBuffers());
@@ -35,14 +35,14 @@ describe('bone indices and matrices', () => {
     matrix[12] = 7;
     backend.render(frame({ bones: [matrix] }));
 
-    const boneUpload = gl.uniformMatrices.find((value) => value.length === BONE_CAP * 16);
+    const boneUpload = gl.boneTexels.at(-1);
     expect(boneUpload).toBeDefined();
     expect(Array.from(boneUpload?.slice(0, 16) ?? [])).toEqual(Array.from(matrix));
     expect(boneUpload?.slice(16).every((value) => value === 0)).toBe(true);
     backend.dispose();
   });
 
-  it('[RND-R003] rejects more than 32 bone matrices with RND-E004', () => {
+  it('[RND-R003] rejects more than the representation ceiling of bone matrices with RND-E004', () => {
     const gl = new FakeGL();
     const backend = createWebGL2Backend(fakeCanvas(gl).asCanvas());
     backend.upload(geometryBuffers());
@@ -70,34 +70,36 @@ describe('bone indices and matrices', () => {
     backend.dispose();
   });
 
-  it('[RND-R003] accepts exactly 32 bone matrices', () => {
+  it('[RND-R003] accepts exactly65536 bone matrices', () => {
     const gl = new FakeGL();
     const backend = createWebGL2Backend(fakeCanvas(gl).asCanvas());
     backend.upload(geometryBuffers());
     const bones = Array.from({ length: BONE_CAP }, () => identity());
     expect(() => backend.render(frame({ bones }))).not.toThrow();
-    expect(gl.uniformMatrices.some((value) => value.length === BONE_CAP * 16)).toBe(true);
+    expect(gl.boneTexels.at(-1)?.length).toBe(BONE_CAP * 16);
     backend.dispose();
   });
 
-  it('[RND-R003] rejects an uploaded bone index of 32 with RND-E004', () => {
+  it('[RND-R003] rejects indices beyond the device capacity with RND-E004', () => {
     const gl = new FakeGL();
+    gl.maxTextureSize = 16;
     const backend = createWebGL2Backend(fakeCanvas(gl).asCanvas());
     const buffers = geometryBuffers();
     const bones = Uint16Array.from(buffers.bones);
-    bones[0] = BONE_CAP;
+    bones[0] = 64;
     expect(caughtCode(() => backend.upload({ ...buffers, bones }))).toBe('RND-E004');
     backend.dispose();
   });
 
   it('[RND-R003] a rejected upload leaves the previous geometry intact', () => {
     const gl = new FakeGL();
+    gl.maxTextureSize = 16;
     const backend = createWebGL2Backend(fakeCanvas(gl).asCanvas());
     backend.upload(geometryBuffers(3));
     backend.render(frame());
     const buffers = geometryBuffers(9);
     const bones = Uint16Array.from(buffers.bones);
-    bones[0] = BONE_CAP;
+    bones[0] = 64;
     expect(caughtCode(() => backend.upload({ ...buffers, bones }))).toBe('RND-E004');
 
     backend.render(frame());

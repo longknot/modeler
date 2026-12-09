@@ -1,0 +1,80 @@
+{
+  "checks": "pass",
+  "rows": [
+    {
+      "case": "acute",
+      "distance": 0.02,
+      "rawVertices": 3,
+      "rawCrossings": 0,
+      "eventVertices": 3,
+      "events": [],
+      "status": "ok"
+    },
+    {
+      "case": "collapse",
+      "distance": 0.12,
+      "rawVertices": 3,
+      "rawCrossings": 0,
+      "eventVertices": 0,
+      "events": [
+        {
+          "distance": 0.09049875621120891,
+          "edges": [0, 1, 2]
+        }
+      ],
+      "status": "empty"
+    },
+    {
+      "case": "notch",
+      "distance": 0.04,
+      "rawVertices": 8,
+      "rawCrossings": 1,
+      "eventVertices": 7,
+      "events": [
+        {
+          "distance": 0.016108068829327055,
+          "edges": [2]
+        }
+      ],
+      "status": "ok"
+    },
+    {
+      "case": "mapleM",
+      "distance": 0.02,
+      "rawVertices": 22,
+      "rawCrossings": 3,
+      "eventVertices": 15,
+      "events": [
+        {
+          "distance": 0.001603606649999255,
+          "edges": [11]
+        },
+        {
+          "distance": 0.0019605766048491355,
+          "edges": [2]
+        },
+        {
+          "distance": 0.0019820502280428007,
+          "edges": [20]
+        },
+        {
+          "distance": 0.007660000483065768,
+          "edges": [3]
+        },
+        {
+          "distance": 0.008192617646017702,
+          "edges": [19]
+        },
+        {
+          "distance": 0.01628944258759455,
+          "edges": [4]
+        },
+        {
+          "distance": 0.0176807519069676,
+          "edges": [18]
+        }
+      ],
+      "status": "ok"
+    }
+  ]
+}

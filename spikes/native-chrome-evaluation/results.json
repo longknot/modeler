@@ -1,0 +1,478 @@
+{
+  "date": "2026-11-29",
+  "playwright": "1.60.0",
+  "scope": "isolated feasibility spike; production harness unchanged",
+  "initialComparison": [
+    {
+      "mode": "native-default",
+      "browser": "158.0.8127.88",
+      "gpu": {
+        "secure": true,
+        "webgpu": true,
+        "adapters": [
+          {
+            "preference": "default",
+            "vendor": "intel",
+            "architecture": "gen-9",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": false
+          },
+          {
+            "preference": "high-performance",
+            "vendor": "intel",
+            "architecture": "gen-9",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": false
+          }
+        ]
+      },
+      "devices": [
+        {
+          "vendorId": 32902,
+          "deviceId": 16027,
+          "subSysId": 142348328,
+          "revision": 0,
+          "vendorString": "",
+          "deviceString": "Intel(R) UHD Graphics 630",
+          "driverVendor": "Intel",
+          "driverVersion": "27.20.100.9664"
+        },
+        {
+          "vendorId": 4318,
+          "deviceId": 7308,
+          "subSysId": 142348328,
+          "revision": 161,
+          "vendorString": "",
+          "deviceString": "NVIDIA GeForce GTX 1050 Ti with Max-Q Design",
+          "driverVendor": "",
+          "driverVersion": "31.0.15.2879"
+        },
+        {
+          "vendorId": 5140,
+          "deviceId": 140,
+          "subSysId": 0,
+          "revision": 0,
+          "vendorString": "",
+          "deviceString": "Microsoft Basic Render Driver",
+          "driverVendor": "",
+          "driverVersion": "10.0.22621.2506"
+        }
+      ],
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E9B) Direct3D11 vs_5_0 ps_5_0, D3D11-27.20.100.9664)",
+      "errors": []
+    },
+    {
+      "mode": "native-high-performance",
+      "browser": "158.0.8127.88",
+      "gpu": {
+        "secure": true,
+        "webgpu": true,
+        "adapters": [
+          {
+            "preference": "default",
+            "vendor": "nvidia",
+            "architecture": "pascal",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": false
+          },
+          {
+            "preference": "high-performance",
+            "vendor": "nvidia",
+            "architecture": "pascal",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": false
+          }
+        ]
+      },
+      "devices": [
+        {
+          "vendorId": 4318,
+          "deviceId": 7308,
+          "subSysId": 142348328,
+          "revision": 161,
+          "vendorString": "",
+          "deviceString": "NVIDIA GeForce GTX 1050 Ti with Max-Q Design",
+          "driverVendor": "",
+          "driverVersion": "31.0.15.2879"
+        },
+        {
+          "vendorId": 32902,
+          "deviceId": 16027,
+          "subSysId": 142348328,
+          "revision": 0,
+          "vendorString": "",
+          "deviceString": "Intel(R) UHD Graphics 630",
+          "driverVendor": "NVIDIA",
+          "driverVersion": "27.20.100.9664"
+        },
+        {
+          "vendorId": 5140,
+          "deviceId": 140,
+          "subSysId": 0,
+          "revision": 0,
+          "vendorString": "",
+          "deviceString": "Microsoft Basic Render Driver",
+          "driverVendor": "",
+          "driverVersion": "10.0.22621.2506"
+        }
+      ],
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti with Max-Q Design (0x00001C8C) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.15.2879)",
+      "errors": [],
+      "cases": [
+        {
+          "sample": "trace-shadows.mdg",
+          "width": 96,
+          "samples": 16,
+          "readyMs": 1056.3999999985099,
+          "compileMs": 29,
+          "firstCaptureMs": 26.200000002980232,
+          "warmCaptureMs": 11.5,
+          "colored": 4314,
+          "repeatable": true,
+          "cameraCacheReuse": true,
+          "stats": {
+            "mode": "off",
+            "builds": 0,
+            "preparing": false,
+            "targets": 0,
+            "launches": 0,
+            "deposits": 0,
+            "depthDeposits": [0, 0, 0, 0],
+            "cacheBytes": 0,
+            "preparationMs": 0
+          },
+          "adapter": {
+            "vendor": "nvidia",
+            "architecture": "pascal",
+            "isFallbackAdapter": false
+          }
+        },
+        {
+          "sample": "trace-mirror-spheres-64.mdg",
+          "width": 96,
+          "samples": 16,
+          "readyMs": 942.7999999970198,
+          "compileMs": 426.19999999552965,
+          "firstCaptureMs": 661.3000000044703,
+          "warmCaptureMs": 81.39999999850988,
+          "colored": 7075,
+          "repeatable": true,
+          "cameraCacheReuse": true,
+          "stats": {
+            "mode": "caustics",
+            "builds": 1,
+            "preparing": false,
+            "targets": 64,
+            "launches": 16384,
+            "deposits": 2264,
+            "depthDeposits": [1819, 339, 80, 26],
+            "cacheBytes": 409792,
+            "preparationMs": 550.3999999985099
+          },
+          "adapter": {
+            "vendor": "nvidia",
+            "architecture": "pascal",
+            "isFallbackAdapter": false
+          }
+        },
+        {
+          "sample": "trace-metallic-tendrils.mdg",
+          "width": 96,
+          "samples": 8,
+          "readyMs": 41.70000000298023,
+          "compileMs": 312.8999999985099,
+          "firstCaptureMs": 138,
+          "warmCaptureMs": 83.30000000447035,
+          "colored": 3945,
+          "repeatable": true,
+          "cameraCacheReuse": true,
+          "stats": {
+            "mode": "caustics",
+            "builds": 1,
+            "preparing": false,
+            "targets": 18052,
+            "launches": 16384,
+            "deposits": 1758,
+            "depthDeposits": [1292, 293, 124, 49],
+            "cacheBytes": 448832,
+            "preparationMs": 45.69999999552965
+          },
+          "adapter": {
+            "vendor": "nvidia",
+            "architecture": "pascal",
+            "isFallbackAdapter": false
+          }
+        }
+      ],
+      "compatibility": {
+        "upload": true,
+        "routing": true,
+        "download": {
+          "filename": "evaluation.txt",
+          "failure": null,
+          "reportedPathExists": false,
+          "actualContentsMatch": true,
+          "needsWindowsPathMapping": true
+        }
+      },
+      "webapp": {
+        "complete": true,
+        "wallMs": 3545.737106999999,
+        "stats": "Cache 1.41 MiB \u00b7 preparation 12 ms \u00b7 30 clusters \u00b7 Photons 1758 deposits / 16384 launches \u00b7 18052 targets \u00b7 0.43 MiB \u00b7 preparation 402 ms",
+        "errors": []
+      }
+    },
+    {
+      "mode": "swiftshader",
+      "browser": "148.0.7778.96",
+      "gpu": {
+        "secure": true,
+        "webgpu": true,
+        "adapters": [
+          {
+            "preference": "default",
+            "vendor": "google",
+            "architecture": "swiftshader",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": true
+          },
+          {
+            "preference": "high-performance",
+            "vendor": "google",
+            "architecture": "swiftshader",
+            "device": "",
+            "description": "",
+            "isFallbackAdapter": true
+          }
+        ]
+      },
+      "devices": [
+        {
+          "vendorId": 65535,
+          "deviceId": 65535,
+          "vendorString": "Google Inc. (Google)",
+          "deviceString": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+          "driverVendor": "SwANGLE",
+          "driverVersion": "5.0.0"
+        }
+      ],
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0)",
+      "errors": [],
+      "cases": [
+        {
+          "sample": "trace-shadows.mdg",
+          "width": 96,
+          "samples": 16,
+          "readyMs": 1544.5,
+          "compileMs": 35,
+          "firstCaptureMs": 1097.699999999255,
+          "warmCaptureMs": 1005.0999999996275,
+          "colored": 4314,
+          "repeatable": true,
+          "cameraCacheReuse": true,
+          "stats": {
+            "mode": "off",
+            "builds": 0,
+            "preparing": false,
+            "targets": 0,
+            "launches": 0,
+            "deposits": 0,
+            "depthDeposits": [0, 0, 0, 0],
+            "cacheBytes": 0,
+            "preparationMs": 0
+          },
+          "adapter": {
+            "vendor": "google",
+            "architecture": "swiftshader",
+            "isFallbackAdapter": true
+          }
+        },
+        {
+          "sample": "trace-mirror-spheres-64.mdg",
+          "width": 96,
+          "samples": 16,
+          "readyMs": 2366.89999999851,
+          "compileMs": 364.80000000074506,
+          "firstCaptureMs": 7550.699999999255,
+          "warmCaptureMs": 5611.9000000003725,
+          "colored": 7075,
+          "repeatable": true,
+          "cameraCacheReuse": true,
+          "stats": {
+            "mode": "caustics",
+            "builds": 1,
+            "preparing": false,
+            "targets": 64,
+            "launches": 16384,
+            "deposits": 2171,
+            "depthDeposits": [1732, 333, 80, 26],
+            "cacheBytes": 403840,
+            "preparationMs": 1550.8999999985099
+          },
+          "adapter": {
+            "vendor": "google",
+            "architecture": "swiftshader",
+            "isFallbackAdapter": true
+          }
+        },
+        {
+          "sample": "trace-metallic-tendrils.mdg",
+          "width": 96,
+          "samples": 8,
+          "readyMs": 2371.5999999996275,
+          "compileMs": 432.8999999985099,
+          "firstCaptureMs": 8077.10000000149,
+          "warmCaptureMs": 5347.89999999851,
+          "colored": 3947,
+          "repeatable": true,
+          "cameraCacheReuse": true,
+          "stats": {
+            "mode": "caustics",
+            "builds": 1,
+            "preparing": false,
+            "targets": 18052,
+            "launches": 16384,
+            "deposits": 1759,
+            "depthDeposits": [1292, 293, 125, 49],
+            "cacheBytes": 448896,
+            "preparationMs": 2175.7000000011176
+          },
+          "adapter": {
+            "vendor": "google",
+            "architecture": "swiftshader",
+            "isFallbackAdapter": true
+          }
+        }
+      ],
+      "compatibility": {
+        "upload": true,
+        "routing": true,
+        "download": {
+          "filename": "evaluation.txt",
+          "failure": null,
+          "reportedPathExists": false,
+          "actualContentsMatch": true,
+          "needsWindowsPathMapping": false
+        }
+      }
+    }
+  ],
+  "finalCompatibility": [
+    {
+      "mode": "native-default",
+      "browser": "158.0.8127.88"
+    },
+    {
+      "mode": "native-high-performance",
+      "browser": "158.0.8127.88",
+      "compatibility": {
+        "upload": true,
+        "routing": true,
+        "download": {
+          "filename": "evaluation.txt",
+          "failure": null,
+          "reportedPathExists": false,
+          "actualContentsMatch": true,
+          "needsWindowsPathMapping": true,
+          "explicitWindowsDownloadDirectory": true
+        }
+      },
+      "webapp": {
+        "complete": true,
+        "wallMs": 3838.3910480000013,
+        "stats": "Cache 1.41 MiB \u00b7 preparation 13 ms \u00b7 30 clusters \u00b7 Photons 1758 deposits / 16384 launches \u00b7 18052 targets \u00b7 0.43 MiB \u00b7 preparation 456 ms",
+        "errors": []
+      }
+    },
+    {
+      "mode": "swiftshader",
+      "browser": "148.0.7778.96",
+      "compatibility": {
+        "upload": true,
+        "routing": true,
+        "download": {
+          "filename": "evaluation.txt",
+          "failure": null,
+          "reportedPathExists": true,
+          "actualContentsMatch": true,
+          "needsWindowsPathMapping": false,
+          "explicitWindowsDownloadDirectory": false
+        }
+      }
+    }
+  ],
+  "nativeGpuProbes": {
+    "pointFlux": {
+      "deposits": 16384,
+      "flux": [8.059608419658616, 4.835765052761417, 1.6119216842780588],
+      "solidAngle": 0.8054316831613233,
+      "relativeErrors": [0.0006569878185835876, 0.0006569880185276489, 0.0006569880335836054]
+    },
+    "chains": "1..4 chains/depth5 cutoff/unsupported chain/Fresnel PASS",
+    "index": "negative cells/depth/normal/plane/index versus flat oracle PASS",
+    "transport": "covered zero replacement/unsupported/later diffuse/pure-mirror prefix PASS"
+  },
+  "comparisons": [
+    {
+      "scene": "trace-shadows.mdg",
+      "meanAbsoluteByteDifference": 0.018120659722222224,
+      "rmsByteDifference": 0.21423920626253262,
+      "maxByteDifference": 16,
+      "nativeAcrossRunsIdentical": true,
+      "swiftshaderAcrossRunsIdentical": true
+    },
+    {
+      "scene": "trace-mirror-spheres-64.mdg",
+      "meanAbsoluteByteDifference": 0.12995515046296297,
+      "rmsByteDifference": 1.480987240329409,
+      "maxByteDifference": 96,
+      "nativeAcrossRunsIdentical": true,
+      "swiftshaderAcrossRunsIdentical": true
+    },
+    {
+      "scene": "trace-metallic-tendrils.mdg",
+      "meanAbsoluteByteDifference": 0.19516782407407407,
+      "rmsByteDifference": 3.8682176307556544,
+      "maxByteDifference": 255,
+      "nativeAcrossRunsIdentical": true,
+      "swiftshaderAcrossRunsIdentical": true
+    }
+  ],
+  "cleanup": {
+    "initial": {
+      "native-default-cleanup": {
+        "profileRemoved": true
+      },
+      "native-high-performance-cleanup": {
+        "profileRemoved": true
+      }
+    },
+    "final": {
+      "native-default-cleanup": {
+        "profileRemoved": true
+      },
+      "native-high-performance-cleanup": {
+        "profileRemoved": true
+      }
+    },
+    "probes": {
+      "native-high-performance-cleanup": {
+        "profileRemoved": true
+      }
+    }
+  },
+  "nativeExistingGpuSuite": {
+    "passed": 6,
+    "skipped": 0,
+    "testWallMs": 114778,
+    "assertionsChanged": false,
+    "adapter": "nvidia/pascal; fallback=false required before each test",
+    "profileCleanup": "required by launch adapter before test process succeeds",
+    "log": "/tmp/native-eval-full-gpu.log"
+  }
+}

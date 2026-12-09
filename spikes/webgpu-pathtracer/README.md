@@ -1,8 +1,24 @@
 # Diffuse WebGPU tracing experiment
 
+Current automation default (SPEC0270, 2026-11-29): shared browser checks now use
+isolated Windows Chrome with a verified NVIDIA adapter. Set
+`MODELER_BROWSER=swiftshader` explicitly for software runs. Historical results
+below retain their original browser descriptions; see Automated browser rendering
+at the end for current configuration.
+
 Throwaway proof of concept related to Draft SPEC-0190 and SPEC-0200. It is not
 an approved/production backend or evidence of full specification conformance.
 All experimental code stays here; the library and webapp do not import it.
+
+Design notes: [BVH normal-distribution maps for indirect diffuse light](docs/bvh-normal-distribution-diffuse.md)
+records the owner-approved design and initial isolated implementation. The
+[proposed mirror extension](docs/bvh-normal-distribution-diffuse.md#proposed-mirror-extension-with-reflectivity-weighted-normal-bins)
+describes reflectivity-weighted normal bins and fractional reflected-light coverage;
+it is documentation only.
+The separate [normal-guided specular proposal](docs/bvh-normal-guided-specular-proposals.md)
+uses hit-centred planes and bin area to target promising reflected-light paths,
+then validates them against actual geometry. The isolated implementation accepts
+bias, uses existing bin normals and defers curved-surface refinements.
 
 From `modeler-v2/`, run:
 
@@ -31,6 +47,1626 @@ exposure and the piecewise sRGB transfer are applied only for display. A seeded
 integer sampler depends on pixel/sample/bounce/dimension, not callback timing.
 Only one bounded work batch is in flight; changing the view/settings restarts accumulation.
 Camera movement retains the triangle buffer.
+
+## Native BALL reference
+
+`BALL { x 1 y 0.85 s 0.85 }` creates a sphere of radius 0.85. The approved
+[SPEC-0210](../../spec/0210-analytic-ball.md) retains its identity through the
+library, alongside a deterministic 960-triangle mesh for raster renderers/STL.
+An explicitly declared isosurface BALL retains its prior meaning; SPHERE remains
+available for user definitions.
+
+Select **BALL · analytic mirror sphere** or **BALL · diffuse sphere**. The fixture
+places a sphere beside a red box on the floor. Mirror assignment is private to
+the scene preset; no new material syntax is introduced. The spike replaces the
+fallback interval with one analytic BVH entry (sphere bounds, quadratic roots and
+smooth radial reflection normals), so the mesh is never intersected a second time.
+Its private triangle-slot tag reuses the existing storage ABI.
+
+These scenes support **Shadow rays**, **Paths/One-bounce rays** and denoising.
+They also support **BVH normal-guided mirrors · biased** with **Additive** strategy.
+Each mirror BALL gets an analytic area/normal histogram (4096 deterministic
+outward surface directions, total area4*pi*r²), while intersection and reflection
+remain exact. No fallback mesh is traced. Diffuse BALLs remain ordinary sources.
+Planar Replacement is disabled on native BALL scenes; it does not solve curved
+mirror connections. The additive guide retains its known weighting bias and
+ordinary fireflies can remain. [Design and limitations](docs/analytic-ball-normal-guides.md).
+The angular/circular/atlas map and BVH-proxy/surface-probe experiments are disabled
+and explicitly reject native-ball input until their geometry treatment supports
+spheres. In particular, the existing planar virtual-light cache cannot represent
+a curved mirror. The spike remains static/bone-zero; library BALL animation uses
+the existing retained bones with raster fallback.
+
+Run `node spikes/webgpu-pathtracer/ball-check.mjs` for focused actual-WGSL probes,
+BVH/brute equivalence, mirror/diffuse scene/mode/resize checks and original
+triangle-only ray/circular fingerprints. Both original and bounded loops are
+covered. This uses the shared native NVIDIA harness by default; select
+`MODELER_BROWSER=swiftshader` explicitly for software coverage.
+
+## BVH normal-guided mirror candidates
+
+Select **Indirect lighting → BVH normal-guided mirrors · biased**, then use
+**Extra mirror candidates → 0 / 1 / 2 / 4 / 8** (default **1**). Start with **Mirrors ·
+colored boxes** or **Tendrils · preview + mirrors**. Ordinary path tracing remains
+the application default. Budget 0 matches the existing one-bounce reference.
+
+Each stochastic diffuse ray that hits an eligible mirror discovers its BVH
+cluster. Mirror-only area summaries use the existing two opposite pyramid normal
+maps and compact storage. Existing bin normals define planes through that exact
+hit. The guide now uses the **area-weighted geometric normal within each bin**,
+rather than its pyramid-cell centre. This preserves axis-aligned mirror planes
+and avoids the previously measured 8.13° mismatch at 8×8. For each bin, sample the virtual spherical emitter and reject candidates
+whose predicted mirror point lies farther than sqrt(binArea/pi) from the hit.
+Only receiver-facing bins are considered. **Mirror area–proximity balance** ranks
+eligible candidates: **0** favours the nearest predicted point, **1** favours the
+largest bin area, and **0.5** (default) combines both. A streaming best-eight
+selection avoids sorting and keeps the same extra-ray cap. Ties retain bin order.
+The existing area-based distance cutoff applies at every balance setting.
+Budgets 4 and 8 allow at most 8 and 16 extra traversals respectively. These are
+caps, not guaranteed ray counts: each eligible bin still offers one candidate,
+so increasing the budget may have no effect on a single-plane cluster.
+Balance edits update a uniform and reuse both summaries and compiled pipelines.
+
+At most the selected number of candidates receive validation rays per seed,
+including failures. Each costs at most two extra full-scene traversals: first to
+the actual surface, then toward the emitter along its actual reflected direction.
+The planes never replace geometry. Large mirror panels use BVH-leaf summaries
+when their extent exceeds the cluster setting; diffuse triangles in those leaves
+are excluded. Size and extent still control the normal summaries, while the
+diffuse-map lighting, angular-limit and baked-sample controls are disabled here.
+
+This experiment adds an **explicitly biased** estimate to ordinary transport.
+It averages attempted candidates, including failures; unused budget slots do not
+dim the result. It omits cluster/bin-selection probability corrections and can
+overestimate energy. Original stochastic mirror fireflies can remain; a brighter
+or smoother image alone is not evidence of more accurate transport. Averaged
+normals can still miss small lights on varied geometry, and area alone does not
+describe spatial coverage.
+Curved-surface connection refinement remains deferred; native BALL additive
+guides now use analytic sphere area/normal summaries as described above.
+
+For this guide only, the unused colour-area payload holds the oriented normal
+moment. Dense/sparse-float forms retain it directly; the compact (`rgb8`) storage
+choice uses signed octahedral 12+12-bit directions instead of colour. The occupied
+record remains eight bytes. Coordinate axes are exact; a 1,000-direction CPU sweep
+measured worst angular error 0.055°. Mirror tint comes from actual hit geometry.
+Diffuse normal-map colour/radiance packing remains unchanged.
+
+Preparation contains no GPU lighting bake. Light, seed, sample-count and budget
+edits reuse the summaries; size, extent, geometry or summary-mode changes rebuild
+them. Storage changes repack the same summaries. Requires BVH, shadow-ray mode
+and reference path caustics/photon gathering. Existing denoising is supported;
+cached shadows, planar-light and photon estimators are not combined with it.
+Point lights and insufficient bounce budgets use ordinary transport only.
+
+Focused checks (no full suite):
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/normal-guided-data-check.ts
+CHROME_PATH=/usr/bin/chromium-browser node spikes/webgpu-pathtracer/normal-guided-check.mjs
+```
+
+The browser checks cover both traversal-loop variants and all three storage forms,
+failed-attempt limits, real geometry blockers, actual-normal mismatch, receiver
+BSDF/light weighting, budget-zero equivalence, deterministic sampling, summary
+reuse and UI/denoise integration. Software-GPU checks establish functionality;
+they do not establish a native GPU speedup or firefly-reduction result.
+
+### Planar replacement control
+
+In the normal-guided mode select **Mirror lighting strategy → Replacement · planar
+control**. Additive remains the default for comparison. Replacement samples a
+supported planar group directly at each diffuse receiver, multiplying by the
+inverse group-selection probability. It suppresses the matching ordinary
+one-mirror-emitter term independently of candidate success. Other reflected paths
+and unsupported mirrors retain ordinary sampling. Budget 0 restores ordinary
+lighting. Unlike Additive, budgets 2/4/8 draw repeated light proposals even with
+one planar group. Each proposal costs at most two visibility traversals.
+
+This initial control handles up to8 coherent contiguous plane groups in scenes
+with <=64 mirror triangles (grouping overflow falls back to ordinary). It reuses
+the existing planar connection function and normal-map GPU ownership; no new
+pixel buffer or light bake. Balance/bin controls are not used. In diagnostics,
+Ordinary means the retained ordinary one-mirror term; covered suppressed terms
+therefore disappear from that view. Camera-visible light reflections and longer
+post-diffuse mirror chains stay outside the one-mirror diagnostic scope.
+
+Focused 64×48/128-sample colored-boxes comparison at radius0.5: replacement budget4
+summed RGB energy56.627 versus existing planar reference56.138 (ratio1.0087).
+Budget1 gives56.410. These are finite-sample agreement checks, not native timing
+or a general curved-surface solution.
+
+[Matched before/after rendering](docs/analysis/mirror-replacement-2026-11-28.png)
+shows the ordinary speckles removed at the same exposure. Camera-only light
+reflections remain. Controlled GPU fixtures verify failure-independent suppression,
+unsupported fallback and retained longer chains. Run the focused check with:
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/mirror-replacement-data-check.ts
+CHROME_PATH=/usr/bin/chromium-browser node spikes/webgpu-pathtracer/mirror-replacement-check.mjs
+```
+
+### Temporary chained-light suppression
+
+In **Replacement · planar control**, enable **Suppress chained mirror light · loses
+energy** to discard ordinary emitter hits after two or more mirrors following the
+diffuse hit. Default is off. This is independent of candidate budget and can remove
+remaining rare bright contributions at Longer paths. It deliberately removes
+illumination; no chained-light replacement is computed yet. Camera-only light
+reflections and other reflected geometry/environment are retained.
+
+[Suppression scope and future chained-mirror design](docs/chained-mirror-light.md)
+describes known-probability sequence sampling, virtual-light construction,
+validation of every segment and the eventual path-family replacement.
+
+## Reflected-light pixel diagnostics
+
+In **BVH normal-guided mirrors · biased**, choose **Mirror diagnostic view**:
+
+- **Hit frequency**: red marks ordinary reflected-light samples, green targeted
+  candidates, yellow pixels sampled by both methods. Black means neither found
+  a qualifying path. Channels measure the fraction of image samples with at least
+  one hit, not the number of candidate rays. Several successes in one sample still
+  count once. Yellow can combine events from different samples.
+- **Hit overlay · dimmed scene**: adds the same colour coding over a dimmed render
+  (0.25 × scene + 0.75 × frequency colour).
+- **Isolated reflected light**: shows only RGB energy from the chosen source.
+- **Render**: normal rendering, the default.
+
+**Mirror diagnostic source** selects Both, Ordinary rays or Targeted candidates.
+The scope is diffuse → one mirror → visible emitter; camera-visible mirror/light
+paths without a diffuse scatter and longer mirror chains after the diffuse hit
+are excluded. Targeted energy retains its existing attempted-candidate average
+and additive bias. Isolation is an accounting view, not an unbiased reference.
+Use budget 0 to examine ordinary rays alone while retaining this view selector.
+
+View/source changes restart deterministic sampling and reuse geometry summaries.
+No new rays, accumulation buffers, atomics, profiling readbacks or per-sample DOM
+updates are added. Denoising is automatically disabled when choosing a diagnostic
+view and remains unavailable until returning to Render. Diagnostic settings are
+retained but ignored in other indirect modes. Frequency display bypasses radiance
+exposure mapping; raw `readRadiance()` RGB channels in that view are fractions in
+[0,1]. Isolated/overlay views retain normal radiance display conversion. Compiler
+optimizations may omit unused source work; do not compare diagnostic render times
+as if they were beauty-render benchmarks.
+
+Focused verification:
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/mirror-diagnostic-check.ts
+CHROME_PATH=/usr/bin/chromium-browser node spikes/webgpu-pathtracer/mirror-diagnostic-check.mjs
+```
+
+### Colored-boxes diagnostic findings (2026-11-28)
+
+[Comparison image](docs/analysis/mirrors-diagnostics-2026-11-28.png) ·
+[Numerical results](docs/analysis/mirrors-diagnostics-2026-11-28.json).
+Matched 128×96, 128 samples, 3 interactions, radius 0.5, balance 0.5, seeds17/18,
+shadow rays, denoise off. Software GPU; no timing conclusions.
+
+At seed17 the ordinary sampler finds 572 reflected-light samples in 507 pixels;
+the targeted sampler finds 52,229 in 2,668 pixels, including506/507 ordinary-hit
+pixels. Targeting is finding useful directions and produces a much smoother
+isolated contribution. It supplies only18.1% of the ordinary estimator's summed
+linear reflected-light luminance (17.5% over the two seeds). Its addition changes
+full-image luminance by0.58%, or2.60% within the pixels with detected reflected
+light. Original ordinary bright specks remain: the targeted term is added rather
+than replacing them. The isolated target agrees with budget1 minus budget0 to
+3.13e-7 per channel. Budget8 is bit-identical to budget1 in this planar scene.
+
+The next issue is estimator weighting/overlap, rather than more candidate slots.
+Removing the ordinary term immediately would discard most of its estimated
+reflected energy. Compare against the existing planar virtual-light estimator
+before selecting a replacement or correction. Pixel coverage alone does not prove
+all paths are covered; these two low-resolution seeds are not ground truth.
+
+## BVH normal-distribution diffuse cache
+
+### Runtime-lit material summaries — current default
+
+Choose **Indirect lighting → BVH normal maps · averaged diffuse**, then **Normal
+map lighting → Material summary · runtime lighting** (the default for this opt-in
+mode). Preparation stores only geometry-derived normal-bin area and area-weighted
+linear material colour. It evaluates no illumination, launches no source-lighting
+GPU dispatches and performs no GPU cache-data readback.
+
+Each stochastic diffuse continuation still traces an exact nearest hit. At an
+eligible diffuse hit, the shader samples the spherical light **at that hit**, sums
+the cached colours weighted by receiver-facing projected area and each bin normal's
+light cosine, and performs one full-scene shadow test when needed. It applies the
+light sample's RGB/PDF factor and Lambertian 1/pi once. The source material is
+already in the summary, so it is not multiplied again at the hit.
+
+**The existing render-time diffuse sample selector remains effective.** Each path
+gets its own sampled light direction and visibility, driven by pixel, image sample
+and bounce. Increasing samples reduces stochastic diffuse/soft-shadow noise around
+this approximate material model. No per-hit radiance, light direction or secondary
+shadow result is cached in material mode. Primary cached-shadow modes remain
+separate and compatible. Denoising is optional; raw output remains available.
+
+Changing the light, radius, shadows, seed, render sample count, camera, query angle
+or the historical baked-light budget reuses the material summary. Geometry/material,
+map resolution, cluster extent or lighting-mode changes rebuild it. Storage changes
+repack the same data. The CPU colour value is the mean of four fixed clamped
+barycentric material samples per triangle, weighted by its area, on both sides.
+Only persistent bounds/lookup/colour-area data are constructed; the baked mode's
+per-side records, bin ranges and lighting buffers are omitted. Canonical float
+material data share the CPU histogram allocation; `canonicalExtraCpuBytes` is zero.
+
+The **Baked radiance · comparison** option retains the earlier implementation and
+its source-light budget. **Baked-mode light samples** is disabled for material mode;
+it does not control runtime stochastic sampling. Isolated lookup profiling still
+measures summary access only, and excludes material mode's runtime light/shadow work.
+
+Material mode deliberately shares the actual hit's light position and visibility
+across all normals in its cluster. Different surfaces within that volume can have
+different shadows, so this can soften, darken or leak illumination. More render
+samples do not remove this spatial/angular bias. Existing nearby/mixed/unmapped and
+mirror/delta-event fallbacks remain. The estimator still approximates one diffuse
+interreflection and does not average mirror-mediated caustic paths.
+
+
+Select **Indirect lighting → BVH normal maps · averaged diffuse**. This optional
+mode keeps exact ray intersections and cosine-weighted diffuse sampling, but
+substitutes spatially averaged source lighting at eligible terminal diffuse hits.
+The default path tracer and one-bounce reference remain available. This is biased
+averaging; additional image samples do not remove its clustering/angular error.
+
+Both modes use **two opposite normal-space pyramid maps** per selected diffuse
+BVH subtree. Every bin stores integrated side area and an RGB area-weighted sum:
+material colour in material mode, outgoing direct radiance in baked mode. The
+current compact RGB8 format stores the corresponding mean colour or radiance,
+f32 area and a per-cluster scale. Dense f32 and sparse-float references remain.
+The choices are 4×4 (32 total normal bins) and 8×8 (128 bins, default).
+
+In baked mode, four fixed source positions per triangle side evaluate original
+interpolated source normals, albedo, spherical emitter and full-scene shadows.
+**Baked-mode light samples** selects 1/4/16 samples per source position (default 4).
+Baked indexing depends on seed/primitive/side/position, with image and camera bits
+removed; light/seed/shadow/budget changes invalidate that radiance cache. These
+bake rules do not apply to runtime-lit material summaries.
+
+**Normal cluster extent** limits the longest source AABB edge: 0.2/0.4/0.8/1.6
+world units, default 0.4. A deterministic top-down frontier chooses the highest
+eligible diffuse-only nodes with 2–64 triangles. **Normal cluster angular limit**
+(0.2/0.4/0.8, default 0.8) rejects large nearby clusters; queries inside the source
+bounds also fall back. Bigger extents increase averaging and spatial bias. The
+sparse Boxes mesh has unsplit 0.9–1.4-unit box faces and requires extent **1.6** to
+map them; the default produces zero clusters and exact one-bounce fallback there.
+
+Mirror intersections and delta-event chains retain exact one-bounce transport;
+this mode does not cache mirror-reflected emitters or caustics. It can change
+indirect diffuse illumination seen through camera-side mirrors. Native BALL and
+combined photon/planar estimators are rejected in this first experiment. Selecting
+this mode in the UI restores path caustics and reference photon gathering.
+Denoising and cached primary shadows are supported. Source normal-space maps do
+not encode spatial visibility, and can soften detail, darken or leak illumination.
+In particular, mirror-path fireflies can remain even if diffuse-source noise falls.
+
+Dense area + RGB bins cost **512 B / 2 KiB per cluster** at 4×4 / 8×8;
+compact storage depends on occupied-bin count (see below). Additional retained
+GPU data is 32 B bounds per cluster, a 4 B lookup per source primitive (vec4 padded),
+and a shared 2,096 B direction/configuration table. Source records, per-side RGB,
+bin ranges and dispatch parameters are temporary. Packed peak memory includes
+old committed + new full + new compact buffers and is capped at 256 MiB, with
+individual device limits checked; uniforms are reported separately. This budget
+excludes existing tracing/denoise/shadow caches and driver allocations.
+
+`spike.stats().normalMaps` reports mapped clusters/triangles, cache/peak scratch/
+packed peak bytes, CPU build, bake wall/GPU, compile time, source/reduce dispatches,
+submissions (including compact-copy commit), timing readbacks and reuse. Times in
+the retained bake record describe its last construction. The final render report
+is updated at completion, without per-sample measurement DOM writes. Only complete
+caches commit; cancellation/allocation failure releases staged buffers and leaves
+a previously committed cache intact.
+
+Focused checks and the manual native benchmark helper:
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/normal-map-data-check.ts
+CHROME_PATH=/usr/bin/chromium-browser node spikes/webgpu-pathtracer/normal-map-check.mjs
+```
+
+`normal-map-fixtures.ts` exercises actual WGSL in both traversal-loop variants:
+constant/weighted RGB, antipodal side selection, near/inside/unmapped/zero-area
+fallbacks, analytic point-light baking, terminal throughput, nearer geometry and
+indirect delta-event fallback. Host fixtures inject allocation failure and verify
+that the previous complete cache survives. Browser checks retain the original
+baseline fingerprint, demonstrate actual mapped-light use, and cover controls,
+validation, cache reuse/invalidation, active denoising, cached shadows, native BALL
+rejection and deterministic in-flight disposal. Production specs remain Draft;
+no engine/DSL/API changes and no full library suite.
+
+For native evaluation import `benchmarkNormalMaps()` from
+`normal-map-benchmark.mjs` with other GPU verification finished. It compares 64
+samples against a noisy 1,024-sample one-bounce reference at 128×96, using raw
+indirect records on stable primary diffuse pixels. Denoising is enabled solely to
+record those values; filtered output is not used. Bake/transport/filter timings
+are separate. Two seeds include both sampling and bake variation, not a robust
+variance estimate or independent verification of unbiasedness. Saved indirect
+PNGs use exposure 4, and total images use exposure 1.
+
+### Runtime material evaluation (2026-11-26)
+
+Native NVIDIA Pascal, full tendrils with planar mirrors, 256×192, RGB8, extent0.4,
+angle0.8, eight surface interactions and shadow rays. Two image seeds, raw indirect
+records on stable diffuse primary pixels; spatial filter output is not used.
+A separate 1,024-sample one-bounce image is a noisy reference, not ground truth.
+
+Material geometry construction plus packing/upload took approximately **0.34–0.76 s**,
+with no lighting dispatch or GPU data readback. First trace-pipeline compilation
+added about1.03s in the first material run. The corresponding initial baked8
+comparison took34.19s end-to-end (including CPU construction/first compilation);
+its source preparation was32.85s. The same-grid seed-only baked rebake later took
+30.24s end-to-end, with30.22s source preparation; its retained buildMs is historical,
+so that CPU time must not be added again.
+
+Mean source-warm GPU transport times across the two seeds:
+
+| Render samples | One-bounce rays | Material4×4 | Material8×8 | Baked8×8 |
+| --- | ---: | ---: | ---: | ---: |
+| 64 | 0.313 s | 0.439 s | 0.451 s | 0.349 s |
+| 256 | 1.446 s | 2.069 s | 1.998 s | 1.570 s |
+| 1,024 | 6.311 s | 7.922 s | 8.290 s | 7.145 s |
+
+Material mode trades preparation cost for repeated lighting/shadow work. In this
+run it was about31–44% slower than ordinary one-bounce transport at matching
+budgets, while eliminating the long source-light bake. These are limited two-seed
+measurements on one adapter, not general throughput guarantees. Light/camera/seed
+edits in material mode reused the summary; changing the render budget did too.
+
+The 8×8 material indirect relative RMSE against the noisy reference decreased
+**1.9505 → 1.0528 → 0.6624** as samples rose64 →256 →1,024. The two seeds' bright-tail
+counts were239/211, then3/2, then0/0, using a fixed threshold of four times the
+reference99th-percentile luminance. Mean image maxima fell1.30 →0.46 →0.26.
+Controls showed essentially the same outlier counts: this demonstrates effective
+stochastic convergence, not a separate mirror-firefly fix. Zero pixels above that
+threshold does not mean all visible noise or glints disappeared. Saved images show
+reduced grain at1,024samples with residual mirror-related structure.
+
+At matching budgets, material8×8 mean indirect brightness was approximately
+**0.53 percentage points lower** than one-bounce. The small systematic difference
+is consistent with normal-bin/material averaging; more samples cannot remove that
+bias. Four/eight grids had very similar error here. The material GPU caches remain
+about3.03/3.32MiB, with only7.22/22.69MiB canonical CPU histogram backing, shared
+rather than duplicated. Peak new GPU preparation scratch was the selected cache
+and configuration only, about3.03/3.32MiB. Source bake buffers are absent.
+
+Use `benchmarkMaterialNormals()` from `normal-material-benchmark.mjs` on an idle
+native timestamp-capable GPU. Artifacts: `/tmp/normal-material-benchmark.json` and
+its raw indirect PNGs (exposure4); `/tmp/normal-material-native.json` and
+`/tmp/normal-material-final-check.log` record focused actual-WGSL/lifecycle checks.
+The CPU summary check is `node --import tsx spikes/webgpu-pathtracer/normal-material-check.ts`.
+Earlier benchmark helpers explicitly select baked mode to preserve their meaning.
+
+### Compact occupied-bin storage (2026-11-26)
+
+**Normal map storage** compares three formats from the same lighting:
+
+| Selection | Per occupied-bin payload | Meaning |
+| --- | ---: | --- |
+| Dense float · reference | 16 B per bin, including empty bins | Original RGB area-weighted sum and area |
+| Occupied bins · float RGB | 20 B | Exact float RGB sum, area and normal-bin ID |
+| Occupied bins · packed RGB8 | 8 B | Three colour bytes plus bin-ID byte, and exact f32 area |
+
+Packed RGB8 is now the default **within the opt-in normal-map mode**. The default
+path tracer remains unchanged. Sparse lists retain every positive-area bin,
+including black bins, in ascending direction order. A 16 B cluster descriptor
+stores entry offset/count, total side area and a brightness scale. Float records
+use tightly packed u32 words rather than a padded vec4-containing structure.
+
+Packing converts each bin's RGB sum F to mean radiance L = F/A. A shared cluster
+scale S covers the largest mean channel. Colour bytes encode
+`round(255 * sqrt(clamp(L/S, 0, 1)))`; lookup decodes `S * (byte/255)^2`, multiplies
+by area, then applies the original directional weighted mean. All-black clusters
+have zero scale and colour bytes while retaining their areas. Nonfinite or invalid
+negative occupied radiance/area rejects conversion and preserves the old cache.
+This preserves HDR range approximately, with measurable quantization error rather
+than clamping high light values to ordinary RGB8. Sparse float retains source data;
+GPU rounding can still depend on the shader's arithmetic form.
+
+In baked mode the source bake and reduction remain f32. The completed dense prefix is read back
+**once per source bake** into a CPU canonical snapshot. A storage-only change
+re-encodes that snapshot and uploads one replacement GPU representation, without
+rebaking or another data readback. Only one normal-map representation is retained
+on the GPU. Material mode instead directly retains its CPU histogram as canonical data,
+with no GPU readback. Baked mode trades extra host RAM and a one-time readback for fast comparisons;
+it is not a reduction in all CPU memory. Data readback also happens with GPU
+profiling disabled, independently of optional timestamp readbacks.
+
+Stats additionally expose `storage`, `storageReused`, occupied/total/max bins,
+`denseBytes`, `canonicalCpuBytes`, cumulative `dataReadbacks`, and
+`representationCpuMs`/`representationWallMs`. Lighting reuse and format reuse are
+separate. Transient conversion buffers and old/new overlap obey existing limits;
+failed/cancelled warm conversions restore the ready/idle state and preserve the
+last complete CPU/GPU cache. Peak checks use a conservative pre-bake bound and
+check actual encoded-buffer sizes again before upload.
+
+Native NVIDIA Pascal, full tendrils + planar mirrors, 256×192, 256 samples,
+4 source-light samples, extent 0.4, angle 0.8. Each grid was baked once and all
+formats used identical lighting, seed and camera samples. Results are medians of
+six measured rounds with rotating format order. Raw RGB comparisons exclude the
+spatial filter's output; denoising is enabled only to record indirect-light guides.
+
+| Grid / storage | GPU cache | Transport GPU | Scattered lookups GPU | Coherent lookups GPU |
+| --- | ---: | ---: | ---: | ---: |
+| 4×4 dense | 7.22 MiB | 1,203 ms | 13.57 ms | 0.72 ms |
+| 4×4 sparse float | 4.25 MiB | 1,206 ms | 6.52 ms | 0.59 ms |
+| 4×4 packed RGB8 | 3.03 MiB | 1,202 ms | 2.88 ms | 0.59 ms |
+| 8×8 dense | 22.70 MiB | 1,292 ms | 59.34 ms | 2.69 ms |
+| 8×8 sparse float | 4.96 MiB | 1,271 ms | 8.82 ms | 0.79 ms |
+| 8×8 packed RGB8 | 3.32 MiB | 1,274 ms | 3.77 ms | 0.72 ms |
+
+Each isolated pass performs **524,288 varied accepted lookups**, with no ray/BVH
+traversal. Coherent queries share a cluster/direction among groups of 32 neighboring
+invocations; scattered queries use independent hashed clusters/directions. Output
+is written and a checksum read back. These synthetic access patterns bracket
+reuse behavior; their speedups are not whole-render speedups or measurements of
+physical DRAM bandwidth. Profiling buffers/timestamps and compilation are outside
+reported lookup intervals and normal-cache byte counts.
+
+Average occupancy was **10.07/32 bins (31.5%)** at 4×4 and **13.59/128 (10.6%)** at
+8×8. Packed 8×8 reduced total cache storage by about **85%**, and scattered isolated
+lookup time by **15.7×**. Full transport improved only about **1.4%** at 8×8; 4×4
+showed essentially no change. Traversal, unsupported hits and other transport
+remain, so these results support compact storage primarily as a memory/lookup
+improvement, not a broad renderer speedup.
+
+Sparse-float images matched dense exactly on this adapter. Packed RGB8 raw indirect
+relative RMSE was **9.74e-6 / 9.54e-6** for 4×4 / 8×8 (about **0.001%**), with mean
+bias below **0.00004%** and maximum indirect RGB differences below **4.9e-6** on
+stable diffuse pixels. This is compression error versus identical dense lighting,
+not error against physical ground truth. It does not resolve the mirror-firefly
+limitation documented below.
+
+Dense source bakes still took **29–30 seconds**, with about 24 seconds GPU work.
+Canonical host snapshots require an additional **7.22 / 22.69 MiB** at 4×4 / 8×8.
+RGB8 repacking took roughly **20 / 42 ms CPU** in these runs, outside source-warm
+transport timing. Source reconstruction remains the dominant preparation cost.
+
+Reproduce on an otherwise idle native GPU with `benchmarkNormalStorage()` from
+`normal-storage-benchmark.mjs`. `spike.profileNormalMaps('random' | 'coherent')`
+provides the isolated diagnostic after preparing a nonempty cache, and requires
+a timestamp-enabled device. Artifacts: `/tmp/normal-storage-benchmark.json`,
+`/tmp/normal-storage-native.json` and `/tmp/normal-storage-final-check.log`.
+The focused packing test is `node --import tsx spikes/webgpu-pathtracer/normal-storage-check.ts`.
+
+### Initial native result (2026-11-26)
+
+This first implementation **does not meaningfully reduce the planar-mirror
+fireflies** in the tested scene. It slightly reduces diffuse-only error and shifts
+mean brightness. The dense source bake is expensive, so this remains an optional
+research mode rather than a recommended rendering setting.
+
+NVIDIA Pascal, 128×96, eight surface interactions, exact shadow rays, default
+0.4 cluster extent / 0.8 angle / four source-light samples. Values below average
+two 64-sample realizations; error uses raw indirect RGB on stable primary diffuse
+pixels against a noisy 1,024-sample one-bounce reference. Bright-tail counts mean
+luminance above four times that scene reference's 99th percentile, not a universal
+firefly detector. Readbacks, metrics and image generation are outside timed renders.
+
+| Scene | One-bounce relative RMSE | 4×4 / 8×8 relative RMSE | 4×4 / 8×8 mean bias versus reference |
+| --- | ---: | ---: | ---: |
+| Diffuse tendrils | 0.1144 | 0.1122 / 0.1122 | −0.83% / −0.87% |
+| Diffuse tendrils + planar mirrors | 2.0385 | 2.0383 / 2.0383 | +2.33% / +2.33% |
+| Reflective tendrils + planar mirrors | 1.7059 | 1.7059 / 1.7059 | +1.00% / +1.00% |
+
+For diffuse tendrils the error reduction is about 2%; the reference's residual
+noise limits this comparison. With planar mirrors the two baseline bright-tail
+counts were **50 and 58**, unchanged for both grids; mean image maxima barely
+changed (1.1936 → 1.1921 at 8×8). More than 2,100 stable diffuse pixels per image
+changed by the diagnostic threshold, so this was not an unused cache. Visual
+inspection shows the same mirror-related bright specks. This is consistent with
+the strongest outliers remaining on exact delta-event paths outside this cache's
+scope; it is not a per-path attribution measurement.
+
+In reflective tendrils all fine model triangles are mirrors and the large room
+faces exceed this extent. There were **zero mapped clusters and zero changed
+pixels** versus the matching one-bounce images. That case demonstrates exact
+fallback, not successful averaging of curved mirrors.
+
+The two diffuse-model scenes selected **10,565 clusters / 455,037 triangles**.
+Each source bake took approximately **29–30 s wall / 24–25 s GPU**, plus roughly
+0.5–1.8 s CPU construction and any first pipeline compilation. Persistent caches
+were **7.22 MiB (4×4)** and **22.70 MiB (8×8)**; measured peak scratch was
+47.37 / 93.80 MiB for new staged buffers, excluding the retained old cache and
+existing tracing/denoise buffers. Packed old/new overlap peaked at 116.49 MiB
+in the measured 8×8 rebake. Seeds and grid
+changes rebake; camera/sample-count changes reuse these caches.
+
+Source-warm 64-sample transport GPU times averaged about 102 / 192 / 105 ms for
+one-bounce / 4×4 / 8×8 on diffuse tendrils, and 142 / 136 / 137 ms with planar
+mirrors. Two runs show substantial timing variation and do not support a general
+speedup claim. Bake cost dominates a single render and is not amortized by the
+small measured transport differences. Finer normal maps also showed little
+quality benefit at this cluster extent. Extent, angular limit and source-light
+budget were not exhaustively tuned.
+
+Artifacts: `/tmp/normal-benchmark.json` and its scene/grid `-total.png` and
+`-indirect.png` files. `/tmp/normal-final.json` records native radiometry/lifecycle
+checks; `/tmp/normal-map-final-check.log` records the final focused software-GPU
+checks, including the original baseline hash. Current results suggest measuring
+and treating the mirror-mediated contribution separately before spending more
+work on normal-map resolution or a faster version of the same diffuse estimator.
+
+## Per-hit hemisphere raster maps
+
+**Batched hemisphere preparation (2026-11-25):** **Batch hemisphere
+preparation** is enabled by default. It groups up to eight existing dispatches
+in each submission, for both source lighting and receiver maps. Each phase starts
+with one dispatch and adapts toward a 20 ms chunk using measured GPU time, or
+elapsed wall time when profiling is off. Existing geometry/query budgets within
+each dispatch are unchanged. This target cannot guarantee a deadline on every BVH.
+
+Each dispatch has a separate aligned parameter slot. Projection/reduction pairs
+reuse the atlas in order; ray mode still has no atlas. Only one chunk is in flight,
+with cancellation and browser yields between chunks. Profiling resolves and reads
+all individual intervals once per chunk; reported GPU time excludes gaps between
+intervals. Profiling off performs no timing readbacks. The checkbox rebuilds the
+view for A/B comparisons while retaining source lighting. Sample-count/isolate
+changes still reuse the view. Stats distinguish logical dispatches (including
+`completedBatches`) from queue `submissions` and timing `readbacks`, with separate
+source counters. Final lighting and quadrature are unchanged.
+
+Native checks compare all seven projection/size/visibility configurations with a
+frozen pre-change renderer: cold-source radiance hashes match exactly. Paired
+batched/unbatched checks cover profiling on/off, odd receiver dimensions, source
+reuse, controls, cancellation and actual queue/readback counts. Both-loop raster
+fixtures also cover cleanup when depth allocation fails after color allocation.
+Helpers: `hemisphere-chunks-check.ts`, `hemisphere-chunks-client.mjs` and
+`hemisphere-fixtures.ts`; artifacts `/tmp/chunks-{check,fixture,frozen,current,source}.json`.
+Cold source profiling also confirms 25 logical dispatches use 25 → 9 submissions
+and readbacks with identical pixels.
+
+Native NVIDIA Pascal, full tendrils with planar mirrors, 256×192, pyramid,
+original normals, coarse geometry, same 65,536-photon cache; three warm view rebakes
+per case. Median view-preparation wall times exclude source, compilation and final rendering:
+
+| Visibility / grid | Profiling off, single → grouped | Profiling on, single → grouped |
+| --- | ---: | ---: |
+| Raster 8×8 | 3.783 s → 2.746 s | 3.549 s → 2.435 s |
+| Raster 16×16 | 4.925 s → 2.918 s | 3.722 s → 2.504 s |
+| Rays 8×8 | 2.901 s → 0.592 s | 3.125 s → 0.691 s |
+| Rays 16×16 | 2.997 s → 0.981 s | 3.788 s → 1.127 s |
+
+Profiled ray work stayed approximately 0.314 → 0.312 s GPU at 8×8 and
+0.781 → 0.776 s at 16×16; submissions/readbacks fell 768 → 97. Raster GPU time
+increased about 18–19% in this run despite 31–33% lower wall time; grouping improves
+host overhead without accelerating projection kernels. With profiling off,
+Boxes source geometry (28 triangles) preparation fell roughly 2.6–2.7 s → 0.36–0.39 s.
+Adapter, driver and host variance remain; these are preparation measurements on one GPU.
+Artifacts: `/tmp/chunks-benchmark.json` (use `profile:false` rows only) and
+`/tmp/chunks-benchmark-profile.json` (actual timestamp-enabled dense runs). The
+initial session did not request timestamp support, so its `profile:true` rows are
+discarded. The helper now rejects profiling cases without actual timing reads.
+All paired radiance hashes match. No concurrent GPU verification ran.
+
+**Ray-traced pyramid visibility (2026-11-25):** choose **Pyramid · weighted
+hemisphere**, then **Pyramid visibility → Ray-traced samples · BVH**. Projected
+triangles remains the default. Other projection choices restore raster visibility.
+Ray mode uses the same8×8/16×16 directions/weights, selected geometry, cached source
+lighting, original-normal sampling, photon budgets, isolate output and camera-prefix
+sharing. It changes only visibility queries, without random diffuse continuation
+or direct-emitter sampling. Analytic BALL remains tessellated in these visibility
+queries, matching the selected hemisphere geometry rather than the camera backend.
+
+Each cell performs a nearest-hit query against the existing patch BVH. Misses get
+the same environment RGB; hits get the same cached side/material/photon-bank RGB.
+One64lane workgroup handles each receiver with fixed parallel reduction. Optional
+planar secondary uses the existing reflected-light policy, reusing the primary hit
+when its origin agrees. Source lighting/BVH survives visibility switches; view
+irradiance rebakes. Sample-count/isolate changes reuse the view. A4096B uniform
+sample table is temporary; there is no color/depth atlas or stored RGB map. The
+combined/map-only cache remains32B/pixel. Ray pipelines are lazy; old raster shader
+strings remain unchanged. Ray mode works without clip-distances, and the UI selects
+pyramid/rays automatically when hemisphere maps are enabled on such a device.
+
+Ray queries use radial EPS near rejection and1e-6 barycentric tolerance. They avoid
+pyramid clipping and raster seam expansion, while retaining finite-precision
+ray/box/triangle limits, low angular resolution, per-triangle source-light values,
+geometry approximation and shared-center-camera limitations. Tiny primitives may
+still fall between the fixed directions. Source geometry can be expensive; rays
+are not an automatic guarantee of faster total preparation.
+
+The first4096query dispatch cap made16×16 use four times as many submissions and
+excessive waits. Current caps are16384queries for<=20000patches,4096 for<=200000,
+and512 above that, with<=64receivers per dispatch. Geometry above200000 is source
+mode only. This limits interruption latency rather than proving a watchdog bound
+for pathological BVHs. Ordinary8/16maps now use the same receiver batch size.
+
+
+Native NVIDIA Pascal comparison,256×192/B8,16camera samples,isolate enabled,
+original-surface lighting samples enabled,3source-warm rebakes/case. Boxes uses28
+source triangles and path caustics; full tendrils+planar mirrors uses coarse patches
+and the same65,536photon cache. No other verification ran concurrently.
+
+| Scene / map | Projected GPU | Rays GPU | Projected wall | Rays wall |
+| --- | ---: | ---: | ---: | ---: |
+| Boxes8×8 | 0.222 s | 0.080 s | 3.024 s | 2.924 s |
+| Boxes16×16 | 0.354 s | 0.214 s | 2.982 s | 2.846 s |
+| Full tendrils8×8 | 2.263 s | 0.418 s | 4.160 s | 2.907 s |
+| Full tendrils16×16 | 2.316 s | 0.965 s | 4.338 s | 3.188 s |
+
+Times cover view-map preparation, not whole render/source preparation. GPU timings
+include visibility and integration; wall also includes capture/allocation, waits and
+profiling readbacks. Source/compile phases are recorded separately. Limited medians
+on one adapter, not universal speedups. Default remains projected straight fisheye8.
+Ray/projection isolated RGB relative differences were0.90%/0.28% on Boxes8/16 and
+1.18%/0.60% on tendrils8/16, zero thresholded bright outliers. These compare the two
+visibility algorithms, not accuracy against a path-traced reference. Inspection
+shows very similar images with residual angular/contact/source-lighting artifacts.
+Both use the same biased quadrature/coarse-light representation. The batching
+change preserved all8captured PNGs byte-for-byte; the initial16×16 ray wall times
+were11.56s Boxes/12.62s tendrils with3072submissions versus768now.
+Evidence `/tmp/hemi-ray-benchmark.json` and matching `-<scene>-<visibility><size>.png`
+files; initial baseline `/tmp/hemi-ray-benchmark-before-batching.json`.
+
+Focused ray fixtures pass64cases in each shader loop mode on a device requested
+without clip-distances: environment/miss,front/back,nearest depth,floor/near,sample-aligned shared edges/over-dispatch,
+material/secondary,budget/photon/map-only and invalid receivers. Native lifecycle
+checks cover source/view reuse,deterministic restoration,UI fallback/validation,
+source28,no atlas or graphics compilation,8/16buffers and active cancellation.
+Warm8×8 ray scratch is81920B lower than projection because the atlas is absent;
+persistent32B/pixel output is unchanged. Ray/box/triangle precision is still finite.
+Artifacts `/tmp/hemi-ray-{fixtures,lifecycle,noclip}.{json,log}`; GPU helpers are
+`hemisphere-rays-fixtures.ts` and `hemisphere-rays-client.mjs`.
+
+Final native closure `/tmp/hemi-ray-final.{json,log}` repeats both ray/raster loop
+modes plus updated batching/cache/disposal checks. Existing raster tests retain
+72radiometry/6raster/12conservative/14pyramid cases per loop, including documented
+stress diagnostics. Actual cube/fisheye shader-module SHA-256 and pixel hashes
+match the frozen pre-change renderer exactly; no new ray code compiles in raster
+mode. Native legacy GPU medians varied in opposite directions (cube2.75→3.76s,
+fisheye1.75→1.62s) despite module/pixel identity, so this is not a claim of identical
+hardware timing or a causal speedup/regression. Artifacts
+`/tmp/hemi-ray-legacy-{frozen,current}.{json,log}`; those passed in separate sequential
+processes after a two-server navigation harness timed out. Focused typecheck/lint,
+CPU grid/batching/source checks and spec lint pass; no full library suite.
+
+**Source triangles geometry:** select under **Indirect geometry** to preserve source
+triangle positions/winding/materials without clustering or subdivision. Cached
+lighting still uses one value per triangle (or existing optional original-normal
+samples), with averaged vertex colors. In Boxes this uses28triangles versus6784
+Medium lighting triangles; source geometry can therefore have less spatial lighting
+detail. The detail selector is disabled/ignored, and extent changes reuse the same
+source/view caches. Projection choices and8/16map sizes remain independent.
+
+Analytic BALL objects retain the existing224triangle fixed tessellation because
+there is no source triangle mesh. Dense models can have far more geometry than
+coarse proxies and render much slower. Source capacity follows device buffer limits
+(240bytes/patch), rejects overflow without truncation, and caps receivers per draw
+using a5millionvertex target (minimumone receiver). Other modes retain their cap,
+batching, defaults and shaders. CPU preservation/color/normal/BALL/capacity/cancel
+checks and native Boxes allfourprojections/cache/detail-control checks pass;
+`/tmp/source-geometry.{json,log}`. Focused verification only.
+
+
+**Pyramid · weighted hemisphere:** optional upper-octahedron projection. Four
+hardware-clipped triangle sectors share one square8×8/16×16 map. Source triangles
+use3vertices and4instances per receiver; hardware supplies coverage and reverse
+depth. No conservative quad or per-cell triangle/scene intersection. A fixed22.5°
+tangent rotation keeps common floor directions away from quadrature symmetry ties.
+CPU-precomputed unit directions and cosine-solid-angle weights integrate all64/256
+cells; weights sum toπ. The4096B uniform table is shared across receivers and
+released after baking; the persistent pixel cache remains32B/pixel. Source lighting,
+photons, isolate, optional planar secondary and four-camera sharing are retained.
+
+New graphics/reduction modules compile lazily only for pyramid. Existing WGSL
+module strings and pipelines are preserved; source lighting is reused on projection
+changes. Straight fisheye8 remains default. Four sectors add vertex/clipping work,
+so simpler projection does not guarantee a faster bake than straight fisheye.
+
+Raster precision: sector planes overlap by0.001*w to cover hardware sample-center
+seams. This is a small angular coverage approximation; native1e-4*w still left a
+seam cell missing. z/near planes remain strict. Ordinary near/depth/two-color/floor
+fixtures pass at8/16. Extreme raw planes remain inaccurate: extent1000 at floor
+height.001 gives+4.9%/-12.6% floor-energy error at8/16; extent100 only1e-7 from the
+receiver leaks some light through near clipping. These remain recorded diagnostics,
+not passing visibility guarantees. Runtime diffuse proxies are subdivided, but this
+experiment does not repair all float/raster precision, coarse geometry, source
+lighting or camera-sharing errors. Weighting is midpoint quadrature, not an unbiased
+estimator. CPU checks test analytic energy/moments; native tests retain old-mode
+expectations and add pyramid radiometry, seams, depth, clipping and stress results.
+
+
+Native NVIDIA Pascal,256×192/B8,16camera samples and1024sample finite path
+reference, two source-warm rebakes per case, profiling enabled. Tendrils uses the
+same65,536photon caustic cache in reference/maps; boxes uses path caustics.
+
+| Scene | Projection | GPU map bake | Map wall | Relative RGB RMSE |
+| --- | --- | ---: | ---: | ---: |
+| Boxes | Straight fisheye8 | 0.847 s | 3.082 s | 4.894% |
+| Boxes | Cube8 | 1.749 s | 3.792 s | 4.712% |
+| Boxes | Conservative fisheye8 | 1.266 s | 3.230 s | 4.609% |
+| Boxes | Pyramid8 | 1.295 s | 3.245 s | 4.706% |
+| Boxes | Pyramid16 | 1.503 s | 3.444 s | 4.566% |
+| Full tendrils + planar mirrors | Straight fisheye8 | 1.866 s | 4.288 s | 0.3874% |
+| Full tendrils + planar mirrors | Cube8 | 3.192 s | 5.090 s | 0.3884% |
+| Full tendrils + planar mirrors | Conservative fisheye8 | 3.174 s | 5.357 s | 0.3880% |
+| Full tendrils + planar mirrors | Pyramid8 | 2.421 s | 5.068 s | 0.3873% |
+| Full tendrils + planar mirrors | Pyramid16 | 2.339 s | 4.619 s | 0.3864% |
+
+Pyramid8 costs more than straight fisheye8 on both scenes, while reducing the dense
+scene's GPU cost versus cube/conservative coverage. Boxes pyramid8 is slightly
+slower than conservative8. These are limited medians, not stable speedup guarantees;
+GPU clocks/driver/host variance and per-batch waits affect results. Pyramid16 timing
+below pyramid8 in the dense run does not establish a resolution advantage. No
+other verification ran concurrently. Cold source/compile costs are recorded
+separately in the artifact, not included in warm map timing. Overall RMSE includes
+the bright emitter and may hide local differences. Zero thresholded bright outliers
+in all cases. Boxes mean: reference.192927, fisheye8.187532, pyramid8.187866; tendrils:
+reference.297163, fisheye8.290253, pyramid8.291975. Brightness deficit remains.
+
+Inspected full/isolate images show box-base light returning relative to straight
+fisheye, with broad angular patterns and fine contact artifacts still present.
+Tendrils differences are subtle; the projection does not repair missing source
+lighting/path classes. Keep straight fisheye8 as default. Evidence
+`/tmp/pyramid-quality.{json,log}` and `-<scene>-<projection><size>[-isolated].png`;
+GPU fixtures/stress `/tmp/pyramid-fixtures.{json,log}`. Use
+`pyramid-grid-check.ts`, `pyramid-client.mjs`, and existing hemisphere fixtures for
+focused verification; this experiment does not require the full library suite.
+
+Pre-experiment regression A/B: actual legacy compute/raster module SHA-256 hashes
+and rendered RGB hashes match exactly against the frozen pre-pyramid snapshot.
+Only legacy graphics compiles when selected; pyramid code is absent from those
+modules. GPU medians varied even with identical shaders (cube4.76→2.99s and
+fisheye2.12→1.59s), so these runs are evidence against adding new legacy GPU work,
+not a speedup attributed to this change. Artifact `/tmp/pyramid-regression.{json,log}`.
+
+Native lifecycle/secondary verification also passes:48secondary cases through the
+rotated basis, source/view reuse, photon/isolate/map-size changes, analytic BALL,
+4096B added peak scratch, unchanged32B/pixel cache and disposal during an active
+bake (`/tmp/pyramid-lifecycle.{json,log}`). CPU grid checks, focused typecheck,
+Biome164files and spec lint pass. No full library suite was run.
+
+**Coverage performance isolation (2026-11-24):** conservative coverage is now a
+pipeline specialization in both graphics stages. Cube/straight fisheye compile
+with `HEMI_COVERAGE=0`, so their shaders omit the bounding-quad and local triangle
+intersection paths. The graphics cache is independent of photon/isolate compute
+variants; it creates only the selected pipeline, and creates coverage lazily on
+first selection. Previously both pipelines compiled on first use and the shared
+shaders selected coverage with a runtime uniform branch. Separate fragment outputs
+alone did not isolate all potential costs. Source lighting, view invalidation,
+map sizes, material/path rules and default projection are unchanged.
+
+`hemisphere-isolation-client.mjs` checks actual pipeline descriptors/counts, both
+stage specializations, graphics reuse across projection/photon/isolate changes,
+warm source/view invalidation and exact legacy image hashes. The native diagnostic
+also compares frozen prior code and a coverage-stripped shader; those variants
+exist only in `/tmp` and do not alter the working tree. Timing comparisons rebake
+views, with source lighting warm; cached-view render times are not used.
+
+Native NVIDIA Pascal, tendrils+planar mirrors256×192/B8/8×8,4camera samples:
+
+| Existing projection | Prior GPU map bake | Isolated GPU map bake |
+| --- | ---: | ---: |
+| Cube | 2.90 s | 2.43 s |
+| Straight fisheye | 1.91 s | 1.42 s |
+
+Medians of two warm rebakes per projection with profiling enabled, fixed then
+prior order. Separate profiling-off four-rebake medians were4.92→4.22s cube and
+3.82→3.18s fisheye wall time. These are limited native measurements, not guaranteed
+speedups; driver/host variance was substantial (the diagnostic stripped baseline
+was slower in some wall runs). No other verification ran concurrently with these
+benchmarks. Cold pipeline times also varied; the regression assertion is one
+legacy graphics compile and zero coverage compiles until selected, not a fixed
+startup duration. All radiance SHA-256 hashes match exactly across frozen prior,
+coverage-stripped and isolated shaders, including profiled/unprofiled runs.
+Both shader loop modes pass48reducer/6legacyraster/12coverage cases plus source,
+normal, bounds, clipping and allocation tests; native cache/active-disposal checks
+pass (`/tmp/modeler-isolation-verify.{json,log}`). Focused lint/type/spec checks pass;
+no full library suite. Evidence `/tmp/hemi-isolation-{native,gpu}.{json,log}`.
+New coverage's dense-scene
+cost below remains a separate quality/performance tradeoff.
+
+**Fisheye · conservative coverage:** optional projection for the same8×8/16×16
+cosine disk. It draws a conservative rectangle for each proxy triangle, reconstructs
+cell directions and tests only that triangle in the fragment shader, writing exact
+radial intersection depth. No curved edges, adaptive subdivision, per-cell scene
+traversal or random diffuse sampling. Triangle-enclosing spheres bound direction
+cones; if the receiver is inside the sphere, the bound covers the full disk.
+One-cell padding protects bounds; a 1e-6 barycentric tolerance prevents shared-edge
+fragment cracks. Secondary/BVH triangle queries retain strict edges. A separate graphics entry point
+keeps the old cube/straight modes' interpolated-depth behavior and early depth tests.
+Straight fisheye8×8 stays default; cube remains a comparison.
+
+This corrects the straight-footprint failure near a floor. Directed GPU tests at
+heights0.001/0.05/0.5 above a large plane show exactly26of52 active8×8 cells (and
+104of208at16×16) receive floor light. Tests cover horizon-crossing triangles,
+behind/near rejection, nearest-depth ordering, and GPU sphere-cone bounds contain
+sampled triangle directions. Other lighting errors remain: proxy visibility,
+patch-cache shading, pixel-center sharing and omitted path classes are unchanged.
+
+Native NVIDIA Pascal, Boxes256×192,16samples/B8,coarse patches, same camera and
+source lighting; finite1024sample full-path reference:
+
+| Projection | Map setup | Relative RGB RMSE | Mean luminance |
+| --- | ---: | ---: | ---: |
+| Cube8 | 5.81 s | 4.71% | 0.187693 |
+| Straight fisheye8 | 4.49 s | 4.89% | 0.187532 |
+| Conservative fisheye8 | 5.88 s | 4.61% | 0.187712 |
+| Conservative fisheye16 | 5.56 s | 4.55% | 0.187709 |
+
+Reference mean0.192927; zero thresholded bright outliers in all four modes. Timings
+are single-run and variable (other verification was running on the host); use
+these for coverage comparison, not a general speed claim. Camera transforms are
+identical; full-path reference uses stochastic AA versus four fixed map-camera
+positions and includes more bounce paths. Isolated images show the brighter base
+band returning relative to straight fisheye, closer to cube. Fine contact-edge and
+structured angular artifacts remain. Wider bounds add overdraw and per-fragment
+intersection work; costs depend on scene/map size.
+
+Evidence `/tmp/modeler-coverage-quality.json`, inspected
+`/tmp/modeler-coverage-quality-{straight8,coverage8,cube8}-isolated.png`. Focused
+`hemisphere-check.mjs` adds12floor/depth/clipping cases at8/16 plus conservative
+GPU bounds witnesses in both loop modes; `secondary-check.mjs` retains48shared
+intersection cases (final native48PASS, `/tmp/modeler-coverage-secondary.json`).
+`coverage-client.mjs` checks dense-scene modes/cache/lifecycle.
+Native dense tendrils+planar mirrors128×96/B8,455,052 source triangles reduced to
+6,214 diffuse patches plus4mirror proxies: coverage map setup3.69s versus1.07s for
+straight fisheye8 (single run). Wider quad overdraw/local intersections can be
+substantially slower; this is a coverage experiment, not a dense-scene speedup.
+Projection changes reused source lighting; sample changes reused view maps; invalid
+projection rejection and disposal during an active coverage bake passed. Native
+fixtures match exact half-disk/depth expectations; evidence
+`/tmp/modeler-coverage-verify.{json,log}`.
+No full suite; production spec remains Draft.
+
+
+Hemisphere defaults are **Direct fisheye** and **8×8 total resolution**. Cube
+projection and16×16 remain available as comparison settings.
+
+**Isolate hemisphere map light:** enable this checkbox while using Hemisphere
+maps to see only the integrated map illumination on the scene. It excludes direct
+lighting, camera-visible background/emitter reflections and the receiver's separate
+photon-caustic term. It includes light already baked into source patches (including
+photon illumination there), and enabled planar secondary light. Camera-side mirror
+tint, receiver albedo and depth/budget checks still apply; missing/incompatible
+receivers are black. This is shaded contribution, not a view of the raw disk texture.
+
+Switching isolate/full reuses source lighting and completed maps; only the display
+pipeline changes. Two pixel banks retain combined and map-only irradiance, now
+32 bytes/pixel total (768KiB at256×192). Receiver scratch remains48 bytes/pixel;
+no additional storage binding. Full-view output is unchanged. The existing Mirror
+caustics isolate modes remain separate from this checkbox.
+
+Focused checks: `hemisphere-isolate-check.mjs` exercises known combined/map values,
+prefix tint, black background/emitter/invalid/mismatched/budget paths. Existing
+hemisphere GPU fixtures verify the map-only bank excludes receiver photons and is
+cleared for missing/invalid paths. Native `hemisphere-isolate-client.mjs` checks
+odd65×49 bank indexing, both projections, source/view cache reuse and exact full-view
+restoration. Evidence `/tmp/hemi-isolate-gpu-final.log`,
+`/tmp/hemi-isolate-regression-final.log`, `/tmp/modeler-isolate-verify.json`.
+
+
+**Original-surface normals · four cached samples:** optional, default off. This
+keeps the proxy shapes, projection and map resolution unchanged while computing
+each diffuse patch's lighting at four original-surface samples. Collapsed clusters
+use deterministic area-CDF triangle centroids; individual/subdivided triangles use
+four interior positions and interpolated original shading normals. BALL samples
+use analytic surface positions/radial normals. Each sample receives its own16light
+strata, full-geometry shadow tests and photon lookup before RGB averaging. Patch
+albedo remains the existing averaged color. Two-sided orientation is matched to
+the proxy side, with original geometric normals for shadow offsets. This is a
+sampled two-sided approximation, not exact angular/area-preserving transport.
+
+This tests a cheaper alternative to shading a full normal map per receiver. GPU
+sample data is temporary source-bake scratch reusing the existing receiver binding;
+no new bindings or per-pixel normal maps. CPU source-sample tables persist with
+the geometry cut. Toggling rebuilds source lighting and view; subsequent samples
+and camera/map edits reuse source lighting. Old proxy lighting remains the default.
+
+Native NVIDIA Pascal, diffuse tendrils+planar mirrors256×192,16samples/B8,
+fisheye16/coarse,65kphotons/radius.2, planar-secondary option off:
+
+| Source lighting | Mean luminance | Relative RGB RMSE | Bright outliers | Source setup |
+| --- | ---: | ---: | ---: | ---: |
+| Proxy normals/centroids | 0.290242 | 0.7318% | 0 | 0.80 s |
+| Four original-surface samples | 0.289965 | 0.7405% | 0 | 2.47 s |
+
+The separate1024sample reference mean is0.300296. This variant did not recover
+brightness and gave a slightly worse global error, with subtle visual differences.
+It therefore stays off by default; the result does not rule out better angular
+aggregation or per-texel original-normal shading. Original samples with cube16
+had mean0.291709/error0.7301%, but projection changed too. Timings are variable
+single runs. Evidence `/tmp/modeler-original-quality.{json,log}` and inspected
+`/tmp/modeler-original-quality-{proxy,original}.png`. CPU checks in
+`original-normals-check.ts` verify unchanged proxies, deterministic provenance,
+interpolated/zero/BALL normals and CDF cancellation. Actual GPU fixtures verify
+flat/tilted/mixed-normal cosine response and opposite-side behavior; native
+`original-normals-client.mjs` checks invalidation/reuse/off-mode/cancellation.
+
+
+**Planar reflected diffuse light · experimental:** this optional checkbox adds
+one deterministic planar reflection within the hemisphere map, gathering cached
+outgoing diffuse patch light or environment after escape. It is off by default,
+available in planar-panel scenes without reflective tendrils, and requires Mesh
+photons. Native mirror BALL cells and second mirrors remain black in this pass.
+Reflected emitter hits are excluded even where the photon estimate is zero;
+receiver photons already supply that path class. Finite panel boundaries and tint
+apply, and source photon depths respect the additional mirror interaction. This
+uses simplified proxy visibility and finite directional cells, so coverage, normal,
+patch and light-leak errors remain. It adds no stochastic diffuse continuation.
+
+The toggle rebuilds only view maps. A packed proxy BVH shares existing patch
+lighting in one extra buffer (eight storage bindings at most). Tree storage is
+included in source bytes and also reported as `secondaryBytes`. Scene changes
+reset the checkbox. Camera rays, direct lighting and sharp reflections retain
+full scene geometry. Turning the checkbox off restores the original map output.
+
+Native NVIDIA Pascal, diffuse tendrils + planar mirrors,256×192,16samples/B8,
+fisheye16/coarse geometry,65kphotons/radius.2, independent1024sample reference:
+
+| Secondary pass | Mean luminance | Relative RGB RMSE | Bright outliers | Map setup |
+| --- | ---: | ---: | ---: | ---: |
+| Off | 0.290242 | 0.7318% | 0 | 3.56 s |
+| On | 0.290533 | 0.7295% | 0 | 9.46 s |
+
+Reference mean0.300296. The pass recovers only about3% of the missing average
+energy in this scene, so the visual difference is subtle and does not justify a
+new default. Timings are single-run and variable. Cube16 with the pass gave mean
+0.292316/error0.7327%, but changed projection as well, so it is not an isolated
+secondary-pass comparison. No full-GI/unbiased-lighting or speed claim. Inspected
+`/tmp/modeler-secondary-quality-{base,secondary}.png`; metrics in corresponding
+`.json`. Analytic CPU/GPU checks: `secondary-data-check.ts`, `secondary-check.mjs`
+(48 tint/budget/finite miss/escape/secondmirror/emitter-before-and-behind cases).
+Native cache/off-mode restoration/disposal checks use `secondary-client.mjs`;
+existing cube/fisheye fixtures continue to pass. Full library suite excluded.
+
+
+**Scene support:** hemisphere maps now work with all built-in spike scenes,
+including ordinary/full diffuse tendrils, planar mirrors and native BALL scenes.
+Select the scene, then choose Hemisphere maps; scene changes restore reference
+transport. Mirror scenes (including mirror BALLs) automatically use Mesh photons;
+other scenes use directly lit source patches. Camera/shadow/photon geometry remains
+exact. Only indirect raster geometry uses coarse8×16 BALL tessellation and
+material-homogeneous diffuse/mirror BVH clusters. Diffuse clusters use area-weighted
+average colors, coherent oriented patches or bounds fallback. These proxies may
+blur color boundaries, fill gaps or change energy. Device/proxy-size limits and
+projection/caustic/denoise compatibility guards still apply.
+
+
+**Pixel-frequency maps:** both projections now prepare one map at the pixel-center
+camera ray, shared by the four antialiasing camera rays. Camera geometry, direct
+lighting and mirror reflections still use those separate rays. The cache stores
+32 bytes/pixel total (combined and map-only RGB banks, with receiver depth+1),
+with48 bytes/pixel receiver scratch.
+No subpixel maps or neighbor-pixel interpolation are generated.
+At128×96 the cache is now384KiB (192KiB before isolate storage) and map batches drop from768 to192. Native full-scene
+map setup in the pixel-frequency run: cube8/16 about2.09/2.08s, fisheye8/16
+about1.55/5.50s. GPU timings remain variable; the guaranteed reduction is receiver
+count/storage, not a fixed runtime factor. All four cases had zero thresholded
+bright outliers; fisheye16 mean0.32331 versus the previous four-map0.32516,
+reflecting an additional pixel-frequency approximation. Current evidence:
+`/tmp/modeler-pixel-map-{benchmark,browser,fixtures}.json`,
+`/tmp/modeler-pixel-map-gpu-final.log`, and `pixel-map-check.ts`. A missing center
+receiver or mismatched mirror-prefix depth supplies zero indirect illumination;
+same-depth surface discontinuities can still share unrelated illumination and
+leak/darken edges. These are accepted pixel-frequency approximation limits.
+
+
+**Direct fisheye experiment:** choose **Hemisphere projection → Direct fisheye ·
+straight triangles** to render one total **8×8 or 16×16** cosine-projected map per
+receiver. **Five cube faces** remains available as a comparison. Fisheye clips each
+triangle against local z ≥ 0.0001 before normalizing/projecting its vertices, then
+rasterizes up to two straight triangles. There is no curved-edge correction or
+adaptive subdivision. Radial reverse depth is interpolated approximately. Large
+triangles can leave substantial coverage gaps, even near the disk center, and
+change visibility/brightness. Source lighting and photons are shared; switching
+projection rebuilds only the view. Both modes keep the same four camera positions.
+Fisheye uses one atlas tile per receiver, one fifth the cube scratch texels.
+
+Historical four-map measurements (before pixel-frequency sharing):
+Native NVIDIA Pascal, full reflective tendrils at128×96,16samples/B8,seed0:
+
+| Projection | Total map size | Map setup wall / GPU |
+| --- | --- | --- |
+| Five cube faces | 8×8 per face | 13.06 / 11.25 s |
+| Five cube faces | 16×16 per face | 32.65 / 30.63 s |
+| Direct fisheye | 8×8 total | 14.52 / 11.29 s |
+| Direct fisheye | 16×16 total | 6.19 / 3.56 s |
+
+These are single-run, variable timings, not a consistent speedup claim: the8×8
+case did not improve. At16×16, mean luminance was0.32516 versus cube0.32837
+(about1% lower), versus the finite1024sample reference0.34944. Relative RGB RMSE
+was1.23% versus cube1.17%; both had zero thresholded bright outliers. A reused
+64sample fisheye render took257ms. Source lighting reused across projection/size
+changes. Evidence `/tmp/modeler-fisheye-{benchmark,fixtures}.json`,
+`/tmp/modeler-fisheye-check-final.log`. Final software fixtures exercise both
+projections'32 radiometry/bank cases plus fisheye behind/crossing/through-origin
+GPU vertex witnesses, old raster controls and allocation cleanup; native scene
+benchmark exercises actual fisheye rasterization. Native fixtures predate the
+expanded32-case reducer loop (16 cases plus fisheye witnesses).
+
+
+Choose **Reflective tendrils · full detail + planar mirrors**, then **Indirect
+lighting → Hemisphere maps · per-hit raster experiment**. The UI selects Mesh
+photons and shadow rays and turns off denoising. Start at **128×96**, **8×8 fisheye**,
+**Oriented patches + bounds**, **Coarse · 0.4**, **8 surface interactions** and
+**65,536 photons / radius 0.2**. Existing tracing modes remain available as controls.
+API callers set `indirectMode: 'hemisphere-maps'`, `causticMode: 'mesh-photons'`,
+`denoise: false`, `shadowMode: 'rays'`, `traversal: 'bvh'` explicitly. Use
+`causticMode: 'paths'` for directly lit source patches without photon caustics.
+
+This experiment replaces random diffuse continuation with temporary raster maps
+at each first diffuse hit, including hits reached through camera-side mirrors.
+Four fixed 2×2 camera rays still match the Mesh path reference; the indirect map
+uses one center receiver per pixel. For each receiver,
+five small cube faces are rasterized with depth testing, then reduced to an
+8×8 or 16×16 cosine-projected disk. Irradiance is π times mean incident radiance;
+receiver shading applies albedo/π. Only integrated RGB plus depth survives, in combined/map-only banks:32 bytes/pixel. Maps are prepared once, independently of diffuse
+sample count, and scratch is reused in batches of at most 64 receivers.
+
+Geometry/lighting approximations are deliberately separate from camera and shadow
+geometry:
+
+- **Opaque cluster bounds** replace small mirror-only BVH subtrees with boxes.
+  This can darken indirect lighting by filling gaps.
+- **Oriented patches + bounds** use projected cluster rectangles when area-weighted
+  normal coherence is at least 0.9, otherwise boxes. Patches can also miss blockers.
+- **Coarse 0.4 / Medium 0.2** bound the largest cluster AABB edge in normalized
+  scene coordinates. Mixed materials never collapse together. This first cut
+  simplifies homogeneous diffuse and reflective clusters; BALLs use coarse sphere triangles.
+- Diffuse source surfaces subdivide to maximum edge 0.6/0.3 respectively. Each
+  patch caches constant outgoing RGB at its centroid, using a flat geometric
+  normal on each side, 16 fixed spherical-light strata, full-BVH shadows and
+  optional photon illumination. Patch boundaries can remain visible.
+
+Mirror proxy fragments are opaque black. Their reflected-emitter contribution
+comes separately from receiver photons; diffuse source patches can themselves
+include photon illumination. These are disjoint path classes. Reflection-depth
+banks are filtered by each receiver's remaining interaction budget. Direct camera
+lighting, sharp mirror images, shadow visibility and photon intersections retain
+full geometry. There is no random diffuse fallback in this mode.
+
+**This is an approximation with narrower path coverage than full tracing.** Maps
+initially omit mirror reflections of diffuse geometry/environment and further
+diffuse interreflections. Coarse geometry, fixed patch lighting, finite map
+resolution and photon density each introduce different errors. Thin features
+and sub-cell sources can alias; fewer outliers do not establish physical accuracy.
+
+Historical four-map measurements: Native Chrome 157 / NVIDIA Pascal, full reflective tendrils, 128×96, 16 samples,
+8 interactions, denoise off, independent-seed 1,024-sample finite path reference:
+
+| Mode | Bright outliers, seeds 0 / 1 | Relative RGB RMSE, seeds 0 / 1 | Mean luminance, seeds 0 / 1 |
+| --- | ---: | ---: | ---: |
+| Mesh path reference | 108 / 130 | 6.12% / 6.92% | 0.34905 / 0.35334 |
+| Mesh photons + stochastic diffuse | 59 / 58 | 3.79% / 3.49% | 0.34982 / 0.34869 |
+| 16×16 maps, coarse oriented patches | 0 / 0 | 1.17% / 1.15% | 0.32837 / 0.32858 |
+
+The reference mean is 0.34944; map output is about **6% darker**. This includes
+omitted-path and approximation bias and is not explained solely by finite-reference
+noise. Outlier means luminance >4× reference and excess >0.5; legitimate mirror
+highlights remain. Coarse boxes produced nearly identical quality here. On seed0,
+8×8 maps gave 1.20% error/mean 0.32789; medium geometry gave 1.16%/0.32883. These
+small improvements do not recover the missing mean energy. The inspected image
+is much quieter on diffuse walls/floor, with expected sharp/faceted mirror details.
+
+Full geometry has 455,056 triangles. Coarse patches use 4,608 diffuse patches and
+3,245 mirror proxy triangles; boxes use 3,485 mirror proxy triangles. Medium uses
+18,432 diffuse patches and 9,336 mirror proxy triangles. Coarse source storage is
+about 1.80 MiB, view storage 0.75 MiB at 128×96, and a conservative setup-allocation estimate
+of about 6.36 MiB (including buffers that become the new caches). No directional maps persist per pixel. Receiver scratch is separately
+bounded by device limits; unsupported resolutions reject before setup.
+
+Final native coarse 16×16 setup/render took about 5.8–11.2 seconds across these
+runs, including about 5.1–9.4 seconds map preparation; medium took 19.5 seconds.
+A reused 64-sample render took 249 ms without rebuilding source lighting or maps.
+Timings varied; this is a quality experiment, with no end-to-end speedup claim.
+Geometry projection dominates map GPU time; 8×8 did not materially improve it.
+Source lighting survives camera, image-size, interaction-budget and map-size edits;
+view maps rebuild for those changes. Samples-only edits reuse both. Geometry,
+lighting/shadows, seed, photon generation or simplification changes rebuild source
+lighting. Reports update on render completion; `stats().hemispheres` includes
+setup timing, triangle/memory counts, reuse and cancellation progress.
+
+Requires WebGPU `clip-distances`, enabled by the spike when supported. Hardware
+clips each tile frustum, with reverse-Z depth and explicit near/far clipping.
+Isolated/other caustic modes and denoising remain excluded. The earlier BALL and
+20,000-triangle non-reflective exclusions are superseded by scene support above. The previous shadow
+atlas implementation is untouched. The software adapter showed numerical clipping
+sensitivity with giant eye-plane-crossing triangles; native passed that stress
+case, and bounded complete-plane fixtures pass on both adapters. No general
+cross-adapter pixel-parity claim is made.
+
+Focused checks:
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/hemisphere-data-check.ts
+node spikes/webgpu-pathtracer/hemisphere-check.mjs
+```
+
+CPU checks cover material isolation, real coherent/opposed cluster reduction,
+proxy bounds, diffuse subdivision, determinism and initial/mid-subdivision
+cancellation. GPU fixtures cover constant HDR radiometry, receiver/source photon
+budgets, actual raster depth occlusion, source-lighting sides/power and rejected-
+allocation cleanup. `hemisphere-client.mjs` supplies native browser controls,
+cache/camera/budget invalidation, active cancellation/disposal and unchanged
+reference pixels; `benchmarkHemispheres()` compares both seeds and geometry/map
+choices. Evidence: `/tmp/modeler-hemi-native-{fixtures,checks,benchmark,disposal}.json`,
+`/tmp/modeler-hemi-check-final.log` and inspected `/tmp/modeler-hemi-native.png`.
+Full library suite remains excluded for spike iteration; production spec stays Draft.
+
+## Mesh photons with up to four mirror reflections
+
+Choose **Reflective tendrils · full detail + planar mirrors**, then **Mirror
+caustics → Mesh · 1–4 reflection photon cache** and **Photon gathering → Cached ·
+fixed 2×2 camera**. Start with **8 surface interactions**, **65,536 photons** and
+radius **0.2**; radius 0.1 is a sharper comparison. The preview preset is quicker
+to prepare. Ordinary path tracing remains the default on scene entry.
+
+This mode targets all nondegenerate reflective mesh triangles and analytic mirror
+balls, then follows up to four consecutive lighting-side mirror reflections
+before depositing at the first diffuse surface. Camera rays still trace sharp
+mirror images and gather illumination when reaching a diffuse wall, floor or
+side panel through those reflections. The cached contribution replaces exactly
+that class of stochastic light paths. Later diffuse bounces and chains longer
+than four mirror reflections remain traced and may still produce fireflies.
+
+**Mesh · 1–4 reflection path reference** and the two **Isolate · mesh** views use
+the matching fixed 2×2 camera pattern and path class. Old sphere-only and **All
+mirrors** single-reflection modes retain their 256-target limit; the mesh mode
+supports up to 1,000,000 targets, subject to device buffer limits. It samples the
+full geometry with a typed area/solid-angle-weighted CDF and binary search, with
+correct probability weights and selected-first-hit visibility. No mesh proxy or
+subset replaces the geometry. Full reflective tendrils has 455,048 targets.
+
+Photons are stored in four reflection-depth banks in one world buffer. Gathering
+includes only depths that fit the current camera path's remaining surface budget.
+Changing that budget rebuilds the gathered view while reusing world photons;
+samples, denoise and integrator changes reuse both. The target table is retained
+for unchanged geometry/light position/emitter radius, so seed, photon-count and
+gather-radius edits reuse it. CPU table construction yields between chunks; GPU
+baking uses fenced 1,024-launch chunks with cancellation checks. The final view
+still uses 64 bytes/pixel (3 MiB at 256×192) and no extra storage binding.
+
+Native Chrome 157/NVIDIA Pascal, full scene 256×192, 16 samples/8 surfaces,
+denoise off, against an independent-seed 1,024-sample fixed-camera reference:
+
+| Seed | Path outliers | Mesh photon outliers (65k, radius 0.2) | Path relative RGB RMSE | Photon RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 411 | 228 | 5.72% | 3.48% |
+| 1 | 457 | 226 | 6.16% | 3.37% |
+
+Outlier means luminance > 4×reference and excess > 0.5. The reference is finite,
+not ground truth. Isolated caustic mean was 0.011987/0.012168 at radius 0.2 versus
+0.012355 in the 1,024-sample reference (about 1.5–3.0% lower); radius 0.1 yielded
+0.012162/0.012347 (about 0.06–1.6% lower). This is closer in average energy than the earlier diffuse-
+tendril experiment, but does not prove absence of local bias. Isolated spatial
+RMSE remained 72–82%, reflecting finite-reference noise and kernel differences.
+262,144 launches improved full-image error only slightly; longer paths still
+leave bright speckles. Faceted perfect-mirror surfaces remain unchanged.
+
+The typed target table occupies 6.94 MiB. Its initial CPU build took 2.42 seconds
+in the final native run (about 1.8 seconds in the earlier run); subsequent
+seed/budget/radius edits reused it in 0–0.1 ms. The four-bank world cache at 65k
+was about 0.53–0.59 MiB, plus a 3 MiB gathered view. A 16-sample render including
+world/view rebuilds took about 1.01–1.15 seconds with the target table retained;
+the first target build and cold shader compilation cost extra. These setup costs
+exceed the roughly 0.17–0.19-second noisy path reference at this sample budget.
+Measurements and inspected snapshots:
+`/tmp/modeler-mesh-photon-native-benchmark.json`,
+`/tmp/modeler-mesh-photon-native-caustics.json`, and
+`/tmp/modeler-mesh-photon-mesh-{paths,photons}.png`. No overall speedup/unbiased
+lighting claim.
+
+Focused checks: `mesh-photon-data-check.ts` (large/unequal distributions, actual
+limit rejection, mid-build cancellation and depth banks), `mesh-photon-check.mjs`
+(actual WGSL reflection energy, binary selection, budget/prefix/tint/class
+substitution, later-diffuse/longer-chain preservation, cache/index controls,
+invalidation and active bake cancellation/disposal). `--disposal-only` runs just
+the active lifecycle checks. Native checks also preserve the legacy photon energy
+and gather/lifecycle controls. Full library suite remains excluded for spike work.
+
+## Reflective tendrils and planar mirrors
+
+Choose **Reflective tendrils · full detail + planar mirrors**, or open
+`?scene=tendrils-reflective&width=256`. The **preview** preset uses reduced geometry
+for quicker iteration. Both the tendrils and existing floor/back panels are
+silvery perfect mirrors. The surrounding studio stays diffuse, with two diffuse
+side panels added to give the reflective branches clearer contrast. No sphere is
+included. Existing tendrils presets retain their original materials and studio.
+
+Scene entry selects **Path tracing**, **Shadow rays** and **8 surface interactions**.
+Mouse orbit works as before. Reflection directions use the actual triangle face
+normals, so the tube facets remain visible; this does not add smooth curved
+mirrors or glossy materials. The private scene material assignment leaves DSL,
+source geometry, normals, alpha, weights and bones unchanged.
+
+**Planar · cached virtual light** is available for the two planar panels, including
+receivers seen through the reflective tendrils. It does not treat every tendril
+face as another supported virtual-light plane. **All mirrors · fixed camera path
+reference** remains usable for stochastic comparisons. The new **Mesh · 1–4
+reflection photon cache** supports the full reflective scene; the older photon
+estimates remain disabled because their 256-target limit is exceeded. No subset
+of the mesh is silently selected. Map/proxy/probe
+experiments are also unavailable here; paths and one-bounce transport remain.
+
+This is a demanding mirror/caustic reference scene, with potentially strong
+fireflies. Multi-reflection lighting stays stochastic, and primary mirror pixels
+are excluded from diffuse denoising. Increasing samples helps convergence but
+does not change the triangle facets or the finite surface-interaction limit.
+
+Focused verification covers packed model/panel/studio material ranges, original
+studio preservation with side panels enabled, analytic-range rejection without
+partial mutation, actual GPU silver mirror hits/denoise exclusion, per-hit/cached
+panel equality, defaults, orbit and atomic mode guards/scene round trips. Native
+NVIDIA full-detail inspection at256×192/64samples/8interactions confirms455,044
+reflective model triangles,4mirror panel triangles and8diffuse studio triangles.
+Artifacts: `/tmp/modeler-reflective-tendrils-full.png` and
+`/tmp/modeler-reflective-tendrils-native-{checks,full,planar}.json`. No performance
+or firefly-reduction claim for this scene preset; its mirror scattering is unchanged.
+
+## Unified planar and spherical photons
+
+Choose **Tendrils · full detail + planar & spherical mirrors**, or open
+`?scene=tendrils-mixed&width=256`. A **preview** version is available. This scene
+keeps the diffuse tendrils and native mirror BALL, and adds the existing finite
+floor and back-wall mirror panels. Geometry additions retain their own material
+tags and the BALL fallback is replaced by one analytic intersection slot.
+
+Select **Mirror caustics → All mirrors · photon cache**, **Photon gathering →
+Cached · fixed 2×2 camera**, and **8 surface interactions**. Begin with 65,536
+total launches and radius 0.1 or 0.2. Planar triangles and balls share that launch
+budget, world-space photon index, and gathered RGB view cache. Larger budgets do
+not give every target the full number of photons. Paths remain the default.
+
+The old **Photon cache · approximate** mode remains sphere-only. **Planar · cached
+virtual light** remains available for planar illumination. Use the planar-only
+**Tendrils · full detail + mirrors** scene to compare planar photon estimation
+with virtual-light sampling without introducing a second mirror shape.
+
+**All mirrors · fixed camera path reference** and the two **Isolate · all-mirror**
+views use the matching first-diffuse → one planar-or-spherical mirror → emitter
+path class. All unified modes use the same fixed 2×2 camera cycle, including the
+per-hit options. At the first diffuse receiver, accumulated camera-reflection
+tint and receiver albedo apply once; matching stochastic light hits are replaced,
+including zero photon estimates. Direct light, sharp mirror images, later diffuse
+bounces and longer lighting-side mirror chains remain traced. A sphere reflected
+in a planar mirror is supported; illumination reflecting from both shapes in one
+path remains stochastic and can still produce fireflies.
+
+Finite mirror triangles use uniform-area barycentric targeting and the
+area-to-solid-angle PDF conversion. Balls retain the cone sampler. Both retain
+selected-first-hit visibility, mirror tint, finite-emitter/point-light conventions,
+and immediate-diffuse deposition. Rejected launches remain in the energy
+normalization. Degenerate triangles are omitted; emitter overlap is checked
+against the finite triangle footprint. At most 256 targets are supported: each
+triangle counts once (two per panel), each analytic ball counts once.
+
+Switching target scope invalidates world photons and gathered values. Camera
+movement only rebuilds the gathered view. Both shapes share the existing tiled
+64×8×4 view preparation and 64 bytes/pixel storage (3 MiB at 256×192), with no extra
+shader storage binding. Finite radius gathering can blur lighting, lose energy
+on curved thin branches or leak across nearby disconnected surfaces. The planar
+virtual-light solver avoids photon-radius blur and remains a useful comparison.
+
+Focused checks: `unified-photon-data-check.ts`, `unified-photon-check.mjs`, and the
+existing sphere gather/planar virtual-light checks. Actual GPU fixtures compare
+panel energy with analytic solid angles, reversed/subdivided panels, finite
+emitters, blockers and rejection of a second mirror. Directed transport tests
+cover both lighting-side mirror types and camera prefixes, zero estimates,
+budget limits and preserved longer paths. Browser checks cover mixed/planar-only
+scenes, path-class decomposition, indexed/flat and fixed/cached agreement,
+scope-switch invalidation, reuse, odd sizes, denoise and cancellation. Native
+quality/cost comparisons are in `unified-photon-benchmark.mjs`.
+
+Native Chrome157/NVIDIA Pascal,256×192,16samples,8surface interactions,denoise
+off,65,536 shared launches/radius0.1, independent-seed1024sample fixed-camera
+reference:
+
+| Scene | Path outliers, seeds 0/1 | Photon outliers | Path relative RGB RMSE | Photon RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| Tendrils + planar mirrors | 193 / 189 | 70 / 69 | 3.84% / 3.78% | 1.81% / 1.83% |
+| Tendrils + planar + spherical mirrors | 199 / 189 | 87 / 82 | 3.85% / 3.71% | 2.08% / 2.01% |
+
+Outlier=luminance>4×reference and excess>0.5; the reference is finite, not ground
+truth. The planar virtual-light control reached71/69outliers and1.79/1.80%RMSE.
+**The full-image metrics hide a significant caustic bias:** against a64-stratum
+virtual-light isolated reference (mean0.005946), planar photons yielded mean
+0.003864/0.003979 with radius0.1—about33–35% less reflected illumination. Radius0.2
+lost about41–43%. Increasing to262,144 launches at radius0.1 still lost33–34%,
+although isolated spatial RMSE improved from78–79% to67%. The persistent energy
+deficit suggests finite-radius/surface-filtering bias, rather than simply too few
+photons. Do not interpret firefly removal as equivalent physical accuracy. The
+virtual-light mode remains the stronger planar reference; adaptive/surface-aware
+gathering or a hybrid estimator would be separate experiments.
+
+For the mixed scene, warm-shader65k/radius0.1 world setup took278–378mswall
+(9.9–12.1msGPU), gathered view613–701mswall (26.3–33.2msGPU),96tiles and3MiB.
+A reused64sample render took1.06s; both caches reused. Cold compilation costs
+extra. This is a quality experiment with setup costs, not an overall speedup
+claim. Inspection confirms the spherical and planar reflections coexist; later
+paths still produce speckles. Raw metrics and snapshots are under
+`/tmp/modeler-unified-photon-native-benchmark.json` and
+`/tmp/modeler-unified-photon-tendrils-{mirrors,mixed}-unified-{paths,photons}.png`.
+Only the active estimator's retained metrics represent that render's setup cost.
+
+## Tendrils and a spherical mirror
+
+Choose **Tendrils · full detail + spherical mirror**, or open
+`?scene=tendrils-ball&width=256`. A smaller **Tendrils · preview + spherical
+mirror** preset is available for quick checks. The tendrils, floor and wall are
+diffuse; one smooth native BALL is reflective. The mirror is appended after studio
+normalization so the tendrils retain their previous scale and camera target.
+
+For the experiment select **Mirror caustics → Photon cache · approximate** and
+**Photon gathering → Cached · fixed 2×2 camera**. Use **8 surface interactions**
+to include caustic lighting seen through the mirror. Budget 3 supports directly
+visible diffuse receivers. Begin with 65,536 launches and radius 0.1; compare
+radius 0.2 and 262,144 launches to assess smoothing and photon density. Reference
+path tracing remains the default, with isolated path/photon contribution views.
+Use the same fixed camera pattern for comparisons and turn denoising off when
+judging the caustic estimator itself.
+
+Spherical photons now use the same first-diffuse receiver traversal as the planar
+experiment, including ideal camera reflections. The cached irradiance excludes
+camera tint; tracing applies all prefix reflection weights and receiver albedo
+once. Only first-diffuse → one mirror BALL → emitter is replaced. Later diffuse
+bounces and longer lighting-side mirror chains remain stochastic and may still
+produce fireflies. The cache also deliberately returns zero where no photons
+land rather than falling back to rare bright path hits.
+
+View preparation uses fenced 64×8 pixel tiles and four camera strata. World
+photons remain independent of camera movement; gathered values rebuild per view,
+not per diffuse sample. Storage remains 64 bytes/pixel (3 MiB at 256×192).
+Gathering uses the existing radius/normal/tangent-plane filters. It does not test
+connectivity or visibility between receiver points: smoothing can lose fine
+branch detail or leak between close surfaces. A smaller radius reduces smoothing
+but needs more photons. The per-hit modes remain comparison controls; cached
+mode is recommended for this dense scene. The gather-only profiler still measures
+primary-surface queries; it does not include camera-mirror-prefix traversal.
+
+Native Chrome 157/NVIDIA Pascal, final scene at 256×192, 16 samples, 8 surface
+interactions, denoise off, against an independent-seed 1,024-sample fixed-camera
+reference (65,536 photons, radius 0.1):
+
+| Seed | Path bright outliers | Cached outliers | Path relative RGB RMSE | Cached RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| 0 | 19 | 3 | 21.84% | 6.10% |
+| 1 | 14 | 2 | 18.81% | 5.15% |
+
+Outlier means luminance greater than 4× reference with excess >0.5. Reference
+is finite, not ground truth. Isolated caustic mean was 0.000508/0.000505 versus
+0.000511 in the reference, but its spatial relative RMSE remained about 97%:
+this rare, low-energy reference contribution is still noisy, and average energy
+agreement does not establish local accuracy or absence of bias/leakage. Inspected
+images show fewer speckles while preserving tendrils in the curved reflection;
+ordinary diffuse noise remains. Radius 0.2 and 262,144 launches changed these
+metrics only slightly, so 65,536/radius 0.1 is a reasonable initial comparison.
+
+With warm shaders, a new 65,536-photon world cache took 150–231 ms wall (12.6–14.8 ms
+GPU); first gathered view took 473–521 ms wall (19.6–19.8 ms GPU), 96 tile
+submissions and 3 MiB. Cold compilation adds cost. A reused 64-sample render took
+783 ms with both caches reused. This demonstrates quality improvement with a
+separate setup cost; it is not a net speed claim. Raw metrics and snapshots:
+`/tmp/modeler-tendrils-ball-native-benchmark.json` and
+`/tmp/modeler-tendrils-ball-{paths,photons}.png`.
+
+Focused checks: `tendrils-ball-data-check.ts`, `tendrils-ball-check.mjs` (actual
+WGSL prefix tint, analytic/planar camera prefixes, budget, zero estimate, emitter
+termination, later diffuse/longer mirror preservation, class decomposition,
+cached/per-hit sample prefixes, odd sizes and denoise). The existing photon gather
+checks cover cache invalidation, cancellation, disposal and profiling isolation.
+`tendrils-ball-benchmark.mjs` exports the native full-detail quality/budget sweep.
+
+## Tendrils and planar reflected light
+
+Choose **Tendrils · full detail + mirrors**, then **Mirror caustics → Planar ·
+cached virtual light**. Start with **4 planar light strata** (default) and surface
+budget 8 to include lighting of surfaces seen through camera-side mirrors. Budget 3
+also supports directly visible diffuse receivers. The smaller **Tendrils · preview
++ mirrors** preset is useful for quick comparisons. Default path tracing is unchanged.
+
+This sampler reflects the receiver through each finite mirror plane and samples
+the real spherical light from that virtual point. It checks the finite footprint
+and both visibility segments through the full BVH, including all tendril triangles.
+No geometry simplification, photon-density radius or spatial interpolation is used.
+Transport visibility remains active when the direct-shadow checkbox is off.
+Point/tiny emitters can produce reflected illumination here; their stochastic
+emitter-hit reference cannot discover that contribution.
+
+The replaced class is first diffuse receiver → one planar mirror → emitter,
+including receivers reached through ideal camera-side reflections. Mirror-prefix
+tint remains in the traced throughput; the cache stores unattenuated irradiance.
+Direct lighting, later diffuse and longer reflected-light chains retain ordinary
+transport. Matching stochastic emitter contributions are suppressed exactly once,
+including where the cache estimate is zero. Remaining path classes can still
+produce noise/fireflies. A directed analytic BALL camera-prefix case passes;
+the light-connection solver itself remains planar.
+
+Use **Planar · fixed camera path reference** for a matching 2×2 camera pattern.
+Per-hit virtual-light and isolated path/virtual/cached views allow comparisons.
+Direct per-hit virtual modes are limited to 128×96 and <=16 light strata; higher
+resolutions or 64 strata require cached mode. Choices/resize/configure are guarded
+before state mutation. Isolated views disable denoise. The 4/16/64 light budget is
+independent of diffuse sample count; more diffuse samples do not refine this term.
+
+Shared ViewIrradianceCache stores four vec4 irradiances per pixel using binding7,
+64 bytes/pixel (3 MiB at 256×192, 12 MiB at 512×384). It follows up to 8 camera-side
+surfaces to the first diffuse receiver, even through mirrors. Captures use 64×8
+pixel tiles ×4 camera positions with completion/revision checks between tiles;
+only complete views publish. Camera/size/geometry/light/radius/seed/light-budget
+invalidate it; samples/bounces/denoise/integrator reuse it. Budget 1 skips expensive
+preparation. Fixed 4 camera positions limit antialiasing refinement, as in photon
+cached mode. The same generic cache also serves spherical photons; another
+curved-mirror solver can supply irradiance through this boundary.
+
+Native Chrome 157/NVIDIA Pascal, full-detail tendrils, 256×192, 16 samples, 8 surface
+interactions, denoise off, against independent-seed 1024-sample fixed-camera path
+reference:
+
+| Seed | Path outliers | Cached planar outliers | Path relative RGB RMSE | Cached RMSE |
+| --- | ---: | ---: | ---: | ---: |
+|0|193|71|3.84%|1.79%|
+|1|189|69|3.78%|1.80%|
+
+Outliers mean luminance >4× reference and excess>0.5; the finite reference is not
+ground truth. Four/16/64 strata had the same outlier counts and nearly identical
+image error here. In the warm seed1 comparison, preparation wall time was 0.60/
+1.05/3.20 s respectively, including 96 tiled submissions and synchronization;
+GPU time 0.18/0.67/2.73 s. Cold pipelines add substantial compilation time (first
+4-stratum setup 3.65 s). Hence 4 is the initial budget. The cache is not a universal
+speedup: sampling still traces other paths, and camera changes require preparation.
+Sampling timestamps varied strongly between runs; no hardware FPS claim is made.
+Per-hit/cached full tendrils images matched exactly at 128×96/4 strata. Inspected
+images show fewer wall/branch/reflection speckles, with residual longer-path noise.
+
+Shared planar mirror grouping and connection math are also used by surface
+probes. All three vertices must agree with a group's plane; shallow bends remain
+separate. Probe conventions/17 GPU fixtures and fingerprint 85750b45... are preserved.
+Focused checks: planar-data-check.ts and planar-check.mjs test analytic energy,
+finite footprint, both blockers, grazing/backface, prefix tint/BALL/emitter stop,
+bounce limits, path-class decomposition, same-camera prefixes, denoise, odd tiles,
+cache reuse/invalidation, atomic limits and active-tile cancellation/disposal.
+Native benchmark entry: `benchmarkPlanar()` in planar-benchmark.mjs. Production
+SPEC-0190 remains Draft; this is isolated spike code.
+
+## Faster photon gathering
+
+**Photon gathering** now offers:
+
+- **Per hit · exact cell index** (default): contiguous cell groups reject hash
+  collisions together; squared-distance and normal checks run before square roots.
+  The photon estimator and random camera sampling are preserved.
+- **Per hit · flat reference**: the original implementation for comparisons.
+- **Cached · fixed 2×2 camera**: gather RGB irradiance once at four subpixel
+  positions, then cycle one diffuse path per pixel/sample through those positions.
+  No fourfold multiplication of path counts. Only irradiance is cached; direct
+  lighting, primary mirrors and other paths still trace normally.
+- **Per hit · fixed 2×2 control**: direct gathering with exactly the same camera
+  positions as cached mode, for comparisons that isolate reuse from antialiasing.
+
+With either fixed camera option, the path reference also uses that camera pattern.
+Four samples cover the pattern once; nonmultiples use its prefix average. Increasing
+samples continues refining lighting but adds no new camera locations, so thin
+geometry/small highlights may alias. The random-camera options remain available.
+No irradiance interpolation across surfaces is introduced. Denoising remains
+optional and retains mixed-surface rejection.
+
+The gathered view rebuilds on camera, dimensions or world-photon-cache revision;
+samples, bounce budget, denoise and paths/one-bounce reuse it. Pixel cache uses
+64 bytes/pixel (12 MiB at 512×384, 48 MiB at 1024×768), reusing storage binding7;
+there are still at most 8 storage buffers including denoise. World photons remain
+camera-independent. Partial captures never publish; cancellation/disposal frees
+scratch. Accepted device buffer limits are checked explicitly.
+
+Native Chrome 157/NVIDIA Pascal, 256×192, 65,536 launches, 16 diffuse samples,
+profiling enabled; warm transport GPU milliseconds/sample:
+
+| Scene | Flat/random | Indexed/random | Cached/fixed |
+| --- | ---: | ---: | ---: |
+|1 ball|3.28|2.43|0.72|
+|8 balls|2.90|2.10|0.61|
+
+The same-camera uncached controls took 2.16/1.95 ms/sample, so reuse itself gives
+about 3× sampling improvement in these runs. Repeated alternating 64-ball warm
+runs (64 samples) showed flat 1.89–2.31, indexed 1.61–2.16 and cached 0.76–1.13 ms/
+sample. One earlier short 64-ball run was unstable; no universal speed claim.
+Gather-only profiling confirms repeated lookup is a substantial part of per-hit
+cost. Cached setup is separate and must be amortized over subsequent samples.
+
+Flat/indexed images differed by <=1.2e-7 per channel; cached and fixed-control
+images matched exactly in all three native scenes. Single-ball relative RGB RMSE
+against the independent 1024-sample random-camera reference was 13.14% for both
+random modes and 7.27% for both fixed modes at 16 samples. This includes camera
+stratification differences and is not evidence of better asymptotic antialiasing.
+Inspected mirror/highlight/silhouette images match the fixed control.
+
+`window.spike.profilePhotonGather()` is a sequential diagnostic hook: await a
+completed photon render, capture primary hits once, then timestamp 8 gather-only
+passes without modifying accumulation. Camera capture is outside these timestamps;
+wall time includes it. Profiling itself incurs work and is not part of normal
+sampling. Gather-cache preparation GPU time/builds/bytes/reuse appear in the final
+report; no measurement DOM writes are added inside sample loops.
+
+Focused checks: `photon-gather-data-check.ts` (run with node --import tsx) and
+`photon-gather-check.mjs` cover indexed collision/boundary fixtures, flat/indexed
+agreement, exact same-camera cached/direct prefixes 1/2/3/5/8, one-path counts,
+profiling isolation/timestamps, budget 1, denoise, odd 65×49 dimensions, view/world
+invalidation and reuse, cancellation/disposal. `photon-gather-benchmark.mjs`
+exports `benchmarkPhotonGather()` and `repeatGatherTiming()` for native measurements.
+
+## Shared photon-caustics experiment
+
+Select **BALL · analytic mirror sphere**, then **Mirror caustics → Photon cache ·
+approximate**. Start at 65,536 launches and radius 0.2. **Isolate · path caustics**
+and **Isolate · photon caustics** show only the replaced lighting contribution.
+Isolated views require denoising off. **BALL · 8 mirror spheres** and **BALL · 64
+mirror spheres** share the same cache/budget. Path tracing remains the default.
+
+This experiment replaces camera → optional ideal mirror prefix → first diffuse
+receiver → one reflective BALL → emitter paths. Direct light, ordinary sharp
+reflections and all other paths retain the reference transport. The original
+primary-only scope was extended for the spherical tendrils preset. The class
+requires two interactions after the first diffuse receiver; budget 1 remains
+unchanged. Shadow rays plus paths/one-bounce are supported. Other shadow/indirect
+experiments remain separate. The direct-shadow checkbox retains its meaning;
+actual photon transport still respects geometry blockers, like traced paths.
+
+GPU batches launch at most 4,096 photons each, sampling the spherical emitter and
+mirror-ball cones with probability-correct flux weights and mirror tint. A
+selected BALL must be the first scene hit; overlapping target cones cannot
+count energy twice. Radius<=0.0001 follows the point-emitter convention; photon
+caustics can estimate point-light paths the reference cannot discover randomly.
+
+Deposits at first diffuse receivers are read back once per batch, deterministically
+sorted into a shared world-space hash grid, then uploaded. This deliberately
+simple proof of concept measures readback/GPU-wait and CPU indexing separately.
+Each photon uses 48 bytes; cell coordinates occupy padding so CPU/GPU cell-boundary
+rounding cannot silently lose deposits. Gathering filters neighboring cells by
+radius, normal and tangent-plane distance, with a normalized disk kernel.
+Receiver albedo applies once, and matching stochastic caustics are suppressed
+even where the cache estimate is zero. No rare-hit fallback reintroduces fireflies.
+
+A larger gather radius smooths noise and blurs detail; finite cache density,
+normal/plane rejection and untested visibility between nearby receivers can
+cause bias or leakage. Camera movement/resolution/sample budget/bounces/denoise
+reuse the cache. Geometry, lighting/light radius, seed, photon budget, gather
+radius and shadow setting invalidate it. Cache publication is revision-safe;
+cancelled builds and disposal free GPU scratch. At most 256 mirror targets and
+262,144 launches are supported; programmatic budgets accept any integer 1..262144.
+An emitter overlapping a target is rejected. Shader storage remains <=8 buffers
+including denoise. Experimental code is not imported by the library or webapp.
+
+Native Chrome 157/NVIDIA Pascal, 256×192, 16 samples,3 interactions, denoise off,
+against an independent-seed 1,024-sample reference:
+
+| Seed | Path fireflies | Photon fireflies | Path relative RGB RMSE | Photon RMSE |
+| --- | ---: | ---: | ---: | ---: |
+|0|142|2|15.78%|8.66%|
+|1|132|0|15.05%|8.88%|
+
+Firefly diagnostic: luminance >4× reference and excess >0.5. The finite reference
+is not ground truth. Whole-image mean luminance was 0.20136 reference versus
+0.20138/0.20147 cached. Isolated caustic mean was 0.004027 versus0.004032/0.004086.
+The maximum whole-image positive error remains unchanged: primary reflections
+and other unsampled effects still exist. Inspected images show wall/floor/box
+speckles removed while ordinary shadow/diffuse grain remains.
+
+This is a quality tradeoff. Transport GPU time grew from about 0.43 to 2.2 ms/sample
+in this small scene; there is also a one-time bake/readback/index cost. At 65,536
+launches the cache was about0.61 MiB plus 0.38 MiB GPU scratch (CPU launch slots
+add 3 MiB plus indexing temporaries). Fixed 16,384-launch and constant 2,048-launches/
+ball benchmarks cover1/8/64 spheres, with finite readback and bounded shared memory.
+The 64-ball scaled case uses 131,072 launches and about 1.06 MiB cache. No equal-time
+quality or universal speed claim is made.
+
+Focused checks (no complete library suite for this spike):
+
+```sh
+node --import tsx spikes/webgpu-pathtracer/photon-data-check.ts
+node spikes/webgpu-pathtracer/photon-check.mjs
+node spikes/webgpu-pathtracer/ball-check.mjs
+```
+
+They cover weighted enclosure energy, point/finite/tiny emitters, blockers,
+overlapping target cones, gather kernel/normal/plane/hash-collision/Float32-boundary
+cases, path-class decomposition, budget 1, repeated-build determinism, cache reuse/
+invalidation, replacement/disposal during baking, denoise, both traversal loops,
+1/8/64-ball scenes and original triangle-only fingerprints. Native benchmark entry:
+`benchmarkPhotons()` in photon-benchmark.mjs; includes fixed/shared and per-ball
+budget rows and separates preparation from tracing measurements.
 
 ## Cached surface-probe illumination experiment
 
@@ -1474,8 +3110,8 @@ node spikes/webgpu-pathtracer/map-size-check.mjs
 The browser check reuses the wrapper's installed Playwright and library Vite;
 no new dependency is added. It requires a real WebGPU implementation, fails if
 initialization is unavailable and exercises actual compute/render/readback.
-It launches Chromium with a software adapter for portable correctness evidence,
-not physical GPU performance. CHROME_PATH can select a browser executable.
+It defaults to native NVIDIA Chrome; `MODELER_BROWSER=swiftshader` selects
+software correctness coverage and `CHROME_PATH` overrides that software browser.
 Screenshot output: `/tmp/modeler-pathtracer-spike.png`.
 
 Triangle-projection batching experiment (2026-11-21): shared traversal,
@@ -1937,3 +3573,70 @@ The owned browser/server were closed; ephemeral evidence is
 
 Do not promote this code into src/. Record findings, settle the production
 specification decisions, and implement through the approved tagged-test workflow.
+
+
+Startup diagnostics (2026-11-25): HTML dynamically imports and awaits exported
+start(), so entry/dependency import failures reach the existing visible error
+field. Initialization status distinguishes adapter/device/shader/scene stages.
+No retries or arbitrary GPU timeout. If an existing dev tab stays at Preparing
+WebGPU after an update, hard refresh first; a fresh browser session on the live
+5175 server completed512×384/32samples on NVIDIA Pascal with no error. Stale modules
+are a possibility, not a confirmed cause of the reported stall. startup-check.mjs
+passes abort-entry/dependency cases; native evidence /tmp/hemi-live-fixed.{json,log}.
+
+
+### Specular connections experiment (2026-11-28)
+
+Under **BVH normal-guided mirrors**, choose **Specular connections · planes +
+BALL** as the mirror lighting strategy. Try the **BALL · analytic mirror sphere**
+scene with one or two mirror candidates. The default Additive strategy and the
+planar Replacement control remain available. Existing targeted/ordinary diagnostic
+views work with this strategy.
+
+Planes reuse the existing virtual-light sampler. Native mirror BALLs connect each
+diffuse receiver to a sampled emitter-surface point through an exterior specular
+point, with curvature-aware area-to-solid-angle weights and exact segment
+visibility. Uniform target selection and averaging include failed proposals;
+matching ordinary single-mirror emitter paths are replaced independently of
+success. Up to eight plane/BALL targets are selected; unsupported targets retain
+ordinary sampling. Point emitters and spheres touching/overlapping the emitter
+also retain ordinary sampling. This does not solve curved triangle meshes or
+mirror chains. See [the design and weighting](docs/specular-connections.md).
+
+Focused checks: `node --import tsx
+spikes/webgpu-pathtracer/mirror-replacement-data-check.ts`,
+`CHROME_PATH=/usr/bin/chromium-browser node
+spikes/webgpu-pathtracer/specular-connection-regression.mjs` and
+`CHROME_PATH=/usr/bin/chromium-browser node
+spikes/webgpu-pathtracer/specular-connection-check.mjs`. Browser checks require a
+WebGPU-capable Chrome; the shared harness defaults to NVIDIA. No full test suite is needed
+for this isolated spike.
+
+
+The optional **Suppress untargeted single-mirror light** checkbox discards ordinary
+single-mirror emitter hits outside the replacement table as well. This reduces
+outliers from the other 56 spheres in the 64-BALL scene by losing their reflected
+light; it does not increase target coverage. Targeted lighting is preserved.
+Combine with **Suppress chained mirror light** for longer mirror paths. Both
+controls default off, remain effective at budget zero and are ignored by Additive
+and other indirect modes. Focused check:
+`CHROME_PATH=/usr/bin/chromium-browser node spikes/webgpu-pathtracer/mirror-suppression-check.mjs`.
+
+## Automated browser rendering
+
+Browser tests and rendering assessments default to isolated Windows Chrome with
+native NVIDIA hardware, controlled from WSL through Playwright/CDP. The launcher
+uses `--force-high-performance-gpu`, verifies the default WebGPU adapter is NVIDIA
+and nonfallback, and logs the browser version and adapter. Missing prerequisites
+fail with an actionable error; hardware tests never silently switch to software.
+
+Windows Chrome and WSL PowerShell interop are required. Override the Windows
+executable with `WINDOWS_CHROME_PATH` and the WSL PowerShell executable with
+`MODELER_POWERSHELL_PATH` if needed. Test profiles, processes and Windows download
+files are isolated and removed on teardown; personal Chrome profiles are unused.
+
+Use `MODELER_BROWSER=swiftshader` explicitly for the previous Linux software
+profile. `CHROME_PATH` only overrides that profile's browser executable. The
+wrapper suite, library browser CLI fixtures, production pathtracer GPU suites and
+sphere assessment share this configuration. This changes automation defaults;
+the application retains its renderer selection controls.

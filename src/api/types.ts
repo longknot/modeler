@@ -1,7 +1,12 @@
+import type { Scheduler } from '../animation/index.js';
 import type { CameraView } from '../camera/types.js';
+import type { FontResources } from '../fonts/types.js';
 import type { ModuleResolver } from '../language/index.js';
+import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
 
+export type { Scheduler } from '../animation/index.js';
+export type { Timeline } from '../animation/index.js';
 export type { CameraView } from '../camera/types.js';
 export type { ModuleResolver } from '../language/index.js';
 export type { ShaderSources } from '../render/index.js';
@@ -10,11 +15,14 @@ export type ParamValue = number | boolean | string;
 export type Params = Readonly<Record<string, ParamValue>>;
 
 export interface ModelerOptions {
+  readonly meshes?: MeshResources;
   readonly element?: HTMLElement;
+  readonly fonts?: FontResources;
   readonly params?: Params;
   readonly shaders?: ShaderSources;
   readonly backend?: RenderBackend;
   readonly resolver?: ModuleResolver;
+  readonly scheduler?: Scheduler;
 }
 
 export interface ParamMetadata {
@@ -47,6 +55,8 @@ export interface ModelerView {
   setParams(params: Params): void;
   getCamera(): CameraView;
   orbit(dx: number, dy: number): void;
+  /** Pan by fractional viewport extents, positive right/down. */
+  pan(dx: number, dy: number): void;
   zoom(delta: number): void;
   resetCamera(): void;
   resize(width: number, height: number, dpr?: number): void;

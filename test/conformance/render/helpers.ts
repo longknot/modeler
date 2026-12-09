@@ -12,6 +12,47 @@ function object(kind: string): { readonly kind: string; readonly id: number } {
 }
 
 export class FakeGL {
+  readonly MAX_TEXTURE_SIZE = 0x0d33;
+  readonly TEXTURE0 = 0x84c0;
+  readonly TEXTURE_2D = 0x0de1;
+  readonly RGBA32F = 0x8814;
+  readonly TEXTURE_MIN_FILTER = 0x2801;
+  readonly TEXTURE_MAG_FILTER = 0x2800;
+  readonly TEXTURE_WRAP_S = 0x2802;
+  readonly TEXTURE_WRAP_T = 0x2803;
+  readonly NEAREST = 0x2600;
+  readonly CLAMP_TO_EDGE = 0x812f;
+  maxTextureSize = 4096;
+  createdTextures = 0;
+  deletedTextures = 0;
+  readonly boneTexels: Float32Array[] = [];
+  createTexture(): object {
+    this.createdTextures++;
+    this.record('createTexture');
+    return object('texture');
+  }
+  deleteTexture(texture: object): void {
+    this.deletedTextures++;
+    this.record('deleteTexture', texture);
+  }
+  activeTexture(unit: number): void {
+    this.record('activeTexture', unit);
+  }
+  bindTexture(target: number, texture: object | null): void {
+    this.record('bindTexture', target, texture);
+  }
+  texParameteri(...args: unknown[]): void {
+    this.record('texParameteri', ...args);
+  }
+  texImage2D(...args: unknown[]): void {
+    this.record('texImage2D', ...args);
+  }
+  texSubImage2D(...args: unknown[]): void {
+    this.record('texSubImage2D', ...args);
+    const data = args[8];
+    if (data instanceof Float32Array) this.boneTexels.push(data.slice());
+  }
+
   readonly VERTEX_SHADER = 0x8b31;
   readonly FRAGMENT_SHADER = 0x8b30;
   readonly COMPILE_STATUS = 0x8b81;
@@ -368,6 +409,7 @@ export class FakeGL {
 
   getParameter(pname: number): unknown {
     this.record('getParameter', pname);
+    if (pname === this.MAX_TEXTURE_SIZE) return this.maxTextureSize;
     if (pname === this.MAX_VIEWPORT_DIMS) return new Int32Array([16384, 16384]);
     if (pname === this.MAX_RENDERBUFFER_SIZE) return 16384;
     if (pname === this.FRAMEBUFFER_BINDING) return this.boundFramebuffer;

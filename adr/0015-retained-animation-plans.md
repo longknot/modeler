@@ -30,11 +30,16 @@ Render bindings are affine mesh groups with palette slots; a logical node may
 need zero, one or several render bindings. Reserve identity bone zero and fall
 back to CPU for more than 31 nonidentity render bindings;
 do not enlarge the backend palette or silently lose objects. Keep existing
-quaternion interpolation; cache reference composition operations rather than
+quaternion interpolation (now unit shortest-path SLERP under SPEC0570); cache reference composition operations rather than
 assuming arbitrary interpolated frames factor as rigid matrix products.
 
 Whole-scene fallback is sufficient initially. The view bakes pose matrices into
 temporary CPU positions for STL; raw low-level STL encoding stays unchanged.
+Successful CPU compilation commits the new scene, plan, mesh and time-zero
+state before optional GPU submission. A backend error propagates but leaves
+that new CPU model available for export and later renderer recovery. This
+matches compilation while the backend is unavailable. Invalid compile
+arguments preserve previous state; CPU-stage diagnostics clear it.
 Camera/light caching precedes hierarchical bones, then export integration and
 dual-backend solar-system conformance.
 
@@ -53,7 +58,7 @@ Retained playback cost follows track/binding count rather than vertex count.
 Dependency analysis and contextual track ownership add compiler complexity;
 conservative fallback may remain slow for mixed scenes until partitioning is
 specified. Structural tests enforce zero mesh work rather than promising FPS
-on arbitrary hardware. No engine implementation is included in this ADR.
+on arbitrary hardware. The implementation follows SPEC-0160 and is shared by both raster backends.
 
 ## Review and approval
 
@@ -62,3 +67,19 @@ ADR-0009 self-review. Logical scope nodes and render palette bindings are
 distinct; the budget counts actual nonidentity matrices. Companion API and
 baseline animation prose must be amended before implementation. This records
 the agreed architecture without claiming it is implemented.
+
+2026-11-18 implementation review clarified the CPU-first commit point after
+independent specification review. Baseline API-R014's previous-state sentence
+contradicted its own Compilation semantics and existing first-compile renderer
+failure test. Preserving a valid new CPU result during GPU failure is the
+intentional contract; adding rollback would introduce an unrelated behavior
+change and discard useful exports. The existing test remains unchanged and
+new recompile/error/recovery coverage is required.
+
+## Implementation evidence
+
+SPEC-0160 was Implemented and Verified on 2026-11-18 after independent
+conformance review PASS. Full check: 712 tests / 190 files, including real
+WebGL2, WebGPU and solar hierarchy browser conformance. All 18 new requirement
+IDs have tagged tests; 14 wrapper browser cases pass with WebGPU required.
+Shared frame/track/camera code avoids backend-specific animation logic.

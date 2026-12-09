@@ -37,7 +37,25 @@ fn random(pixel: u32, sampleIndex: u32, bounce: u32, dimension: u32) -> f32 {
   return f32(bits >> 8u) * (1.0 / 16777216.0);
 }
 struct Hit { distance: f32, triangle: u32, barycentric: vec2<f32> }
+// Stable sphere roots; t is a ray parameter and directions need not be unit length.
+fn intersectBall(i: u32, origin: vec3<f32>, direction: vec3<f32>, previous: Hit) -> Hit {
+  let ball=triangles[i].a; let offset=origin-ball.position.xyz;
+  let a=dot(direction,direction); if (a<=0.0) { return previous; }
+  let h=dot(offset,direction); let perpendicular=cross(offset,direction);
+  let discriminant=ball.position.w*ball.position.w*a-dot(perpendicular,perpendicular);
+  if (discriminant<0.0) { return previous; }
+  let root=sqrt(discriminant); let q=-h-select(-root,root,h>=0.0);
+  var first=-h/a; var second=first;
+  if (q!=0.0) { first=q/a; second=(dot(offset,offset)-ball.position.w*ball.position.w)/q; }
+  let near=min(first,second); let far=max(first,second);
+  let distance=select(far,near,near>EPSILON);
+  if (distance>EPSILON && (distance<previous.distance || (distance==previous.distance && i<previous.triangle && previous.triangle!=0xffffffffu))) {
+    return Hit(distance,i,vec2<f32>(0));
+  }
+  return previous;
+}
 fn intersectTriangle(i: u32, origin: vec3<f32>, direction: vec3<f32>, previous: Hit) -> Hit {
+    if (triangles[i].a.normal.w>=2.0) { return intersectBall(i,origin,direction,previous); }
     var hit = previous;
     let tri = triangles[i]; let edge1 = tri.b.position.xyz - tri.a.position.xyz;
     let edge2 = tri.c.position.xyz - tri.a.position.xyz;
@@ -103,6 +121,14 @@ struct Surface {
   albedo: vec3<f32>, frontFacing: bool, material: u32,
 }
 fn surfaceAt(hit: Hit, origin: vec3<f32>, direction: vec3<f32>) -> Surface {
+  if (triangles[hit.triangle].a.normal.w>=2.0) {
+    let ball=triangles[hit.triangle].a;
+    let position=origin+direction*hit.distance;
+    let geometric=normalize(position-ball.position.xyz);
+    let front=dot(geometric,direction)<0.0;
+    return Surface(position,select(-geometric,geometric,front),geometric,
+      clamp(ball.color.xyz,vec3<f32>(0),vec3<f32>(1)),front,u32(ball.normal.w)&1u);
+  }
   let tri = triangles[hit.triangle]; let bary = vec3<f32>(1.0-hit.barycentric.x-hit.barycentric.y, hit.barycentric);
   let geometric = normalize(cross(tri.b.position.xyz-tri.a.position.xyz, tri.c.position.xyz-tri.a.position.xyz));
   var normal = tri.a.normal.xyz*bary.x + tri.b.normal.xyz*bary.y + tri.c.normal.xyz*bary.z;

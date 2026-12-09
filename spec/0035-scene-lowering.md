@@ -4,7 +4,7 @@ title: AST-to-IR Scene Lowering
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 # SPEC-0035 — AST-to-IR Scene Lowering
@@ -71,27 +71,30 @@ separate, testable step.
   Invalid source spans are owned by `IR-R018` (`IR-E005`) and non-finite numeric
   fields by `IR-R019` (`IR-E003`).
 - **IR-R012** (MUST) Lowering MUST emit one IR `Rule` (`kind: 'rule'`) per AST
-  `rule` in declaration order, preserving `name`, `weight`, the body's item
-  order, and source provenance. Duplicate rule names MUST remain separate
-  entries.
+  `rule` in declaration order, preserving `name`, `weight`, `iterators`, `fps`,
+  the body's item order, and source provenance. Duplicate rule names MUST remain
+  separate entries. Iterator names and modes are copied in order; a `$name`
+  `fps` value is resolved from bound parameters.
 - **IR-R013** (MUST) Lowering MUST emit one IR `Selector` (`kind: 'selector'`)
   per AST `selector` in declaration order, preserving `name`, `strategy`, and
   `arg`.
 - **IR-R014** (MUST) Lowering MUST map program directives to `Settings` with the
   documented defaults and override rule: absent optional fields are `null` and
-  `center` is `false`; a repeated scalar directive's last occurrence wins;
+  `center` is `false`; `fps` and `maxiter` are optional and their last
+  occurrence wins; a repeated scalar directive's last occurrence wins;
   `angle` copies its identifier to `angleMode` verbatim (no alias
   normalization); `center` maps to `true`; a three-number `background` gains an
   alpha of `1` while a four-number background is copied unchanged; and a
   finite `cellsize` that is not positive MUST produce `IR-E002`.
-- **IR-R015** (MUST) Lowering MUST preserve transforms (`kind: 'transform'`) and
-  command invocations (`kind: 'command'`) in source order at every nesting
-  level: transform `key`, `value`, and `unit` are copied unchanged (the value is
+- **IR-R015** (MUST) Lowering MUST preserve transforms (`kind: 'transform'`),
+  repeat expressions (`kind: 'repeat'`), and command invocations
+  (`kind: 'command'`) in source order at every nesting level: transform `key`,
+  `value`, and `unit` are copied unchanged (the value is
   already canonical radians; no second unit conversion occurs), and command
-  `name` and optional nested body are preserved (built-in names are uppercased
-  by the parser; declared isosurface invocation names and rule references keep
-  their source spelling). Rule references are ordinary `kind: 'command'` items;
-  lowering does not resolve them.
+  `name`, optional nested body, and optional `profile` selector are preserved
+  (built-in names are uppercased by the parser; declared isosurface invocation
+  names and rule references keep their source spelling). Rule references are
+  ordinary `kind: 'command'` items; lowering does not resolve them.
 - **IR-R016** (MUST) Lowering MUST convert each `uniform` directive into a
   `UniformDef` in declaration order: `name[index]` sets `index`, a plain name
   sets `index: null`, and the remaining numeric values populate `values`.
@@ -126,6 +129,13 @@ separate, testable step.
   optional IR `path`, and for source diagnostics a `Span` plus `sourceId`.
   Imported-module parse errors and resolver failures MUST be returned this way
   and MUST NOT throw.
+- **IR-R025** (MUST) Lowering MUST resolve repeat counts/totals from numeric
+  literals or `$name` references, round each finite value with `Math.round`, and
+  emit `iterations`/`total` as integers. A missing total defaults to `1`; a
+  missing count defaults to the resolved total. `iterations` below `0` or a
+  `total` below `1` MUST produce `IR-E002`; a non-finite value is `IR-E003`.
+  Repeat transforms and the target body are lowered recursively with their
+  ordinary transform/command semantics and source provenance.
 
 ## Grammar and Interface
 
@@ -185,8 +195,9 @@ JavaScript UTF-16 code units.
   declaration order. No sorting or deduplication occurs.
 - **Settings defaults.** `angleMode` defaults to `degrees`. Every nullable
   setting (`startshape`, `minsize`, `duration`, `background`, `hashsize`,
-  `cellsize`, `normal`, `linerule`, `camerarule`, `evalmode`, `wrapmode`) is
-  `null` when no directive is present, and `center` is `false`.
+  `cellsize`, `normal`, `linerule`, `camerarule`, `cameraTarget`, `lightrule`,
+  `evalmode`, `wrapmode`) is `null` when no directive is present, and `center`
+  is `false`.
 - **Directive mapping.** Every recognized directive maps as follows; `uniform`
   is handled by `IR-R016` and `selector`/`isosurface` are separate AST nodes.
 
@@ -203,6 +214,8 @@ JavaScript UTF-16 code units.
   | `normal` | `normal` | `Vec3` |
   | `linerule` | `linerule` | identifier |
   | `camerarule` | `camerarule` | identifier |
+  | `cameratarget` | `cameraTarget` | identifier |
+  | `lightrule` | `lightRule` | identifier |
   | `evalmode` | `evalmode` | `bfs` or `dfs` |
   | `wrapmode` | `wrapmode` | `none`, `repeat`, or `clamp` |
 
@@ -210,6 +223,8 @@ JavaScript UTF-16 code units.
   `startshape`, `background`, `minsize`, `duration`, `hashsize`, `cellsize`,
   `normal`, `linerule`, `camerarule`, `evalmode`, or `wrapmode` wins. `center`
   is idempotent. `uniform` and `isosurface` accumulate rather than override.
+  `lightrule` and `cameratarget` are unique across the flattened program; a
+  second declaration in the main source or an imported module is `LANG-E011`.
 - **Background.** `background` accepts three or four numeric components (the
   parser enforces the count and does not require ordering). Three values lower
   to a `Vec4` with alpha `1`; four values are copied unchanged.
@@ -221,7 +236,8 @@ JavaScript UTF-16 code units.
   keys (`rx`, `ry`, `rz`) carry a unit; other transforms keep `unit: null`.
 - **Commands.** The parser stores built-in command names uppercased and
   declared isosurface invocation names verbatim. Lowering copies them,
-  including nested bodies for commands that accept a shape.
+  including nested bodies for commands that accept a shape and the optional
+  `profile` selector from `SPEC-0126`.
 - **Uniforms.** The first directive value must be an `identifier` or an
   `arrayref`; all following values must be numbers. A directive not satisfying
   this is `IR-E002`. A uniform's `source` is its directive span. The IR has no
@@ -276,7 +292,7 @@ settings, sources, uniforms, and isosurfaces. It does not produce
 | `Isosurface` | `Settings.isosurfaces[]` — `{ kind: 'isosurface', name, properties, source? }` |
 | `Shape` | `{ kind: 'shape', items, source? }` |
 | `Transform` | `{ kind: 'transform', key, value, unit, source? }` |
-| `Command` | `{ kind: 'command', name, body, source? }` |
+| `Command` | `{ kind: 'command', name, body, profile?, source? }` |
 | `AxisRange` | `{ kind: 'axis-range', axis, min, max, resolution }` |
 | `FunctionProperty` | `{ kind: 'function', expression }` |
 | AST `Span` | `SourceRef` backed by the owning unit's `sources[sourceId]` |
@@ -298,6 +314,8 @@ Every IR `kind` discriminant in the table is required by `validateDocument`;
 - An unrepresentable AST value (for example a `uniform` with no name or no
   numeric values, or a directive whose value kinds do not match its name) is
   `IR-E002` with a path and no document.
+- A hand-built AST command carrying a `profile` on a non-`LINETO`/`ALINETO`
+  command lowers to an invocation that IR validation rejects with `IR-E002`.
 - Empty input lowers to an empty `rules`/`selectors` list, `uniforms` and
   `isosurfaces` empty, default settings, and one source entry.
 - A `Program` with no rules is not a lowering error; `EVAL` reports the missing
@@ -409,6 +427,7 @@ returned
 | IR-R019 | `test/conformance/ir/lowering.test.ts` — `[IR-R019] validates the document and rejects invalid AST values`; `[IR-R019] returns IR-E002 for an unrepresentable uniform AST` |
 | IR-R020 | `test/conformance/ir/lowering-params-modules.test.ts` — `[IR-R020] ...` |
 | IR-R021 | `test/conformance/ir/lowering-params-modules.test.ts` — `[IR-R021] ...` |
+| IR-R025 | `test/conformance/ir/lowering-iteration.test.ts` — `[IR-R025] ...` |
 
 ## Parity Notes
 
@@ -430,6 +449,25 @@ returned
   v1 rejects both by design (`SPEC-0025`).
 
 ## Changelog
+
+- 2026-11-17 — Verified after implementing the `SPEC-0126` multiple line-profile amendments.
+
+- 2026-11-17 — Clarified that hand-built AST profile placement is rejected by IR validation.
+
+- 2026-11-16 — Preserved the optional `Command.profile` selector through
+  lowering for `SPEC-0126`; status moved to `In review` until implementation.
+
+- 2026-11-15 — Lower `cameratarget` into `SceneDef.settings.cameraTarget`;
+  duplicates across flattened modules are `LANG-E011`. Required by `SPEC-0120`.
+
+- 2026-11-15 — Lower `lightrule` into `SceneDef.settings.lightRule` for
+  `SPEC-0115`. Duplicate declarations across flattened modules are `LANG-E011`;
+  `IR-R014` covers the mapping.
+
+- 2026-11-15 — Added iteration lowering: `IR-R025` for repeat
+  counts/totals/rounding; `IR-R012` now preserves iterator clauses and rule
+  `fps`; `IR-R014` maps `fps`/`maxiter`; `IR-R015` preserves repeat nodes.
+  Verified with tagged lowering tests; `npm run check` is green.
 
 - 2026-11-15 — Integrated `SPEC-0025`: `IR-R018` now allows imported source
   entries (main id 0, imports 1..n pre-order); added `IR-R020` (params/resolver,

@@ -115,6 +115,8 @@ describe('AST-to-IR scene lowering', () => {
           kind: 'rule',
           name: 'A',
           weight: 1,
+          iterators: [],
+          fps: null,
           body: { kind: 'shape', items: [], span: duplicateSpan },
           span: duplicateSpan,
         },
@@ -122,6 +124,8 @@ describe('AST-to-IR scene lowering', () => {
           kind: 'rule',
           name: 'A',
           weight: 2,
+          iterators: [],
+          fps: null,
           body: { kind: 'shape', items: [], span: duplicateSpan },
           span: duplicateSpan,
         },
@@ -154,6 +158,10 @@ describe('AST-to-IR scene lowering', () => {
     expect(settings).toEqual({
       angleMode: 'degrees',
       startshape: null,
+      fps: null,
+      maxiter: null,
+      lightRule: null,
+      cameraTarget: null,
       minsize: null,
       duration: null,
       background: null,
@@ -185,6 +193,8 @@ describe('AST-to-IR scene lowering', () => {
       normal 0 0 1
       linerule LINE
       camerarule CAM
+      cameratarget TARGET
+      lightrule LIGHTS
       evalmode bfs
       wrapmode repeat
       angle degrees
@@ -202,6 +212,8 @@ describe('AST-to-IR scene lowering', () => {
       normal: [0, 0, 1],
       linerule: 'LINE',
       camerarule: 'CAM',
+      cameraTarget: 'TARGET',
+      lightRule: 'LIGHTS',
       evalmode: 'bfs',
       wrapmode: 'repeat',
     });
@@ -410,6 +422,8 @@ describe('AST-to-IR scene lowering', () => {
           kind: 'rule',
           name: 'R',
           weight: 1,
+          iterators: [],
+          fps: null,
           body: { kind: 'shape', items: [], span: ruleSpan },
           span: { ...ruleSpan, end: ruleSpan.end + 1 },
         },
@@ -430,6 +444,8 @@ describe('AST-to-IR scene lowering', () => {
           kind: 'rule',
           name: 'R',
           weight: 1,
+          iterators: [],
+          fps: null,
           body: { kind: 'shape', items: [], span: span(0, 0, 0) },
           span: span(0, 0, 0),
         },
@@ -471,6 +487,8 @@ describe('AST-to-IR scene lowering', () => {
           kind: 'rule',
           name: 'R',
           weight: 1,
+          iterators: [],
+          fps: null,
           body: {
             kind: 'shape',
             items: [{ kind: 'transform', key: 'x', value: Number.NaN, unit: null, span: nanSpan }],

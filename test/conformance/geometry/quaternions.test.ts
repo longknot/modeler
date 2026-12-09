@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { multiply } from '../../../src/evaluator/frame.js';
 import type { Quat } from '../../../src/ir/index.js';
+import { multiply } from '../../../src/math/quaternions.js';
 import { stream, build, frame, normal, segment, vertex } from './helpers.js';
 
 const QX_45: Quat = [Math.sin(Math.PI / 8), 0, 0, Math.cos(Math.PI / 8)];

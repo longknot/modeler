@@ -49,7 +49,17 @@ export function appendMirrorPanels(input: GeometryBuffers, studioWall?: number) 
     normals.set(i < 6 ? [0, 1, 0] : [0, 0, studioWall === undefined ? 1 : -1], (start + i) * 3);
     colors.set([0.95, 0.95, 0.95, 0], (start + i) * 4);
   }
-  return { buffers: { positions, normals, colors, weights, bones }, firstMirror };
+  return {
+    buffers: {
+      positions,
+      normals,
+      colors,
+      weights,
+      bones,
+      ...(input.primitives ? { primitives: input.primitives } : {}),
+    },
+    firstMirror,
+  };
 }
 
 // Three vec4s per vertex. normal.w is private GPU padding, not a source attribute.

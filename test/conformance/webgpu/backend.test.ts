@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createWebGPUBackend } from '../../../src/render/index.js';
-import { frame, geometryBuffers } from '../render/helpers.js';
+import { frame, geometryBuffers, identity } from '../render/helpers.js';
 
 function environment() {
   const resources: Array<{ destroy: ReturnType<typeof vi.fn> }> = [];
@@ -8,7 +8,11 @@ function environment() {
   let mapResolve: () => void = () => {};
   let hold = false;
   const device = {
-    limits: { maxTextureDimension2D: 4096, maxBufferSize: 1 << 26 },
+    limits: {
+      maxTextureDimension2D: 4096,
+      maxBufferSize: 1 << 26,
+      maxStorageBufferBindingSize: 1 << 26,
+    },
     lost: new Promise((resolve) => {
       lose = resolve;
     }),
@@ -91,10 +95,12 @@ it('[RND-R027] initializes asynchronously, rejects unsupported options before ac
   expect(backend.isAvailable()).toBe(true);
   expect(backend.getCapabilities()).toEqual({
     contractVersion: 1,
+    maxBones: 65536,
     technology: 'webgpu',
     mode: 'raster',
     supportedFeatures: [],
     enabledFeatures: [],
+    supportedMaterialModels: [],
   });
   backend.dispose();
 });
@@ -214,8 +220,10 @@ it('[RND-R028] [RND-R019] detects reused geometry values and preserves deep fram
   await b.capturePixels(3, 2);
   const data = e.device.queue.writeBuffer.mock.calls.at(-1)?.[2] as Float32Array;
   expect(data[12]).toBe(0.25);
-  expect(data[16]).toBe(1);
-  expect(data[32]).toBe(0);
+  expect(data.byteLength).toBe(224);
+  const palette = e.device.queue.writeBuffer.mock.calls.at(-2)?.[2] as Float32Array;
+  expect(palette[0]).toBe(1);
+  expect(palette[12]).toBe(0);
   b.dispose();
 });
 it('[RND-R030] keeps old size/resources after partial target allocation failure', async () => {
@@ -255,4 +263,87 @@ it('[RND-R027] [RND-R014] injects the awaited backend into synchronous createMod
   expect(view.compile('startshape S\nrule S { LINETO { x 1 } }').ok).toBe(true);
   expect(view.exportSTL().length).toBeGreaterThan(84);
   view.dispose();
+});
+
+it('[RND-R123] bounds storage capacity, clears attempted slots and owns its matrix buffer', async () => {
+  const e = environment();
+  e.device.limits.maxStorageBufferBindingSize = 64 * 64;
+  const b = await createWebGPUBackend(e.canvas);
+  expect(b.getCapabilities().maxBones).toBe(64);
+  const table = e.device.createBuffer.mock.results.find((_, i) => {
+    const d = e.device.createBuffer.mock.calls[i]?.[0] as { size: number; usage?: number };
+    return d.size === 4096 && ((d.usage ?? 0) & 128) !== 0;
+  })?.value;
+  expect(table).toBeDefined();
+  const geometry = geometryBuffers();
+  b.upload(geometry);
+  geometry.bones.fill(64);
+  expect(() => b.upload(geometry)).toThrowError(expect.objectContaining({ code: 'RND-E004' }));
+  b.render(frame());
+  e.device.queue.submit.mockImplementationOnce(() => {
+    throw Error('submit');
+  });
+  expect(() => b.render(frame({ bones: Array.from({ length: 64 }, () => identity()) }))).toThrow();
+  await b.capturePixels(1, 1);
+  const writes = e.device.queue.writeBuffer.mock.calls.filter(([buffer]) => buffer === table);
+  const last = writes.at(-1)?.[2] as Float32Array;
+  expect(last.length).toBe(64 * 16);
+  expect(last[0]).toBe(1);
+  expect(last.slice(16).every((v) => v === 0)).toBe(true);
+  expect(() =>
+    b.render(frame({ bones: Array.from({ length: 65 }, () => identity()) })),
+  ).toThrowError(expect.objectContaining({ code: 'RND-E004' }));
+  b.dispose();
+  expect(table.destroy).toHaveBeenCalledTimes(1);
+});
+
+it('[RND-R165] [RND-R167] owns texture resources through failed upload, capture, loss and disposal', async () => {
+  const env = environment();
+  Object.assign(env.device, {
+    createBindGroupLayout: vi.fn(() => ({})),
+    createPipelineLayout: vi.fn(() => ({})),
+    createSampler: vi.fn(() => ({})),
+  });
+  Object.assign(env.device.queue, { writeTexture: vi.fn() });
+  const img = { width: 1, height: 1, data: new Uint8Array([255, 0, 0, 255]) };
+  const backend = await createWebGPUBackend(env.canvas, { images: { A: img } });
+  expect(backend.getCapabilities().supportedMaterialTextures).toBe(true);
+  const material = {
+    model: 'surface-v1',
+    baseColor: [1, 1, 1],
+    emission: [0, 0, 0],
+    reflectivity: 0,
+    metallicity: 0,
+    glossiness: 0,
+    transmission: 0,
+    ior: 1.5,
+    texture: 'A',
+    uvScale: [1, 1],
+    uvOffset: [0, 0],
+    textureWrap: 'repeat',
+    textureFilter: 'linear',
+  } as const;
+  const g = { ...geometryBuffers(), materials: [material], materialIds: new Uint32Array([0]) };
+  backend.upload(g);
+  const accepted = env.resources.filter((r) => !r.destroy.mock.calls.length);
+  expect(() => backend.upload({ ...g, materials: [{ ...material, texture: 'missing' }] })).toThrow(
+    'missing',
+  );
+  expect(accepted.every((r) => !r.destroy.mock.calls.length)).toBe(true);
+  env.device.queue.writeBuffer
+    .mockImplementationOnce(() => {})
+    .mockImplementationOnce(() => {
+      throw Error('allocation failure');
+    });
+  const moved = g.positions.slice();
+  moved[0] = 0.1;
+  expect(() => backend.upload({ ...g, positions: moved })).toThrow('allocation failure');
+  expect(accepted.every((r) => !r.destroy.mock.calls.length)).toBe(true);
+  backend.render(frame());
+  await backend.capturePixels(3, 2);
+  env.lose({});
+  await Promise.resolve();
+  backend.dispose();
+  backend.dispose();
+  expect(env.resources.every((r) => r.destroy.mock.calls.length === 1)).toBe(true);
 });

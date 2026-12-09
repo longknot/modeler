@@ -36,6 +36,7 @@ interface WheelLike {
 }
 
 interface NormalizedOptions {
+  readonly invertY: boolean;
   readonly orbitSensitivity: number;
   readonly zoomSensitivity: number;
   readonly minDistance: number;
@@ -53,6 +54,7 @@ export function attachOrbitControls(
   if (target.style !== undefined) target.style.touchAction = 'none';
 
   let activePointer: number | null = null;
+  let panning = false;
   let lastX = 0;
   let lastY = 0;
   let detached = false;
@@ -61,21 +63,35 @@ export function attachOrbitControls(
     if (activePointer === null || event.pointerId !== activePointer) return;
     const dx = event.clientX - lastX;
     const dy = event.clientY - lastY;
+    if (
+      !Number.isFinite(event.clientX) ||
+      !Number.isFinite(event.clientY) ||
+      !Number.isFinite(dx) ||
+      !Number.isFinite(dy)
+    )
+      return;
     lastX = event.clientX;
     lastY = event.clientY;
-    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const width = extent(target.clientWidth, target.width);
     const height = extent(target.clientHeight, target.height);
+    if (panning) {
+      safeViewCall(() => view.pan(dx / width, dy / height));
+      return;
+    }
     const scale = settings.orbitSensitivity / Math.PI;
-    safeViewCall(() => view.orbit((dx / width) * scale, (dy / height) * scale));
+    safeViewCall(() =>
+      view.orbit((dx / width) * scale, (dy / height) * scale * (settings.invertY ? -1 : 1)),
+    );
   };
 
   const onPointerDown = (raw: PointerLike): void => {
     if (detached) return;
     if (raw.isPrimary === false) return;
-    if (raw.button !== undefined && raw.button !== 0) return;
+    if (raw.button !== undefined && raw.button !== 0 && raw.button !== 2) return;
+    if (!Number.isFinite(raw.clientX) || !Number.isFinite(raw.clientY)) return;
     if (activePointer !== null) return;
     activePointer = raw.pointerId;
+    panning = raw.button === 2;
     lastX = raw.clientX;
     lastY = raw.clientY;
     if (Number.isFinite(raw.clientX) && Number.isFinite(raw.clientY)) {
@@ -84,6 +100,7 @@ export function attachOrbitControls(
     try {
       target.setPointerCapture?.(raw.pointerId);
     } catch {
+      activePointer = null;
       return;
     }
   };
@@ -125,6 +142,8 @@ export function attachOrbitControls(
     release(raw);
   };
 
+  const onContextMenu = (event: { preventDefault?: () => void }): void => event.preventDefault?.();
+  target.addEventListener('contextmenu', onContextMenu as (event: never) => void);
   target.addEventListener('pointerdown', onPointerDown as (event: never) => void);
   target.addEventListener('pointermove', onPointerMove as (event: never) => void);
   target.addEventListener('pointerup', onPointerUp as (event: never) => void);
@@ -135,6 +154,7 @@ export function attachOrbitControls(
   return (): void => {
     if (detached) return;
     detached = true;
+    target.removeEventListener('contextmenu', onContextMenu as (event: never) => void);
     target.removeEventListener('pointerdown', onPointerDown as (event: never) => void);
     target.removeEventListener('pointermove', onPointerMove as (event: never) => void);
     target.removeEventListener('pointerup', onPointerUp as (event: never) => void);
@@ -173,6 +193,7 @@ function normalizeOptions(options: OrbitControlsOptions): NormalizedOptions {
   const first = positiveOr(options.minDistance, MIN_DISTANCE);
   const second = positiveOr(options.maxDistance, MAX_DISTANCE);
   return {
+    invertY: options.invertY === true,
     orbitSensitivity,
     zoomSensitivity,
     minDistance: Math.min(first, second),

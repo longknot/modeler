@@ -4,14 +4,7 @@ import { parseFail } from '../../helpers.js';
 
 describe('deferred grammar', () => {
   it('[LANG-R012] rejects deferred constructs with LANG-E009', () => {
-    const sources = [
-      'rule R : bone { }',
-      'rule R * bone { }',
-      'rule R { 8/8*[rz 360] VERTEX{} }',
-      'namespace n',
-      'function f {}',
-      'rule R { rotate 90 }',
-    ];
+    const sources = ['namespace n', 'function f {}', 'rule R { rotate 90 }'];
 
     for (const source of sources) {
       expect(parseFail(source).code).toBe('LANG-E009');

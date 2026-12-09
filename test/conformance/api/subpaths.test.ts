@@ -17,8 +17,14 @@ const manifest = JSON.parse(
 ) as Manifest;
 
 describe('public api subpaths', () => {
-  it('[API-R016] exposes exactly root, language, and render subpaths', () => {
-    expect(Object.keys(manifest.exports ?? {}).sort()).toEqual(['.', './language', './render']);
+  it('[API-R016] exposes exactly root, fonts, language, render, and scene subpaths', () => {
+    expect(Object.keys(manifest.exports ?? {}).sort()).toEqual([
+      '.',
+      './fonts',
+      './language',
+      './render',
+      './scene',
+    ]);
   });
 
   it('[API-R016] re-exports ExportError and RenderError from the root', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_DISTANCE, MIN_DISTANCE, PITCH_LIMIT } from '../../../src/camera/index.js';
+import { MAX_DISTANCE, MIN_DISTANCE } from '../../../src/camera/index.js';
 import { CameraError, attachOrbitControls, createModeler } from '../../../src/index.js';
 import { fakeBackend } from '../api/helpers.js';
 import { createCameraHarness } from './helpers.js';
@@ -20,16 +20,18 @@ describe('camera state', () => {
     view.dispose();
   });
 
-  it('[CAM-R002] returns fresh copies and clamps pitch/distance', () => {
+  it('[CAM-R002] returns fresh copies, permits full turns and clamps distance only', () => {
     const { view } = createCameraHarness();
     const first = view.getCamera();
     (first.target as unknown as number[])[0] = 99;
     expect(view.getCamera().target).toEqual([0, 0, 0]);
 
     for (let index = 0; index < 10; index += 1) view.orbit(0, 1);
-    expect(view.getCamera().pitch).toBeCloseTo(-PITCH_LIMIT, 12);
+    expect(view.getCamera().pitch).toBeCloseTo(0, 12);
+    expect(Math.hypot(...(view.getCamera().rotation ?? []))).toBeCloseTo(1, 12);
     for (let index = 0; index < 10; index += 1) view.orbit(0, -1);
-    expect(view.getCamera().pitch).toBeCloseTo(PITCH_LIMIT, 12);
+    expect(view.getCamera().pitch).toBeCloseTo(0, 12);
+    expect(Math.hypot(...(view.getCamera().rotation ?? []))).toBeCloseTo(1, 12);
 
     for (let index = 0; index < 100; index += 1) view.zoom(10);
     expect(view.getCamera().distance).toBe(MAX_DISTANCE);

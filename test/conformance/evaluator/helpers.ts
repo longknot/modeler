@@ -15,6 +15,10 @@ export function settings(overrides: Partial<Settings> = {}): Settings {
     startshape: 'START',
     minsize: null,
     duration: null,
+    fps: null,
+    maxiter: null,
+    lightRule: null,
+    cameraTarget: null,
     background: null,
     hashsize: null,
     cellsize: null,
@@ -46,7 +50,7 @@ export function scene(
 }
 
 export function rule(name: string, weight: number, ...items: ShapeItem[]): Rule {
-  return { kind: 'rule', name, weight, body: shape(...items) };
+  return { kind: 'rule', name, weight, iterators: [], fps: null, body: shape(...items) };
 }
 
 export function shape(...items: ShapeItem[]): Shape {

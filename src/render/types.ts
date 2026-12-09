@@ -1,3 +1,4 @@
+import type { EnvironmentMap } from '../environment/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 
 export { BONE_CAP } from '../geometry/index.js';
@@ -9,6 +10,8 @@ export interface ShaderSources {
 }
 
 export interface RenderLight {
+  /** Spherical emitter radius; absent means point light. */
+  readonly radius?: number;
   readonly position: readonly [number, number, number];
   readonly color: readonly [number, number, number];
 }
@@ -25,6 +28,10 @@ export type RenderMode = 'raster' | 'hybrid' | 'path-traced' | 'custom';
 export type RenderFeature = 'shadows' | 'ambient-occlusion' | 'reflections' | 'progressive';
 
 export interface BackendCapabilities {
+  /** Capacity including identity zero; absent means32. */
+  readonly maxBones?: number;
+  readonly supportedMaterialModels?: readonly string[];
+  readonly supportedMaterialTextures?: boolean;
   readonly contractVersion: 1;
   readonly technology: RenderTechnology;
   readonly mode: RenderMode;
@@ -43,6 +50,8 @@ export interface WebGL2BackendOptions extends BackendOptions {
 }
 
 export interface WebGPUBackendOptions extends BackendOptions {
+  readonly images?: import('./texture-images.js').TextureImages;
+  readonly environmentMap?: EnvironmentMap;
   readonly shaderLanguage?: 'wgsl';
   readonly shader?: string;
 }

@@ -1,0 +1,38 @@
+// Fixed triangle helpers and capped/beveled profiles share each movement binding.
+startshape SCENE
+duration 4
+fps 24
+maxiter 300
+lightrule LIGHTS
+camerarule CAMERA
+cameratarget TARGET
+rule CAMERA { FRAME { x 2 y -4 z 3 rx 90 } }
+rule TARGET { FRAME {} }
+rule LIGHTS { LIGHT {x -2 y -3 z 4 R 1 G 1 B 1} }
+rule SCENE {
+  u .2 v .3 H .1 L .4
+  TRIANGLE { x -0.8 y -0.6 R .3 G .5 B 1 }
+  ASSEMBLY { x -0.5 R 1 G .5 B .2 }
+}
+rule ASSEMBLY : SLIDE {
+  12*{x .06} TRIANGLE { y -.5 s .08 }
+  SHELL { rx 15 }
+  CHILD { x .7 y .2 s .5 G .3 }
+}
+rule CHILD : LIFT { SHELL {} TRIANGLE { x -.15 y -.4 s .3 } }
+rule SHELL { MOVETO {} LINETO(SECTION) { z .4 } }
+rule TRIANGLE { VERTEX {} VERTEX { x 1 } VERTEX { y .7 } }
+rule SECTION {
+  VERTEX { x -.3 y -.25 R .03 u .1 rz 225 ry 90 }
+  VERTEX { x .3 y -.25 rz 315 ry 90 }
+  VERTEX { x .3 y .25 rz 45 ry 90 }
+  VERTEX { x -.3 y .25 rz 135 ry 90 }
+  CLOSE CAP
+  BEVEL { width .05 depth .05 segments 3 }
+}
+rule SLIDE fps 1 {
+  FRAME {} FRAME { x .6 } FRAME { y .3 } FRAME { x -.6 } FRAME { y -.3 }
+}
+rule LIFT fps 1 {
+  FRAME {} FRAME { z .3 } FRAME { z -.3 } FRAME { z -.2 } FRAME { z .2 }
+}

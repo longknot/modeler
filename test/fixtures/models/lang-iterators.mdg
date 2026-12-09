@@ -1,0 +1,14 @@
+startshape ITERATORS
+fps 24
+
+rule ITERATORS * PATH : SPIN {
+  VERTEX
+}
+
+rule PATH {
+  3/3*[rz 30] FRAME{x 1}
+}
+
+rule SPIN {
+  3/3*[ry 10] FRAME{y 1}
+}

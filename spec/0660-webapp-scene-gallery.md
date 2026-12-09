@@ -1,0 +1,269 @@
+---
+id: SPEC-0660
+title: Searchable Webapp Scene Gallery
+status: Verified
+owners: [core]
+created: 2026-12-05
+updated: 2026-12-06
+---
+
+# SPEC-0660 — Searchable Webapp Scene Gallery
+
+## Summary
+
+A searchable thumbnail library occupies the webapp's source column instead of the
+editor. Scene-level manifest metadata describes each bundled sample; image resources
+may be embedded data URIs or external files, using the existing resource loader.
+
+## Motivation
+
+The long sample selector is hard to browse. Users need visual discovery while the
+active model stays visible and their current edits survive changing workspace panes.
+
+## Goals and Non-goals
+
+Goals: all existing selectable samples discoverable, actual rendered thumbnails,
+search/category filtering, accessible exclusive editor/gallery panes, unchanged
+preview and loading semantics. Non-goals: uploads/import UI, remote catalogues,
+autosave, editable metadata, favorites or gallery thumbnails generated at runtime.
+
+## Terminology
+
+Catalog is a checked-in ordered list of bundled sample IDs and manifest URLs.
+Entry is validated scene metadata plus its sample ID; selecting it uses the same
+sample-loading action as the existing selector. Thumbnail is a static model render.
+
+## Requirements
+
+- **API-R032** (MUST) SceneManifest MUST accept optional scene-level title, description, tags and thumbnail metadata, validate/snapshot them without I/O, and require thumbnail references to name image resources.
+- **RND-R139** (MUST) The gallery MUST list every existing selectable bundled sample exactly once with its manifest title, category, description and actual rendered thumbnail, without compiling sample models or loading their source/font/environment resources merely to browse.
+- **RND-R140** (MUST) Gallery search and category filters MUST deterministically narrow entries, expose result counts and an empty state, and preserve filter state across pane switches.
+- **RND-R141** (MUST) The webapp MUST provide mutually exclusive Editor/Gallery pane selection, retain preview-only hiding, and preserve document/editor/preview/control state when only pane visibility changes.
+- **RND-R142** (MUST) Opening a gallery entry MUST use the existing versioned sample load/compile flow, synchronize selector/URL/active-card state, and retain prior accepted source/preview on load failure or stale completion.
+- **RND-R143** (MUST) Gallery controls/cards MUST support keyboard use and responsive layouts, and metadata/thumbnail failures MUST remain visible and recoverable without disabling the editor or other valid entries.
+
+## Grammar and Interface
+
+SceneManifest adds readonly optional title:string, description:string,
+tags:readonly string[], thumbnail:{readonly resource:string; readonly alt?:string}.
+Same resource/alt validation as ScenePreset; reject unknown thumbnail fields,
+non-array tags, non-string or whitespace-only tags with API-E006. Empty tag arrays
+and empty title/description strings remain valid metadata. Existing v1 manifests,
+presets and all lazy-loading semantics remain compatible; no new public function.
+
+Bundled catalog: /samples/gallery.json, version:1, entries:[{sample,manifest}].
+Sample IDs retain existing selector/query values. Manifests use relative source and
+image resources (including embedded data:image/png;base64 thumbnails). All current
+sample IDs are centralized in one host module. Flat historical trace-* IDs resolve
+to the existing pathtracer folder in both selector and gallery, preserving URLs.
+
+## Semantics
+
+SPEC0700 permits icon-only visual labels for these native actions while retaining
+Editor/Gallery accessible names, descriptive tooltips and pressed/hidden semantics.
+Text remains the fallback if the local font cannot load.
+
+Gallery is initially selected on every fresh load and reload, including direct
+sample/backend links. The startup HTML already hides Source and marks Gallery
+pressed; initialization starts metadata loading once without requiring a click.
+Initial sample/backend compilation remains unchanged and independent of gallery
+metadata success. Metadata failure keeps Gallery Retry and Editor available. Two native buttons labelled
+Editor and Gallery expose aria-pressed and control their corresponding sections.
+At most one pane is visible. Clicking the selected Editor or Gallery button
+clears selection and hides both panes, giving Preview the whole main layout.
+Clicking an unselected button selects its pane and hides the other. The three
+states are Editor, Gallery and none; both buttons have aria-pressed=false in none,
+and only the visible pane's button is pressed otherwise. Labels stay Editor and
+Gallery, and aria-controls continues to reference each respective pane. Native
+Enter/Space activation follows the same transitions and keeps focus on the activated
+button. Remove the separate hide/show control entirely. Hidden sections leave the Tab order. The existing editor instance is never reconstructed.
+Changing pane/filter does not compile, pause/seek, replace canvas/backend, mutate
+source/history/parameters or change fonts/environment/disclosure settings.
+
+Gallery loads metadata once on first use; a failed catalog request exposes Retry.
+Manifest requests use bounded concurrency (at most6). Invalid/duplicate/unrecognized
+catalog entries or manifests are reported and omitted; valid siblings remain usable.
+First valid occurrence of a sample ID wins; invalid entries do not reserve IDs.
+Manifest failure permits Retry, which replaces metadata without duplicating cards.
+Catalog order is preserved regardless of completion order. Browsing fetches only
+catalog/manifests/thumbnails; the independent initial preview still loads its own
+selected source/dependencies through the existing startup flow. Thumbnail decoding occurs through browser images,
+not geometry; source/HDR/fonts are fetched only on explicit sample selection.
+
+Search trims/lowercases input and splits on whitespace. Each token must occur in
+combined title, description, tags, category or sample ID. Category is the sample's
+first directory, or Basics for root samples, except trace-* belongs to Path tracing
+and environments belongs to Environment. Category equality and token matching
+combine; All categories resets only category. Empty queries match all. Count is
+shown as matching/total. Clear search resets query; filters survive editor/hide/show.
+
+Missing/empty/whitespace-only titles fall back to a humanized sample filename;
+missing descriptions become an empty description, missing tags become empty tags.
+Missing thumbnails show a labelled unavailable preview. All remain valid entries.
+
+Cards are native buttons with textContent metadata, category label and image;
+click/Enter/Space opens the sample while leaving Gallery visible for browsing.
+Current accepted bundled sample is marked aria-current=true; editing/custom files
+clear it. Accepted sample ID is separate from pending selection. During loading,
+selector shows the requested ID; URL and current-card remain the last accepted ID.
+On successful source acceptance all three show the new ID. On failure selector
+returns to the accepted ID and URL/card remain unchanged; stale completion changes
+none. Editing clears accepted ID, selector and current-card (including undo back
+to compiled text); URL intentionally retains the original sample as provenance.
+A successfully opened custom file clears all three, including URL sample query.
+Only successful source acceptance changes current marking to a new sample. Source compilation errors follow
+the existing last-successful-preview behavior. Ordinary samples clear environment;
+environment demos retain existing backend selection/settings rules.
+
+Every thumbnail is loaded through loadSceneResource (including external URLs),
+with existing16MiB byte limit. External PNG/JPEG/WebP/GIF type is detected by byte
+signature; unsupported or undecodable bytes show unavailable preview.
+Thumbnails resolve only http(s), blob or data:image/(png|jpeg|webp|gif) URIs; other
+schemes/formats show a labelled unavailable preview. Missing/failed image keeps the
+card usable. Embedded images use loadSceneResource to enforce existing byte/data
+validation and object URLs are revoked when metadata is replaced or page disposed.
+No metadata is inserted as HTML. Search has a visible label, count uses polite
+status, cards have model-specific accessible names, loading/errors have visible
+status, Retry is a native button. Card grids scroll within the source-column area;
+mobile retains existing stacked preview and no horizontal page overflow.
+
+Thumbnails are generated offline from the actual engine at t=0 using deterministic
+sample settings, saved into the manifest image resource as data PNG (external image
+resources remain supported). A regeneration script and per-entry source/dependency hashes plus
+render settings provenance file accompany assets; CPU checks detect source/hash,
+missing/invalid manifest or empty/non-PNG thumbnail drift. No external image service.
+
+## IR Mapping
+
+Metadata remains in ./scene and wrapper state; geometry/IR schema is unchanged.
+Entry activation flows through existing loadSample/openSource compilation.
+
+## Errors and Edge Cases
+
+API-E006 for invalid metadata, API-E007 for image resource loading errors. Gallery
+errors remain local to the gallery. If all entries fail, display zero results plus
+error/retry. Slow metadata cannot replace source or start compilation. Detached
+pages must not accept late metadata or retain object URLs. Full catalog Retry may
+refetch valid metadata; source/preview state remains untouched. Broken thumbnail
+must not remove the entry. No online/network availability guarantee for external images.
+
+## Acceptance Criteria
+
+Given existing and extended manifests, when parsing metadata, then valid embedded/
+external thumbnails and tags are snapshotted without I/O and malformed types/kinds fail.
+Given a fresh page or reload (including direct sample/backend links), then Gallery
+is visible, Source is hidden, Gallery is pressed, Editor is unpressed and no separate hide control exists;
+the initial preview still compiles and Editor can reveal its source.
+Given Gallery is opened, when search/category change, then all-and-only matching
+cards appear in stable order, with accurate count and a usable empty state.
+Given Editor or Gallery is selected, when its button is activated again, then neither
+button is pressed, both panes are hidden and Preview fills the main layout; activating
+either button restores its pane. These transitions work with pointer, Enter and Space.
+Given edited source, an animated model or collapsed controls, when panes hide/switch,
+then the same editor/canvas/backend/state remain and the preview keeps running.
+Given a card opens, when loading succeeds, fails or races another selection, then
+only the accepted latest source changes selection/current status and preview follows
+existing compile rules. Environment and font examples remain functional.
+Given metadata errors, missing images, keyboard/mobile use, then valid cards/editor
+remain usable, errors have retry/fallback, and focus/overflow follow the semantics.
+
+## Test Plan
+
+| Requirement | Test |
+| --- | --- |
+| API-R032 | test/conformance/scene/gallery.test.ts and ../webapp/test/conformance/scene/gallery.test.ts — metadata valid/invalid/reference/no-I/O and embedded/external resource tests |
+| RND-R139 | same — catalog/asset/provenance coverage; native webapp gallery test witnesses browse-only fetches and real decoded previews |
+| RND-R140 | same host-helper tests plus native search/category/count/empty/persistence test |
+| RND-R141 | native webapp gallery visibility test — editor undo/state/preview identity/playback/disclosure/hidden focus |
+| RND-R142 | native webapp gallery activation test — plain/font/environment, selection/URL, failures and delayed races |
+| RND-R143 | helper and native gallery tests — malformed catalog/manifests, retry, missing image, safe text, keyboard and desktop/mobile |
+
+Native tests live in webapp/test/browser.test.mjs with a tagged conditional Vitest
+witness in gallery.test.ts. Full core npm run check, wrapper build, relevant native
+regressions, independent conformance review and screenshot inspection precede Verified.
+
+## Parity Notes
+
+No legacy changes. Gallery is wrapper-only; scene-level metadata extends SPEC0610
+v1 additively. SPEC0620/0630/0650 source/environment behavior remains authoritative.
+
+## Open Questions
+
+None for this delivery. User libraries, presets as cards and persistent preferences
+can build on this metadata later.
+
+## Changelog
+
+- 2026-12-05 — SPEC0700 companion: visual Codicon labels retain existing action
+  names/semantics and text fallback; no pane/editor behavior changes.
+
+- 2026-12-05 — Deselectable-pane amendment Verified after independent conformance
+  PASS,12 native browser cases with zero skips, screenshot inspection and full
+  npm run check (1145 passing,27 optional skips;258 files/eight skipped; static/spec/
+  trace/ESM/UMD/types builds pass). Two test workers retain existing assertions and
+  timeouts. Wrapper build and public share checks pass; all existing coverage retained.
+- 2026-12-05 — Implemented Editor/Gallery/none with one nullable pane state; removed
+  the separate button/handler/hidden flag/CSS selector. Updated existing native
+  preservation checks, added keyboard/pointer/responsive transition matrix, and
+  included it in the gated gallery witness. Red proves old control existed before
+  implementation; no model, engine or API changes.
+
+- 2026-12-05 — Deselectable-pane amendment Approved under ADR0009 after checklist
+  self-review and independent environment_review approval. Owner explicitly chose
+  three-state native toggles, with Gallery-first startup retained.
+
+- 2026-12-05 — Proposed owner-requested RND-R141 amendment: make Editor/Gallery
+  buttons toggle selection off, remove the separate hide/show button, and preserve
+  Gallery-first startup, focus, state and responsive preview-only behavior.
+
+- 2026-12-05 — Gallery-default amendment Verified after independent conformance
+  PASS, full npm run check (1145 passing,27 optional skips;258 files/eight skips;
+  all static/spec/trace and ESM/UMD/types builds pass), wrapper build and native
+  startup/gallery/editor/font/unavailable-backend checks. Full check uses two test
+  workers to avoid shared-host contention, retaining all assertions/timeouts.
+  Final startup witness covers JS-disabled HTML, reload/direct/legacy/backend links,
+  decoded thumbnails, correct selection and metadata-failure recovery. Public share
+  and all114 catalog entries verified. Existing unrelated full-wrapper blockers remain.
+- 2026-12-05 — Implemented Gallery-first HTML/ARIA and runtime initialization;
+  updated editor-specific test arrangements and startup docs. Aligned11 stale
+  catalog/provenance IDs with existing canonical pathtracer sample IDs, and
+  normalized legacy startup queries/default ray-tracer selection without changing
+  model sources or image bytes. Tagged startup test failed before implementation.
+
+- 2026-12-05 — Gallery-default amendment Approved under ADR0009 after checklist
+  self-review and independent environment_review approval; owner explicitly requested
+  this startup choice. Initial-preview fetches are separate from metadata browsing.
+
+- 2026-12-05 — Owner-requested RND-R141 startup amendment: default to Gallery on
+  fresh loads/reloads/direct links, with consistent HTML/ARIA and automatic metadata
+  loading; preserve the initial preview, editor switching and failure recovery.
+
+- 2026-12-05 — Verified after independent conformance PASS, revised desktop/phone
+  screenshot inspection, full npm run check (1133 passing, 27 optional native skips;
+  255 passing files/eight skipped; static/spec/trace and ESM/UMD/types builds pass),
+  wrapper production build and 12 native browser regressions with zero skips.
+  All111 public manifest thumbnails verified through the existing share. The prior
+  full-wrapper tracer-adapter sample-path blocker and historical native WebGPU
+  fixture limitations remain separate; neither is claimed passing.
+- 2026-12-05 — Implemented after tagged CPU red tests: additive metadata schema,
+  lazy bounded gallery loader, token/category filters, exclusive workspace panes,
+  accepted selection/race handling, recoverable previews and lifecycle cleanup.
+  Generated all111 actual192PNG previews with source/dependency provenance. Moved
+  sample registration into sample-library.ts and updated existing registration
+  assertions to that module, retaining query-flow and geometry checks. Historical
+  flat trace IDs now resolve to their existing pathtracer source folder.
+
+- 2026-12-05 — Approved under ADR0009 after author checklist self-review and
+  independent spec-review approval. Resolved accepted/pending selection states,
+  metadata fallbacks, resource limits/lifetime and companion editor contract.
+
+- 2026-12-05 — Proposed owner-requested searchable thumbnail gallery, scene metadata
+  and exclusive editor/gallery workspace panes; existing preview-only mode retained.
+
+- 2026-12-05 — Verification maintenance: align the generated gallery index with the current selectable list, which no longer includes animation.mdg. Preserve that source/manifest and use its native file-open path for playback regression tests; RND-R139 catalog equality remains unchanged.
+
+- 2026-12-05 — SPEC0730 adds exclusive Assets/Editor/Gallery/none selection, relocates font disclosure controls into Assets and adds Save scene to the action menu. Gallery-first and existing action IDs retained.
+
+- 2026-12-05 — Synchronize gallery index with owner-updated selectable list excluding glyph-profile.mdg; retain model/manifest/provenance and RND-R139 equality assertions.
+
+- 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.

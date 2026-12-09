@@ -7,6 +7,7 @@ export type {
   IdentifierLiteral,
   Import,
   Isosurface,
+  Material,
   IsoProperty,
   NumberLiteral,
   Param,

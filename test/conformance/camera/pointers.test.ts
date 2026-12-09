@@ -21,14 +21,14 @@ describe('camera pointer selection', () => {
     view.dispose();
   });
 
-  it('[CAM-R010] ignores non-primary mouse buttons', () => {
+  it('[CAM-R010] ignores middle mouse button', () => {
     const { view } = createCameraHarness();
     const canvas = fakeCanvas();
     const detach = attachOrbitControls(view, canvas as unknown as HTMLCanvasElement);
 
     canvas.dispatch(
       'pointerdown',
-      pointerEvent({ pointerId: 3, clientX: 0, clientY: 0, button: 2 }),
+      pointerEvent({ pointerId: 3, clientX: 0, clientY: 0, button: 1 }),
     );
     canvas.dispatch('pointermove', pointerEvent({ pointerId: 3, clientX: 400, clientY: 0 }));
     expect(view.getCamera().yaw).toBe(0);

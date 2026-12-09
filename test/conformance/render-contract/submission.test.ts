@@ -11,7 +11,7 @@ it('[RND-R018] submits synchronously without fences and remembers a valid frame 
   expect(backend.upload(geometryBuffers())).toBeUndefined();
   expect(backend.resize(12, 8, 1)).toBeUndefined();
   await backend.capturePixels(2, 2);
-  expect(canvas.gl.uniformMatrices.at(-2)?.[12]).toBe(0.25);
+  expect(canvas.gl.uniformMatrices.at(-1)?.[12]).toBe(0.25);
   expect(canvas.gl.callsNamed('finish')).toEqual([]);
   expect(canvas.gl.callsNamed('fenceSync')).toEqual([]);
 });

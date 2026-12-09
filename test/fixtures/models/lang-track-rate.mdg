@@ -1,0 +1,6 @@
+fps 24
+maxiter 5000
+
+rule A fps 30 {
+  FRAME{x 1}
+}

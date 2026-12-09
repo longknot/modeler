@@ -2,10 +2,12 @@ import type {
   Document,
   IrDiagnostic,
   IrExpression,
+  Repeat as IrRepeat,
   Rule as IrRule,
   Selector as IrSelector,
   Shape as IrShape,
   ShapeItem as IrShapeItem,
+  Transform as IrTransform,
   IsoProperty,
   IsosurfaceDef,
   SceneDef,
@@ -16,10 +18,12 @@ import type {
   Vec4,
 } from '../ir/index.js';
 import { IR_VERSION, validateDocument } from '../ir/index.js';
+import { MATERIAL_PROPERTIES, validateMaterialPatch } from '../materials/index.js';
 import type {
   Command as AstCommand,
   IsoProperty as AstIsoProperty,
   Preset as AstPreset,
+  Repeat as AstRepeat,
   Rule as AstRule,
   Selector as AstSelector,
   Shape as AstShape,
@@ -159,12 +163,20 @@ export function lowerProgram(
       return { ok: false, document: null, diagnostics: [error.diagnostic] };
     }
     const message = error instanceof Error ? error.message : 'Lowering failed';
-    return { ok: false, document: null, diagnostics: [{ code: 'IR-E002', path: '$', message }] };
+    return {
+      ok: false,
+      document: null,
+      diagnostics: [{ code: 'IR-E002', path: '$', message }],
+    };
   }
 }
 
 function toLowerDiagnostic(diagnostic: IrDiagnostic): LowerDiagnostic {
-  return { code: diagnostic.code, message: diagnostic.message, path: diagnostic.path };
+  return {
+    code: diagnostic.code,
+    message: diagnostic.message,
+    path: diagnostic.path,
+  };
 }
 
 function buildDocument(program: Program, source: string, options: LowerOptions): BuildResult {
@@ -199,6 +211,12 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   let startshape: string | null = null;
   let minsize: number | null = null;
   let duration: number | null = null;
+  let fps: number | null = null;
+  let maxiter: number | null = null;
+  let lightRule: string | null = null;
+  let lightRuleSeen = false;
+  let cameraTarget: string | null = null;
+  let cameraTargetSeen = false;
   let background: Vec4 | null = null;
   let hashsize: number | null = null;
   let cellsize: number | null = null;
@@ -249,6 +267,32 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
           case 'duration':
             duration = directiveNumber(statement, 'scene.settings.duration', context);
             break;
+          case 'fps': {
+            const value = directiveNumber(statement, 'scene.settings.fps', context);
+            if (!Number.isFinite(value) || value <= 0) {
+              failAt(
+                'LANG-E013',
+                'Directive "fps" expects a positive number',
+                statement.span,
+                context.sourceId,
+              );
+            }
+            fps = value;
+            break;
+          }
+          case 'maxiter': {
+            const value = directiveNumber(statement, 'scene.settings.maxiter', context);
+            if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) {
+              failAt(
+                'LANG-E013',
+                'Directive "maxiter" expects a positive integer',
+                statement.span,
+                context.sourceId,
+              );
+            }
+            maxiter = value;
+            break;
+          }
           case 'background':
             background = directiveBackground(statement, context);
             break;
@@ -297,6 +341,30 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
           case 'camerarule':
             camerarule = directiveIdentifier(statement, 'scene.settings.camerarule');
             break;
+          case 'cameratarget':
+            if (cameraTargetSeen) {
+              failAt(
+                'LANG-E011',
+                'Duplicate cameratarget declaration',
+                statement.span,
+                context.sourceId,
+              );
+            }
+            cameraTargetSeen = true;
+            cameraTarget = directiveIdentifier(statement, 'scene.settings.cameraTarget');
+            break;
+          case 'lightrule':
+            if (lightRuleSeen) {
+              failAt(
+                'LANG-E011',
+                'Duplicate lightrule declaration',
+                statement.span,
+                context.sourceId,
+              );
+            }
+            lightRuleSeen = true;
+            lightRule = directiveIdentifier(statement, 'scene.settings.lightRule');
+            break;
           case 'evalmode':
             evalmode = directiveEnum(statement, ['bfs', 'dfs'] as const, 'scene.settings.evalmode');
             break;
@@ -322,6 +390,10 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     startshape,
     minsize,
     duration,
+    fps,
+    maxiter,
+    lightRule,
+    cameraTarget,
     background,
     hashsize,
     cellsize,
@@ -385,7 +457,12 @@ function expandProgram(
     }
 
     const importedId = sources.length;
-    sources.push({ id: importedId, uri: spec, length: moduleSource.length, hash: null });
+    sources.push({
+      id: importedId,
+      uri: spec,
+      length: moduleSource.length,
+      hash: null,
+    });
     const parsed = parse(moduleSource);
     if (!parsed.ok) {
       const diagnostic = parsed.diagnostics[0];
@@ -408,7 +485,10 @@ function expandProgram(
 function collectParams(
   statements: readonly UnitStatement[],
   supplied: Readonly<Record<string, ParamValue>> | undefined,
-): { readonly defs: readonly ParamDef[]; readonly values: Readonly<Record<string, ParamValue>> } {
+): {
+  readonly defs: readonly ParamDef[];
+  readonly values: Readonly<Record<string, ParamValue>>;
+} {
   const defs: ParamDef[] = [];
   const seen = new Set<string>();
   for (const { statement, sourceId } of statements) {
@@ -419,13 +499,19 @@ function collectParams(
       failAt('PARAM-E001', `Duplicate parameter "${statement.name}"`, statement.span, sourceId);
     }
     seen.add(statement.name);
-    defs.push({ ...checked.value, source: toSourceRef(statement.span, sourceId) });
+    defs.push({
+      ...checked.value,
+      source: toSourceRef(statement.span, sourceId),
+    });
   }
 
   const bound = bindParams(defs, supplied);
   if (!bound.ok) {
     const diagnostic = bound.diagnostic;
-    throw new LowerFailure({ code: diagnostic.code, message: diagnostic.message });
+    throw new LowerFailure({
+      code: diagnostic.code,
+      message: diagnostic.message,
+    });
   }
   return { defs: bound.value.defs, values: bound.value.values };
 }
@@ -434,7 +520,10 @@ function collectPresets(
   statements: readonly UnitStatement[],
   defs: readonly ParamDef[],
 ): readonly PresetDef[] {
-  const declarations: { readonly declaration: AstPreset; readonly sourceId: number }[] = [];
+  const declarations: {
+    readonly declaration: AstPreset;
+    readonly sourceId: number;
+  }[] = [];
   for (const { statement, sourceId } of statements) {
     if (statement.kind === 'preset') declarations.push({ declaration: statement, sourceId });
   }
@@ -451,7 +540,10 @@ function collectPresets(
     const entry = declarations[index];
     return entry === undefined
       ? preset
-      : { ...preset, source: toSourceRef(entry.declaration.span, entry.sourceId) };
+      : {
+          ...preset,
+          source: toSourceRef(entry.declaration.span, entry.sourceId),
+        };
   });
 }
 
@@ -462,10 +554,25 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
     if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
     weight = resolved.value;
   }
+  let fps = rule.fps;
+  if (rule.fpsParam !== undefined) {
+    const resolved = resolveNumericParam(rule.fpsParam, context.values, rule.span);
+    if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+    fps = resolved.value;
+  }
+  if (fps !== null && (!Number.isFinite(fps) || fps <= 0)) {
+    failAt('LANG-E013', 'Rule fps must be a positive number', rule.span, context.sourceId);
+  }
   return {
     kind: 'rule',
     name: rule.name,
+    ...(rule.animationMode === undefined ? {} : { animationMode: rule.animationMode }),
     weight,
+    iterators: rule.iterators.map((iterator) => ({
+      name: iterator.name,
+      mode: iterator.mode,
+    })),
+    fps,
     body: lowerShape(rule.body, context),
     source: toSourceRef(rule.span, context.sourceId),
   };
@@ -490,31 +597,140 @@ function lowerShape(shape: AstShape, context: LowerContext): IrShape {
 }
 
 function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem {
-  if (item.kind === 'transform') {
-    const transform: AstTransform = item;
-    let value = transform.value;
-    if (transform.param !== undefined) {
-      const resolved = resolveNumericParam(transform.param, context.values, transform.span);
-      if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
-      value = ROTATION_KEYS.has(transform.key)
-        ? toRadians(resolved.value, transform.unit, transform.paramAngleMode ?? 'degrees')
-        : resolved.value;
+  if (item.kind === 'material') {
+    const patch: Record<string, unknown> = {};
+    for (const property of item.properties) {
+      if (!Object.hasOwn(MATERIAL_PROPERTIES, property.name))
+        failAt('MAT-E001', 'Unknown material property', property.span, context.sourceId);
+      const names: Record<string, string> = {
+        basecolor: 'baseColor',
+        uvscale: 'uvScale',
+        uvoffset: 'uvOffset',
+        wrap: 'textureWrap',
+        filter: 'textureFilter',
+      };
+      if (['texture', 'wrap', 'filter'].includes(property.name)) {
+        patch[names[property.name] ?? property.name] = property.text;
+        continue;
+      }
+      const values = property.values.map((v) => {
+        if (v.kind === 'number') return v.value;
+        const r = resolveNumericParam(v.name, context.values, v.span);
+        if (!r.ok) failParam(r.diagnostic, context.sourceId);
+        return r.value;
+      });
+      patch[names[property.name] ?? property.name] =
+        values.length === 1 ? (values[0] ?? 0) : values;
     }
-    return {
-      kind: 'transform',
-      key: transform.key,
-      value,
-      unit: transform.unit,
-      source: toSourceRef(transform.span, context.sourceId),
-    };
+    try {
+      return {
+        kind: 'command',
+        name: 'MATERIAL',
+        body: null,
+        material: validateMaterialPatch(patch),
+        source: toSourceRef(item.span, context.sourceId),
+      };
+    } catch (error) {
+      failAt(
+        'MAT-E002',
+        error instanceof Error ? error.message : 'Invalid material',
+        item.span,
+        context.sourceId,
+      );
+    }
+  }
+  if (item.kind === 'transform') {
+    return lowerTransform(item, context);
+  }
+  if (item.kind === 'repeat') {
+    return lowerRepeat(item, context);
   }
   const command: AstCommand = item;
   return {
     kind: 'command',
     name: command.name,
+    ...(command.continuation === undefined ? {} : { continuation: command.continuation }),
     body: command.body === null ? null : lowerShape(command.body, context),
+    ...(command.profile === undefined ? {} : { profile: command.profile }),
+    ...(command.mesh === undefined ? {} : { mesh: command.mesh }),
+    ...(command.glyphs === undefined ? {} : { glyphs: command.glyphs }),
+    ...(command.bevel === undefined ? {} : { bevel: command.bevel }),
+    ...(command.rails === undefined ? {} : { rails: command.rails }),
+    ...(command.uvrect === undefined ? {} : { uvrect: command.uvrect }),
     source: toSourceRef(command.span, context.sourceId),
   };
+}
+
+function lowerTransform(transform: AstTransform, context: LowerContext): IrTransform {
+  let value = transform.value;
+  if (transform.param !== undefined) {
+    const resolved = resolveNumericParam(transform.param, context.values, transform.span);
+    if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+    value = ROTATION_KEYS.has(transform.key)
+      ? toRadians(resolved.value, transform.unit, transform.paramAngleMode ?? 'degrees')
+      : resolved.value;
+  }
+  return {
+    kind: 'transform',
+    key: transform.key,
+    value,
+    unit: transform.unit,
+    source: toSourceRef(transform.span, context.sourceId),
+  };
+}
+
+function lowerRepeat(repeat: AstRepeat, context: LowerContext): IrRepeat {
+  const total = resolveRepeatNumber(
+    repeat.total,
+    repeat.totalParam,
+    'repeat total',
+    repeat.span,
+    context,
+  );
+  const rawCount =
+    repeat.count === null && repeat.countParam === undefined
+      ? null
+      : resolveRepeatNumber(repeat.count, repeat.countParam, 'repeat count', repeat.span, context);
+  const roundedTotal = Math.round(total);
+  const roundedCount = rawCount === null ? roundedTotal : Math.round(rawCount);
+  if (!Number.isFinite(roundedTotal) || roundedTotal < 1) {
+    failAt('IR-E002', 'Repeat total must be at least 1', repeat.span, context.sourceId);
+  }
+  if (!Number.isFinite(roundedCount) || roundedCount < 0) {
+    failAt('IR-E002', 'Repeat count must be non-negative', repeat.span, context.sourceId);
+  }
+  return {
+    kind: 'repeat',
+    iterations: roundedCount,
+    ...(repeat.continuation === undefined ? {} : { continuation: repeat.continuation }),
+    total: roundedTotal,
+    includeZero: repeat.includeZero,
+    transforms: repeat.transforms.map((transform) => lowerTransform(transform, context)),
+    body: lowerShape(repeat.body, context),
+    source: toSourceRef(repeat.span, context.sourceId),
+  };
+}
+
+function resolveRepeatNumber(
+  value: number | null,
+  param: string | undefined,
+  label: string,
+  span: Span,
+  context: LowerContext,
+): number {
+  if (param !== undefined) {
+    const resolved = resolveNumericParam(param, context.values, span);
+    if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+    return resolved.value;
+  }
+  if (value === null) {
+    if (label === 'repeat total') return 1;
+    failIr(label, 'Repeat count is required');
+  }
+  if (!Number.isFinite(value)) {
+    failAt('IR-E003', 'Expected a finite number', span, context.sourceId);
+  }
+  return value;
 }
 
 function lowerUniform(directive: Directive, index: number, context: LowerContext): UniformDef {

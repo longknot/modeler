@@ -23,6 +23,14 @@
     "./render": {
       "types": "./dist/types/render/index.d.ts",
       "import": "./dist/render.js"
+    },
+    "./scene": {
+      "types": "./dist/types/scene/index.d.ts",
+      "import": "./dist/scene.js"
+    },
+    "./fonts": {
+      "types": "./dist/types/fonts/index.d.ts",
+      "import": "./dist/fonts.js"
     }
   },
   "files": ["dist"],
@@ -41,16 +49,23 @@
     "test:browser": "tsx scripts/browser-smoke.ts",
     "test:render-contract": "tsx scripts/render-contract-browser.ts",
     "test:webgpu": "tsx scripts/webgpu-browser.ts",
-    "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test && npm run build",
+    "traceability:workspace": "tsx scripts/traceability.ts --workspace"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",
+    "@types/earcut": "3.0.0",
     "@types/node": "^22.10.2",
     "@webgpu/types": "^0.1.74",
     "fast-check": "^4.10.2",
+    "playwright": "^1.60.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vite": "^6.0.7",
     "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "@fredli74/typr": "0.3.7",
+    "earcut": "3.0.2"
   }
 }

@@ -4,7 +4,7 @@ title: Rendering Backend Contract
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-11-28
 ---
 
 # SPEC-0130 — Rendering Backend Contract
@@ -57,7 +57,17 @@ DSL evaluation, time, or STL export into graphics code.
 | Capture snapshot | The accepted state fixed at the start of a capture call. |
 | Refinement | Improving an image at a fixed scene time, without advancing animation. |
 
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
+
 ## Requirements
+
+Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
+command, evaluated ball variant, optional analytic geometry metadata and portable
+fallback/retained-animation semantics supplement the contracts below.
 
 - **RND-R011** (MUST) A backend MUST consume `GeometryBuffers` and
   `RenderFrame` through the interface below without parsing source, evaluating
@@ -83,8 +93,13 @@ DSL evaluation, time, or STL export into graphics code.
   below, including non-indexed triangle order, per-vertex color/weight/bone
   attributes, and the 32-bone limit. A successful upload replaces the accepted
   geometry. An invalid upload MUST preserve the previous accepted geometry.
-  Backends MUST consume complete consecutive triples as triangles and ignore
-  any final one or two vertices for rendering, without changing the input.
+  For material-free geometry, backends MUST consume complete consecutive triples
+  as triangles and ignore any final one or two vertices for rendering, without
+  changing the input. Explicit material tables require complete triples under
+  SPEC-0200.
+  Under SPEC-0210 an analytic-aware backend MAY replace declared fallback
+  intervals with their native primitive exactly once; it MUST NOT render both
+  representations. Raster backends retain all fallback triangles.
 - **RND-R016** (MUST) Every backend MUST interpret the canonical frame and
   coordinate conventions below consistently. `render` MUST take a value
   snapshot of the frame, including bone matrices and lights; later caller
@@ -446,7 +461,38 @@ No capability metadata is inferred for old hosts or silently added to the DSL.
   capture defaults, scheduling/cancellation, and image-error tolerances.
 - Runtime backend/mode switching and automatic fallback remain future API work.
 
+### Surface material authoring and transport
+
+The RND-R015 partial-tail allowance remains legacy/material-free only; explicit
+material tables require complete triangle triples under SPEC-0200.
+SPEC-0200 defines optional supportedMaterialModels capability metadata, default
+empty for legacy backends, and material table validation/snapshots. Valid explicit
+surfaces require a declared supported model before upload; otherwise RND-E006.
+Malformed direct-upload material data uses RND-E008. Current built-ins declare
+no material model and must not silently drop material attributes.
+
+### Production diffuse path-tracer admission
+
+SPEC-0190's owner-approved initial diffuse profile accepts valid surface-v1
+records and evaluates baseColor/emission. Other property shading is explicitly
+postponed, not rejected, per the owner's 2026-11-28 decision. This documented
+approximation is limited to that tracer. The new ./render factory exports
+WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
+projection/bone/native-BALL restrictions do not narrow either raster backend.
+
 ## Changelog
+
+- 2026-11-28 — SPEC-0230 extends light records/evaluation/transport with scale-based
+  radius; previous point-only assumptions are superseded for the path tracer.
+
+- 2026-11-28 — Integrated SPEC-0190 production diffuse tracer factory/profile,
+  accepting material data while postponing non-diffuse property shading per owner.
+
+- 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
+  remains a separate delivery. Existing material-free semantics are preserved.
+
+- 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
+  non-BALL layouts/behavior and raster/STL fallback compatibility.
 
 - 2026-11-18 — Clarified deferred WebGPU device validation/OOM versus synchronous
   atomic failures under RND-R017/RND-R018; asynchronous errors use unavailable
@@ -492,3 +538,15 @@ No capability metadata is inferred for old hosts or silently added to the DSL.
   plan. Separates graphics technology from rendering mode, preserves legacy
   injection and default WebGL2 behavior, and defines capture/refinement
   boundaries before introducing WebGPU or ray tracing. See proposed ADR-0014.
+
+### Scale-based spherical light extension (2026-11-28)
+
+SPEC-0230 supersedes earlier point-only/finite-light deferrals: IR Light and
+RenderLight add optional readonly radius:number (missing means0); DSL LIGHT
+resolves abs(accumulated scale). Retained playback preserves radius. Raster
+backends accept radius and retain point-light shading; the production tracer
+samples spherical lights and shows them on primary/delta paths. Existing rule
+pruning and bundled scene sources are unchanged.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.

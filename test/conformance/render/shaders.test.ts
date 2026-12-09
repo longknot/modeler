@@ -10,7 +10,7 @@ const CONTRACT = [
   'aColor',
   'aBone',
   'uPMatrix',
-  'uBoneMatrix',
+  'uBoneTexture',
   'uCameraPos',
   'uLightPosition',
   'uLightColor',
@@ -29,7 +29,7 @@ describe('built-in and override shaders', () => {
       expect(source).toContain(name);
     }
     expect(DEFAULT_SHADERS.vertex).toContain('gl_Position');
-    expect(DEFAULT_SHADERS.fragment).toContain('hsv2rgb');
+    expect(DEFAULT_SHADERS.fragment).toContain('nativeTint(vColor.rgb, vWeight.zw)');
     expect(DEFAULT_SHADERS.fragment.toLowerCase()).toContain('phong');
   });
 

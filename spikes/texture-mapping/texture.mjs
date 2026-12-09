@@ -68,9 +68,10 @@ export function shaderSources(defaults) {
     out vec4 outColor;`,
     )
     .replace(
-      'vec3 base = vColor.rgb * hue;',
+      'vec3 base = nativeTint(vColor.rgb, vWeight.zw);',
       `
-      vec3 base = vColor.rgb * hue;
+      vec3 hue = clamp(abs(fract(vec3(fract(vWeight.x))+vec3(0,2.0/3.0,1.0/3.0))*6.0-3.0)-1.0,0.0,1.0)*.65+.35;
+      vec3 base = nativeTint(vColor.rgb, vWeight.zw);
       if(uTextureEnabled) {
         base=vColor.rgb*texture(uImage,vWeight.xy*uUVScale+uUVOffset).rgb;
         if(uTextureHue) base*=hue;

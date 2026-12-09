@@ -1,4 +1,5 @@
 import { buildBvh } from './bvh.js';
+import planarSample from './planar-sample.wgsl?raw';
 import bake from './surface-probe-bake.wgsl?raw';
 import cache from './surface-probe-cache.wgsl?raw';
 import trace from './trace.wgsl?raw';
@@ -19,7 +20,9 @@ export async function checkSurfaceProbeFixtures() {
     if (!ok) throw Error(message);
   };
   try {
-    const module = device.createShaderModule({ code: `${trace}\n${cache}\n${bake}` });
+    const module = device.createShaderModule({
+      code: `${trace}\n${cache}\n${planarSample}\n${bake}`,
+    });
     const info = await module.getCompilationInfo();
     if (info.messages.some((m) => m.type === 'error'))
       throw Error(info.messages.map((m) => m.message).join('\n'));

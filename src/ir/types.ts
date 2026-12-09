@@ -1,3 +1,5 @@
+import type { MaterialPatch } from '../materials/index.js';
+export type { MaterialPatch, SurfaceMaterial } from '../materials/index.js';
 export const IR_VERSION = 1;
 
 export type Vec3 = readonly [number, number, number];
@@ -33,11 +35,19 @@ export interface SceneDef {
 }
 
 export interface Rule {
+  readonly animationMode?: 'rigid' | 'dynamic';
   readonly kind: 'rule';
   readonly name: string;
   readonly weight: number;
+  readonly iterators: readonly RuleIterator[];
+  readonly fps: number | null;
   readonly body: Shape;
   readonly source?: SourceRef;
+}
+
+export interface RuleIterator {
+  readonly name: string;
+  readonly mode: 'attach' | 'iterate';
 }
 
 export interface Selector {
@@ -53,6 +63,10 @@ export interface Settings {
   readonly startshape: string | null;
   readonly minsize: number | null;
   readonly duration: number | null;
+  readonly fps: number | null;
+  readonly maxiter: number | null;
+  readonly lightRule: string | null;
+  readonly cameraTarget: string | null;
   readonly background: Vec3 | Vec4 | null;
   readonly hashsize: number | null;
   readonly cellsize: number | null;
@@ -101,7 +115,18 @@ export interface Shape {
   readonly source?: SourceRef;
 }
 
-export type ShapeItem = Transform | CommandInvocation;
+export type ShapeItem = Transform | Repeat | CommandInvocation;
+
+export interface Repeat {
+  readonly kind: 'repeat';
+  readonly continuation?: boolean;
+  readonly iterations: number;
+  readonly total: number;
+  readonly includeZero: boolean;
+  readonly transforms: readonly Transform[];
+  readonly body: Shape;
+  readonly source?: SourceRef;
+}
 
 export interface Transform {
   readonly kind: 'transform';
@@ -112,9 +137,28 @@ export interface Transform {
 }
 
 export interface CommandInvocation {
+  readonly bevel?: {
+    readonly width: number;
+    readonly depth: number;
+    readonly segments: number;
+    readonly permissive?: boolean;
+    readonly edgecollapse?: boolean;
+    readonly miterlimit?: number;
+  };
+  readonly material?: MaterialPatch;
   readonly kind: 'command';
+  readonly continuation?: boolean;
   readonly name: string;
   readonly body: Shape | null;
+  readonly profile?: string;
+  readonly mesh?: string;
+  readonly glyphs?: {
+    readonly font: string;
+    readonly text: string;
+    readonly tolerance: number;
+  };
+  readonly rails?: { readonly lower: string; readonly upper: string };
+  readonly uvrect?: readonly [number, number, number, number];
   readonly source?: SourceRef;
 }
 
@@ -155,6 +199,7 @@ export interface IrCallExpression {
 }
 
 export interface Frame {
+  readonly material?: MaterialPatch | undefined;
   readonly position: Vec3;
   readonly orientation: Quat;
   readonly scale: number;
@@ -166,14 +211,71 @@ export interface Frame {
 export interface CommandStream {
   readonly irVersion: 1;
   readonly commands: readonly Command[];
+  readonly lights?: readonly Light[];
+  readonly camera?: CameraPose;
+  readonly lineProfile?: LineProfile;
+  readonly lineProfiles?: Readonly<Record<string, LineProfile>>;
+}
+
+export interface Light {
+  /** Spherical emitter radius; absent means point light. */
+  readonly radius?: number;
+  readonly position: Vec3;
+  readonly color: Vec3;
+}
+
+export interface CameraPose {
+  readonly position: Vec3;
+  readonly orientation: Quat;
+  readonly target?: Vec3;
+}
+
+export interface LineProfilePoint {
+  readonly position: Vec3;
+  readonly normal: Vec3;
+  readonly color: Vec4;
+  readonly weight: Vec4;
+}
+
+export interface LineProfileContour {
+  readonly points: readonly LineProfilePoint[];
+  readonly closed: boolean;
+}
+
+export interface LineProfile {
+  readonly bevel?: {
+    readonly width: number;
+    readonly depth: number;
+    readonly segments: number;
+    readonly permissive?: boolean;
+    readonly edgecollapse?: boolean;
+    readonly miterlimit?: number;
+  };
+  readonly contours?: readonly LineProfileContour[];
+  readonly points: readonly LineProfilePoint[];
+  readonly closed: boolean;
+  readonly cap: boolean;
 }
 
 export type Command =
+  | { readonly kind: 'mesh'; readonly name: string; readonly frame: Frame }
+  | { readonly kind: 'ball'; readonly frame: Frame }
   | { readonly kind: 'vertex'; readonly frame: Frame }
   | {
       readonly kind: 'segment';
       readonly from: Frame;
       readonly to: Frame;
       readonly command?: string;
+      readonly path?: number;
+      readonly profile?: string;
+      readonly glyphs?: {
+        readonly font: string;
+        readonly text: string;
+        readonly tolerance: number;
+      };
     }
-  | { readonly kind: 'isosurface'; readonly name: string; readonly frame: Frame };
+  | {
+      readonly kind: 'isosurface';
+      readonly name: string;
+      readonly frame: Frame;
+    };

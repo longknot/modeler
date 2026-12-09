@@ -1,15 +1,47 @@
-import type { Command, CommandInvocation, Rule, SceneDef, Shape, Vec3 } from '../ir/index.js';
-import { applyTransform, cloneFrame, freezeFrame, rootFrame } from './frame.js';
-import type { MutableFrame } from './frame.js';
+import { type Track, sampleTrack, trackVaries } from '../animation/tracks.js';
+import { glyphProfilePoints } from '../fonts/profile.js';
+import { warpProfile } from '../geometry/rail-warp.js';
+import type {
+  CameraPose,
+  Command,
+  CommandInvocation,
+  Frame,
+  Light,
+  LineProfile,
+  LineProfilePoint,
+  Repeat,
+  Rule,
+  SceneDef,
+  Shape,
+  ShapeItem,
+  Vec3,
+} from '../ir/index.js';
+import { normalizeQuat, rotateVector } from '../math/quaternions.js';
+import { normalize } from '../math/vectors.js';
+import { cameraFromSample, resolveCameraTarget, targetFromSample } from './camera.js';
+import { EvalFailure, fail } from './errors.js';
 import {
-  DEFAULT_LIMITS,
-  type EvalDiagnostic,
-  type EvalLimits,
-  type EvalOptions,
-  type EvalResult,
-} from './types.js';
+  applyBody,
+  applyMaterial,
+  applyRepeatTransform,
+  applyTrackFrame,
+  applyTransform,
+  cloneFrame,
+  freezeFrame,
+  replaceFrame,
+  rootFrame,
+} from './frame.js';
+import type { MutableFrame } from './frame.js';
+import { EvaluationRecording } from './recording.js';
+import { DEFAULT_LIMITS, type EvalLimits, type EvalOptions, type EvalResult } from './types.js';
 
-export type { EvalDiagnostic, EvalLimits, EvalOptions, EvalResult, Rng } from './types.js';
+export type {
+  EvalDiagnostic,
+  EvalLimits,
+  EvalOptions,
+  EvalResult,
+  Rng,
+} from './types.js';
 export { DEFAULT_LIMITS } from './types.js';
 
 const HASH_CELL = 100000;
@@ -19,6 +51,8 @@ const P2 = 19349663;
 const P3 = 83492791;
 
 const DRAWABLES: ReadonlySet<string> = new Set([
+  'BALL',
+  'MESH',
   'VERTEX',
   'LINETO',
   'SLINETO',
@@ -26,6 +60,14 @@ const DRAWABLES: ReadonlySet<string> = new Set([
   'MOVETO',
   'ALINETO',
   'AMOVETO',
+  'LIGHT',
+  'CLOSE',
+  'CAP',
+  'BEVEL',
+  'CONTOUR',
+  'GLYPHS',
+  'RAILWARP',
+  'UVRECT',
   'FRAME',
   'NEWLINE',
   'PUSH',
@@ -46,19 +88,10 @@ const SELECTORS: ReadonlySet<string> = new Set([
   'autohash',
 ]);
 
-class EvalFailure extends Error {
-  readonly diagnostic: EvalDiagnostic;
-
-  constructor(diagnostic: EvalDiagnostic) {
-    super(diagnostic.message);
-    this.name = 'EvalFailure';
-    this.diagnostic = diagnostic;
-  }
-}
-
-function fail(code: string, message: string, rule?: string): never {
-  throw new EvalFailure(rule === undefined ? { code, message } : { code, message, rule });
-}
+const DEFAULT_TRACK_RATE = 24;
+const DEFAULT_MAXITER = 10000;
+const TRACK_DEPTH_LIMIT = 1000;
+const MAX_LIGHTS = 4;
 
 interface Invocation {
   readonly name: string;
@@ -77,9 +110,83 @@ interface BodyTask {
 type DfsTask = BodyTask | { readonly kind: 'invoke'; readonly invocation: Invocation };
 
 export function evaluate(scene: SceneDef, options: EvalOptions): EvalResult {
+  return evaluateScene(scene, options);
+}
+
+/** Internal compiler entry: public evaluate remains the unrecorded oracle. */
+export function evaluateForAnimation(scene: SceneDef, options: EvalOptions) {
+  const recording = new EvaluationRecording();
+  return { result: evaluateScene(scene, options, recording), recording };
+}
+
+function evaluateScene(
+  scene: SceneDef,
+  inputOptions: EvalOptions,
+  recording?: EvaluationRecording,
+): EvalResult {
   try {
-    const state = new EvalState(scene, options);
-    return { ok: true, stream: state.run(), diagnostics: [] };
+    const contracts = new AnimationContracts();
+    const options = { ...inputOptions, fonts: { ...inputOptions.fonts } };
+    const geometryState = new EvalState(scene, options, 'geometry', recording, contracts);
+    const geometry = geometryState.run();
+    const lights =
+      scene.settings.lightRule === null || scene.settings.lightRule === undefined
+        ? []
+        : (new EvalState(scene, options, 'light', recording, contracts).run().lights ?? []);
+    const camera =
+      scene.settings.camerarule === null || scene.settings.camerarule === undefined
+        ? null
+        : new EvalState(scene, options, 'geometry', recording, contracts).runCamera();
+    if (
+      scene.settings.cameraTarget !== null &&
+      scene.settings.cameraTarget !== undefined &&
+      camera === null
+    ) {
+      fail('CAM-E002', 'cameratarget requires a camerarule');
+    }
+    const target =
+      scene.settings.cameraTarget === null || scene.settings.cameraTarget === undefined
+        ? null
+        : new EvalState(scene, options, 'geometry', recording, contracts).runCameraTarget();
+    const resolved =
+      camera === null ? null : target === null ? camera : resolveCameraTarget(camera, target);
+    const defaultProfileName = scene.settings.linerule;
+    const lineProfile =
+      defaultProfileName === null || defaultProfileName === undefined
+        ? null
+        : new EvalState(scene, options, 'profile', recording, contracts).runProfile(
+            defaultProfileName,
+          );
+    const lineProfiles: Record<string, LineProfile> = {};
+    for (const name of geometryState.lineProfileNames()) {
+      if (name === defaultProfileName) continue;
+      lineProfiles[name] = new EvalState(
+        scene,
+        options,
+        'profile',
+        recording,
+        contracts,
+      ).runProfile(name);
+    }
+    for (const name of contracts.rigidProfiles) {
+      if (contracts.varyingProfiles.has(name))
+        fail(
+          'ANIM-E003',
+          `Animated profile "${name}" requires dynamic on its consuming geometry rule`,
+          name,
+        );
+    }
+    return {
+      ok: true,
+      stream: {
+        ...geometry,
+        lights,
+        ...(resolved === null ? {} : { camera: resolved }),
+        ...(lineProfile === null ? {} : { lineProfile }),
+        ...(Object.keys(lineProfiles).length === 0 ? {} : { lineProfiles }),
+      },
+      diagnostics: [],
+    };
   } catch (error) {
     if (error instanceof EvalFailure) {
       return { ok: false, stream: null, diagnostics: [error.diagnostic] };
@@ -97,25 +204,61 @@ export function evaluate(scene: SceneDef, options: EvalOptions): EvalResult {
   }
 }
 
+class AnimationContracts {
+  readonly rigidProfiles = new Set<string>();
+  readonly varyingProfiles = new Set<string>();
+}
 class EvalState {
   private readonly scene: SceneDef;
   private readonly options: EvalOptions;
+  private readonly mode: 'geometry' | 'light' | 'profile';
   private readonly limits: EvalLimits;
   private readonly groups = new Map<string, readonly Rule[]>();
   private readonly selectors = new Map<string, string>();
   private readonly isosurfaces = new Set<string>();
   private readonly commands: Command[] = [];
+  private readonly lights: Light[] = [];
+  private profileBevel: LineProfile['bevel'] = undefined;
+  private profilePoints: LineProfilePoint[] = [];
+  private profileContours: { points: LineProfilePoint[]; closed: boolean }[] = [];
+  private inContour = false;
+  private lastFrame: MutableFrame | null = null;
+  private sequenceDepth = 0;
+  private warpMode: 'rail' | 'body' | null = null;
+  private uvrect: readonly [number, number, number, number] | null = null;
+  private hasGlyphs = false;
+  private readonly usedProfiles = new Set<string>();
+  private profileClosed = false;
+  private profileCap = false;
   private readonly sequentialCursors = new Map<string, number>();
   private readonly hashEntries = new Map<number, Map<string, number>>();
   private readonly savedFrames: MutableFrame[] = [];
   private readonly queue: Invocation[] = [];
+  private readonly tracks = new Map<string, Track>();
+  private readonly collectingTracks = new Set<string>();
+  private readonly maxiter: number;
+  private readonly pathIdsEnabled: boolean;
+  private pathId = 0;
+  private profileName: string | undefined;
+  private additiveEndpoint: Frame | null = null;
   private frontier = 0;
 
-  constructor(scene: SceneDef, options: EvalOptions) {
+  constructor(
+    scene: SceneDef,
+    options: EvalOptions,
+    mode: 'geometry' | 'light' | 'profile' = 'geometry',
+    private readonly recording?: EvaluationRecording,
+    private readonly contracts = new AnimationContracts(),
+  ) {
     validateOptions(options);
     validateScene(scene);
     this.scene = scene;
     this.options = options;
+    this.mode = mode;
+    this.maxiter =
+      typeof scene.settings.maxiter === 'number' && Number.isInteger(scene.settings.maxiter)
+        ? scene.settings.maxiter
+        : DEFAULT_MAXITER;
     this.limits = {
       depth: options.limits?.depth ?? DEFAULT_LIMITS.depth,
       stack: options.limits?.stack ?? DEFAULT_LIMITS.stack,
@@ -139,16 +282,120 @@ class EvalState {
         if (typeof name === 'string') this.isosurfaces.add(name);
       }
     }
+    this.pathIdsEnabled =
+      mode === 'geometry' &&
+      ((scene.settings.linerule !== null && scene.settings.linerule !== undefined) ||
+        sceneUsesProfileSelectors(scene, this.groups));
+  }
+
+  private freeze(frame: MutableFrame): Frame {
+    return this.recording?.freeze(frame) ?? freezeFrame(frame);
+  }
+
+  lineProfileNames(): readonly string[] {
+    return [...this.usedProfiles];
+  }
+
+  runCamera(): CameraPose | null {
+    const name = this.scene.settings.camerarule;
+    if (name === null || name === undefined) return null;
+    if (!this.groups.has(name)) fail('EVAL-E009', `Unknown camerarule "${name}"`, name);
+    this.options.rng.reset(this.options.seed);
+    const sample = this.sampleTrack(name, this.options.t);
+    const track = this.tracks.get(name);
+    if (this.recording !== undefined && track !== undefined)
+      this.recording.camera = { name, track };
+    return cameraFromSample(name, sample);
+  }
+
+  private rejectMaterialContext(name: string): void {
+    const visited = new Set<string>();
+    const pending = [name];
+    while (pending.length) {
+      const next = pending.pop();
+      if (next === undefined || visited.has(next)) continue;
+      visited.add(next);
+      const shapes = (this.groups.get(next) ?? []).map((rule) => rule.body);
+      while (shapes.length) {
+        const shape = shapes.pop();
+        if (!shape) continue;
+        for (const item of shape.items) {
+          if (item.kind === 'repeat') shapes.push(item.body);
+          if (item.kind === 'command') {
+            if (
+              this.mode !== 'profile' &&
+              ['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT'].includes(item.name.toUpperCase()) &&
+              !this.groups.has(item.name)
+            )
+              continue;
+            if (item.name === 'MATERIAL')
+              fail('MAT-E004', 'Material authoring is deferred in track/profile definitions', name);
+            if (item.body) shapes.push(item.body);
+            if (this.groups.has(item.name)) pending.push(item.name);
+          }
+        }
+      }
+    }
+  }
+
+  runProfile(name: string): LineProfile {
+    this.profileName = name;
+    this.rejectMaterialContext(name);
+    if (!this.groups.has(name)) fail('EVAL-E009', `Unknown linerule "${name}"`, name);
+    this.options.rng.reset(this.options.seed);
+    this.schedule({ name, frame: rootFrame(), depth: 0 });
+    if ((this.scene.settings.evalmode ?? 'dfs') === 'bfs') this.drainQueue();
+    if (
+      this.profileCap &&
+      !this.hasGlyphs &&
+      this.profileContours.length === 0 &&
+      !this.profileClosed
+    ) {
+      fail('GEO-E005', 'CAP requires a closed line profile', name);
+    }
+    if (
+      this.profileBevel &&
+      (!this.profileCap ||
+        (this.profileContours.length || this.hasGlyphs
+          ? this.profilePoints.length > 0 ||
+            this.profileContours.length === 0 ||
+            this.profileContours.some((c) => !c.closed)
+          : !this.profileClosed))
+    )
+      fail('GEO-E005', 'BEVEL requires closed capped contours');
+    return {
+      ...(this.profileBevel ? { bevel: this.profileBevel } : {}),
+      ...(this.profileContours.length || this.hasGlyphs ? { contours: this.profileContours } : {}),
+      points: this.profilePoints,
+      closed: this.profileClosed,
+      cap: this.profileCap && (!this.hasGlyphs || this.profileContours.length > 0),
+    };
+  }
+
+  runCameraTarget(): Vec3 {
+    const name = this.scene.settings.cameraTarget;
+    if (name === null || name === undefined) {
+      fail('CAM-E002', 'cameratarget is not configured');
+    }
+    if (!this.groups.has(name)) fail('EVAL-E009', `Unknown cameratarget "${name}"`, name);
+    this.options.rng.reset(this.options.seed);
+    const sample = this.sampleTrack(name, this.options.t);
+    const track = this.tracks.get(name);
+    if (this.recording !== undefined && track !== undefined)
+      this.recording.target = { name, track };
+    return targetFromSample(name, sample);
   }
 
   run() {
-    const startshape = this.scene.settings.startshape;
-    if (startshape === null || !this.groups.has(startshape)) {
-      fail(
-        'EVAL-E001',
-        startshape === null ? 'Missing startshape' : `Unknown startshape "${startshape}"`,
-        startshape ?? undefined,
-      );
+    const lightMode = this.mode === 'light';
+    const startshape = lightMode ? this.scene.settings.lightRule : this.scene.settings.startshape;
+    if (startshape === null || startshape === undefined) {
+      if (lightMode) return { irVersion: 1 as const, commands: [], lights: [] };
+      fail('EVAL-E001', 'Missing startshape');
+    }
+    if (!this.groups.has(startshape)) {
+      if (lightMode) fail('EVAL-E009', `Unknown lightrule "${startshape}"`, startshape);
+      fail('EVAL-E001', `Unknown startshape "${startshape}"`, startshape);
     }
 
     this.options.rng.reset(this.options.seed);
@@ -156,13 +403,23 @@ class EvalState {
     this.schedule({ name: startshape, frame: rootFrame(), depth: 0 });
     if (mode === 'bfs') this.drainQueue();
 
-    return { irVersion: 1 as const, commands: this.commands };
+    return {
+      irVersion: 1 as const,
+      commands: this.commands,
+      lights: this.lights,
+    };
   }
 
   private schedule(invocation: Invocation): void {
+    if (this.pruned(invocation)) return;
     this.checkInvocation(invocation);
     this.enterFrontier(invocation.name);
-    if (this.scene.settings.evalmode === 'bfs') {
+    if (
+      this.scene.settings.evalmode === 'bfs' &&
+      !this.inContour &&
+      this.warpMode === null &&
+      this.sequenceDepth === 0
+    ) {
       this.queue.push(invocation);
       return;
     }
@@ -189,7 +446,11 @@ class EvalState {
       this.checkInvocation(invocation);
       const rule = this.selectRule(invocation);
       if (rule !== null) {
-        this.executeShape(rule.body, invocation.frame, invocation.depth);
+        if (rule.iterators.length > 0) {
+          this.executeRuleWithIterators(rule, invocation.frame, invocation.depth);
+        } else {
+          this.executeShape(rule.body, invocation.frame, invocation.depth);
+        }
       }
     } finally {
       this.frontier--;
@@ -198,21 +459,32 @@ class EvalState {
 
   private runDfs(root: Invocation): void {
     const tasks: DfsTask[] = [{ kind: 'invoke', invocation: root }];
-    while (tasks.length > 0) {
-      const task = tasks.pop();
-      if (task === undefined) break;
-      if (task.kind === 'invoke') {
-        this.startDfsInvocation(task.invocation, tasks);
-      } else {
-        this.stepDfsBody(task, tasks);
+    this.sequenceDepth++;
+    try {
+      while (tasks.length > 0) {
+        const task = tasks.pop();
+        if (task === undefined) break;
+        if (task.kind === 'invoke') {
+          this.startDfsInvocation(task.invocation, tasks);
+        } else {
+          this.stepDfsBody(task, tasks);
+        }
       }
+    } finally {
+      this.sequenceDepth--;
     }
   }
 
   private startDfsInvocation(invocation: Invocation, tasks: DfsTask[]): void {
+    this.remember(invocation.frame);
     this.checkInvocation(invocation);
     const rule = this.selectRule(invocation);
     if (rule === null) {
+      this.frontier--;
+      return;
+    }
+    if (rule.iterators.length > 0) {
+      this.executeRuleWithIterators(rule, invocation.frame, invocation.depth);
       this.frontier--;
       return;
     }
@@ -231,17 +503,36 @@ class EvalState {
       this.frontier--;
       return;
     }
+    this.adoptContinuation(item, task.frame);
     if (item.kind === 'transform') {
       applyTransform(task.frame, item);
+      this.remember(task.frame);
       task.index++;
       tasks.push(task);
       return;
     }
 
-    if (this.groups.has(item.name)) {
-      const target = applyBody(item.body, task.frame);
+    if (item.kind === 'repeat') {
+      const next = this.executeRepeat(item, task.frame, task.depth);
+      replaceFrame(task.frame, next);
       task.index++;
       tasks.push(task);
+      return;
+    }
+
+    if (item.name === 'MATERIAL') {
+      applyMaterial(task.frame, item.material);
+      this.remember(task.frame);
+      task.index++;
+      tasks.push(task);
+      return;
+    }
+    if (this.groups.has(item.name)) {
+      const target = applyBody(item.body, task.frame);
+      this.remember(target);
+      task.index++;
+      tasks.push(task);
+      if (this.pruned({ name: item.name, frame: target, depth: task.depth + 1 })) return;
       this.enterFrontier(item.name);
       tasks.push({
         kind: 'invoke',
@@ -251,12 +542,15 @@ class EvalState {
     }
 
     if (this.isosurfaces.has(item.name)) {
-      const target = applyBody(item.body, task.frame);
-      this.commands.push({
-        kind: 'isosurface',
-        name: item.name,
-        frame: freezeFrame(target),
-      });
+      if (this.mode === 'geometry') {
+        const target = applyBody(item.body, task.frame);
+        this.commands.push({
+          kind: 'isosurface',
+          name: item.name,
+          frame: this.freeze(target),
+        });
+      }
+      this.remember(task.frame);
       task.index++;
       tasks.push(task);
       return;
@@ -266,9 +560,309 @@ class EvalState {
     if (!DRAWABLES.has(name)) {
       fail('EVAL-E006', `Unknown command "${item.name}"`, item.name);
     }
-    this.executeDrawable(name, item, task.frame);
+    this.executeDrawable(name, item, task.frame, task.depth);
+    this.remember(task.frame);
     task.index++;
     tasks.push(task);
+  }
+
+  private executeRuleWithIterators(rule: Rule, frame: MutableFrame, depth: number): void {
+    this.expandIteratorClauses(rule, 0, frame, depth, null);
+  }
+
+  private expandIteratorClauses(
+    rule: Rule,
+    index: number,
+    frame: MutableFrame,
+    depth: number,
+    frameIndex: number | null,
+  ): void {
+    const clause = rule.iterators[index];
+    if (clause === undefined) {
+      this.executeShape(rule.body, frame, depth);
+      return;
+    }
+    if (!this.groups.has(clause.name)) {
+      fail('EVAL-E006', `Unknown track rule "${clause.name}"`, clause.name);
+    }
+    if (clause.mode === 'attach') {
+      const next = cloneFrame(frame);
+      if (
+        frameIndex === null &&
+        this.mode === 'profile' &&
+        this.profileName &&
+        trackVaries(this.collectTrack(clause.name))
+      )
+        this.contracts.varyingProfiles.add(this.profileName);
+      const sampled =
+        frameIndex === null
+          ? this.sampleTrack(clause.name, this.options.t)
+          : this.trackFrameAt(clause.name, frameIndex);
+      if (sampled !== null) {
+        const track = frameIndex === null ? this.tracks.get(clause.name) : undefined;
+        if (
+          this.recording !== undefined &&
+          this.mode === 'profile' &&
+          track !== undefined &&
+          trackVaries(track)
+        )
+          this.recording.eligible = false;
+        applyTrackFrame(next, sampled, this.recording === undefined ? undefined : track);
+      }
+      this.expandIteratorClauses(rule, index + 1, next, depth, frameIndex);
+      return;
+    }
+
+    const track = this.collectTrack(clause.name);
+    for (let i = 0; i < track.frames.length; i++) {
+      const sampled = track.frames[i];
+      if (sampled === undefined) break;
+      const next = cloneFrame(frame);
+      applyTrackFrame(next, sampled);
+      this.expandIteratorClauses(rule, index + 1, next, depth, i);
+    }
+  }
+
+  private executeRepeat(repeat: Repeat, input: MutableFrame, depth: number): MutableFrame {
+    if (repeat.iterations > this.maxiter) {
+      fail('EVAL-E011', `Repeat count ${repeat.iterations} exceeds maxiter ${this.maxiter}`);
+    }
+    let frame = cloneFrame(input);
+    if (repeat.includeZero) {
+      frame = this.executeShape(repeat.body, frame, depth);
+    }
+    for (let i = 0; i < repeat.iterations; i++) {
+      const first = repeat.body.items[0];
+      if (
+        (i > 0 || repeat.includeZero) &&
+        first &&
+        first.kind !== 'transform' &&
+        first.continuation &&
+        this.lastFrame
+      )
+        replaceFrame(frame, this.lastFrame);
+      for (const transform of repeat.transforms) {
+        applyRepeatTransform(frame, transform, repeat.total);
+      }
+      frame = this.executeShape(repeat.body, frame, depth);
+    }
+    return frame;
+  }
+
+  private collectTrack(name: string): Track {
+    this.rejectMaterialContext(name);
+    const cached = this.tracks.get(name);
+    if (cached !== undefined) return cached;
+    if (this.collectingTracks.has(name)) {
+      fail('EVAL-E003', `Recursive track "${name}"`, name);
+    }
+
+    const savedLastFrame = this.lastFrame;
+    this.collectingTracks.add(name);
+    try {
+      const selected = this.selectRule({ name, frame: rootFrame(), depth: 0 });
+      if (selected === null) {
+        const empty: Track = {
+          frames: [],
+          rate: this.trackRate(null),
+        };
+        this.tracks.set(name, empty);
+        return empty;
+      }
+
+      const rate = this.trackRate(selected);
+      const frames: Frame[] = [];
+      this.collectTrackRule(selected, rootFrame(), 0, frames);
+      const track: Track = { frames, rate };
+      this.tracks.set(name, track);
+      return track;
+    } finally {
+      this.collectingTracks.delete(name);
+      this.lastFrame = savedLastFrame;
+    }
+  }
+
+  private collectTrackRule(
+    rule: Rule,
+    input: MutableFrame,
+    depth: number,
+    frames: Frame[],
+  ): MutableFrame {
+    if (depth > Math.min(this.limits.depth, TRACK_DEPTH_LIMIT)) {
+      fail('EVAL-E003', `Depth limit exceeded in track rule "${rule.name}"`, rule.name);
+    }
+    if (rule.iterators.length === 0) {
+      return this.collectTrackShape(rule.body, input, depth, frames);
+    }
+    return this.collectTrackIterators(rule, 0, input, depth, frames, null);
+  }
+
+  private collectTrackIterators(
+    rule: Rule,
+    index: number,
+    frame: MutableFrame,
+    depth: number,
+    frames: Frame[],
+    frameIndex: number | null,
+  ): MutableFrame {
+    const clause = rule.iterators[index];
+    if (clause === undefined) {
+      return this.collectTrackShape(rule.body, frame, depth, frames);
+    }
+    if (!this.groups.has(clause.name)) {
+      fail('EVAL-E006', `Unknown track rule "${clause.name}"`, clause.name);
+    }
+    if (clause.mode === 'attach') {
+      const next = cloneFrame(frame);
+      if (
+        frameIndex === null &&
+        this.mode === 'profile' &&
+        this.profileName &&
+        trackVaries(this.collectTrack(clause.name))
+      )
+        this.contracts.varyingProfiles.add(this.profileName);
+      const sampled =
+        frameIndex === null
+          ? this.sampleTrack(clause.name, this.options.t)
+          : this.trackFrameAt(clause.name, frameIndex);
+      if (sampled !== null) {
+        const track = frameIndex === null ? this.tracks.get(clause.name) : undefined;
+        // Generating keyframes from a time-driven nested attachment is not a cached track.
+        if (this.recording !== undefined && track !== undefined && trackVaries(track))
+          this.recording.eligible = false;
+        applyTrackFrame(next, sampled);
+      }
+      return this.collectTrackIterators(rule, index + 1, next, depth, frames, frameIndex);
+    }
+
+    const track = this.collectTrack(clause.name);
+    for (let i = 0; i < track.frames.length; i++) {
+      const sampled = track.frames[i];
+      if (sampled === undefined) break;
+      const next = cloneFrame(frame);
+      applyTrackFrame(next, sampled);
+      this.collectTrackIterators(rule, index + 1, next, depth, frames, i);
+    }
+    return frame;
+  }
+
+  private trackRate(rule: Rule | null): number {
+    const rate = rule?.fps ?? this.scene.settings.fps ?? DEFAULT_TRACK_RATE;
+    if (!Number.isFinite(rate) || rate <= 0) {
+      fail('EVAL-E008', `Invalid track rate ${String(rate)}`, rule?.name);
+    }
+    return rate;
+  }
+
+  private collectTrackShape(
+    shape: Shape,
+    input: MutableFrame,
+    depth: number,
+    frames: Frame[],
+  ): MutableFrame {
+    let frame = cloneFrame(input);
+    this.remember(frame);
+    for (const item of shape.items) {
+      if (frames.length >= this.maxiter) return frame;
+      this.adoptContinuation(item, frame);
+      if (item.kind === 'transform') {
+        applyTransform(frame, item);
+        this.remember(frame);
+        continue;
+      }
+      if (item.kind === 'repeat') {
+        frame = this.collectTrackRepeat(item, frame, depth, frames);
+        continue;
+      }
+      if (item.name.toUpperCase() === 'FRAME') {
+        const target = applyBody(item.body, frame);
+        frames.push(this.freeze(target));
+        replaceFrame(frame, target);
+        this.remember(frame);
+        continue;
+      }
+      if (this.groups.has(item.name)) {
+        const target = applyBody(item.body, frame);
+        this.remember(target);
+        const child = this.selectRule({
+          name: item.name,
+          frame: target,
+          depth: depth + 1,
+        });
+        if (child !== null) {
+          this.collectTrackRule(child, target, depth + 1, frames);
+        }
+        continue;
+      }
+      if (item.name.toUpperCase() === 'MESH')
+        fail('MSH-E004', 'MESH is not valid in track/camera rules');
+      if (this.isosurfaces.has(item.name) || DRAWABLES.has(item.name.toUpperCase())) {
+        continue;
+      }
+      fail('EVAL-E006', `Unknown command "${item.name}"`, item.name);
+    }
+    return frame;
+  }
+
+  private collectTrackRepeat(
+    repeat: Repeat,
+    input: MutableFrame,
+    depth: number,
+    frames: Frame[],
+  ): MutableFrame {
+    if (repeat.iterations > this.maxiter) {
+      fail('EVAL-E011', `Repeat count ${repeat.iterations} exceeds maxiter ${this.maxiter}`);
+    }
+    let frame = cloneFrame(input);
+    if (repeat.includeZero) {
+      frame = this.collectTrackShape(repeat.body, frame, depth, frames);
+    }
+    for (let i = 0; i < repeat.iterations; i++) {
+      const first = repeat.body.items[0];
+      if (
+        (i > 0 || repeat.includeZero) &&
+        first &&
+        first.kind !== 'transform' &&
+        first.continuation &&
+        this.lastFrame
+      )
+        replaceFrame(frame, this.lastFrame);
+      for (const transform of repeat.transforms) {
+        applyRepeatTransform(frame, transform, repeat.total);
+      }
+      frame = this.collectTrackShape(repeat.body, frame, depth, frames);
+      if (frames.length >= this.maxiter) break;
+    }
+    return frame;
+  }
+
+  private trackFrameAt(name: string, index: number): Frame | null {
+    const track = this.collectTrack(name);
+    if (index < 0 || index >= track.frames.length) return null;
+    return track.frames[index] ?? null;
+  }
+
+  private sampleTrack(name: string, t: number): Frame | null {
+    return sampleTrack(this.collectTrack(name), t);
+  }
+
+  private pruned(invocation: Invocation): boolean {
+    const cutoff = this.scene.settings.minsize;
+    if (
+      this.recording !== undefined &&
+      invocation.frame.program !== undefined &&
+      cutoff != null &&
+      cutoff > 0 &&
+      this.mode !== 'profile'
+    )
+      this.recording.guards.push(invocation.frame.program);
+    return (
+      this.mode !== 'profile' &&
+      cutoff !== null &&
+      cutoff !== undefined &&
+      cutoff > 0 &&
+      Math.abs(invocation.frame.scale) <= cutoff
+    );
   }
 
   private checkInvocation(invocation: Invocation): void {
@@ -277,70 +871,439 @@ class EvalState {
     }
   }
 
+  private remember(frame: MutableFrame): void {
+    this.lastFrame = cloneFrame(frame);
+  }
+
+  private adoptContinuation(item: ShapeItem, frame: MutableFrame): void {
+    if (item.kind === 'transform' || !item.continuation) return;
+    if (this.recording) this.recording.eligible = false;
+    if (this.lastFrame) replaceFrame(frame, this.lastFrame);
+  }
+
   private executeShape(shape: Shape, input: MutableFrame, depth: number): MutableFrame {
     const frame = cloneFrame(input);
-    for (const item of shape.items) {
-      if (item.kind === 'transform') {
-        applyTransform(frame, item);
-        continue;
+    this.remember(frame);
+    const sequential = shape.items.some((item) => item.kind !== 'transform' && item.continuation);
+    if (sequential) this.sequenceDepth++;
+    try {
+      for (const item of shape.items) {
+        this.adoptContinuation(item, frame);
+        if (item.kind === 'transform') {
+          applyTransform(frame, item);
+          this.remember(frame);
+          continue;
+        }
+        if (item.kind === 'repeat') {
+          replaceFrame(frame, this.executeRepeat(item, frame, depth));
+          continue;
+        }
+        this.executeCommand(item, frame, depth);
+        if (!this.groups.has(item.name)) this.remember(frame);
       }
-      this.executeCommand(item, frame, depth);
+      return frame;
+    } finally {
+      if (sequential) this.sequenceDepth--;
     }
-    return frame;
   }
 
   private executeCommand(command: CommandInvocation, frame: MutableFrame, depth: number): void {
     const name = command.name.toUpperCase();
+    if (name === 'MATERIAL') {
+      applyMaterial(frame, command.material);
+      return;
+    }
     if (this.groups.has(command.name)) {
       const target = applyBody(command.body, frame);
+      this.remember(target);
       this.schedule({ name: command.name, frame: target, depth: depth + 1 });
       return;
     }
     if (this.isosurfaces.has(command.name)) {
-      const target = applyBody(command.body, frame);
-      this.commands.push({
-        kind: 'isosurface',
-        name: command.name,
-        frame: freezeFrame(target),
-      });
+      if (this.mode === 'geometry') {
+        const target = applyBody(command.body, frame);
+        this.commands.push({
+          kind: 'isosurface',
+          name: command.name,
+          frame: this.freeze(target),
+        });
+      }
       return;
     }
     if (!DRAWABLES.has(name)) {
       fail('EVAL-E006', `Unknown command "${command.name}"`, command.name);
     }
-    this.executeDrawable(name, command, frame);
+    this.executeDrawable(name, command, frame, depth);
   }
 
-  private executeDrawable(name: string, command: CommandInvocation, frame: MutableFrame): void {
+  private collectWarp(mode: 'rail' | 'body', run: () => void) {
+    const saved = {
+      lastFrame: this.lastFrame,
+      points: this.profilePoints,
+      contours: this.profileContours,
+      closed: this.profileClosed,
+      cap: this.profileCap,
+      glyphs: this.hasGlyphs,
+      inContour: this.inContour,
+      mode: this.warpMode,
+      rect: this.uvrect,
+      stack: this.savedFrames.splice(0),
+    };
+    this.profilePoints = [];
+    this.profileContours = [];
+    this.profileClosed = false;
+    this.profileCap = false;
+    this.hasGlyphs = false;
+    this.inContour = false;
+    this.warpMode = mode;
+    this.uvrect = null;
+    try {
+      run();
+      const contours =
+        this.profileContours.length || this.hasGlyphs
+          ? this.profileContours
+          : this.profilePoints.length
+            ? [{ points: this.profilePoints, closed: this.profileClosed }]
+            : [];
+      return {
+        points: this.profilePoints,
+        closed: this.profileClosed,
+        contours,
+        rect: this.uvrect as readonly [number, number, number, number] | null,
+      };
+    } finally {
+      this.lastFrame = saved.lastFrame;
+      this.profilePoints = saved.points;
+      this.profileContours = saved.contours;
+      this.profileClosed = saved.closed;
+      this.profileCap = saved.cap;
+      this.hasGlyphs = saved.glyphs;
+      this.inContour = saved.inContour;
+      this.warpMode = saved.mode;
+      this.uvrect = saved.rect;
+      this.savedFrames.splice(0);
+      this.savedFrames.push(...saved.stack);
+    }
+  }
+
+  private executeDrawable(
+    name: string,
+    command: CommandInvocation,
+    frame: MutableFrame,
+    depth: number,
+  ): void {
+    if (name === 'MESH') {
+      if (this.mode !== 'geometry' || this.warpMode !== null)
+        fail('MSH-E004', 'MESH is only valid in geometry rules');
+      if (!command.mesh) fail('MSH-E003', 'MESH requires a resource name');
+      if (this.recording) this.recording.eligible = false;
+      this.commands.push({
+        kind: 'mesh',
+        name: command.mesh,
+        frame: this.freeze(applyBody(command.body, frame)),
+      });
+      return;
+    }
+    if (name === 'BEVEL') {
+      if (this.mode !== 'profile') return;
+      if (this.inContour || this.warpMode !== null || this.profileBevel || !command.bevel)
+        fail('GEO-E005', 'Invalid BEVEL scope');
+      this.profileBevel = command.bevel;
+      return;
+    }
+    if (this.mode === 'profile' && this.warpMode !== null) {
+      if (
+        name === 'RAILWARP' ||
+        name === 'CAP' ||
+        (this.warpMode === 'rail' && ['GLYPHS', 'CONTOUR', 'CLOSE', 'UVRECT'].includes(name))
+      )
+        fail('GEO-E005', 'Invalid rail warp scope');
+      if (
+        this.warpMode === 'body' &&
+        !this.uvrect &&
+        ['VERTEX', 'GLYPHS', 'CONTOUR'].includes(name)
+      )
+        fail('GEO-E005', 'UVRECT must precede source emission');
+    }
+    if (name === 'UVRECT') {
+      if (this.mode !== 'profile') return;
+      if (this.warpMode !== 'body' || this.uvrect || !command.uvrect || this.inContour)
+        fail('GEO-E005', 'Invalid UVRECT scope');
+      this.uvrect = command.uvrect;
+      return;
+    }
+    if (name === 'RAILWARP') {
+      if (this.mode !== 'profile') return;
+      if (
+        this.inContour ||
+        this.profilePoints.length ||
+        this.profileClosed ||
+        !command.rails ||
+        !command.body
+      )
+        fail('GEO-E005', 'Invalid RAILWARP scope');
+      const collectRail = (name: string) => {
+        if (!this.groups.has(name)) fail('EVAL-E009', `Unknown rail "${name}"`, name);
+        const r = this.collectWarp('rail', () =>
+          this.schedule({ name, frame: rootFrame(), depth: depth + 1 }),
+        );
+        return r.points;
+      };
+      const lower = collectRail(command.rails.lower);
+      const upper = collectRail(command.rails.upper);
+      const body = command.body;
+      const source = this.collectWarp('body', () =>
+        this.executeShape(body, rootFrame(), depth + 1),
+      );
+      if (!source.rect) fail('GEO-E005', 'Warp requires UVRECT');
+      try {
+        this.profileContours.push(
+          ...warpProfile(lower, upper, source.contours, source.rect, frame),
+        );
+        this.hasGlyphs = true;
+      } catch (error) {
+        fail('GEO-E005', error instanceof Error ? error.message : 'Invalid rail warp');
+      }
+      return;
+    }
+    if (name === 'GLYPHS') {
+      if (this.mode !== 'profile') return;
+      if (this.inContour || this.profilePoints.length || this.profileClosed || !command.glyphs)
+        fail('GEO-E005', 'Invalid GLYPHS scope');
+      this.hasGlyphs = true;
+      try {
+        const g = command.glyphs;
+        const resource = Object.hasOwn(this.options.fonts ?? {}, g.font)
+          ? this.options.fonts?.[g.font]
+          : undefined;
+        if (!resource) throw Error(`Font resource "${g.font}" is not bound`);
+        this.profileContours.push(...glyphProfilePoints(resource, g.text, g.tolerance, frame));
+      } catch (error) {
+        fail('GEO-E005', error instanceof Error ? error.message : 'Invalid font resource');
+      }
+      return;
+    }
+    if (name === 'CONTOUR') {
+      if (this.mode !== 'profile') return;
+      if (
+        this.inContour ||
+        this.profilePoints.length ||
+        this.profileClosed ||
+        command.body === null
+      )
+        fail('GEO-E005', 'Invalid CONTOUR scope');
+      const points = this.profilePoints;
+      const savedLastFrame = this.lastFrame;
+      const saved = this.savedFrames.splice(0);
+      this.profilePoints = [];
+      this.inContour = true;
+      try {
+        this.executeShape(command.body, frame, depth + 1);
+        this.profileContours.push({
+          points: this.profilePoints,
+          closed: this.profileClosed,
+        });
+      } finally {
+        this.lastFrame = savedLastFrame;
+        this.profilePoints = points;
+        this.profileClosed = false;
+        this.inContour = false;
+        this.savedFrames.splice(0);
+        this.savedFrames.push(...saved);
+      }
+      return;
+    }
+    if (this.mode === 'profile') {
+      switch (name) {
+        case 'VERTEX': {
+          if (!this.inContour && (this.profileContours.length || this.hasGlyphs))
+            fail('GEO-E005', 'Mixed profile points and contours');
+          const target = applyBody(command.body, frame);
+          if (
+            !target.position.every((value) => Number.isFinite(value)) ||
+            !target.color.every((value) => Number.isFinite(value)) ||
+            !target.weight.every((value) => Number.isFinite(value))
+          ) {
+            fail('GEO-E005', 'Line profile has a non-finite point');
+          }
+          const orientation = normalizeQuat(target.orientation);
+          if (orientation === null) {
+            fail('GEO-E005', 'Line profile has a degenerate orientation');
+          }
+          const normal = normalize(rotateVector(orientation, [0, 0, 1]));
+          if (normal === null) {
+            fail('GEO-E005', 'Line profile has a degenerate normal');
+          }
+          this.profilePoints.push({
+            position: [...target.position] as unknown as Vec3,
+            normal,
+            color: [...target.color] as unknown as [number, number, number, number],
+            weight: [...target.weight] as unknown as [number, number, number, number],
+          });
+          return;
+        }
+        case 'CLOSE':
+          if (!this.inContour && (this.profileContours.length || this.hasGlyphs))
+            fail('GEO-E005', 'Mixed CLOSE and contours');
+          this.profileClosed = true;
+          return;
+        case 'CAP':
+          if (this.inContour) fail('GEO-E005', 'CAP belongs outside contours');
+          this.profileCap = true;
+          return;
+        case 'MOVETO':
+        case 'FRAME':
+          replaceFrame(frame, applyBody(command.body, frame));
+          return;
+        case 'PUSH': {
+          const target = applyBody(command.body, frame);
+          replaceFrame(frame, target);
+          this.savedFrames.push(cloneFrame(target));
+          return;
+        }
+        case 'POP': {
+          const restored = this.savedFrames.pop();
+          if (restored === undefined) {
+            fail('EVAL-E007', 'POP on an empty frame stack', 'POP');
+          }
+          replaceFrame(frame, restored);
+          return;
+        }
+        case 'RESET':
+          replaceFrame(frame, rootFrame());
+          this.savedFrames.length = 0;
+          return;
+        default:
+          return;
+      }
+    }
+    if (this.mode === 'light') {
+      switch (name) {
+        case 'LIGHT': {
+          const target = applyBody(command.body, frame);
+          if (this.lights.length >= MAX_LIGHTS) {
+            fail('EVAL-E010', `More than ${MAX_LIGHTS} lights`, 'LIGHT');
+          }
+          this.recording?.light(target);
+          this.lights.push({
+            radius: Math.abs(target.scale),
+            position: [...target.position] as unknown as Vec3,
+            color: [target.color[0], target.color[1], target.color[2]],
+          });
+          return;
+        }
+        case 'MOVETO':
+        case 'FRAME':
+          replaceFrame(frame, applyBody(command.body, frame));
+          return;
+        case 'PUSH': {
+          const target = applyBody(command.body, frame);
+          replaceFrame(frame, target);
+          this.savedFrames.push(cloneFrame(target));
+          return;
+        }
+        case 'POP': {
+          const restored = this.savedFrames.pop();
+          if (restored === undefined) {
+            fail('EVAL-E007', 'POP on an empty frame stack', 'POP');
+          }
+          replaceFrame(frame, restored);
+          return;
+        }
+        case 'RESET':
+          replaceFrame(frame, rootFrame());
+          this.savedFrames.length = 0;
+          return;
+        default:
+          return;
+      }
+    }
+    if (name === 'LIGHT') return;
+    if (
+      ['LINETO', 'ALINETO', 'SLINETO', 'BLENDTO', 'AMOVETO'].includes(name) &&
+      frame.animationMode !== 'dynamic'
+    ) {
+      const profile = command.profile ?? this.scene.settings.linerule;
+      if (profile) this.contracts.rigidProfiles.add(profile);
+    }
     const target = applyBody(command.body, frame);
     switch (name) {
+      case 'BALL':
+        this.commands.push({ kind: 'ball', frame: this.freeze(target) });
+        return;
       case 'VERTEX':
-        this.commands.push({ kind: 'vertex', frame: freezeFrame(target) });
+        this.commands.push({ kind: 'vertex', frame: this.freeze(target) });
         return;
       case 'LINETO':
       case 'SLINETO':
       case 'BLENDTO':
       case 'ALINETO':
-      case 'AMOVETO':
+      case 'AMOVETO': {
+        const explicitProfile = command.profile;
+        if (explicitProfile !== undefined) {
+          if (name !== 'LINETO' && name !== 'ALINETO') {
+            fail(
+              'EVAL-E008',
+              'Line profile selectors are only valid on LINETO and ALINETO',
+              command.name,
+            );
+          }
+          if (!this.groups.has(explicitProfile)) {
+            fail('EVAL-E009', `Unknown linerule "${explicitProfile}"`, explicitProfile);
+          }
+        }
+        const profile =
+          explicitProfile !== undefined && explicitProfile !== this.scene.settings.linerule
+            ? explicitProfile
+            : undefined;
+        if (profile !== undefined) this.usedProfiles.add(profile);
+        if (name === 'AMOVETO' && this.pathIdsEnabled) this.pathId++;
+        let from = this.freeze(frame);
+        let to = this.freeze(target);
+        if (name === 'ALINETO') {
+          if (this.recording) this.recording.eligible = false;
+          from = this.additiveEndpoint ?? from;
+          to = {
+            ...to,
+            position: [
+              from.position[0] + target.position[0],
+              from.position[1] + target.position[1],
+              from.position[2] + target.position[2],
+            ],
+          };
+        }
+        this.additiveEndpoint = to;
         this.commands.push({
           kind: 'segment',
-          from: freezeFrame(frame),
-          to: freezeFrame(target),
+          from,
+          to,
           command: name,
+          ...(this.pathIdsEnabled ? { path: this.pathId } : {}),
+          ...(profile === undefined ? {} : { profile }),
         });
         replaceFrame(frame, target);
         return;
+      }
       case 'MOVETO':
+        this.additiveEndpoint = this.freeze(target);
+        if (this.pathIdsEnabled) this.pathId++;
+        replaceFrame(frame, target);
+        return;
       case 'FRAME':
         replaceFrame(frame, target);
         return;
       case 'NEWLINE':
+        this.additiveEndpoint = null;
+        if (this.pathIdsEnabled) this.pathId++;
+        return;
       case 'FACENORMALS':
       case 'WORLDTRANSFORM':
       case 'SQRDIR':
       case 'DEBUG':
         return;
       case 'HASH':
+        if (this.recording !== undefined && target.program !== undefined)
+          this.recording.eligible = false;
         this.lookupHash(target.position, true);
         return;
       case 'PUSH':
@@ -356,6 +1319,8 @@ class EvalState {
         return;
       }
       case 'RESET':
+        this.additiveEndpoint = null;
+        if (this.pathIdsEnabled) this.pathId++;
         replaceFrame(frame, rootFrame());
         this.savedFrames.length = 0;
         return;
@@ -365,6 +1330,18 @@ class EvalState {
   }
 
   private selectRule(invocation: Invocation): Rule | null {
+    const rule = this.chooseRule(invocation);
+    if (rule?.animationMode !== undefined) invocation.frame.animationMode = rule.animationMode;
+    if (
+      this.mode === 'geometry' &&
+      this.collectingTracks.size === 0 &&
+      invocation.frame.animationMode === 'dynamic' &&
+      this.recording
+    )
+      this.recording.eligible = false;
+    return rule;
+  }
+  private chooseRule(invocation: Invocation): Rule | null {
     const rules = this.groups.get(invocation.name);
     if (rules === undefined || rules.length === 0) return null;
 
@@ -377,6 +1354,12 @@ class EvalState {
       );
     }
 
+    if (
+      this.recording !== undefined &&
+      invocation.frame.program !== undefined &&
+      (strategy === 'hash' || strategy === 'autohash')
+    )
+      this.recording.eligible = false;
     switch (strategy) {
       case 'sequential':
         return this.selectSequential(invocation.name, rules);
@@ -467,6 +1450,34 @@ class EvalState {
   }
 }
 
+function sceneUsesProfileSelectors(scene: SceneDef, groups: Map<string, readonly Rule[]>): boolean {
+  const startshape = scene.settings.startshape;
+  if (startshape === null || startshape === undefined) return false;
+  const visited = new Set<string>();
+  const walkRule = (name: string): boolean => {
+    if (visited.has(name)) return false;
+    visited.add(name);
+    for (const rule of groups.get(name) ?? []) {
+      if (walkShape(rule.body)) return true;
+    }
+    return false;
+  };
+  const walkShape = (shape: Shape): boolean => {
+    for (const item of shape.items) {
+      if (item.kind === 'transform') continue;
+      if (item.kind === 'repeat') {
+        if (walkShape(item.body)) return true;
+        continue;
+      }
+      if (item.profile !== undefined) return true;
+      if (groups.has(item.name) && walkRule(item.name)) return true;
+      if (item.body !== null && walkShape(item.body)) return true;
+    }
+    return false;
+  };
+  return walkRule(startshape);
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const prototype = Object.getPrototypeOf(value);
@@ -539,6 +1550,42 @@ function validateScene(scene: unknown): void {
   if (startshape !== null && typeof startshape !== 'string') {
     fail('EVAL-E008', 'SceneDef.settings.startshape must be a string or null');
   }
+  const lightRule = scene.settings.lightRule;
+  if (lightRule !== undefined && lightRule !== null && typeof lightRule !== 'string') {
+    fail('EVAL-E008', 'SceneDef.settings.lightRule must be a string or null');
+  }
+  const camerarule = scene.settings.camerarule;
+  if (camerarule !== undefined && camerarule !== null && typeof camerarule !== 'string') {
+    fail('EVAL-E008', 'SceneDef.settings.camerarule must be a string or null');
+  }
+  const cameraTarget = scene.settings.cameraTarget;
+  if (cameraTarget !== undefined && cameraTarget !== null && typeof cameraTarget !== 'string') {
+    fail('EVAL-E008', 'SceneDef.settings.cameraTarget must be a string or null');
+  }
+  const fps = scene.settings.fps;
+  if (
+    fps !== undefined &&
+    fps !== null &&
+    (typeof fps !== 'number' || !Number.isFinite(fps) || fps <= 0)
+  ) {
+    fail('EVAL-E008', 'SceneDef.settings.fps must be a positive finite number or null');
+  }
+  const minsize = scene.settings.minsize;
+  if (
+    minsize !== null &&
+    minsize !== undefined &&
+    (typeof minsize !== 'number' || !Number.isFinite(minsize) || minsize < 0)
+  ) {
+    fail('EVAL-E008', 'SceneDef.settings.minsize must be a non-negative finite number or null');
+  }
+  const maxiter = scene.settings.maxiter;
+  if (
+    maxiter !== undefined &&
+    maxiter !== null &&
+    (typeof maxiter !== 'number' || !Number.isInteger(maxiter) || maxiter <= 0)
+  ) {
+    fail('EVAL-E008', 'SceneDef.settings.maxiter must be a positive integer or null');
+  }
 }
 
 function validateMode(value: unknown): void {
@@ -551,34 +1598,6 @@ function validateWrapMode(value: unknown): void {
   if (value !== null && value !== 'none' && value !== 'repeat' && value !== 'clamp') {
     fail('EVAL-E008', `Invalid wrapmode "${String(value)}"`);
   }
-}
-
-function applyBody(body: Shape | null, frame: MutableFrame): MutableFrame {
-  const target = cloneFrame(frame);
-  if (body === null) return target;
-  for (const item of body.items) {
-    if (item.kind === 'transform') applyTransform(target, item);
-  }
-  return target;
-}
-
-function replaceFrame(frame: MutableFrame, source: MutableFrame): void {
-  frame.position[0] = source.position[0];
-  frame.position[1] = source.position[1];
-  frame.position[2] = source.position[2];
-  frame.orientation[0] = source.orientation[0];
-  frame.orientation[1] = source.orientation[1];
-  frame.orientation[2] = source.orientation[2];
-  frame.orientation[3] = source.orientation[3];
-  frame.scale = source.scale;
-  frame.color[0] = source.color[0];
-  frame.color[1] = source.color[1];
-  frame.color[2] = source.color[2];
-  frame.color[3] = source.color[3];
-  frame.weight[0] = source.weight[0];
-  frame.weight[1] = source.weight[1];
-  frame.weight[2] = source.weight[2];
-  frame.weight[3] = source.weight[3];
 }
 
 function selectByThreshold(

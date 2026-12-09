@@ -4,7 +4,7 @@ title: Conventions and Governance
 status: Approved
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-19
+updated: 2026-12-06
 ---
 
 # SPEC-0000 — Conventions and Governance
@@ -56,9 +56,11 @@ that anchor mechanical rather than aspirational.
 | `IR` | Intermediate representation |
 | `EVAL` | Rule expansion, selection, recursion |
 | `GEO` | Geometry drawables and buffers |
+| `MSH` | Imported mesh resources, OBJ/STL decoding and placement |
 | `MAT` | Surface material authoring, properties and transport |
 | `RND` | Rendering backend contracts and implementations |
 | `CAM` | View camera and orbit/zoom interaction |
+| `LIGHT` | Rule-defined light sources |
 | `ANIM` | Timeline, playback, seeking |
 | `ISO` | Isosurfaces, expressions, marching cubes |
 | `EXP` | STL/PNG export |
@@ -86,6 +88,10 @@ Normative rules:
    from traceability gating and must not be implemented. `Superseded` specs
    name their replacement in the Summary/Changelog.
 7. `modeler/` is read-only.
+8. SPEC-0790 assigns wrapper/sample acceptance requirements explicitly through
+   `spec/test-ownership.json`. All other requirements belong to the library.
+   Each owner gates its own tagged evidence; an external declaration is not
+   test coverage. Combined traceability requires both owners and both roots.
 
 ## Grammar and Interface
 
@@ -108,7 +114,7 @@ documented numeric range (e.g. `LANG-E001`–`LANG-E099`,
 - `npm run lint:specs` fails on missing headings/metadata, invalid status, or
   duplicate requirement ids.
 - `npm run traceability` fails when a requirement in `Implemented` or `Verified`
-  has no tagged test, or when a test tag references an unknown requirement.
+  has no tagged test under its designated owner, or when a test tag references an unknown requirement. Local library auditing labels external ownership without sibling I/O; webapp and combined auditing enforce webapp evidence (SPEC-0790).
 - `Approved` requirements without tests emit warnings, not failures: approval
   precedes implementation, so tests are required when a spec moves to
   `Implemented`, not when it is approved.
@@ -134,15 +140,15 @@ Given a spec missing a required heading
 When npm run lint:specs runs
 Then it exits non-zero and names the file and heading
 
-Given an approved requirement with no test tag
+Given an Implemented requirement with no designated-owner test tag
 When npm run traceability runs
 Then it exits non-zero and lists the requirement
 ```
 
 ## Test Plan
 
-The tooling itself is exercised by running the commands; see CI. Once the
-tooling stabilizes, dedicated tests will assert its exit codes.
+The commands run in CI. SPEC-0790 adds tagged governance tests for ownership,
+missing evidence, orphan tags, unavailable roots and deterministic matrices.
 
 ## Parity Notes
 
@@ -150,7 +156,7 @@ None.
 
 ## Open Questions
 
-- Whether to add a dedicated `GOV` test suite for the tooling.
+None.
 
 ## Changelog
 
@@ -159,6 +165,8 @@ None.
 
 - 2026-11-18 — Broadened the RND area description to cover the shared
   rendering contract and future backends; existing RND IDs retain their owners.
+
+- 2026-11-15 — Added the `LIGHT` area for rule-defined light sources.
 
 - 2026-11-15 — Added the `CAM` area for the view camera and orbit/zoom
   interaction (`spec/0110`).
@@ -174,3 +182,7 @@ None.
 - 2026-11-15 — Added the `Deferred` status and excluded deferred requirements
   from traceability gating (ADR-0003).
 - 2026-11-15 — Created and approved as the process baseline.
+
+- 2026-12-05 — SPEC0760 introduces MSH requirement/error area for imported mesh assets.
+
+- 2026-12-06 — Approved SPEC-0790 ownership amendment under ADR-0009 after independent review: separate strict owner gates, combined evidence validation, stable IDs and no sibling dependency in library checks. Corrected the acceptance example to the existing Implemented/Verified gate (Approved remains warn-only).

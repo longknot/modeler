@@ -15,15 +15,6 @@ fn probeFaceSample(d:vec3<f32>)->vec3<f32>{
   let pixel=clamp(vec2<i32>(floor(uv*16.0)),vec2<i32>(0),vec2<i32>(15));
   return textureLoad(probeFaces,pixel,face,0).rgb;
 }
-fn reflectPoint(p:vec3<f32>,q:vec3<f32>,n:vec3<f32>)->vec3<f32>{return p-2.0*n*dot(p-q,n);}
-fn finiteMirror(origin:vec3<f32>,direction:vec3<f32>,first:u32,last:u32,limit:f32)->Hit{
-  if(state.options.y!=0u){return closest(origin,direction,limit);}
-  var hit=Hit(limit,0xffffffffu,vec2<f32>(0));
-  for(var i=first;i<=last;i++){
-    if(u32(triangles[i].a.normal.w)==1u){hit=intersectTriangle(i,origin,direction,hit);}
-  }
-  return hit;
-}
 @compute @workgroup_size(1) fn bakeProbe(){
   let id=state.size.w;let at=4u+id*4u;
   let position=probeCache[at].xyz;let normal=probeCache[at+1u].xyz;
@@ -40,26 +31,15 @@ fn finiteMirror(origin:vec3<f32>,direction:vec3<f32>,first:u32,last:u32,limit:f3
   if(state.lightPosition.w>EPSILON){
     for(var mirror=0u;mirror<mirrors;mirror++){
       let m=mirrorOffset+mirror*3u;let plane=probeCache[m];let n=probeCache[m+1u].xyz;
-      let first=u32(plane.w);let last=u32(probeCache[m+1u].w);
-      let reflected=reflectPoint(origin,plane.xyz,n);
+
       for(var sample=0u;sample<64u;sample++){
         let uv=(vec2<f32>(f32(sample%8u),f32(sample/8u))+0.5)/8.0;
-        let light=sampleLight(reflected,uv.x,uv.y);
-        let direction=reflect(light.direction,n);let cosine=dot(normal,direction);
-        let denominator=dot(direction,n);
-        if(cosine<=0.0||abs(denominator)<1e-8||light.distance<=2.0*EPSILON){continue;}
-        let distance=dot(plane.xyz-origin,n)/denominator;
-        if(distance<=EPSILON||distance>=light.distance-2.0*EPSILON){continue;}
-        let hit=finiteMirror(origin,direction,first,last,distance+4.0*EPSILON);
-        if(hit.triangle<first||hit.triangle>last||hit.triangle==0xffffffffu||abs(hit.distance-distance)>4.0*EPSILON){continue;}
-        let surface=surfaceAt(hit,origin,direction);
-        if(surface.material!=1u||abs(dot(surface.position-plane.xyz,n))>8.0*EPSILON){continue;}
-        let outgoing=reflect(direction,n);
-        if(state.options.y!=0u && occluded(offsetOrigin(surface,outgoing),outgoing,light.distance-distance-2.0*EPSILON)){continue;}
+        let connection=planarLightSample(origin,normal,plane,probeCache[m+1u],uv,state.options.y!=0u);
+        if(!connection.valid){continue;}let direction=connection.direction;
         let local=transpose(basis)*direction;
         let pixel=clamp(vec2<u32>((clamp(local.xy,vec2<f32>(-1),vec2<f32>(1))+1.0)*8.0),vec2<u32>(0),vec2<u32>(15));
         let cell=pixel.y*16u+pixel.x;
-        probeDisk[cell]+=vec4<f32>(surface.albedo*light.radianceOverPdf*cosine/(64.0*cellWeight),0);
+        probeDisk[cell]+=vec4<f32>(connection.contribution/(64.0*cellWeight),0);
       }
     }
   }

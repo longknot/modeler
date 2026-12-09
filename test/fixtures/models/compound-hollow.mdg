@@ -1,0 +1,24 @@
+startshape MAIN
+
+rule MAIN {
+  LINETO(HOLLOW) { z 1 }
+  LINETO(HOLLOW) { z 1 rz 20 s .8 }
+}
+
+rule HOLLOW {
+  CONTOUR {
+    VERTEX { x -1 y -1 }
+    VERTEX { x 1 y -1 }
+    VERTEX { x 1 y 1 }
+    VERTEX { x -1 y 1 }
+    CLOSE
+  }
+  CONTOUR {
+    VERTEX { x -.5 y -.5 }
+    VERTEX { x -.5 y .5 }
+    VERTEX { x .5 y .5 }
+    VERTEX { x .5 y -.5 }
+    CLOSE
+  }
+  CAP
+}

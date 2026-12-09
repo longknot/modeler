@@ -30,7 +30,7 @@ describe('geometry bone cap', () => {
     expect(buffers.bones[0]).toBe(0);
   });
 
-  it('[GEO-R008] bone 32 with a 32-bone cap is GEO-E004', () => {
+  it('[GEO-R008] bone65536 exceeds the Uint16 representation ceiling', () => {
     expect(error(buildGeometry(stream(vertex(frame({ bone: BONE_CAP }))))).code).toBe('GEO-E004');
   });
 

@@ -1,5 +1,6 @@
 import type { Bvh } from './bvh.js';
 import { buildDiffuseSummaries } from './diffuse-summary.js';
+import { planarMirrors } from './planar-mirrors.js';
 export type ProbeVector = readonly [number, number, number];
 export const PROBE_HEADER = 4;
 export const dot = (a: ProbeVector, b: ProbeVector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -70,13 +71,7 @@ export function buildProbeData(
   const triangleCount = packed.length / 36;
   const area = new Float64Array(triangleCount);
   let total = 0;
-  const mirrors: {
-    p: ProbeVector;
-    n: ProbeVector;
-    first: number;
-    last: number;
-    color: ProbeVector;
-  }[] = [];
+  const mirrors = planarMirrors(packed);
   for (let i = 0; i < triangleCount; i++) {
     const at = i * 36;
     const a = vector(packed, at);
@@ -84,21 +79,7 @@ export function buildProbeData(
     const c = vector(packed, at + 24);
     const g = cross(sub(b, a), sub(c, a));
     const size = Math.hypot(...g) * 0.5;
-    if (packed[at + 7] === 1 && size > 1e-15) {
-      const n = unit(g);
-      let group = mirrors.find(
-        (m) =>
-          m.last === i - 1 &&
-          Math.abs(dot(m.n, n)) > 0.99999 &&
-          Math.abs(dot(sub(a, m.p), m.n)) < 1e-5 &&
-          m.color.every((v, j) => Math.abs(v - (packed[at + 8 + j] ?? 0)) < 1e-6),
-      );
-      if (!group) {
-        group = { p: a, n, first: i, last: i, color: vector(packed, at + 8) };
-        mirrors.push(group);
-      }
-      group.last = i;
-    } else if (size > 1e-15 && Number.isFinite(size)) {
+    if (packed[at + 7] !== 1 && size > 1e-15 && Number.isFinite(size)) {
       total += size;
     }
     area[i] = total;

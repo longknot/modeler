@@ -4,16 +4,25 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-12-05
 ---
 
 # SPEC-0010 — Language Grammar
 
 ## Summary
 
+SPEC0470 adds optional edgecollapse true for local-event bevel meshes. Omission retains this contract; the plaque now demonstrates the event-aware mode.
+
+SPEC0460 adds optional experimental miterlimit in permissive mode; omission preserves this contract. The earlier limit1.1 plaque variant remains separately tested.
+
+SPEC-0450 adds explicit `permissive true` for intentionally invalid derived bevels; omitted/false preserve this strict contract. The earlier permissive .02 and strict .001/.02 plaque witnesses remain separately tested.
+
+SPEC-0430 extends this contract with optional BEVEL metadata and convex profile bevels. Zero-length beveled segments reject GEO-E005 rather than being skipped; SPEC-0440 adds topology-preserving compound bevel support.
+
 Defines the tokenizer, parser, and AST for the `.mdg` modeling language: program
-directives, rule definitions, transforms, selectors, commands, and expression
-bodies. Expressions are specified separately in `spec/0015-expression-language.md`.
+directives, rule definitions (including iterator clauses), transforms, repeat
+expressions, selectors, commands, and expression bodies. Expressions are
+specified separately in `spec/0015-expression-language.md`.
 
 ## Motivation
 
@@ -38,8 +47,8 @@ can be tested independently of the renderer.
 - Directive expansion (`PRE`) and evaluation (`EVAL`).
 - Inline GLSL semantics beyond capturing the text.
 - The **deferred grammar constructs** listed under Grammar and Interface
-  (iterator clauses, repeat expressions, namespace/function declarations, legacy
-  aliases, and additional directives/transforms).
+  (namespace/function declarations, legacy aliases, and additional
+  directives/transforms). Iterator clauses and repeat expressions are in scope.
 
 ## Terminology
 
@@ -47,7 +56,9 @@ can be tested independently of the renderer.
 | --- | --- |
 | Program | Top-level `.mdg` unit: directives + rule declarations. |
 | Rule | Named production with optional weight and a shape body. |
-| Shape | A rule/command body: transforms + command invocations. |
+| Shape | A rule/command body: transforms, repeats, and command invocations. |
+| Iterator clause | A `: NAME` (attach) or `* NAME` (iterate) clause on a rule header. |
+| Repeat expression | `[count][/total] * {transforms} target` static expansion. |
 | Selector | Rule that chooses among alternatives by a strategy. |
 | Transform | A frame modifier (`x`, `rx`, `s`, `R`, `u`, …) with a value. |
 | Span | Source range `{ start, end, line, column }`. |
@@ -57,18 +68,24 @@ can be tested independently of the renderer.
 
 ## Requirements
 
+Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
+command, evaluated ball variant, optional analytic geometry metadata and portable
+fallback/retained-animation semantics supplement the contracts below.
+
 - **LANG-R001** (MUST) The tokenizer MUST classify identifiers, numbers,
   strings, punctuation, and directives, MUST recognize and skip line and block
   comments, and MUST record line and column for every token.
 - **LANG-R002** (MUST) The parser MUST produce an AST with source spans for every
   node and MUST reject malformed input with a coded error from the failing layer
   (`LANG-E###`, or `EXPR-E###` for expression bodies).
-- **LANG-R003** (MUST) The parser MUST parse rule definitions including optional
-  weight and nested shapes. Rule iterator clauses are deferred.
+- **LANG-R003** (MUST) The parser MUST parse rule definitions including zero or
+  more iterator clauses, an optional weight, an optional `fps` rate, and nested
+  shapes. Iterator clause names are preserved case-sensitively.
 - **LANG-R004** (MUST) The parser MUST parse selector declarations and the v1
-  program directives (`angle`, `startshape`, `minsize`, `duration`,
-  `background`, `hashsize`, `cellsize`, `center`, `normal`, `linerule`,
-  `camerarule`, `evalmode`, `wrapmode`, `uniform`, `selector`, `isosurface`).
+  program directives (`angle`, `startshape`, `minsize`, `duration`, `fps`,
+  `maxiter`, `background`, `hashsize`, `cellsize`, `center`, `normal`,
+  `linerule`, `camerarule`, `cameratarget`, `lightrule`, `evalmode`,
+  `wrapmode`, `uniform`, `selector`, `isosurface`).
 - **LANG-R005** (SHOULD) The parser SHOULD parse `{function ...}` bodies into the
   expression AST defined by `spec/0015-expression-language.md` instead of opaque
   text.
@@ -122,6 +139,22 @@ can be tested independently of the renderer.
   reference where a rule weight, transform value, or numeric directive value is
   accepted. `$` is punctuation. Parameter declarations and references are not
   deferred constructs in v1.
+- **LANG-R018** (MUST) The parser MUST accept a repeat expression as a shape
+  item: an optional count, an optional `/total`, `*`, a brace- or
+  bracket-delimited transform list, and a target. At least one of count/total
+  MUST be present. `[` marks an include-zero repeat and `{` does not. The target
+  MAY be a drawable command, rule reference, isosurface invocation, shape block,
+  or another repeat expression. Counts and totals MAY be `$name` references.
+- **LANG-R019** (MUST) The parser MUST accept zero or more iterator clauses
+  between a rule name and its optional weight: `: NAME` attaches a transform
+  track and `* NAME` iterates a transform track. Names are preserved
+  case-sensitively and are not resolved by the parser.
+- **LANG-R020** (MUST) The parser MUST accept `fps RATE` as a top-level scene
+  directive and after a rule's optional weight. `RATE` is a number or `$name`
+  reference. `fps` MUST NOT be accepted as a shape transform or command; such
+  use is `LANG-E009`.
+- **LANG-R021** (MUST) The parser MUST accept `maxiter COUNT` as a top-level
+  scene directive. `COUNT` is an integer or `$name` reference.
 
 ## Grammar and Interface
 
@@ -173,10 +206,18 @@ preset       = "preset" , ident , "{" ,
 assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
-rule         = "rule" , ident , [ numeric_value ] , shape ;
-shape        = "{" , { transform | command | rule_ref } , "}" ;
-command      = ident , [ shape ] ;  (* built-in drawable or declared isosurface *)
+rule         = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
+               [ "fps" , numeric_value ] , [ "rigid" | "dynamic" ] , shape ;
+iterator_clause = ( ":" | "*" ) , ident ;
+shape        = "{" , { shape_item } , "}" ;
+shape_item   = transform | repeat | command | rule_ref ;
+command      = profile_command | ident , [ shape ] ;
+profile_command = ( "LINETO" | "ALINETO" ) , [ "(" , ident , ")" ] , [ shape ] ;
 rule_ref     = ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
+repeat       = [ numeric_value ] , [ "/" , numeric_value ] , "*" ,
+               ( "{" , { transform } , "}" | "[" , { transform } , "]" ) ,
+               repeat_target ;
+repeat_target = shape | repeat | command | rule_ref ;
 transform    = transform_key , numeric_value , [ unit ] ;
 selector     = "selector" , ident , strategy , [ ident ] , newline ;
 directive    = directive_key , { value } , newline ;
@@ -201,12 +242,16 @@ brace-delimited; newlines inside them are whitespace.
 | `angle` | one unit name (`degrees`, `radians`, …) |
 | `background` | 3 or 4 numbers (alpha defaults to `1` during lowering) |
 | `camerarule` | one identifier |
+| `cameratarget` | one identifier |
 | `cellsize` | one positive number |
 | `center` | none |
 | `duration` | one number |
+| `fps` | one positive number |
+| `maxiter` | one positive integer |
 | `evalmode` | `bfs` or `dfs` |
 | `hashsize` | one integer |
 | `linerule` | one identifier |
+| `lightrule` | one identifier |
 | `minsize` | one number |
 | `normal` | 3 numbers |
 | `startshape` | one identifier |
@@ -267,11 +312,15 @@ rotation whose unit is `s`.
 
 ### Commands (v1)
 
-`VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
-`FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`, `FACENORMALS`,
-`WORLDTRANSFORM`, `SQRDIR`, `DEBUG` (case-insensitive). A previously declared
+`BALL`, `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
+`LIGHT`, `CLOSE`, `CAP`, `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`,
+`FACENORMALS`, `WORLDTRANSFORM`, `SQRDIR`, `DEBUG` (case-insensitive). A previously declared
 isosurface name is also accepted as a command and is preserved
 case-sensitively (`spec/0080`).
+
+`LINETO` and `ALINETO` MAY carry an explicit line-profile selector written as
+`(NAME)` before an optional body (`SPEC-0126`). No other command accepts this
+selector.
 
 ### Rule references (v1)
 
@@ -296,19 +345,16 @@ angle unit is rejected as `LANG-E009` because units apply only to rotations.
 The following are recognized legacy constructs that v1 rejects with `LANG-E009`
 (or `LANG-E006` for `@` directives):
 
-- Rule iterator clauses: `rule NAME (: NAME | * NAME)* [weight] { ... }`.
-- Repeat expressions: `count/total * [ transforms ] command`.
 - `shape`/`path` aliases for `rule`; `cached rule`.
 - `namespace` and `function` declarations; `program { ... }` shader blocks.
-- Additional directives: `maxdepth`, `maxiter`, `fps`, `stacksize`,
-  `buffersize`, `updatedelay`, `randseed`, `camerafov`, `cameranearplane`,
-  `camerafarplane`, `cameramode`, `audiorule`, and the `weight`/`color`/`global`
-  name-remapping directives.
+- Additional directives: `maxdepth`, `stacksize`, `buffersize`, `updatedelay`,
+  `randseed`, `camerafov`, `cameranearplane`, `camerafarplane`, `cameramode`,
+  `audiorule`, and the `weight`/`color`/`global` name-remapping directives.
 - `uniform` rule/property reference form (only numeric vectors are in v1).
 - Selector strategies `color`, `scale`, and `function`, and their arguments.
 - Transform aliases/extras: `r`/`rotate`, `pitch`, `yaw`, `roll`, `flip`/`f`,
   `fx`, `fy`, `fz`, `down`, `up`, `left`, `right`, `rollleft`, `rollright`, `w`,
-  `fps`, and globals `i`/`j`/`k`/`l`.
+  and globals `i`/`j`/`k`/`l`. `fps` is a rule/scene attribute, not a transform.
 - Strings in grammar positions other than the module spec of `import` (the
   tokenizer classifies them, but the rest of the v1 grammar does not accept
   them).
@@ -361,7 +407,9 @@ token stream. `src/language/` has no runtime parser dependency.
 - Rule references are stored as ordinary `Command` AST nodes with the source
   spelling preserved; lowering preserves them as command invocations and the
   evaluator decides whether the name is a rule group, an isosurface, or a
-  drawable (`spec/0040`, `EVAL-R009`).
+  drawable (`spec/0040`, `EVAL-R009`). A `Command` AST node MAY carry
+  `profile?: string` for the `LINETO`/`ALINETO` selector defined by
+  `SPEC-0126`.
 - A rule declaration whose name matches a built-in drawable
   case-insensitively is `LANG-E015`; this prevents the drawable from shadowing
   the rule at every invocation site.
@@ -391,7 +439,7 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 | `LANG-E008` | Invalid transform key or value arity |
 | `LANG-E009` | Unknown or deferred construct in the v1 scope |
 | `LANG-E010` | Invalid array index |
-| `LANG-E011` | Duplicate selector declaration |
+| `LANG-E011` | Duplicate selector or singleton directive declaration |
 | `LANG-E012` | Invalid numeric literal |
 | `LANG-E013` | Invalid directive/property value or arity |
 | `LANG-E014` | Unexpected or missing token |
@@ -399,6 +447,8 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 
 - Empty input is a valid empty program.
 - Diagnostics carry a `Span`; multiple diagnostics MAY be returned for one parse.
+- `LINETO()` and an unterminated profile selector are `LANG-E014`; a profile
+  selector on any other command or rule reference is `LANG-E009`.
 - Trailing non-string tokens on a directive's line are `LANG-E013`; trailing
   non-string tokens on a selector's line are `LANG-E014`.
 - A string token in a `.mdg` grammar position outside expression bodies
@@ -411,6 +461,11 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
   non-positive is rejected during IR lowering/validation as `IR-E002`
   (`SPEC-0035`); `ISO-E003` applies only to a direct `ScalarField`/
   marching-cubes input (`SPEC-0080`).
+- A non-positive or non-integer `maxiter` value, or a non-positive `fps` value,
+  is `LANG-E013`. Repeat counts/totals are validated during lowering
+  (`spec/0035`); invalid counts/totals are lowering diagnostics.
+- `fps` used in a shape body is `LANG-E009` because it is a rule/scene
+  attribute, not a transform.
 
 ## Acceptance Criteria
 
@@ -446,6 +501,20 @@ Then it returns a `LANG-E015` diagnostic (drawable-name collision)
 Given `rule R { missing }`
 When it is parsed
 Then parsing succeeds and the evaluator reports `EVAL-E006`
+
+Given `8/8*[rz 360] VERTEX{x 1}`
+When it is parsed
+Then the repeat node records 8 iterations, a divisor of 8, include-zero, the
+transform list, and the `VERTEX` target
+
+Given `rule spiralring * ringpath : firstspiral { SLINETO }`
+When it is parsed
+Then the rule records an iterate clause for `ringpath` and an attach clause for
+`firstspiral`, in source order
+
+Given `fps 24` and `rule R fps 30 { VERTEX }`
+When they are parsed
+Then both rates are recorded; `rule R { fps 30 }` is `LANG-E009`
 
 Given two rules named `TREE`
 When they are parsed
@@ -489,6 +558,10 @@ Then it returns a LANG-E005 diagnostic
 | LANG-R015 | `test/conformance/language/rule-references.test.ts` — `[LANG-R015] ...` |
 | LANG-R016 | `test/conformance/language/rules.test.ts` — `[LANG-R016] ...` |
 | LANG-R017 | `test/conformance/language/params-syntax.test.ts` — `[LANG-R017] ...` |
+| LANG-R018 | `test/conformance/language/repeats.test.ts` — `[LANG-R018] ...` |
+| LANG-R019 | `test/conformance/language/iterators.test.ts` — `[LANG-R019] ...` |
+| LANG-R020 | `test/conformance/language/track-rate.test.ts` — `[LANG-R020] ...` |
+| LANG-R021 | `test/conformance/language/track-rate.test.ts` — `[LANG-R021] ...` |
 
 **Fixture convention.** Fixtures live in
 `test/fixtures/models/<area>-<feature>.mdg` (e.g. `lang-rule-weights.mdg`). One
@@ -509,11 +582,11 @@ purpose-built, isolated fixtures in `test/fixtures/models/`.
 
 The preprocessor is deferred; the raw parser consumes preprocessor-free source.
 
-The legacy grammar supports substantially more than v1: rule iterator clauses
-(`rule NAME : bone`, `rule NAME * bone`), repeat expressions
-(`count/total * [ transforms ] command`), additional directives, selector
-strategies, transform aliases, and namespace/function declarations. All are
-listed under **Deferred grammar (not v1)** and are intentional scope decisions.
+The legacy grammar supports substantially more than v1: additional directives,
+selector strategies, transform aliases, and namespace/function declarations. All
+remaining extras are listed under **Deferred grammar (not v1)**. Rule iterator
+clauses and repeat expressions are now in scope. Unlike legacy, `fps` is a
+per-track constant rate (`LANG-R020`), not an accumulating transform.
 
 The legacy tokenizer is permissive in places (e.g. implicit defaults). The new
 grammar documents each default explicitly; divergences are recorded here when
@@ -521,13 +594,53 @@ discovered.
 
 ## Open Questions
 
-- When (if ever) to add rule iterator clauses and repeat expressions.
 - When (if ever) to add `namespace`/`function` declarations and the
   `shape`/`path` aliases.
 - Whether the `uniform` rule/property reference form is needed.
 - Whether strings should be accepted in any v1 grammar position.
 
+### Surface material authoring and transport
+
+SPEC-0200 adds the case-insensitive reserved MATERIAL shape item with named
+properties and numeric parameter references. Its grammar, MAT diagnostics and
+context rules are defined there; RGBA/weight transforms are unchanged.
+
 ## Changelog
+
+- 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
+  remains a separate delivery. Existing material-free semantics are preserved.
+
+- 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
+  non-BALL layouts/behavior and raster/STL fallback compatibility.
+
+- 2026-11-17 — Verified after implementing the `SPEC-0126` multiple line-profile amendments.
+
+- 2026-11-17 — Defined `profile_command` case handling and rejected selectors on declared isosurfaces.
+
+- 2026-11-16 — Added the dedicated `profile_command` production and AST
+  `Command.profile` for `LINETO(NAME)` / `ALINETO(NAME)` selectors from
+  `SPEC-0126`; status moved to `In review` until implementation.
+
+- 2026-11-16 — Documented the `LINETO(NAME)` / `ALINETO(NAME)` profile selector
+  syntax from `SPEC-0126`.
+
+- 2026-11-15 — Added `CLOSE` and `CAP` as profile-marker commands for
+  `SPEC-0125`. They are inert in ordinary geometry/light/camera execution.
+
+- 2026-11-15 — Added `cameratarget` as a program directive for scene-camera
+  look-at targets. Verified with tagged camera-target tests; `npm run check` is
+  green.
+
+- 2026-11-15 — Added `lightrule` as a program directive and `LIGHT` as a built-in
+  command for `SPEC-0115` rule-defined lights. Verified with tagged lighting
+  tests; `npm run check` is green.
+
+- 2026-11-15 — Un-deferred legacy iteration: added `LANG-R018` (repeat
+  expressions), `LANG-R019` (iterator clauses), `LANG-R020` (`fps`) and
+  `LANG-R021` (`maxiter`). `LANG-R003`/`R004` now include these constructs;
+  `fps` is a rule/scene attribute, not a transform. Verified with tagged
+  `LANG-R018`–`LANG-R021` parser tests and the iteration/track end-to-end
+  suites; `npm run check` is green.
 
 - 2026-11-15 — Added `LANG-R017`: top-level `import`/`param`/`preset`
   declarations and `$name` parameter references, mirroring `SPEC-0025`.
@@ -588,3 +701,94 @@ discovered.
   (preserved case-sensitively) for `SPEC-0080`; clarified that only built-in
   drawable names are case-insensitive.
 - 2026-11-15 — Created.
+
+
+## Compound profile extension (SPEC-0300)
+
+[SPEC-0300](0300-compound-line-profiles.md) adds scoped CONTOUR bodies and optional
+LineProfile.contours: readonly { points: readonly LineProfilePoint[]; closed: boolean }[].
+When present, legacy points is empty and closed is false; cap is profile-wide.
+Single-contour streams and existing profile selection remain unchanged.
+
+Changelog: 2026-11-29 — Approved additive compound-profile extension under ADR-0009;
+SPEC-0300 owns its grammar, validation, evaluation and geometry requirements.
+
+
+## Font profile resources (SPEC-0310)
+
+[SPEC-0310](0310-font-profile-resources.md) adds GLYPHS string arguments and host
+font resources. Evaluated outlines use the same compound-profile representation.
+For empty glyph-only output it normalizes CAP to false, overriding the empty
+compound CAP error. Previous profile syntax and contour semantics remain valid.
+
+Changelog: 2026-11-29 — Approved additive font integration under ADR-0009.
+
+## Two rail profile syntax
+
+Approved [SPEC-0330](0330-two-rail-profiles.md) adds scoped RAILWARP and
+UVRECT commands, metadata and planar profile deformation. Existing GLYPHS,
+contour and additive attribute behavior outside that scope remains unchanged.
+
+Changelog: 2026-11-30 — Approved additive SPEC-0330 integration under ADR-0009.
+
+## Explicit continuation amendment
+
+Approved SPEC0350 adds optional continuation:boolean on Command/Repeat metadata
+and backslash prefix syntax. It overrides unconditional call isolation only by
+explicit adoption of preceding exit state; BFS chains execute locally in DFS.
+
+Changelog: 2026-11-30 — Approved additive continuation contract under ADR-0009.
+
+- 2026-12-02 — Approved SPEC-0430 extension under ADR-0009 after self-review, including the zero-length bevel exception and optional metadata.
+
+- 2026-12-02 — SPEC0440 compound bevel extension approved under ADR-0009 after self-review and Verified after independent review, numeric/font/browser witnesses and full909-test pass. Existing syntax/metadata unchanged; compound rejection superseded for safe topology-preserving offsets.
+
+- 2026-12-03 — Approved SPEC0450 optional permissive extension under ADR-0009 after self-review, following explicit owner request; strict requirements remain for omitted/false.
+
+- 2026-12-03 — SPEC0450 optional permissive extension Implemented and Verified after independent reviews, strict regressions, full913-test pass and actual .02 plaque/browser artifacts witness.
+
+- 2026-12-03 — Approved SPEC0460 clipped-join extension under ADR-0009 after self-review.
+
+- 2026-12-03 — SPEC0460 optional miterlimit extension Implemented and Verified after independent reviews, full check917pass plus final hole regression/typecheck/lint and browser comparison.
+
+- 2026-12-03 — Approved SPEC0470 edge-collapse MVP under ADR-0009 after self-review; previous mode fixtures remain separately tested.
+
+## Rule animation mode foundation
+
+SPEC0550 adds optional rigid/dynamic rule metadata and a rigid root default.
+Dynamic geometry owners preserve animated-profile CPU deformation. Untagged or
+explicit rigid owners consuming known varying profiles return ANIM-E003;
+profile-only tagging is insufficient. Other conservative eligibility fallbacks
+remain. This supersedes unconditional unannotated profile-deformation acceptance.
+
+- 2026-12-04 — SPEC0550 approved foundation: rule-header mode after fps,
+  optional animationMode in AST/IR, inherited dynamic/explicit rigid reset,
+  whole-scene CPU routing and animated-profile consumer diagnostics. Existing
+  API signatures/IR version unchanged; broader rigid mesh retention deferred.
+
+### Material base-color textures — 2026-12-05
+
+SPEC0740 adds optional material texture/UV/sampler fields, WebGPU options.images
+with copied RGBA8 TextureImage records, render snapshot/mip helpers and optional
+BackendCapabilities.supportedMaterialTextures boolean. The opt-in images profile
+uses mapped surface shading even without an environment, with the same limits.
+Other backends reject textures. Assets supports PNG/JPEG and portable dependencies.
+Existing non-opt-in behavior and material records remain unchanged. MATERIAL gains
+texture STRING, uvscale numeric numeric, uvoffset numeric numeric, wrap STRING and
+filter STRING. Empty texture clears inherited mapping. See0740 for exact semantics.
+
+
+### OBJ/STL mesh assets — SPEC0760
+
+SPEC0760 extends the approved contract with literal MESH("name") placements and
+serializable mesh frame/reference commands, bounded copied MeshData resources via
+ModelerOptions.meshes/GeometryOptions.meshes, and root mesh parser/snapshot/types.
+Mesh scenes use reference evaluation rather than retained plans. Geometry inherits
+existing transforms/bones/colors/materials and renderer capability rules. Scene
+resources add kind mesh with explicit obj/stl format; loadScene optionally returns
+meshes and eagerly validates declared meshes. Assets supports explicit mesh imports,
+previews, usage/copied references and portable saves. Old unmeshed records/behavior
+remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
+
+- 2026-12-05 — SPEC0760 companion amendment precedes mesh implementation; no legacy
+  changes or unrelated library/renderer API expansion.

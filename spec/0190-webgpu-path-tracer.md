@@ -1,13 +1,99 @@
 ---
 id: SPEC-0190
 title: WebGPU Progressive Path Tracer
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-22
+updated: 2026-12-06
 ---
 
 # SPEC-0190 — WebGPU Progressive Path Tracer
+
+## Production baseline decision (2026-11-28)
+
+SPEC-0220 extends this baseline with ideal reflection and metallicity. The
+diffuse-only statements below describe the initial delivery; SPEC-0220
+supersedes them for explicit material reflection.
+
+Owner authorized production migration. This section supersedes conflicting initial
+Draft proposals below; experimental notes do not require migrating those modes.
+Approved under ADR-0009 after self-review; independent review follows before
+Verified status. Factory/options/progress interfaces below are retained.
+Implementation lives in src/render/pathtracer/, exported from ./render.
+
+SPEC-0620 extends this baseline's constant-only environment/non-goal with optional
+HDR equirectangular maps. Map-enabled transport bypasses the normal-map indirect
+cache shortcut to preserve directional environment illumination; omission retains
+the existing profile. Its public option, filtering, resource lifecycle and tests
+are normative in SPEC-0620.
+
+Initial production profile is diffuse only: legacy RGB albedo (clamped, generic
+weights retained but not interpreted), explicit surface-v1 baseColor and emission.
+Per owner's explicit decision, all valid surface-v1 records are accepted, while
+reflectivity/glossiness/metallicity/transmission/ior shading is postponed. They
+remain preserved in snapshots but do not affect this documented diffuse preview.
+The backend reports surface-v1 support for this owner-approved initial profile;
+this is not a claim of complete physical shading.
+Point lights only, nonnegative-clamped inverse-square intensity, environment constant, cosine-weighted
+Lambertian bounces, linear emission, opaque alpha1 and exponential/sRGB display.
+Emission is two-sided and visible at any hit, but is not next-event sampled. No reflection/refraction or
+spike estimator migrates in this delivery.
+
+BVH topology is built on upload, refitted on relevant bone changes using private
+CPU bounds calculations, with immutable source attributes retained on the GPU.
+CPU refit bounds include a conservative1e-5 padding times the maximum absolute
+intermediate bone transform sum (not merely the final position), covering f32
+cancellation error. CPU refit is an explicit initial alternative to the draft GPU-refit proposal;
+no evaluator calls or regenerated/uploaded source geometry. GPU intersection
+transforms triangle vertices/normals with their own bones. Zero-slot triangles
+are omitted if any vertex collapses. Affine finite bone matrices only. Native
+BALLs are static bone-zero primitives and require identity bone slot0; other BALL
+metadata rejects RND-E006 (hosts may submit fallback-only triangle geometry).
+View-projection must be invertible with finite near/far corner unprojections.
+
+Sampler uses the spike uint32 hash: xor>>16, multiply0x7feb352d, xor>>15,
+multiply0x846ca68b, xor>>16; random = hash(pixel xor hash(sample+0x9e3779b9)
+xor hash(bounce+dimension*17) xor hash(seed))>>8 divided by16777216.
+Golden hash(x)>>8 vectors for x=0,1,2,0xffffffff are0,6850960,13701921,6776962.
+Dimensions0/1 primary jitter, 2/3 diffuse direction. No wall-clock/revision inputs.
+Inverse projections are normalized by maximum absolute coefficient before f32
+conversion; corner homogeneous w magnitude must be >=1e-12. Projection near and far corner w values must each be nonzero with one sign per
+plane, and unprojected corners bounded. Source/posed coordinates, normal/color,
+bone elements and light components are limited to absolute1e6 to bound WGSL
+intermediate arithmetic; environment/exposure limited to1e3. Ray offset is fixed
+1e-4 world units in this initial spike-derived kernel, superseding draft adaptive
+bias. Missing bone slot0 means identity; other missing slots are all-zero.
+Zero-slot omission means a referenced all-zero matrix, detected as transformed
+homogeneous w0, not a point whose xyz happen to be zero. Native BALL slot0 must
+be exactly identity, including explicit host matrices.
+
+Each progressive callback traces one sample and schedules the next until budget;
+identical value submissions retain samples, changed geometry/frame/size resets.
+Capture snapshots state immediately, uses separate owned GPU buffers/offscreen
+texture and fixed sample budget, never modifies preview; disposal/loss invalidates
+pending captures. Bounds/memory limits and malformed inputs reject atomically.
+Browser tests are required for actual WGSL compilation and image/capture evidence;
+unavailable GPUs are explicit skips, not visual conformance.
+
+### Baseline verification
+
+Production files: src/render/pathtracer/{backend,types,scene,bvh,shaders}.ts.
+CPU admission/refit/packing tests are test/conformance/pathtracer/baseline.test.ts;
+real-GPU integration is test/conformance/pathtracer/browser.test.ts backed by
+scripts/pathtracer-browser.mjs. RND-R034–051 all have tagged coverage. Optional
+browser tests are skipped in the normal Node run; production GPU integration was
+explicitly run on Chromium/SwiftShader, not inferred from mocks.
+
+Evidence: seven CPU cases; actual WGSL hash golden vectors; triangle and analytic
+BALL images; GPU bone motion/refit; one-vs-two interaction indirect illumination;
+point-light shadow visibility; GPU-completed progress; identical-frame reuse;
+stale callback suppression; pre-upload frame retention; ignored invalid resizes;
+tiny nondegenerate triangle; capture replacement/history isolation; cancellation
+at capture yield and disposed progress. No hardware performance claim.
+Full npm run check passed772 tests, four optional browser tests skipped, with
+ES/UMD/declaration builds. Independent spec/conformance review passed after fixes.
+
+## Historical draft (superseded where baseline above differs)
 
 ## Summary
 
@@ -69,6 +155,12 @@ must not undo SPEC-0160's removal of per-frame geometry generation.
 | Sample | One jittered primary ray/path per target pixel. |
 | Surface budget | Maximum number of surface interactions per path, including the primary hit. |
 | Refinement scheduler | Injected preview callback source, independent of the modeler timeline. |
+
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
 
 ## Requirements
 
@@ -475,6 +567,935 @@ animated solar refit costs must be measured on physical GPUs separately from
 software-adapter correctness tests.
 
 ### Isolated proof of concept
+
+Runtime-lit normal material experiment (owner clarified initial intent and authorized
+2026-11-26): add normalMapLighting material/baked, default material within opt-in
+normal-maps, retaining baked comparison and all original path defaults. Material
+preparation builds only area A and area-weighted linear material colour C per
+normal bin from the same selected diffuse frontier, oriented geometric normals
+and antipodal side policy. Compute each triangle colour as the mean of its four
+fixed barycentric interpolated/clamped albedo samples (same sampling positions as
+baked mode); use source geometry/material only, no light evaluation, source GPU
+shading/reduction or GPU data readback. Material summaries contain only persistent
+bounds/lookup/cells, no per-side bake records/ranges/samples. Reduce triangle IDs in
+ascending order per selected cluster, conserve A, keep dark occupied bins and
+reuse existing dense/float/rgb8 storage with area-preserving quantization. A mode
+flag independent of storage travels in the config; storage packing preserves it.
+
+At an eligible exact diffuse hit immediately following diffuse scatter, evaluate
+lighting at that actual hit y (not a cluster center): sample the existing spherical
+light once using the same pixel/image-sample/bounce/dimensions4/5 as directLighting.
+For each bin let q=max(n_b dot v,0), c=max(n_b dot lightDirection,0), v points back
+along the indirect ray. Return [sum(C_b*q*c)/sum(A_b*q)]*light.radianceOverPdf/PI,
+using existing relative denominator/fallback rules. Multiply throughput once in
+the shared terminal hook, no extra source albedo or receiver cosine. Validate the denominator before a valid-black numerator return; if the numerator
+is black or emitter distance invalid return valid black; otherwise one full-BVH
+shadow query at offsetOrigin(actualSurface,lightDirection) when shadows enabled.
+Visibility at y is shared by the cluster summary; spatially varying light/visibility
+inside the cluster is deliberately approximated and can bias/leak illumination.
+No extra cosine from y's interpolated normal. One stochastic light sample per
+accepted material lookup per image sample; existing diffuse samples1..1024 remain
+fully functional and control image convergence/area-light shadows. normalMapSamples
+only controls historical baked mode, disabled/labelled accordingly in material UI.
+Do not cache radiance, per-hit secondary visibility or stochastic light directions
+in material mode. Preserve nearest geometry, mirror/delta fallbacks, direct primary
+lighting and camera-prefix/cached-primary shadow/denoising integrations.
+
+Material cache keys exclude light/radius/shadows/query flags/seed/image samples/
+camera/normalMapSamples/angle, including geometry/material revision, map grid,
+cluster extent and material/baked mode. Storage-only changes reuse canonical data.
+Changing source geometry/material or grid/extent/mode rebuilds; light/seed/shadow
+edits change rendering immediately without rebuilding material summaries. Baked
+key semantics remain unchanged. Config install remains transactional with limits,
+cancellation/cleanup and complete-cache preservation. Source GPU dispatches and
+bake dispatch counts are zero and cumulative data-readbacks do not increase for
+material preparation (fresh material cache reports zero), with distinct CPU
+construction/upload timings and current lighting-mode stats. Isolated lookup
+profiling remains a summary-data diagnostic, not a timing of runtime lighting.
+
+Tests before implementation cover CPU coloured/black/two-sided/area summaries, subdivision invariance for constant
+or in-range affine colours (not clamp-crossing colour quadrature), persistent-only memory, flag preservation; actual WGSL analytic point
+light, constant/weighted/directional albedo, point position, source-shadow visibility,
+no double material/throughput, fallback/delta/nearest cases and sparse formats;
+UI/default mode, image-sample progression, light/seed/shadow cache reuse, geometry/
+mode/baked invalidation, no material source dispatch or data readback, cancelled/
+failed upload preservation and prior baseline regressions. Native sequential
+comparisons use matching one-bounce controls, material4/8 and baked8, varied render
+sample budgets, preparation/transport/memory/raw indirect noise/brightness metrics.
+No core/API/new IDs or production-status change; focused spike checks only.
+
+Normal-map compact storage experiment (owner authorized 2026-11-26): add
+normalMapStorage dense/float/rgb8 (initial default rgb8 within opt-in normal-maps;
+retain dense and sparse-float comparisons). Reuse existing source lighting and
+cluster/normal/PDF/terminal rules. Dense remains the previous RGBA sum/area layout.
+For each cluster pack only bins with positive area, retaining dark occupied bins,
+ascending original bin order and exact f32 area. Add a16B descriptor with absolute
+entry word offset, occupied count, f32 total side area and f32 brightness scale.
+Sparse float uses5u32 words/entry (RGB area-weighted sum, area, binID), packed with
+no vec4 record padding. RGB8 uses2words/entry: RGB bytes+binID byte, and area bits.
+It encodes per-bin mean radiance F/A with a shared cluster scale S equal to maximum
+channel mean rounded to f32; reject nonfinite mean/scale or invalid negative data
+without replacing the prior cache rather than silently clipping HDR. q=round(255*sqrt(clamp(mean/S,0,1))), decode
+S*(q/255)^2. Black clusters use zero scale/zero colour bytes but retain area. IDs
+fit0..127. Query reconstructs F=A*decodedMean and applies the existing directional
+weighted mean/relative denominator guard. Shared bounds/primitive lookup/direction
+table remain, no new storage binding. RGB8 per-channel error is bounded by S*(1/255+1/(4*255^2)) plus f32
+tolerance. Float storage preserves input data/areas; different GPU loop forms need
+not yield bit-identical arithmetic. Compression is lossy only for rgb8; measure
+brightness/error against dense, no assertion of firefly benefit.
+
+Perform source bake/reduction in f32. Read the completed dense prefix once to CPU
+canonical storage (data readback, separate from optional timestamp reads), then
+encode/upload only the selected GPU representation. Retain one committed GPU
+representation plus CPU canonical dense snapshot; format-only changes repack it
+without source rebake. Source-invalidating edits still rebake, while camera/query/
+image-sample settings reuse the current representation. Validate storage settings
+atomically. Publish only complete representations after completion; preserve prior
+GPU+CPU complete cache on cancelled/failed conversion. Report representation reuse
+separately from lighting reuse, occupancy, canonical CPU bytes, repack CPU/wall and
+source/readback/representation memory costs. Device perbuffer and256MiB peak packed
+limits include old committed, staging, canonical-readback and new representation
+buffers as applicable; uniforms/profiling scratch reported separately. Release all
+transients after every path. Data readback also occurs with profiling off; timing
+readbacks remain disabled then. No per-sample DOM measurement updates.
+
+Tests: pure packing/order/area/HDR/black/budget/byte-count and quantization error;
+actual WGSL dense/sparse equivalence, packed decoding/weighted means/fallbacks,
+source bake/delta/nearest/throughput regressions; real UI/cache reuse/invalidation,
+format-only no-rebake, cancellation/allocation cleanup and unchanged defaults.
+Benchmark native sequentially from identical canonical lighting,4/8 grids, dense/
+float/rgb8, source-warm transport and isolated lookups with coherent/random cluster
+access, varying query inputs and consuming output/checksums to prevent redundant
+work elimination, GPU timings/bytes/occupancy plus raw RGB mean/error. Keep original default
+path transport untouched, no source shader algorithm changes, no core/API/new IDs
+or production-status changes; focused spike suite only per owner.
+
+BVH normal-distribution diffuse experiment (owner approved direction and authorized
+implementation 2026-11-26; design: ../spikes/webgpu-pathtracer/docs/bvh-normal-distribution-diffuse.md):
+add opt-in indirectMode normal-maps, retaining all current defaults and shader
+strings. Two opposite world-space pyramid normal hemispheres at4x4 or8x8(default8)
+store integrated area plus RGB area-weighted direct radiance per bin, not angular
+density. Select a deterministic non-overlapping frontier of diffuse-only BVH
+subtrees with2..64triangles and AABB longest edge <=normalMapExtent(.2/.4/.8/1.6,
+default.4). Ineligible leaves/primitives use exact one-bounce lighting; native BALL
+mode rejects this initial experiment. Check each packed buffer against actual buffer/binding limits; cap peak packed
+GPU data (new scratch-inclusive buffer + new compact buffer + old committed
+compact buffer) at256MiB, reporting uniform/config allocations separately. Reject
+over-budget configurations without partial cache commit.
+Frontier traversal selects the highest eligible node top-down and never descends
+a selected node. Use descendant primitive IDs, no overlap gathers. Deposit oriented geometric
+normals and their antipodes once each, preserving two-sided area and seam symmetry.
+Use the existing pyramid mapping with an antisymmetric equator tie-break, integrated
+bin masses, no receiver-grid solid-angle or cosine weights. Deterministic hard bins
+are the initial angular approximation. Map size changes geometry/cache; extent
+changes the frontier. Four fixed source barycentric locations per triangle side use
+existing source normals/albedo and directLighting, with normalMapSamples1/4/16
+(default4) spherical-light samples each, fixed seed/primitive/position/side indexing
+independent of image sample, camera, map size and node ordering. Clear image-sample
+and camera/grid-index flags in the bake state, retaining BVH/shadow-query flags. Occlusion uses the
+full scene BVH. Bake contributions in bounded64side-entry dispatches, reduce each
+bin deterministically, no float atomics. Publish only complete caches, release
+scratch on cancellation/disposal/allocation failure, and check revisions/yield
+between serial GPU submissions. One chunk is in flight; profiling sums actual
+source/reduce intervals with no reads when disabled.
+
+At an exact hit reached directly after a diffuse scatter (not after a mirror),
+eligible diffuse sources may return sum(F_b * max(n_b dot v,0)) divided by
+sum(A_b * max(n_b dot v,0)). v points back along that sampled ray. Reject clusters
+containing the receiver, extent diagonal/distance-to-center above normalMapAngle
+(.2/.4/.8, default.8), or denominator <=1e-6 of total stored side area. Apply existing
+throughput once, add no coverage/area/receiver-distance factor, terminate that
+one-bounce continuation without duplicate direct or further transport. Exact misses,
+primary/direct lighting and mirror chains keep existing one-bounce behavior.
+This is biased spatial/angular averaging, not guiding, energy-clamping or an
+unbiased replacement. It does not promise to eliminate specular-path fireflies.
+
+Expose grid/extent/angle/source-light-samples controls only for this mode. Reject
+planar/photon caustic estimator combinations and brute traversal (matching existing
+experimental diffuse restrictions), rather than silently selecting another pipeline.
+Support denoising and cached primary shadow modes through shared source hooks.
+Keep map geometry across camera/light edits; light/material/occluder/seed/source
+budget/shadows-enabled/shadow-query changes invalidate radiance, while camera/resolution/image-sample/angle
+changes reuse complete lighting. Geometry upload rebuilds all maps. Report mapped
+clusters/triangles, persistent/scratch bytes, CPU build, bake GPU/wall, reuse and
+source/reduce dispatch counts separately from transport. Announce normal-map
+preparation in the main status once per render; no per-sample measurement DOM updates.
+
+Focused tests cover cardinal/seam/antipodal mapping, area conservation,
+coplanar-subdivision and area scaling invariance for area/constant-light cases
+(not arbitrary spatially sampled lighting), mixed material/degenerate/native
+BALL handling, frontier ownership/budget; actual-WGSL constant/flat/opposed/color/
+weighted mean/fallback/throughput/nearest visibility and both loop modes; native UI,
+invalid-settings atomicity, unchanged baseline, source reuse/invalidation, shadows,
+mirror fallback and cancellation/disposal. Sequential native comparisons include
+4x4/8x8 and matching one-bounce references with linear mean/error/high-tail metrics,
+preparation/memory/render costs and explicit residual bias/firefly limitations.
+No core/API/new requirement IDs or production status changes; spike checks only,
+not the full suite, per owner preference.
+
+Hemisphere command batching experiment (owner authorized 2026-11-25): add
+hemisphereBatching boolean(default true) and a hemisphere preparation checkbox.
+Group source-lighting dispatches and map dispatches in serial bounded chunks;
+retain the existing per-dispatch triangle/query budgets and shader strings. Each
+source/map phase starts with one single-dispatch chunk, then adapts to observed duration toward20ms with
+at most8dispatches. This is a responsiveness target, not a deadline/watchdog bound.
+Use distinct device-aligned uniform slots/bind groups for every dispatch; upload
+all chunk parameters before submission. Raster render+reduce pairs remain ordered
+and reuse their atlas only after prior reduction. No multiple chunks in flight.
+Resolve unique per-dispatch timestamp pairs once per chunk; await completion and
+map/read timing once per chunk. Sum individual GPU intervals, not wall gaps. With
+profiling off do no timestamp resolve/read. Source and map GPU timings remain
+separate. Yield/check cancellation between enabled chunks (off retains its prior explicit
+yield every16dispatches); never submit the next chunk
+once the revision is stale. Release all transient parameters/textures on cancellation,
+disposal or allocation failure, preserving committed caches. Start8slot allocation
+only when batching enabled; off uses1slot and one dispatch per submission.
+Expose logical dispatch counts separately from queue submissions/readbacks;
+completedBatches keeps counting logical map dispatches. Exclude scheduling from
+source/geometry keys, but include batching in view key deliberately so its explicit
+benchmark checkbox causes a view rebuild; unchanged settings/samples/isolate reuse
+view as before. Other rendering/shadow paths remain unaffected. Tests compare
+batched/unbatched cold-source and warm-map pixel hashes at8/16 and partial chunks,
+ray/raster+source/coarse settings, profiling on/off, cache reuse, control validation,
+actual queue/readback counts, allocation failure and mid-chunk cancellation. Native
+performance comparisons run sequentially without concurrent verification. Focused
+spike checks only,no core/API/new requirement IDs or production status changes.
+
+Startup diagnostics follow-up (owner reported 2026-11-25): the spike HTML must
+catch module/dependency load failures as well as async GPU initialization failures,
+reporting existing visible error/status fields rather than retaining Preparing
+WebGPU indefinitely. Use an inline dynamic-import bootstrap that awaits exported
+start(); remove main module self-start so initialization occurs exactly once.
+Report adapter/device/shader/scene preparation stages while preserving renderer
+settings,shaders and successful startup behavior. No automatic retry or arbitrary
+GPU timeout. Focused browser tests abort entry/dependency requests and assert visible
+errors with no unhandled rejection; native live-dev-server startup smoke test.
+Spike-only,no production/API/IDs; module failure is a plausible session issue,
+not a confirmed cause of the owner's report until their URL/error is known.
+
+Ray-traced hemisphere visibility experiment (owner authorized 2026-11-25): add
+hemisphereVisibility raster(default)/rays; initial rays mode requires pyramid8/16,
+using identical CPU quadrature weights/directions,22.5degree basis,receiver origin,
+selected geometry and source lighting. UI labels Pyramid visibility and enables
+it for pyramid only; selecting other projections restores raster. Invalid API
+combinations reject. Rays mode needs no clip-distances; on devices without it,
+selecting hemisphere maps falls back to pyramid/rays and raster choices disable.
+Raster defaults/modules remain unchanged and no graphics pipeline is created in
+ray mode. Cache ray compute lazily per photonbool; visibility changes invalidate
+view only, source/BVH retained. Samples/isolate changes reuse view. Reuse source
+triangle capacity and metadata rules including BALL tessellation; this is not
+analytic BALL visibility nor stochastic diffuse continuation.
+Cast one nearest-hit BVH ray per pyramid cell with radial distance>EPSILON and
+1e-6 barycentric edge allowance; no pyramid clipping/seam overlap. Misses use the
+same environmentRGB as raster clear. Hits read the same cached side/material/bank
+RGB. Factor shader helpers/finalization via checked source hooks so raster strings
+remain unchanged. Optional planar-secondary light retains existing budget/tint/
+emitter exclusion; reuse primary hit when secondary origin agrees, otherwise use
+existing helper. No new mirror paths or double-counted receiver photons.
+One64lane workgroup per receiver handles64/256directions, fixed shared-memory tree
+reduction, no random directions or atomics. Barriers run unconditionally across
+lanes; invalid receivers produce existing zero/depth markers. Preserve32B/pixel
+combined/map-only cache,source masks,albedo and camera-prefix/four-camera sharing.
+Reuse existing patch BVH; allocate4096B quadrature uniform scratch, no color/depth
+atlas in ray mode and no full RGB maps. Bound primary queries/submit to16384 for <=20000patches,4096 for <=200000,
+and512 above that; receiver batches remain <=64. The initial4096cap produced
+fourfold submissions at16x16 and high measured readback/wait cost, motivating
+the larger cap for smaller geometry sets. This is a responsiveness cap, not a BVH
+worst-case/watchdog guarantee. Disposing/cancelling releases all scratch; clear ray
+pipeline/layout caches on disposal. Profile source,compile,view GPU/wall separately.
+Tests cover miss/constant/nearest-depth/side/mirror/budget/photon/map-only,8/16,
+seams/near stress,invalid receiver,cancellation/capacity and native cache/UI/disposal.
+Benchmark same geometry/light/grid against raster on Boxes and full tendrils;
+check legacy raster shader/pixel identity and keep prior default unless evidence
+warrants another owner decision. Focused spike checks only,no core/API/new IDs or
+production status promotion. Float tolerances apply to parallel reduction, and
+ray intersection robustness remains finite-precision rather than exact arithmetic.
+
+Source hemisphere geometry experiment (owner authorized 2026-11-24): add source
+geometry choice preserving each source triangle's vertices, winding, material and
+averaged vertex color, with no clustering/subdivision. Cached per-triangle lighting
+and optional original-normal samples remain approximations. Analytic BALL has no
+source triangles: retain existing fixed8latitude/16longitude proxy tessellation,
+without further subdivision, and disclose this UI limitation. Detail extent is
+ignored in source mode and its control disabled; changing extent does not invalidate
+source/view caches. Other modes/defaults/shaders unchanged. Source mode respects
+actual device buffer capacity (240bytes/patch), rejects overflow without truncation;
+existing200000proxy guard unchanged for other modes. Use a source-only receiver
+batch cap targeting <=5million submitted vertices (minimum1receiver); this reduces
+single-submit work for dense sources, not overall cost. No full dense-source GPU
+benchmark required; opt-in source geometry can be much slower or exceed limits.
+Tests prove exact source preservation, no clusters/subdivision, deterministic colors,
+normals/BALL behavior, capacity/cancellation, unchanged old modes and native Boxes
+cache/count/isolate/projection compatibility. Spike-only, no core/API/new IDs.
+
+Pyramidal hemisphere experiment (owner authorized 2026-11-24): optional pyramid
+projection, retaining straight fisheye8 defaults and all prior modes. Project onto
+four upper-octahedron faces with hardware clipping and implicit reverse depth;
+for receiver-local d and face signs sx/sy, w=sx*d.x+sy*d.y+d.z,
+clip numerator=(d.x+d.y,d.x-d.y), and near=EPSILON. Clip against sx*x>=0,
+sy*y>=0,z>=0,w>=near. Permit a 0.001*w homogeneous overlap on the
+x/y sector planes only to avoid native shared-edge roundoff cracks; this is a
+small angular approximation for float/raster subpixel seams, not curved-footprint
+correction. Select the smallest native-tested guard up to this bound. z/near stay
+strict. Do not promise arbitrary geometry-to-distance ratios: preserve extreme
+1000extent/.001floor and100extent/1e-7near-plane cases as finite-output diagnostics
+and document measured error. Ordinary clipping fixtures use well-conditioned near
+geometry; old conservative-coverage tests are unchanged.
+All four sectors share one full square tile, 3vertices per
+proxy triangle and4instances per receiver. No enclosing quads, curved edges,
+per-cell triangle intersection or per-cell scene traversal in projection.
+Use a fixed22.5degree tangent-basis rotation to avoid common axis-aligned floor
+boundaries coinciding with entire rows of quadrature directions. Reconstruct
+u=(s+t)/2,v=(s-t)/2,z=1-abs(u)-abs(v) for square coordinates(s,t), textureY inverted.
+CPU precomputes unit directions and nonnegative cosine-solid-angle weights
+proportional to z/(u*u+v*v+z*z)^2 at all64/256cell centers; normalize weight sum toPI.
+Constant radiance then integrates toPI*radiance; this is midpoint quadrature,
+not equal-area sampling or an unbiased estimator. One4096byte uniform table per
+bake is shared by receivers and released with scratch; no new per-pixel storage.
+Reuse cached source RGB, mirror marker, secondary directions, photon/budget/isolate
+finalization and four-camera sharing. A checked shader hook replaces only the
+integration loop for pyramid, preserving shared finalization without changing
+legacy module strings. Lazy pyramid graphics/reducer caches are independent of
+old variants (reducer keyed by photon bool), cleared on disposal. Existing shader
+modules are unchanged and never compile the new code unless pyramid is selected.
+Projection changes view key only, source retained. Benchmark native boxes and
+full tendrils+planar mirrors at fixed camera8/16 with warm-source wall/GPU map
+cost, quality against a finite path reference, cache reuse and no concurrent
+verification load. Include old-mode exact-pixel/performance comparison to frozen
+pre-experiment modules, not only new-mode speed. Directed CPU mapping/weight tests
+and actual GPU constant radiance, floor-half, seams, clipping, depth, budget and
+mirror/secondary tests precede completion. Active disposal and limits cleanup too.
+Spike-only, no core/API/new IDs/production status changes; focused checks only.
+
+Hemisphere coverage performance isolation (owner follow-up 2026-11-24): existing
+cube/straight fisheye pipelines must not compile or retain the experimental local
+intersection path. Select conservative coverage at pipeline specialization time
+for both graphics stages; compile/cache its graphics pipeline only when selected.
+Original modes retain implicit fragment depth and their prior vertex path. Share
+compute, source lighting and camera transport; cache the two graphics variants
+independently of photon/isolate toggles and clear them on disposal. No lighting,
+projection defaults, geometry, sample or cache-key changes. Directed fixtures must
+explicitly exercise each specialization. Verify lazy pipeline creation/reuse,
+identical legacy radiance versus a shader with coverage code removed, native warm
+map timing A/B without concurrent test load, and active disposal. Record cold
+compile separately from warm map/radiance cost. Spike-only, no new IDs/core/API.
+
+Conservative fisheye coverage experiment (owner authorized 2026-11-24): add
+fisheye-bounds projection option, retaining straight fisheye default and cube.
+Render one conservative quad per proxy triangle per receiver, not curved edges
+or subdivision. Bound the triangle by centroid/max-vertex-radius sphere; if the
+receiver is inside/touches the sphere, use full disk. Otherwise bound x/y of the
+sphere's direction cone; clamp to disk square and pad by one map cell for float
+roundoff. Cull spheres wholly behind the hemisphere. For each covered disk cell,
+reconstruct its normalized hemisphere direction and test only that proxy triangle;
+Use a 1e-6 barycentric edge tolerance only in this local coverage test to avoid
+shared-edge cracks from float roundoff; scene/BVH queries retain strict edges.
+Discard misses/behind/near intersections and write actual radial near/distance
+reverse depth plus existing cached outgoing RGB. Nearest triangle wins. Same52/
+208active cells, albedo/budgets/photons/isolate semantics and cache layout. Projection
+switch invalidates view only; source unchanged. Additional overdraw/local triangle
+intersection cost is measured, not scene traversal or stochastic diffuse tracing.
+Test near-floor half-disk coverage, crossing/behind/near/occlusion, conservative
+bounds and native boxes/tendrils A/B with fixed camera, setup timing and cache reuse.
+Spike only, no core/newIDs/fullsuite or production approval changes.
+
+
+Hemisphere defaults update (owner authorized 2026-11-24): initial hemisphere
+settings and matching HTML controls select fisheye projection and total8x8 map
+resolution. Cube and16x16 remain selectable. This supersedes earlier cube/16
+hemisphere defaults only; the initial indirect mode remains reference path tracing.
+Self-reviewed as an unambiguous spike configuration change; no new IDs/core/API.
+
+
+Hemisphere isolate view (owner authorized 2026-11-24): optional hemisphereIsolate
+checkbox, default false, applicable to hemisphere-maps indirect mode. Show only
+the integrated hemisphere-map contribution, including enabled planar secondary
+light and photon illumination baked into source patches, excluding separately
+added receiver photon irradiance, direct lighting and camera-visible environment/
+emitter reflections. Retain actual camera prefix throughput, receiver albedo/PI,
+center-map depth gate and four-camera AA. Invalid/missing map paths return black.
+Preserve combined cached irradiance for full view and store map-only irradiance
+in a second pixel bank:32B/pixel total, no new binding. Isolate switches render
+pipeline only; reuse both source and view caches. Source/mode changes preserve
+existing invalidation rules. UI disabled outside hemisphere mode; no new production
+IDs/API or status. Focused GPU known-contribution/black/prefix fixtures, native
+cache reuse/off pixel restoration and limits/lifecycle regression; fullsuite excluded.
+
+
+Original-surface lighting experiment (owner authorized 2026-11-24): optional
+hemisphereOriginalNormals toggle, default false. Hold proxy positions/topology,
+map projection/resolution and visibility geometry fixed. Cache diffuse patch RGB
+from four deterministic original-surface samples instead of one proxy centroid.
+Collapsed diffuse BVH clusters use four equal-area-CDF strata of original triangle
+centroids, with normalized averaged original vertex shading normals, aligned to
+original geometric normals. Uncollapsed triangles use four interior barycentric
+samples of each subdivided patch with original interpolated normals; analytic
+BALL patches sample the corresponding analytic surface/radial normal. Use original
+geometric normals for shadow offsets, retain existing16light strata/full shadows
+and photon bank gathers at sample locations. Shade each sample before averaging,
+never average normals before lighting. Patch albedo stays the existing averaged
+color to isolate orientation/position effects. Two-sided cache aligns sample
+orientation with proxy side using sign(dot(originalGeometric,proxySideNormal));
+keep original geometric normal for offsets, fall back to it for degenerate shading
+normals and align shading to its hemisphere. no directionally exact energy-preservation claim.
+Sample data uses temporary source-lighting binding in place of receiver scratch;
+no new bindings/persistent per-pixel maps. Toggle rebuilds source lighting+view,
+not geometry shapes. Keep mirror cache/tint/path partition and all old defaults.
+CPU unchanged geometry/sample provenance+normals/determinism tests, analytic GPU
+flat-equivalence/tilted-normal light-response and native scene A/B required.
+No full suite, core/API/new IDs; production Draft and throwaway spike only.
+
+
+Planar secondary-light experiment (owner authorized 2026-11-24): optional
+hemisphereMirrors checkbox, default false, requires mesh-photons (emitter class
+stays excluded even for zero estimates), supported for planar-panel scenes
+without reflective tendrils. Keep analytic camera/shadow/photon transport unchanged.
+Mark planar mirror proxy patches using finite panel groups/tint; native BALL
+mirrors stay black in these maps. In marked mirror cells, trace a deterministic
+proxy-BVH direction to the first finite planar panel, reflect once, then fetch
+cached outgoing diffuse patch radiance or environment on escape. A second mirror
+returns zero. Suppress reflected emitter before any secondary diffuse/environment
+hit because receiver photons already cover that class. Mirror tint applies once.
+Require B>=receiverDepth+3; source photon banks limited to B-depth-4. Existing
+receiver photons and ordinary map shading remain separate. Reuse same patch
+lighting, build compact proxy BVH once per geometry cut; toggle invalidates only
+view. Store BVH nodes/indices in one extra buffer, keep <=8 storage bindings.
+Retain finite panel visibility, direction/depth approximation limits, camera
+prefix depth gate, cancellation and device-limit cleanup. Source/reflection hit
+geometry is simplified, so leaks/darkening and coarse directional quadrature remain.
+Focused CPU metadata/BVH, actual GPU emitter suppression/tint/depth/escape/source
+fixtures and native scene quality+toggle-cache checks; no full suite/newIDs/core.
+
+
+Scene expansion (owner authorized 2026-11-24): enable hemisphere maps for every
+existing scene, retaining full analytic BALL camera/shadow/photon intersections.
+For indirect raster geometry only, approximate native balls with deterministic
+8-latitude x16-longitude triangles (skip degenerate pole triangles); diffuse ball
+patches use existing subdivision/lighting, mirror ball patches stay opaque black
+with separate photon caustics. BALL-containing BVH nodes do not collapse.
+Extend homogeneous triangle BVH cuts to diffuse clusters as well as mirrors;
+internal diffuse clusters within selected extent use area-weighted average RGB,
+coherent oriented rectangles or bounds fallback. Never merge diffuse and mirror
+materials. This deliberately approximates diffuse visibility, normals and area,
+can leak/darken/change energy; no physical equivalence claim. Preserve200k output
+triangle/device limits and cancellation. Remove scene-specific20k/BALL guards,
+keep shadow-rays/BVH/projection/caustic compatibility guards. Scene entry still
+restores reference modes; selecting maps auto-selects mesh photons for any mirror
+scene, including mirror BALL scenes. Focused CPU cluster/BALL and native all-scene
+finite rendering/cache/control checks; no full suite or core changes/new IDs.
+
+
+Pixel-map follow-up (owner authorized 2026-11-23): replace four subpixel receiver
+maps with one center-camera receiver map per image pixel, for cube and fisheye.
+Keep four actual camera rays for direct lighting/geometry/mirror antialiasing;
+share only cached indirect irradiance, applying each ray's throughput/albedo.
+Store RGB plus receiver depth+1 (zero means no receiver), 16 bytes/pixel;
+48-byte receiver scratch/pixel, one capture layer. Consume cached light only at
+matching first-diffuse depth and when remaining budget permits; otherwise zero
+indirect, never stochastic fallback. Same-depth surface discontinuities may leak
+or darken at edges; center misses omit indirect for other camera hits. This is
+an accepted pixel-frequency approximation, no neighbor-pixel sharing. Preserve
+source cache and view invalidation, cancellation, normalization and photon banks.
+Verify pixel allocation/count, center ray and four-camera sharing source hooks,
+GPU fixtures and native mode/cache/quality/timing. Spike only, no new IDs/core/API.
+
+
+Direct fisheye follow-up (owner authorized 2026-11-23): add optional hemisphere
+projection cube/fisheye; keep cube default/control. Fisheye renders one total
+8x8/16x16 cosine-projected disk per receiver. Accept straight projected edges,
+interpolated radial reverse depth and coverage error; no adaptive subdivision.
+Clip each input triangle to local z>=0.0001 (existing EPSILON) before normalizing
+vertices; emit up to two straight triangles. Clamp radial depth to near/max(distance,near).
+Straight footprints can miss even the disk center for large enclosing triangles;
+accept and measure this extra coverage/mean bias explicitly. Discard outside disk. Reduce directly
+with PI*mean active disk cells. Reuse existing lighting, photon separation/budgets,
+view cache/cancellation. Projection changes invalidate only view, not source.
+Use a compact 8x8-tile scratch atlas for <=64 receivers, versus cube20x16tiles.
+Expose projection selector and diagnostics. Focused actual-GPU clipping/radiometry,
+mode/cache checks and native image/timing comparison; no full library suite.
+Production remains Draft, no new requirements/API/core changes; throwaway spike.
+
+
+Per-hit hemisphere raster experiment (owner authorized 2026-11-23): optional
+`hemisphere-maps` indirect mode, spike only, production stays Draft; no new
+production requirements, APIs or DSL changes. Keep reference transport available.
+Focus on diffuse illumination approximations, not equal physical path coverage.
+
+Generate a temporary 8x8 or 16x16 cosine-projected RGB hemisphere at every first
+visible diffuse receiver, including camera-side mirror prefixes. Four fixed 2x2
+camera positions match the existing mesh reference. Use five raster cube faces
+per receiver in bounded batches, depth testing nearest simplified geometry;
+require the optional WebGPU clip-distances feature for hardware tile-frustum
+clipping, reject/disable this experiment when unavailable. Use reverse-Z depth
+(near/z, clear0, greater) to preserve ordering for side-face triangles spanning
+the eye plane; keep explicit near/far clip distances. This is a separate
+hemisphere scratch atlas, not resumption of the prior shadow-atlas experiment;
+reduce to irradiance and immediately reuse scratch. Retain only four RGB+valid
+records per pixel (64 bytes/pixel), never persistent per-pixel directional maps.
+No stochastic diffuse ray continuation or fallback in this mode. Direct lighting
+and sharp camera-side mirror transport keep the original full geometry.
+
+Compare two indirect-only geometry approximations: opaque bounds for mirror-only
+BVH clusters, or oriented area patches for sufficiently coherent mirror clusters
+with bounds fallback. Coherence is magnitude of summed area-weighted geometric
+normals divided by total area, threshold >=0.9. Split mirror clusters by the
+largest AABB edge using a selectable world-space extent
+(coarse 0.4, medium 0.2 in normalized scene coordinates); never merge mixed
+materials. Bounds deliberately over-occlude; patches may under-occlude. Keep
+large studio diffuse surfaces and subdivide to bounded patches (max edge 1.5 times the selected extent, 0.6/0.3),
+with deterministic centroid-cached outgoing lighting on both sides. Oriented
+patches are two triangles forming the projection of the cluster AABB onto the
+plane through its center with the averaged normal; no radiance/energy scaling
+by geometric area. Reject more than 200,000 output triangles or device limits,
+never truncate. Initial restriction (superseded by Scene expansion above): the first geometry cut supported reflective tendrils and triangle
+scenes with <=20,000 source triangles; reject/disable larger non-reflective mesh
+scenes before setup, rather than attempting an unbounded diffuse-patch expansion.
+Report
+original/proxy triangle counts and cache memory. Reject native BALL scenes in
+this first experiment; existing modes keep their behavior.
+
+Shade source diffuse patches with 16 fixed sphere-light strata and exact full-BVH
+shadow visibility, plus optional existing mesh-photon irradiance in four depth
+banks. Geometry/color/normal reduction is for diffuse transport only; all direct
+camera/shadow/photon intersection still uses full geometry. Mirror proxy fragments
+are opaque black in hemisphere maps: their concentrated emitter contribution is
+supplied separately by photons at the receiver. Source diffuse patches may also
+include photon lighting, thus integrating a second-diffuse receiver's caustics
+without random discovery. Do not count reflected-emitter lighting twice. Mirror
+reflection of diffuse objects/environment inside maps is omitted initially;
+background uses existing environment. This is biased finite quadrature, not full
+recursive transport or an unbiased estimator. Cell-center thin-feature aliasing,
+patchy lighting, simplification leaks/darkening remain possible.
+
+Respect the interaction budget per camera receiver: background/one additional
+diffuse hit needs one remaining interaction; receiver photon banks need k+2
+interactions including the receiver; source-patch photons need k+3. A budget-1
+receiver has direct light only. Integrate cube samples using a cosine-projected
+disk with normalized equal weights for active center-inside-disk cells: irradiance
+is PI times mean radiance, outgoing diffuse is receiver albedo times that mean.
+GPU batches contain at most 64 receivers (320 face instances); fence each batch.
+
+Support shadow rays/BVH and caustic modes `paths` (direct-lit source geometry,
+no reflected emitter estimate) or `mesh-photons`; disallow isolated/other caustic
+modes and denoising atomically. UI explains restricted path coverage and supports
+map size 8/16, bounds/patches and extent coarse/medium. On choosing hemisphere
+maps with mirrors, UI selects mesh photons; API callers explicitly set the pair. Scene changes restore reference indirect
+transport; disable unsupported caustic/shadow choices and gathering controls while
+hemisphere maps are active.
+Maps do not depend on diffuse sample count. Reuse source lighting across camera/
+resolution/budget/map changes; key by geometry, light/color/radius, shadows/seed,
+photon generation and simplification. Rebuild receiver view for camera, resolution,
+budget, map size or source change. Changing samples only reuses both caches.
+
+CPU construction yields and checks revision between chunks. GPU setup uses fenced
+small batches with revision/disposal checks, never publishes partial source/view
+caches and releases temporary buffers/textures on cancellation/failure/disposal.
+Report source CPU/build/lighting and map setup wall/GPU, submissions, persistent/
+peak scratch bytes and reuse after completion, not per-sample DOM updates.
+
+Focused verification plan: CPU material separation/subdivision/proxy bounds and
+coherence/determinism/invalid inputs/cancellation checks; actual GPU constant-color
+hemisphere integration, depth occlusion, source direct/zero lighting and depth-bank
+budget checks; browser modes/control guards, first-diffuse camera prefix, finite
+output, sample-count/cache reuse, camera/budget/map invalidation, cancellation/
+disposal and unchanged default fingerprints. Compare two-seed finite-reference
+outliers, mean/RMSE, approximation differences and setup cost on reflective preview
+and full native scene where practical. No full library suite; no speedup claim
+without measurements. Independent spec review completed; factor-PI, coherence, extent, patch footprint
+and batch/triangle bounds clarified before code.
+
+Mesh/multi-reflection photons experiment (owner authorized2026-11-22): add opt-in
+mesh photon/full-path and isolated views for reflective tendrils, keeping original
+sphere-only and unified single-mirror256-target modes unchanged as controls.
+Reuse current private perfect-mirror triangle/BALL transport and diffuse gather;
+no core/DSL/public API changes or new IDs; production Draft, spike-only code.
+
+Scalable sampling includes every nondegenerate reflective triangle and analytic
+mirror BALL. Keep existing area/cone proposals, finite-emitter/point convention,
+mirror tint, exact selected-first-hit visibility and all-launch normalization.
+Build typed target tables with90% size/distance importance+10%uniform (uniform
+fallback when weights sum zero). Compute cumulative probabilities in float64,
+round CDF boundaries to float32 once, use differences of stored boundaries as
+actual target probabilities; reject nonpositive/invalid probabilities. Select
+with logarithmic upper-bound search on GPU, no per-photon linear target scan.
+Explicit1,000,000 target guard plus device-buffer limits; no silent truncation.
+Build CPU targets in bounded chunks with revision/cancellation checks/yields;
+report target bytes/build time separately. Retain one complete typed target table
+for unchanged geometry/light position/emitter radius; seed,photon budget,gather
+radius and index-format edits reuse it. Clear it on geometry changes/disposal;
+only complete current CPU builds publish this metadata. Report reuse explicitly. Existing256-target controls retain
+old sampler/distribution/limits. Full reflective tendrils must consider all455,048
+reflective faces, skipping only proven degenerates, not a proxy subset. Geometry remains full fidelity.
+
+After sampling the first mirror, reflect through up to4 consecutive ideal mirror
+surfaces, multiplying each tint once. Deposit only at the first diffuse receiver;
+stop on escape/emitter before geometry or budget. Record reflection depth1..4.
+Use bounded1024-launch GPU chunks/fences/revision checks for this mode, keeping
+legacy4096 chunks. Camera paths still trace ideal prefixes/sharp emitter images.
+Replace exactly first diffuse ->1..4supported consecutive mirrors ->emitter after
+any camera ideal prefix, suppressing only that stochastic emitter contribution
+including zero cache estimates. Later diffuse and>4mirror light chains stay traced.
+Respect per-ray render surface budget: at first diffuse indexb and budgetB, allow
+only photon depths<=min(4,B-b-2), with no contribution when fewer than1 remains.
+Keep matching reference/isolated modes, fixed2x2 camera, one-bounce integrator and
+denoise behavior; do not add the old single-mirror/virtual estimator on top.
+
+Reuse existing hash-grid/index/kernel per depth, pack4 depth banks into one world
+buffer with a private dispatch header. No extra shader storage binding and no
+per-triangle lighting map. Photon records retain48B each after indexing; depth is
+implicit in the bank. Retain flat/indexed controls and exact-cell filters. Gather
+only eligible banks. Shared firstDiffuse helper exposes camera-prefix depth for
+view capture. New mode view key includes surface budget (world photons independent
+of it); samples/denoise/integrator reuse views, budget/camera/size/world changes
+invalidate. Legacy budget reuse remains unchanged. Same64B/pixel final gathered
+view (3MiB256x192),<=8 storage bindings including denoise, revision-safe complete
+publication/cancel/dispose. Gather-only profiler remains a primary-surface
+benchmark, applying the selected depth budget but excluding prefix traversal.
+
+Expose new mesh family separately; enable it on planar/BALL/reflective-tendril
+scenes. Existing256-target photon modes remain disabled on dense reflective meshes.
+Path tracing remains default on scene entry. UI explains1..4lighting reflections,
+remaining-budget filtering and approximation/finite-radius bias. Native quality
+comparison reports emission/target/index/view/sampling costs and convergence
+against independent high-sample fixed-camera reference; no unbiased/speed claim.
+
+Focused acceptance: CPU>256 targets/typed probability sums/tiny and edge-on weights,
+CDF boundaries/caps/overlap/cancel,4bank records/index/normalization; actual WGSL
+binary selection and depth gathers,1/2/3/4reflection energy/tint and5th rejection,
+finite emitter/blockers,per-ray depth budget and camera-prefix weights; exact
+path-class decomposition and>4/later diffuse preservation. Browser cache vs per-hit,
+budget invalidation with world reuse,samples/denoise reuse,scope switch,odd sizes,
+cancellation/disposal. Preserve old photon/gather/planar fixtures where touched.
+Use tiny/preview software scenes and native full reflective tendrils; no full
+library suite per owner. Record observed bias and remaining fireflies honestly.
+
+Reflective tendrils scene experiment (owner authorized2026-11-22): add full and
+preview presets with silvery perfect-mirror tendrils and the existing reflective
+floor/back panels; keep studio floor/wall outside those panels diffuse. Add two
+diffuse side cards for reflection contrast after full-render inspection showed
+mostly dark-environment reflections. Cards are ordinary lit geometry, not emitters;
+old scene studio geometry remains unchanged by default. No sphere
+in these presets. Use the existing triangle mirror material/geometric reflection
+normals; preserve source geometry, winding, smooth normals, weights/alpha/bones,
+normalization and camera target. Override only private packed tendril material
+and RGB reflectance(0.95); studio surfaces keep their original colors/materials.
+No new DSL/material/backend feature, no core/shader change, no new requirement
+IDs. All code stays in the spike; production spec remains Draft.
+
+Remember the original tendril triangle count before studio append to delimit
+material assignment; panels appended last have their own count/range. Report
+reflective model triangle count separately from the four planar panel triangles.
+Existing presets remain unchanged. Restrict planar virtual grouping to the panel
+suffix for these scenes, retaining absolute packed triangle indices; reflective
+mesh triangles are still intersected/reflected normally and can occlude either
+connection segment. Do not misclassify thousands of noncoplanar tendril faces as
+supported planar virtual-light groups or silently discard them from geometry.
+
+Scene entry resets to shadow rays,path tracing,8surface interactions,caustic
+mode paths,default indexed photon-gather setting. Synchronize controls with that
+accepted state. Allow paths/one-bounce and planar virtual-light/reference modes,
+but reject unsupported map/proxy/probe combinations atomically and disable their
+UI options, as for current analytic-ball restrictions. Legacy estimated photon
+modes are unavailable: full and preview reflective meshes exceed256 targets.
+Keep the256-target cap; never silently select only a subset of mirror triangles.
+Unified fixed-camera path references/isolated stochastic views may remain usable
+because they do not build photon targets. Reset incompatible settings when
+entering these scenes and restore ordinary controls on leaving.
+
+Focused acceptance: CPU packed-range checks prove only model triangles change,
+neutral reflectance and unchanged attributes/input, four panel tags and diffuse
+room/cards preserved; bounded planar grouping returns two panels with absolute indices
+and default grouping behavior is unchanged. Browser both-loop reduced scene
+renders finite nonzero radiance, correct mirror counts/default controls, budget
+changes/mouse orbit, supported planar mode and atomic unsupported-mode rejection;
+scene round-trip restores normal controls. Native full-detail render and snapshot
+inspection confirm visible mirrored tendrils/panels, with no smooth-curvature or
+firefly-removal claim. Focused checks only,no full library suite; preserve prior
+spike/core/user changes and legacy/atlas files.
+
+Unified mirror photons experiment (owner authorized2026-11-22): add opt-in
+all-mirror photon/full-path and isolated contribution modes. Preserve existing
+sphere-only photon modes and planar virtual-light modes as comparison controls;
+paths remain default. Add full/preview tendrils presets containing both native
+mirror BALL and existing finite planar panels, composing geometry additions
+without losing material tags, primitive ranges or original tendril scale. Keep
+all code under spikes/, production Draft, no new requirement IDs/core/public API.
+
+Scope replaces exactly first diffuse -> one supported mirror (planar triangle
+or analytic BALL) -> emitter after any ideal camera mirror prefix. Reuse shared
+first-diffuse traversal, tint/budget rules, denoise ordering, world spatial index,
+fenced64x8x4 gathered view, and existing one-path-per-sample fixed camera cycle.
+Unified comparisons always use that fixed camera pattern. Suppress only the
+matching single-mirror stochastic emitter term, even with zero estimate. Direct,
+ordinary sharp reflections, later diffuse and longer light-side mirror chains
+remain traced. In particular, enabling both target types does not claim to cache
+planar+spherical two-reflection illumination. No simultaneous planar virtual
+term is added in unified mode. Existing non-unified path classes remain unchanged.
+
+One shared total launch budget selects among native mirror balls and nondegenerate
+tag1 triangles, with deterministic90% size/distance importance+10% uniform mixture;
+max256 total targets, normalized nonzero probabilities with float32CDF differences.
+Use uniform probabilities when all importance weights are zero.
+Sphere targeting retains its current cone sampler/weights. For a triangle, sample
+uniform area using square-root barycentrics. Convert area PDF to solid angle:
+reciprocal directional PDF=A*abs(dot(normal,-direction))/distanceSquared. Flux is
+I*emitterFactor*reciprocalPdf/(targetProbability*totalLaunches), with emitterFactor
+4*cosEmitter for a finite sphere emitter or1 at the point-light limit; apply mirror
+tint once. Retain geometry visibility/selected-first-hit rejection, reflected
+emitter stop, and deposit only at the immediate diffuse receiver. Do not renormalize
+by accepted deposits. Reject emitter overlap with finite mirror targets; skip
+zero-area mirror triangles. Coplanar edge-on proposals have zero contribution.
+Triangle winding must not change energy for the existing two-sided mirrors.
+
+Target table continues using existing index/probability/CDF ABI; no extra per-hit
+buffers. Cache key includes target scope, so switching sphere-only/all-mirror
+cannot reuse the wrong world cache. One combined gathered irradiance per camera
+stratum retains64B/pixel and<=8 storage bindings with denoise. Keep world/view
+invalidation, current-revision publication and disposal semantics. UI exposes
+both old/new scopes only where scene mirror capabilities permit, supports planar-
+only unified scenes, and resets incompatible settings on scene changes. Report
+sphere/planar target counts and setup costs on completion only.
+
+Focused acceptance: CPU target probabilities, caps/degenerate/edge-on/overlap
+checks and composed geometry tags/ranges; actual WGSL planar photon energy against
+analytic finite-panel point-light solid angle, area-emitter/two-sided/subdivided
+panel consistency, both-segment blockers, immediate-mirror rejection; planar and
+sphere single-mirror class substitution, zero cache/prefix tint/budget, preserved
+longer chains. Browser planar-only and mixed presets, flat/indexed and fixed/cached
+agreement, scope-switch invalidation/reuse, odd sizes, denoise, cancellation and
+old sphere/probe/BALL regression as relevant. Use reduced-detail software scenes,
+focused checks only (no full suite). Native full mixed tendrils compares low-sample
+paths with unified photons, independent high-sample finite reference and both
+seeds, plus planar virtual vs photons on planar-only scene. Inspect smoothing/
+leakage and report bake/view/sampling costs separately; no speed/unbiased claim.
+
+Tendrils spherical-mirror experiment (owner authorized2026-11-22): add full and
+preview diffuse tendrils presets with one native analytic mirror BALL on the
+existing diffuse studio floor, with a diffuse back wall and no planar mirror
+panels. Append a BALL built through the shared geometry builder after studio
+normalization, preserving existing tendril scale/camera target and metadata
+fallback ranges. Static bone zero only; no core/DSL/public API changes.
+
+Extend spherical photon substitution from primary diffuse to the first diffuse
+receiver after any ideal camera-mirror prefix. Replace exactly first-diffuse ->
+one analytic mirror BALL -> emitter, subject to bounce+2<surface budget. Apply
+receiver albedo/pi and accumulated camera throughput once, suppress matching
+stochastic light hits even for zero cache values, and preserve later diffuse or
+longer light-side mirror paths. Keep existing point-light convention. Reuse the
+shared firstDiffuse traversal for view capture; stop on emitter/miss and cap at8
+surfaces. Cache receiver irradiance without camera-prefix attenuation. Denoise
+instruments transport before helper sources are appended. Original reference
+paths stay default and all cache modes remain opt-in.
+
+Reuse the shared view cache with64x8 pixel tiles times4 camera strata for photon
+capture too, bounding dense-tendril preparation with per-tile fences/revision
+checks and complete-only publication. Same64 bytes/pixel budget and<=8 storage
+bindings. Keep indexed/fixed per-hit controls for estimator comparison. Existing
+world-cache independence, invalidation, budgets and direct-shadow semantics stay
+unchanged. Do not change the gather estimator merely to hide sparse photons:
+measure existing0.1/0.2 radii and65,536/262,144 launches, report smoothing bias and
+possible light leakage on nearby branches. No claim that a finite radius can
+resolve arbitrary thin/disconnected geometry.
+
+Focused acceptance: scene has one tag3 native slot, diffuse tendrils/floor/wall,
+no fallback double intersections; actual WGSL verifies prefix tint, eligibility,
+zero estimate, emitter termination and first receiver after analytic mirror;
+per-hit/cached first-diffuse images agree for sample prefixes and odd dimensions;
+path-class decomposition preserves unrelated light. Old photon/gather/BALL and
+planar checks remain valid. Native full-detail comparison uses independent
+high-sample fixed-camera reference, low-sample seeds0/1, denoise off, reports
+firefly/error metrics plus bake/view/sampling costs separately. Inspect images
+for thin-branch blur. No full library suite; throwaway spike only, production
+spec remains Draft and no new requirement IDs.
+
+Planar reflected-light experiment (owner authorized2026-11-22): target tendrils
+with existing floor/back planar mirrors, while keeping the cache independent of
+mirror shape. Add opt-in virtual-light per-hit and cached modes, a same-fixed-
+camera full path reference, and isolated virtual/cached/stochastic reflected-light
+views. Preserve default paths and prior raster/probe fingerprints. Spherical
+photon modes were subsequently extended by the spherical-tendrils experiment above.
+Support shadow rays with paths/one-bounce; reject other map/proxy/probe combinations
+explicitly. No production status/IDs/core/public API changes; focused spike checks.
+
+Scope is first diffuse hit after zero or more ideal camera-side mirror bounces,
+followed by exactly one supported planar mirror and the emitter. Add receiver
+irradiance times albedo/pi times accumulated prefix throughput once, only when
+bounce+2<surface budget. Suppress exactly the matching stochastic emitter path;
+zero estimates do not fall back. Preserve direct, later diffuse, longer reflected-
+lighting chains and ordinary sharp primary reflections. Budget1 remains the same
+as its fixed camera reference. Camera prefix may already contain analytic BALL;
+this creates a route for later curved-mirror light solvers without a new cache.
+
+Reflect receiver origin through each finite mirror plane, sample the real sphere
+light from the virtual receiver, reflect directions back, and validate mirror
+footprint/first-hit identity plus both visibility segments in the full BVH.
+Transport blockers remain enabled when direct-shadow checkbox is off, matching
+path tracing. Apply mirror tint once; point/<=EPSILON emitter convention handled
+explicitly (stochastic reference cannot discover a point emitter). Use4/16/64
+strata (initial4 after native quality/cost comparison), deterministic per-pixel/camera/plane/seed Cranley rotation.
+This reflected-light budget is independent of diffuse sample count. No photon
+radius blur or simplified geometry. Preparation cost through dense tendrils must
+be measured separately and amortized, not claimed free.
+
+Group only contiguous equal-material triangles whose all three vertices lie on
+the same plane within tolerance; shallow bends must remain separate. Factor
+planar mirror grouping and virtual sample math out of existing probe
+implementation, preserving its original64-stratum/grazing-cell/shadow conventions
+and regression fixtures. Factor photon gather view storage/lifecycle into a generic
+view-irradiance cache with injected transport source/constants/entry; keep photon
+wrapper/API behavior. Reuse 2×2 fixed camera cycling, binding7 RGB vec4 storage,
+<=8 storage buffers with denoise and device-limit guards. Trace camera prefix
+through at most8 surfaces to the first diffuse receiver in the view capture;
+cache unattenuated receiver irradiance and apply prefix throughput in transport.
+
+Cache capture uses64×8 pixel tiles ×4 camera strata, at most one submission/tile
+with completion fence and revision check, preventing one full-frame dense-BVH
+visibility kernel from exhausting the device watchdog. Uniform snapshots/offsets
+must not race subsequent submissions. Publish only after every tile completes;
+free cancelled scratch and keep previous valid state unpublished to new views.
+The per-hit virtual-light comparison is explicitly limited to128×96 and at most16
+light strata (configure/resize guards and disabled incompatible choices), so it
+cannot bypass tiling via an expensive full-frame kernel. Higher resolutions and
+64 strata require cached mode. Scene changes reset active planar modes to paths;
+resize rejection preserves accepted state. Expose builds, bytes,
+submissions/GPU setup time and reuse on completion only.
+Skip expensive cached preparation for surface budgets below3, where this path
+class cannot contribute; existing cached values may remain retained for later.
+Cache key includes geometry, view, size, light/radius/seed and reflected-light
+sample budget; samples/bounces/denoise/paths-vs-one-bounce reuse it. First diffuse
+prefix search is independent of render budget; render eligibility enforces budget.
+
+Test grouping noncontiguous/material-separated mirrors, analytic point-light
+energy, finite footprint, both-segment blockers, grazing and facing orientation,
+first-diffuse prefix/mirror tint and no-double-count class substitution, zero
+cache, budget1, same-camera per-hit/cached prefixes1/2/3/5/8, denoise/odd sizes,
+reuse/invalidation and active-tile cancellation/disposal. Keep old probe/photon/
+BALL/ray/circular fingerprints. Native full tendrils compares low-sample quality
+against independent high-sample path reference, multiple seeds, denoise off;
+report first bake and warm sampling separately. Add a reduced-detail tendrils
+mirror preset for software checks. Leave spherical/curved lighting solver for
+later, but share geometry traversal, prefix/cache infrastructure rather than
+hard-coding planar assumptions into storage.
+
+Photon gather optimization experiment (owner authorized2026-11-22): preserve
+flat per-hit gathering as a reference. Exact-cell indexed gathering becomes the
+per-hit default after paired warm measurements show benefit. Compare indexed gathering and
+earlier squared-distance/normal rejection; keep improvements only with measured
+benefit and estimator agreement. Add separate gather profiling (capture primary
+hits once, time repeated gather-only passes), without mutating accumulation.
+Measurements distinguish profiling/setup/trace; no per-sample DOM updates.
+
+Optional cached gathering precomputes irradiance at a fixed2×2 subpixel pattern,
+then cycles diffuse samples across those four camera hits, one path per pixel
+per diffuse sample (not four). Uniformly average cached samples in the limit;
+partial nonmultiples-of-four are prefix averages. Capture/gather once per view,
+not per diffuse sample. Keep baseline stochastic-jitter mode selectable; fixed
+camera sampling changes antialiasing and needs silhouette/primary-mirror tests.
+No interpolation between surfaces. Both photon-full and photon-only views reuse
+these values, surface budget1 remains unchanged relative to the same fixed
+camera pattern. Cached mode only active for photon-based caustic modes.
+
+Use the existing unused shadow-map storage binding7 in ray-only photon mode for
+four RGB irradiance/valid vec4s per pixel (64 bytes/pixel,12 MiB at512×384), so
+bindings stay <=8 including denoise. Photon world cache remains separate and
+camera-independent. Rebuild gathered values for camera/size or photon cache
+revision changes; reuse samples/bounces/denoise/paths-vs-one-bounce changes.
+Revision-safe publication and cancellation/disposal. Check storage/texture/device
+limits and never silently downgrade sampling. UI exposes reference/indexed/cached
+options plus a per-hit fixed2×2 control for comparisons without changing camera
+sampling. Fixed pattern applies to all primary rays, including reference/mirror/
+background rays. Reports gathered cache bytes, builds, GPU setup time and reuse.
+
+Index stores contiguous exact-cell groups per bucket with cell coordinates and
+photon range; records keep assigned cell coordinates to avoid f32 reclassification.
+Do not scan unrelated photons when a cell group fails. Radius/kernel/normal/plane
+semantics and no-double-count path class remain unchanged. Preserve stable per-cell
+order; floating summation reordering can differ by small rounding only. Validate
+against flat reference with absolute+relative tolerance, including forced hash
+collisions and positive/negative cell boundaries. Exclude via squared distance
+and normal before sqrt; conservative cell culling only if it proves beneficial.
+
+Focused checks cover flat/indexed equivalence, gathered values vs direct lookup
+at the same four hit locations, one-path sample counts, cycle/nonmultiple budgets,
+view/light/geometry/size invalidation and samples/bounces/denoise reuse,
+cancellation/disposal, odd resolution and fixed-pattern edges/mirrors. Compare
+native NVIDIA1/8/64 spheres with timing off/on and gather-only timing, caustic
+quality against existing reference and equal-sample stochastic jitter. No full
+library suite for spike work; no core/DSL/public API or atlas changes.
+
+Photon-caustics experiment (owner authorized 2026-11-22): add optional separate
+caustics selector (paths/reference default, photon cache, isolated path-caustics,
+isolated photon-caustics). Remains throwaway code in spikes/, no production
+requirements/status/public API change and no atlas revival. SPEC-0210's native
+shape contracts remain unchanged. Use spec-authoring/conformance checklists and
+independent design/code review; focused checks only per owner's spike workflow.
+
+The original experiment scopes camera->primary diffuse->one analytic mirror
+BALL->spherical emitter (and point-emitter limit); the spherical-tendrils follow-up
+above extends its receiver scope through ideal camera mirror prefixes. Preserve direct lighting, other indirect
+paths, primary mirror paths and longer mirror chains. Cache replaces this path
+class, including a zero estimate where no photons land; never adds it to the
+same stochastic emitter-hit contribution. Apply only with surface budget >=3.
+Diagnostic modes show just this contribution and require denoise off. Normal
+cache mode supports shared denoise instrumentation. Require shadow rays and
+paths/one-bounce mode, at least one reflective BALL, at most256 targets and a
+light not overlapping a target. Other experimental map/proxy/probe modes remain
+separate. Transport intersections retain blockers even when the direct-shadow checkbox is
+off, matching the reference path tracer (that checkbox controls direct shadows).
+
+GPU bake uses fixed deterministic photon slots, bounded4096-launch chunks and
+existing analytic/BVH transport. Emit uniformly over spherical light area,
+choose a BALL with positive normalized approximate solid-angle importance
+(90% importance plus10% uniform, using the actual Float32 CDF interval PDF), and
+sample its cone uniformly in solid angle from that emitter point. Reject rays
+whose first scene hit is not the selected BALL; this partitions overlapping
+cones by first-hit target, rather than double-counting them. For N total launches,
+store flux Le*cosEmitter/(pArea*pTarget*pCone*N), i.e.
+4*I*cosEmitter*coneOmega/(pTarget*N); radius<=EPSILON uses the point-emitter convention
+I*coneOmega/(pTarget*N), matching the reference emitter-hit threshold. Reflect exactly, deposit only at the first diffuse
+receiver (not another mirror/emitter), with finite position, normal and flux.
+Include mirror reflectance. Normalize by all launches, including rejected ones.
+Both segments always use full scene visibility, including other balls and triangles.
+
+One bounded GPU readback per chunk, measured separately, feeds deterministic CPU
+spatial hashing/sorting and compact upload. Start with budgets16384/65536/262144
+(default65536 total launches); programmatic integer budgets1..262144 permit
+constant2048 launches/ball at1/8/64 targets. One shared world-space cache, no per-ball/per-pixel
+hemisphere maps. 48-byte photon records plus bounded power-of-two hash buckets;
+cell size equals gather radius. Store assigned cell coordinates in record padding
+and a Float32 inverse-cell multiplier in the header, matching query arithmetic
+without reclassifying deposits with GPU division. Test positive/negative cell
+boundaries explicitly. Query27 neighboring cells, filter exact requested cell (hash collisions cannot
+count twice), radius, normal alignment >=0.95 and tangent-plane distance
+<=max(0.0004,0.1*distance). Normalized disk kernel
+3/(pi*r^2)*(1-distance/r) inside radius; receiver albedo/pi applies once.
+Radius choices0.1/0.2/0.4 (default0.2 world units). Radius biases/blurs caustics;
+fixed budget is shared as sphere count grows. A zero cache does not trigger
+stochastic fallback for the replaced class. Point light has no stochastic emitter
+hit reference; cache still estimates its reflected transport.
+
+Reuse on camera/resolution/samples/bounces/denoise changes; invalidate geometry,
+world lighting/radius/seed/shadows and photon budget/gather radius changes.
+Publish only complete current-revision builds, retain no cancelled partial cache,
+free scratch/readback resources on cancellation/disposal. Queue work is bounded;
+readback/sort and GPU bake costs reported separately, DOM updated on completion.
+Cap all buffer allocations to device limits; no silent photon dropping/overflow.
+Add1/8/64 mirror-ball presets, preserving existing BALL fixture. Test targeted
+power normalization, first-hit blocking, radius kernel, plane/normal rejection,
+cache reuse/invalidation/cancellation, denoise and unchanged default fingerprints.
+Measure fixed-total and scaled-total budgets at1/8/64 spheres. Compare isolated
+and full-image brightness/error/outliers to independent high-sample reference,
+multiple seeds and denoise off; report smoothing bias and no universal speed claim.
+
+Native BALL spike follow-up (owner authorized 2026-11-22, SPEC-0210): consume
+optional analytic primitive metadata, suppress each fallback triangle interval,
+and insert a single bounded native ball into mixed traversal order. Primary,
+shadow and mirror rays share analytic sphere intersections and smooth normals.
+Add mirror-ball reference scene using BALL, keeping private spike material tags.
+Start with shadow rays/paths/one-bounce/denoise; reject cached-map/proxy/probe modes
+for native balls explicitly, leaving planar-only approximations unchanged. Existing
+triangle-only scene fingerprints remain the regression oracle. No production
+path-tracer scope/status change.
 
 Surface-probe irradiance experiment (owner authorized 2026-11-22): add optional
 `surface-probes` indirect mode, default paths unchanged. This isolated spike has
@@ -1595,6 +2616,225 @@ by this Draft.
 
 ## Changelog
 
+- 2026-12-05 — SPEC-0620 adds optional HDR environment maps and specifies the
+  normal-map-cache bypass before implementation; constant-only baseline remains
+  the behavior when environmentMap is omitted.
+
+- 2026-11-29 — Approved SPEC0260 photonMapping API/cross-reference after independent review; alternative to targeted reflection replacement, compatible with diffuse maps.
+
+- 2026-11-29 — SPEC-0250 specifies optional reflection targets/replacement and
+  biased suppression; keeps existing defaults and adds focused verification.
+
+- 2026-11-28 — Specify optional SPEC-0240 normal-map lighting options/stats;
+  preserve default transport and factory signature compatibility.
+
+- 2026-11-28 — SPEC-0230 extends light records/evaluation/transport with scale-based
+  radius; previous point-only assumptions are superseded for the path tracer.
+
+- 2026-11-28 — SPEC-0220 supersedes initial reflection/metallicity postponement;
+  remaining production-baseline guarantees stay intact.
+
+- 2026-11-28 — Implemented then Verified for the authoritative diffuse baseline.
+  Independent review resolved sampler/BVH bit coupling, numerical bounds,
+  progress generations, capture ownership/cancellation and shared resize/frame
+  behavior. Seven CPU cases and real WGSL integration pass; full check passes
+  772 tests/four optional skips and builds. Postponed material shading and
+  experimental estimators are not claimed as implemented production behavior.
+
+- 2026-11-28 — Owner authorized production baseline; Approved under ADR-0009
+  after self-review of authoring checklist. Added authoritative initial-profile
+  amendment, explicit CPU-refit/native-BALL limits and material subset admission.
+
+- 2026-11-26 — Implement reviewed material-only normal summaries with runtime stochastic light/visibility, independent render sample budget and geometry-only reuse. Native preparation falls to~0.34–0.76s CPU/upload versus~30s radiance bake; repeated transport is slower and remains biased. Sample-budget convergence and exact mirror fallbacks verified; record noisy-reference limits and no separate mirror-firefly claim. Retain baked comparison and focused checks only, no production/core/API/status change.
+
+- 2026-11-26 — Specify owner-corrected material-only normal summaries with runtime stochastic lighting at exact hits, default material mode, independent render sample budget, source-free preparation and explicit approximation/reuse rules before implementation.
+
+- 2026-11-26 — Implement reviewed dense/sparse-float/packed-RGB8 normal caches with one canonical lighting readback and format-only reuse, transactional conversions and isolated lookup profiling. Native same-lighting six-round comparisons show8x8 cache22.70→3.32MiB, scattered lookup59.34→3.77ms, whole transport~1.4% improvement, raw indirect compression error~0.001%. Retain rgb8 default inside the opt-in mode; default path transport unchanged. Record CPU snapshot/repacking cost and unchanged~30s source bake; no firefly/general-bandwidth claim. Focused checks only, production Draft status unchanged.
+
+- 2026-11-26 — Specify owner-authorized occupied normal-bin storage, sparse float control and eight-byte HDR-scaled RGB8 records, canonical-lighting reuse and isolated/native performance and quality validation before implementation.
+
+- 2026-11-26 — Implement reviewed optional normal-maps spike with exact-hit one-bounce RGB/area cache, bounded bake, UI/cache/memory controls and transactional cleanup. CPU/radiometry/lifecycle/default-fingerprint checks pass. Native exploratory evaluation finds about2% lower non-mirror indirect error, no meaningful planar-mirror firefly reduction, zero cache use for reflective tendrils at default extent, and roughly30s dense bake cost. Keep experiment opt-in; record biased/noisy-reference limitations and unchanged production status. Full suite intentionally omitted per owner.
+
+- 2026-11-26 — Add explicit1.6 normal-cluster extent before enabling it: native Boxes smoke correctly maps zero clusters at0.8 because its unsplit source faces span0.9–1.4units. Keep0.4default and exact fallback; larger extent is an explicit quality tradeoff for sparse geometry.
+
+- 2026-11-26 — Specify owner-authorized normal-distribution diffuse cache experiment after confirmation of opposite-hemisphere semantics; record bounded RGB/area bake, exact-hit terminal estimator, fallbacks, UI/cache/resource rules and focused validation before implementation.
+
+- 2026-11-25 — Implement reviewed hemisphere chunks in the isolated spike: aligned per-dispatch slots, bounded serial scheduling, summed/deferred timestamp reads and separate counters. Native frozen/current seven cold-source hashes and fourteen paired projection/profile cases match exactly; both-loop fixtures cover allocation failure, with source-profile-on counters independently checked. Sequential native dense ray8 view wall3.125→.691s and16wall3.788→1.127s with profiling enabled; matching hashes, GPU work nearly unchanged. Focused checks pass; production status remains Draft and full suite omitted per owner.
+
+- 2026-11-25 — Specify owner-approved bounded hemisphere command chunks, aligned per-dispatch parameters, deferred timing readback and pixel/performance validation before implementation.
+
+- 2026-11-25 — Implement reviewed startup diagnostics. Entry/dependency failure tests pass and fresh live-server native rendering completes. Original user-session stall remains unconfirmed; no renderer behavior or defaults changed.
+
+- 2026-11-25 — Specify startup module-error handling and initialization stages after owner reports a Preparing WebGPU stall; fresh live-server native startup succeeds.
+
+- 2026-11-25 — Implement optional fixed-grid BVH-ray pyramid visibility after independent review. Both-loop64ray cases and existing raster fixtures pass, including shared-edge and over-dispatch checks; native caches/UI/noClip/disposal pass. Same-geometry GPU map-bake measurements improve on the tested scenes; revise small-geometry query batching after measuring16x16 wait overhead. Legacy shader/pixel hashes match; default/production status unchanged, timing variance and residual approximations documented.
+
+- 2026-11-25 — Specify owner-requested optional BVH-ray pyramid visibility, fixed quadrature/shared cached lighting, isolated lazy kernel, bounded submissions and native correctness/performance comparison.
+
+- 2026-11-24 — Implement source-triangle geometry after review. CPU preservation/capacity/BALL checks and native Boxes28source versus6784Medium count/cache/UI/projection checks pass; source lighting remains per triangle and dense-source GPU costs are not claimed.
+
+- 2026-11-24 — Specify owner-requested source-triangle hemisphere geometry, with explicit BALL fallback, device capacity and bounded source-only submissions.
+
+- 2026-11-24 — Implement optional pyramidal raster maps after independent review. Native both-loop radiometry/floor/seam/depth tests, secondary and lifecycle checks pass; frozen legacy shader/pixel hashes match. Native dense pyramid8 GPU bake2.42s versus straight1.87s/conservative3.17s; retain default and document limited timing evidence, seam allowance and extreme-scale clipping diagnostics. Production remains Draft.
+
+- 2026-11-24 — Specify owner-authorized pyramidal hemisphere raster experiment before implementation: four clipped faces, shared square, weighted integration and independent lazy pipelines; native quality, performance and old-mode regression evidence required.
+
+- 2026-11-24 — Isolate conservative coverage with two-stage specialization and lazy graphics caching. Native frozen/stripped/fixed legacy radiance hashes match; pipeline-count/reuse and both-loop coverage/lifecycle fixtures pass. Limited native GPU map-bake timings improve, with host/driver variance documented; no production approval or default change.
+
+- 2026-11-24 — Specify specialization and lazy compilation to isolate conservative coverage from existing hemisphere modes after owner reports a speed regression; controlled native A/B and exact radiance checks required.
+
+- 2026-11-24 — Implement optional conservative-quad fisheye projection after independent review. GPU floor half-disk/bounds/depth cases and fixed-camera native boxes comparison pass; improved projection coverage retains existing coarse-lighting bias. Native shared-edge roundoff guarded only for local coverage tests; strict BVH queries unchanged. Dense tendrils cache/disposal passes, with higher coverage setup cost recorded.
+
+- 2026-11-24 — Specify owner-authorized conservative-quad fisheye coverage experiment before code; exact local triangle/depth tests avoid straight-footprint loss.
+
+- 2026-11-24 — Set hemisphere defaults to fisheye and8x8 per owner request; preserve reference path-tracing startup and optional cube/16 choices.
+
+- 2026-11-24 — Implement map-only isolate view after independent review; separate receiver photon term, cache-only display switching and GPU/native known-contribution/prefix/cache checks. Full lighting remains unchanged.
+
+- 2026-11-24 — Specify map-only isolate view before code, with separate cached map bank and exact exclusion of receiver caustics/direct light.
+
+- 2026-11-24 — Implement original-surface sample lighting after independent review; CPU provenance and GPU flat/tilted/mixed-normal tests pass. Native A/B did not recover brightness and slightly worsened error, so default remains off.
+
+- 2026-11-24 — Specify owner-authorized original-normal/source-position patch lighting experiment before code.
+
+- 2026-11-24 — Implement optional planar secondary cached light after independent review. Analytic48-case GPU and native quality/cache checks validate path partition; small mean-energy recovery with substantial setup cost keeps default off.
+
+- 2026-11-24 — Specify optional deterministic planar-mirror secondary diffuse/environment gathering before implementation.
+
+- 2026-11-24 — Implement scene expansion after independent review: diffuse material-homogeneous cuts and outward BALL proxy meshes; CPU geometry checks and native finite rendering/automatic controls across all17 scenes pass. Exact analytic primary/shadow/photon geometry unchanged.
+
+- 2026-11-24 — Specify owner-authorized hemisphere scene expansion before code: diffuse cluster proxies and indirect-only BALL tessellation; preserve exact primary transport.
+
+- 2026-11-23 — Implement one center-receiver map per image pixel; retain four camera rays and gate shared light by receiver depth. Independent review and focused CPU/GPU/native cache/cancellation checks pass; storage16B/pixel and one-quarter map batches.
+
+- 2026-11-23 — Specify owner-authorized pixel-frequency hemisphere maps before code; retain camera antialiasing and enforce shared receiver depth compatibility.
+
+- 2026-11-23 — Implement direct fisheye projection after independent review. GPU clipping/reduction and native full-scene cache/quality/timing comparisons pass; straight-edge approximation adds about1% mean darkening relative to cube. Timing gains vary by map size; no consistent speed claim.
+
+- 2026-11-23 — Specify owner-authorized direct straight-triangle fisheye projection experiment before code, including hemisphere clipping and one total low-resolution disk.
+
+- 2026-11-23 — Implemented per-hit hemisphere maps with independent spec/conformance review, material-isolated mirror-cluster proxies, cached centroid lighting, photon-bank budget filtering and bounded raster scratch. Focused native/software analytic and cache/lifecycle checks; full-scene comparison strongly reduces bright outliers but retains about6% mean darkening and significant setup cost. Production status/requirements unchanged.
+
+- 2026-11-23 — Specify owner-authorized per-hit hemisphere raster/quadrature experiment before code, with mirror-cluster bounds/patch simplification, cached diffuse-patch lighting plus optional photons, bounded scratch and explicit omitted paths/bias.
+
+- 2026-11-23 — Implemented the isolated mesh photon experiment: complete typed target distribution with retention, up to four mirror reflections, depth-banked world gathering, and exact first-diffuse path substitution. Focused CPU, both-loop GPU/browser, and native NVIDIA fixture/lifecycle/regression checks passed; full-scene measurements reduce outliers but retain spatial bias and uncached-path noise. No production status or requirement changes.
+
+- 2026-11-22 — Mesh profiling follow-up specified before code: retain the complete target distribution across seed/budget/gather-radius edits. Native target setup dominated at about1.8s; geometry/light changes still invalidate metadata.
+
+- 2026-11-22 — Record owner-authorized scalable mesh sampling and up-to-four mirror photon experiment before implementation; depth-banked gather preserves per-ray budget while sharing existing world/view caches.
+
+- 2026-11-22 — Reflective tendrils scene spike implemented and independently
+  reviewed: full/preview silvery triangle-mirror presets with planar panels and
+  diffuse side cards; model/panel material ranges and bounded panel grouping;
+  default8surface path tracing and atomic capability/256-target guards. CPU range/
+  default grouping tests and original/bounded preview GPU checks pass, including
+  actual primary mirror guides, no diffuse denoising on mirrors, per-hit/cached
+  panel equality, orbit, state reset and studio preservation. Native full455,044
+  model mirror+4panel mirror+8diffuse studio triangles inspected at256x192/64spp;
+  faceting and fireflies remain intentional limitations. Tsc/lint/spec checks pass;
+  no full library suite, shader/core/DSL changes or production status change.
+
+- 2026-11-22 — Reflective-scene presentation follow-up: first native image reflected mostly dark environment; specify two ordinary diffuse studio side cards for contrast, scoped to the new scenes, before adding their geometry.
+
+- 2026-11-22 — Record owner-requested reflective tendrils with planar mirrors scene before implementation. Reuse perfect-mirror mesh transport, distinguish model/panel ranges, bound planar grouping, and explicitly retain photon target limits.
+
+- 2026-11-22 — Unified mirror photon spike implemented and independently reviewed:
+  finite-triangle area proposals with PDF-correct flux, shared spherical/planar
+  targets/index/view cache, mixed tendrils presets and exact single-mirror class
+  substitution. CPU target/geometry checks and actual original/bounded WGSL/
+  browser checks pass, including energy, prefix/tint/zero/budget, scope invalidation,
+  decomposition, denoise, odd sizes and cancellation. Native full mixed scene
+  outliers199/189->87/82 at16samples; fullrelativeRGB RMSE3.85/3.71%->2.08/2.01%.
+  Critical qualification: planar photon reflected mean is33-35% below64-stratum
+  virtual reference at radius0.1, persisting with262k launches. Filtering bias is
+  a hypothesis, not proven; fewer outliers do not establish equal physical accuracy.
+  Existing virtual/sphere-only controls retained. README records costs and artifacts;
+  Existing sphere gather regression passes both software loops; existing planar
+  fixtures pass both native loops plus browser/lifecycle regression. Redundant
+  slow software planar run ended without a result; native equivalent passed. Production
+  remains Draft with no new requirement IDs/core changes or full suite.
+
+- 2026-11-22 — Record owner-authorized unified planar/spherical photon experiment before code: shared target selection/cache, area-to-solid-angle weights for planar triangles, exact single-mirror substitution and mixed tendrils presets. Existing estimator controls retained.
+
+- 2026-11-22 — Spherical tendrils spike implemented and independently reviewed:
+  shared-builder BALL presets, first-diffuse spherical photons through ideal
+  camera prefixes, tiled view gather and denoise ordering. Focused original/
+  bounded WGSL/browser checks and existing photon/gather/BALL regressions pass;
+  no full library suite. Native final256x192/16samples/8surfaces,65kphotons/radius0.1
+  vsindependent1024sample reference: outliers19/14->3/2,full relativeRGB RMSE
+  21.84/18.81%->6.10/5.15%. Isolated finite-reference spatial error remains high;
+  no unbiased/local-accuracy or speed claim. Larger photon budget/radius marginal
+  in this comparison. README/handover record costs, artifacts and thin-surface
+  smoothing/leakage limits. Production stays Draft; no new requirements.
+
+- 2026-11-22 — Record owner-authorized tendrils with a spherical mirror and first-diffuse spherical photon cache experiment before implementation. Reuse shared traversal/view storage; preserve reference transport and measure thin-branch bias.
+
+- 2026-11-22 — Planar first-diffuse reflected-light spike implemented and
+  independently reviewed. Shared virtual-sample/grouping helpers preserve old
+  probe fingerprint; grouping now rejects shallow bends. Photon view cache
+  factored into generic injected-transport/tiled cache. Denoise instrumentation
+  runs before helper WGSL append. Twelve directed GPU cases plus browser tests
+  pass point energy, footprint/blockers/grazing, prefix tint/emitter stop/BALL,
+  scope/budgets, cached/per-hit prefix agreement, denoise, odd tile counts,
+  atomic limits, invalidation and active-tile cancellation/disposal in original/
+  bounded software and native NVIDIA runs. Existing photon gather/BALL/ray/
+  circular and probe regressions pass. Four light strata chosen after4/16/64
+  native full-tendrils comparison: outliers193→71 and189→69, relative RGB error
+  about3.84→1.79% and3.78→1.80%, near-identical across strata budgets. Warm
+  256×192 preparation wall about0.60/1.05/3.20s respectively; cold compilation
+  and remaining transport costs documented. Per-hit/cached full-tendrils output
+  matched exactly at128×96/4strata. No universal speed claim, no core/API changes,
+  no full library suite per owner's spike workflow; production spec stays Draft.
+
+- 2026-11-22 — Independent design review clarified watchdog protection:
+  restrict direct per-hit virtual controls to128×96/<=16 strata, guard resize
+  before mutation and guide UI choices; tiled cache is the full-resolution mode.
+
+- 2026-11-22 — Record owner-authorized planar reflected-light/first-diffuse
+  tendrils experiment before code, with shared virtual sampler, generic view
+  cache, bounded tiles, exact path class and future curved-solver boundary.
+
+- 2026-11-22 — Indexed/cached photon gathering implemented and independently
+  reviewed. Fixed per-hit camera control added for comparisons; indexed per-hit
+  is default after warm paired benefit, cached remains opt-in. Gather-only
+  timestamp endpoint fixed and tested; inactive view readback rejected. CPU,
+  original/bounded SwiftShader and native NVIDIA tests pass same-pattern
+  prefixes1/2/3/5/8, budget1, path counts, denoise, odd dimensions, reuse and
+  invalidation, cancellation/disposal during active capture, plus prior photon
+  and BALL/fingerprint regressions. Native cached/fixed pixels identical across
+  1/8/64 scenes, flat/indexed maximum difference1.2e-7. Cached sampling about2–3×
+  faster than same-camera direct control in warm measurements, with extra
+  camera-dependent storage/setup and fixed-pattern aliasing limits documented.
+  Full library suite omitted per owner's spike workflow; no core/public API edits.
+
+- 2026-11-22 — Record owner-authorized indexed/cached photon-gather experiment,
+  separate profiling, bounded binding7 storage, fixed2×2 camera sample cycling,
+  explicit quality/lifecycle tests and preserved flat stochastic reference.
+
+- 2026-11-22 — Photon-caustics spike implemented and independently reviewed.
+  Focused CPU/actual-WGSL tests pass original/bounded loops on SwiftShader and
+  native Chrome157/NVIDIA Pascal: weighted point/finite/tiny-emitter energy,
+  blockers/overlapping cones, gather/kernel/plane/normal/collision/Float32-boundary
+  cases, exact path-class substitution, deterministic rebuilds, reuse,
+  invalidation and partial-bake cancellation/disposal. Default BALL and original
+  triangle-only fingerprints remain unchanged. Native256×192/16-sample two-seed
+  comparison against1024-sample reference reduces diagnostic outliers142→2 and
+  132→0, relative RGB RMSE15.78→8.66% and15.05→8.88%. Transport GPU cost about5×;
+  cache/smoothing bias and finite-reference limits documented in spike README.
+  Shared fixed-total and2048-launches/ball1/8/64 cases measured. Production
+  specification remains Draft; no new requirements or core implementation.
+
+- 2026-11-22 — Independent photon design review approved after clarifying
+  EPSILON point-emitter convention, radius-sized grid cells and programmatic
+  budgets for constant-photons-per-ball scaling. No production spec approval.
+
+- 2026-11-22 — Record owner-authorized shared photon-caustics spike design,
+  exact replaced path class, weighted emission, bounded deterministic cache,
+  lifecycle and1/8/64-ball quality/scaling checks before implementation.
+
+- 2026-11-22 — Plan native BALL spike intersection/reference scene integration
+  alongside SPEC-0210; preserve explicit unsupported-mode errors for curved shapes.
+
 - 2026-11-22 — Surface-probe experiment complete with independent conformance
   approval. Focused CPU checks, 17 SwiftShader GPU projection/energy/lookup cases,
   browser transport/cache/lifecycle and original/bounded identity pass. Fifteen
@@ -2035,3 +3275,124 @@ by this Draft.
   vertices, the API's export-aspect render/reset boundary and f32 admission
   bounds as additional approval decisions. Made those explicit and reused the
   public Scheduler type. The document remains Draft; no runtime changes.
+
+### Material reflection milestone (2026-11-28)
+
+SPEC-0220 extends the authoritative production baseline with ideal reflection,
+Fresnel and metallicity. Its requirements supersede the earlier postponement of
+reflectivity/metallicity shading only. Legacy geometry remains diffuse;
+glossiness and transmission shading remain postponed. The optional reflections
+feature request remains unsupported; explicit surface-v1 reflection is intrinsic.
+
+### Scale-based spherical light extension (2026-11-28)
+
+SPEC-0230 supersedes earlier point-only/finite-light deferrals: IR Light and
+RenderLight add optional readonly radius:number (missing means0); DSL LIGHT
+resolves abs(accumulated scale). Retained playback preserves radius. Raster
+backends accept radius and retain point-light shading; the production tracer
+samples spherical lights and shows them on primary/delta paths. Existing rule
+pruning and bundled scene sources are unchanged.
+
+### Optional BVH normal-map indirect lighting (2026-11-28)
+
+SPEC-0240 adds immutable indirectLighting options, exported
+PathTracerIndirectLightingOptions/PathTracerIndirectLightingStats types and
+getIndirectLightingStats() on the production tracer. Its opt-in terminal
+cluster approximation supersedes exact secondary shading only for eligible
+diffuse hits; default stochastic transport is unchanged.
+
+### Optional targeted reflection replacement (2026-11-29)
+
+SPEC-0250 adds reflectionSampling options and PathTracerReflectionSamplingOptions
+through ./render, independently of diffuse indirectLighting. It adds registry
+counts/bytes/preparation/builds to getIndirectLightingStats(). A separately
+estimated reflected-LIGHT connection term precedes an eligible normal-map
+terminal estimate; ordinary is still default. Optional broad post-diffuse
+suppression deliberately removes unhandled/chained energy.
+
+### Optional photon mapping (2026-11-29)
+
+SPEC-0260 adds optional photonMapping, exported PathTracerPhotonMappingOptions/Stats
+and getPhotonMappingStats() to ./render. It is independent of diffuse maps and
+mutually exclusive with targeted reflection replacement. Existing modes/defaults
+remain unchanged; SPEC-0260 defines caustic replacement and cache lifecycle.
+
+### Canvas-sized wrapper preview (2026-11-29)
+
+- **RND-R088** (MUST) The wrapper resolution selector MUST retain its fixed sizes
+  including384, offer Canvas 1x and Canvas native, and default to Canvas 1x. For the existing square
+  canvas CSS side=max(1,floor(min(viewportWidth,viewportHeight)-16)), 1x MUST use
+  that side and native MUST use max(1,round(side*devicePixelRatio)). The accepted
+  backing dimensions MUST be displayed and ray-traced PNG exports MUST use those
+  accepted dimensions, including after a rejected resize. Fixed exports remain
+  at their accepted selected dimensions. Automatic viewport/DPR resize MUST be
+  debounced at the trailing edge by 200ms for path-traced backing resize; CSS
+  sizing may remain immediate and raster retains RAF sizing. Viewport dimensions
+  mean viewportEl.getBoundingClientRect(), not window size. Explicit choices cancel
+  pending automatic work. Unchanged rounded dimensions MUST NOT reset accumulation.
+  DPR-only changes MUST be observed without relying on a window resize event.
+  Explicit selector changes MUST apply immediately. Failed resize MUST report an
+  error and preserve the backend's last accepted render and displayed dimensions.
+  Timers, animation frames and DPR listeners MUST be removed on teardown. Raster
+  preview/export behavior and backend rendering APIs remain unchanged.
+Webapp startup resolution/sample defaults are Canvas1×/128 under SPEC0640; the
+library backend's own omitted-option defaults are unchanged.
+
+Test: ../webapp/test/conformance/pathtracer/canvas-resolution.test.ts — [RND-R088] wrapper
+resolution arithmetic and optional native browser witness; webapp/test/browser.test.mjs
+checks fixed/1x/native backing sizes at DPR1/2, resize debounce, failed resize,
+PNG dimensions and backend switches. Numeric/DPR change arithmetic has CPU checks.
+
+Changelog: 2026-11-29 — Draft owner-requested wrapper amendment; independent review
+pending before implementation. No backend API/DSL changes.
+
+Changelog: 2026-11-29 — Canvas-sizing amendment Approved under ADR0009 after
+independent docs_spec_review and self-review. Clarified preview-container sizes,
+trailing-edge debounce, raster RAF preservation and cancellation on explicit choice.
+
+Changelog: 2026-11-29 — Native Chrome158 exposed DPR changes with matching media
+queries but no effective change callback. Supplement query observation with a
+250ms DPR-value poll; detected changes use the same trailing200ms path. Poll is
+cleared with other resize resources. Required behavior and API remain unchanged.
+
+Changelog: 2026-11-29 — RND088 Implemented and Verified. Fixed384 default, Canvas1x
+and Canvasnative, accepted dimension label/export,200ms trailing automatic resize,
+DPR media-query plus250ms fallback and teardown implemented in wrapper only.
+Independent docs_spec_review source/fallback conformance approved. Tagged CPU
+arithmetic passes; actual Chrome158 NVIDIA/Pascal native test passes DPR2/1,
+PNG dimensions, real container debounce, unchanged accumulation revision, rejected
+size/export recovery and raster/tracer switching. Core check830pass/14optional skips.
+Evidence /tmp/canvas-resolution-core.log, /tmp/canvas-resolution-build-final.log,
+/tmp/canvas-resolution-native-complete.log. Screenshot inspected. No backend API,
+DSL, geometry or legacy change; no push/publication.
+
+
+### Native color tint amendment (2026-11-29)
+
+Approved SPEC0320 supersedes built-in u-driven hue and wrapper H lighting-switch
+interpretation. H/L use native hue turns/signed HSL lightness after attribute
+interpolation; zero is identity, u/v do not tint, and explicit material baseColor/
+emission remain unchanged. This intentionally changes native legacy appearance;
+no public API/geometry/IR or custom shader ABI change. Lighting contracts remain
+separate. Changelog:2026-11-29 — Added owner-authorized SPEC0320 cross-reference.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
+
+Changelog: 2026-12-05 — SPEC0640 owner-requested webapp defaults select Canvas1×
+and128samples; RND-R088 fixed/native resolution choices and export semantics remain.
+
+Changelog: 2026-12-05 — RND-R088 webapp default amendment Approved with SPEC0640
+under ADR0009 after independent review; Implemented then Verified with native5/5
+and full core1145pass/27optional skips plus all builds. Fixed384 and native-DPR
+choices/resize/export assertions retained; library factories unchanged.
+
+### Shared webapp preview rig (2026-12-05)
+
+SPEC0720 supplies wrapper-only RenderFrame preview lights on every backend when
+source lighting and environment are absent. Engine model-light semantics remain
+unchanged. Explicit empty lightrule/environment suppress fallback. The ray adapter
+retains authored-light compatibility conversion separately; Scene intensities does
+not disable a generated preview rig for an otherwise unlit scene.
+
+- 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.

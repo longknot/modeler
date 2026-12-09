@@ -4,6 +4,7 @@ import { traceGroups } from './compute-layout.js';
 import record from './denoise-record.wgsl?raw';
 import { denoiseSource } from './denoise-source.js';
 import { type LoopMode, loopSource } from './loop-source.js';
+import planarSample from './planar-sample.wgsl?raw';
 import bake from './surface-probe-bake.wgsl?raw';
 import cache from './surface-probe-cache.wgsl?raw';
 import {
@@ -97,7 +98,7 @@ export class SurfaceProbes {
   private async bakePipelines() {
     if (this.graphics && this.reducer) return;
     const module = this.device.createShaderModule({
-      code: loopSource(`${trace}\n${cache}\n${render}\n${bake}`, this.loops),
+      code: loopSource(`${trace}\n${cache}\n${render}\n${planarSample}\n${bake}`, this.loops),
     });
     const read = (binding: number, visibility: GPUShaderStageFlags): GPUBindGroupLayoutEntry => ({
       binding,

@@ -50,7 +50,13 @@ const problems: Problem[] = [];
 const seen = new Map<string, string>();
 
 const files = readdirSync(specDir)
-  .filter((file) => file.endsWith('.md') && file !== '_template.md' && file !== 'TRACEABILITY.md')
+  .filter(
+    (file) =>
+      file.endsWith('.md') &&
+      file !== '_template.md' &&
+      file !== 'TRACEABILITY.md' &&
+      file !== 'TRACEABILITY-WORKSPACE.md',
+  )
   .sort();
 
 for (const file of files) {

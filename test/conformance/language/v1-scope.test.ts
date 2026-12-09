@@ -4,7 +4,7 @@ import { firstRule, parseFail, parseOk } from '../../helpers.js';
 
 describe('v1 scope', () => {
   it('[LANG-R009] rejects unknown directives, and strategies', () => {
-    expect(parseFail('fps 30').code).toBe('LANG-E009');
+    expect(parseFail('maxdepth 10').code).toBe('LANG-E009');
     expect(parseFail('selector R scale').code).toBe('LANG-E009');
     expect(parseFail('isosurface S { w 1 }').code).toBe('LANG-E009');
   });

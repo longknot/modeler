@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bevel offset events · 2D experiment</title>
+<style>
+:root{font:15px/1.5 system-ui,sans-serif;color:#203035;background:#f4f6f5}body{max-width:1450px;margin:0 auto;padding:28px}h1{font-size:27px;margin:0}p{margin:8px 0;color:#526267}.tag{font-size:12px;text-transform:uppercase;letter-spacing:.13em;color:#137c63}.controls{display:flex;flex-wrap:wrap;gap:24px;padding:20px 0;align-items:end}label{display:flex;flex-direction:column;gap:5px}input{width:240px;accent-color:#137c63}select,button{font:inherit;padding:7px 10px;border:1px solid #c9d4cf;border-radius:6px;background:white;color:inherit}button{cursor:pointer}.plots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.panel{border:1px solid #d6dfdb;border-radius:10px;background:white;overflow:hidden}.panel h2{font-size:17px;margin:12px 16px}.panel svg{display:block;width:100%;height:380px;touch-action:none}.metrics{font-size:12px;margin:10px 14px}.metrics div+div{font-weight:600;margin-top:3px}.details{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:20px;padding:18px;background:#fff;border-radius:10px}h3{margin:0 0 8px;font-size:16px}.event-row{display:block;width:100%;text-align:left;margin:4px 0;font:13px ui-monospace,monospace}.passed{background:#e5f3ed;border-color:#95b9a7}#status{font:13px ui-monospace,monospace;color:#137c63}.footer{font-size:12px;margin-top:16px}output{font-variant-numeric:tabular-nums}@media(max-width:850px){.plots{grid-template-columns:1fr}.details{grid-template-columns:1fr}.panel svg{height:320px}body{padding:16px}}
+</style>
+<header><div class="tag">Isolated geometry spike</div><h1>What happens when an offset edge disappears?</h1><p>Compare raw winding fill, clipped corners, and local edge-collapse handling. Dashed lines show the original outline.</p></header>
+<div class="controls"><label>Fixture<select id="case"></select></label><label>Offset distance <output id="value"></output><input id="width" type="range" min="0" max=".08" step="0.0000001"></label><label>Miter limit <output id="limit-value"></output><input id="limit" type="range" min="1" max="4" step=".1" value="1.1"></label><button id="before">Before first collapse</button><button id="after">After first collapse</button></div>
+<p id="note"></p><p id="status"></p>
+<main class="plots"><section class="panel"><h2>Raw offset</h2><svg id="raw" role="img" aria-label="Raw offset"></svg><div class="metrics"><div id="raw-metrics"></div><div id="raw-winding"></div></div></section><section class="panel"><h2>Clipped miter</h2><svg id="clip" role="img" aria-label="Clipped miter"></svg><div class="metrics"><div id="clip-metrics"></div><div id="clip-winding"></div></div></section><section class="panel"><h2>Local edge events</h2><svg id="event" role="img" aria-label="Local edge events"></svg><div class="metrics"><div id="event-metrics"></div><div id="event-winding"></div></div></section></main>
+<div class="details"><section><h3>Collapse event history</h3><div id="events"></div></section><section><h3>Inspect winding</h3><p id="probe"></p><p>Move over any plot to probe all three. Fill follows the nonzero winding rule. Openings use an enclosing material region, so their boundary winding −1 means empty.</p><p id="boundary-note"></p><p>This is a 2D prototype. The production library and 3D bevel mesh are unchanged.</p></section></div>
+<p class="footer">M fixture: exact bundled Open Sans Bold MODEL outline at scale .8. No runtime network requests or external dependencies; this HTML opens directly from disk.</p>
+<script type="module">// Throwaway 2D experiment. No production imports or engine behavior changes.
+const EPS = 1e-9;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+const area = (p) => p.reduce((s, a, i) => s + cross(a, p[(i + 1) % p.length]), 0) / 2;
+const orient = (p, sign) =>
+  Math.sign(area(p)) === sign ? p.map((p) => [...p]) : [...p].reverse().map((p) => [...p]);
+function winding(p, point) {
+  let w = 0;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i];
+    const b = p[(i + 1) % p.length];
+    const side = cross(sub(b, a), sub(point, a));
+    if (a[1] <= point[1] && b[1] > point[1] && side > 0) w++;
+    if (a[1] > point[1] && b[1] <= point[1] && side < 0) w--;
+  }
+  return w;
+}
+function crossings(p) {
+  let count = 0;
+  for (let i = 0; i < p.length; i++)
+    for (let j = i + 1; j < p.length; j++) {
+      if (j === i + 1 || (i === 0 && j === p.length - 1)) continue;
+      const a = p[i];
+      const b = p[(i + 1) % p.length];
+      const c = p[j];
+      const d = p[(j + 1) % p.length];
+      if (
+        cross(sub(b, a), sub(c, a)) * cross(sub(b, a), sub(d, a)) < -1e-18 &&
+        cross(sub(d, c), sub(a, c)) * cross(sub(d, c), sub(b, c)) < -1e-18
+      )
+        count++;
+    }
+  return count;
+}
+function supports(p) {
+  return p
+    .map((a, i) => {
+      const b = p[(i + 1) % p.length];
+      const delta = sub(b, a);
+      const l = Math.hypot(...delta);
+      if (l < EPS) throw Error('Zero-length source edge');
+      const t = delta.map((v) => v / l);
+      const n = [t[1], -t[0]];
+      return { id: i, t, n, c: dot(n, a) };
+    })
+    .filter((e, i, edges) => {
+      const prev = edges[(i + edges.length - 1) % edges.length];
+      return Math.abs(cross(e.n, prev.n)) > 1e-12 || dot(e.n, prev.n) < 0;
+    });
+}
+function intersection(a, b, d) {
+  const determinant = cross(a.n, b.n);
+  if (Math.abs(determinant) < 1e-12) throw Error('Parallel surviving edges');
+  return [
+    ((a.c - d) * b.n[1] - a.n[1] * (b.c - d)) / determinant,
+    (a.n[0] * (b.c - d) - (a.c - d) * b.n[0]) / determinant,
+  ];
+}
+const vertices = (e, d) =>
+  e.map((edge, i) => intersection(e[(i + e.length - 1) % e.length], edge, d));
+function trajectories(e) {
+  const a = vertices(e, 0);
+  const b = vertices(e, 1);
+  return a.map((p, i) => ({ p, v: sub(b[i], p) }));
+}
+const sample = (v, d) => [v.p[0] + d * v.v[0], v.p[1] + d * v.v[1]];
+function nextContact(edges, motion, current, target) {
+  let earliest = Number.POSITIVE_INFINITY;
+  const localCluster = (i, k, d) => {
+    const queue = [i];
+    const seen = new Set(queue);
+    for (let n = 0; n < queue.length; n++) {
+      const a = queue[n];
+      if (a === k) return true;
+      for (const b of [(a + 1) % edges.length, (a + edges.length - 1) % edges.length]) {
+        if (
+          !seen.has(b) &&
+          Math.hypot(...sub(sample(motion[a], d), sample(motion[b], d))) <= 1e-12
+        ) {
+          seen.add(b);
+          queue.push(b);
+        }
+      }
+    }
+    return false;
+  };
+  for (let i = 0; i < edges.length; i++)
+    for (let j = 0; j < edges.length; j++) {
+      if (j === i || j === (i + edges.length - 1) % edges.length) continue;
+      const e = edges[j];
+      const v = motion[i];
+      const slope = dot(e.n, v.v) + 1;
+      const constant = dot(e.n, v.p) - e.c;
+      const candidates = [];
+      if (Math.abs(slope) > 1e-12) candidates.push(-constant / slope);
+      else if (Math.abs(constant) < EPS) {
+        // Collinear trajectories can first touch when finite endpoints coincide.
+        for (const q of [motion[j], motion[(j + 1) % edges.length]])
+          for (const axis of [0, 1]) {
+            const delta = v.v[axis] - q.v[axis];
+            if (Math.abs(delta) > 1e-12) candidates.push((q.p[axis] - v.p[axis]) / delta);
+          }
+      }
+      for (const d of candidates) {
+        if (d < current - EPS || d > target + EPS || d >= earliest) continue;
+        const p = sample(v, d);
+        const a = sample(motion[j], d);
+        const b = sample(motion[(j + 1) % edges.length], d);
+        if (dot(sub(p, a), sub(p, b)) <= EPS * EPS) {
+          if (localCluster(i, j, d) || localCluster(i, (j + 1) % edges.length, d)) continue;
+          earliest = Math.max(current, d);
+        }
+      }
+    }
+  return earliest;
+}
+function rawOffset(points, d, limit = Number.POSITIVE_INFINITY) {
+  const edges = supports(points);
+  const p = vertices(edges, d);
+  if (!Number.isFinite(limit) || d === 0) return p;
+  return p.flatMap((v, i) => {
+    const a = edges[(i + edges.length - 1) % edges.length].n;
+    const b = edges[i].n;
+    const sum = [a[0] + b[0], a[1] + b[1]];
+    const l = Math.hypot(...sum);
+    const denom = 1 + dot(a, b);
+    if (l / denom <= limit) return [v];
+    const u = sum.map((v) => v / l);
+    const t = [-u[1], u[0]];
+    const origin = intersection(edges[(i + edges.length - 1) % edges.length], edges[i], 0);
+    return [a, b].map((n) => {
+      const f = (1 - limit * dot(n, u)) / dot(n, t);
+      const w = [limit * u[0] + f * t[0], limit * u[1] + f * t[1]];
+      return [origin[0] - d * w[0], origin[1] - d * w[1]];
+    });
+  });
+}
+/** Local edge collapses only. Stops at earlier nonlocal vertex-edge contact. */
+function eventOffset(points, target) {
+  if (!Number.isFinite(target) || target < 0) throw Error('Invalid offset');
+  let edges = supports(points);
+  let current = 0;
+  const events = [];
+  for (let iteration = 0; iteration <= points.length; iteration++) {
+    if (edges.length < 3) return { points: [], events, status: 'empty', distance: current };
+    let motion;
+    try {
+      motion = trajectories(edges);
+    } catch {
+      return { points: [], events, status: 'unsupported parallel event', distance: current };
+    }
+    let next = Number.POSITIVE_INFINITY;
+    const times = edges.map((e, i) => {
+      const a = motion[i];
+      const b = motion[(i + 1) % edges.length];
+      const l0 = dot(e.t, sub(b.p, a.p));
+      const slope = dot(e.t, sub(b.v, a.v));
+      const root = slope < -1e-12 ? -l0 / slope : Number.POSITIVE_INFINITY;
+      return root >= current - EPS ? Math.max(current, root) : Number.POSITIVE_INFINITY;
+    });
+    for (const time of times) next = Math.min(next, time);
+    const contact = nextContact(edges, motion, current, target);
+    if (Number.isFinite(contact) && contact <= next + EPS)
+      return {
+        points: vertices(edges, contact),
+        events,
+        status: 'unsupported split/merge',
+        distance: contact,
+      };
+    if (next > target + EPS) {
+      const p = vertices(edges, target);
+      return {
+        points: p,
+        edgeIds: edges.map((e) => e.id),
+        vertexKeys: edges.map((e, i) => [edges[(i + edges.length - 1) % edges.length].id, e.id]),
+        events,
+        status: crossings(p) ? 'unsupported intersection' : 'ok',
+        distance: target,
+      };
+    }
+    const removed = edges.filter((_, i) => Math.abs(times[i] - next) < EPS).map((e) => e.id);
+    events.push({
+      distance: next,
+      edges: removed,
+      before: vertices(edges, next),
+      beforeEdges: edges.map((e) => e.id),
+      afterEdges: edges.filter((_, i) => Math.abs(times[i] - next) >= EPS).map((e) => e.id),
+    });
+    edges = edges.filter((_, i) => Math.abs(times[i] - next) >= EPS);
+    current = next;
+    if (edges.length < 3) return { points: [], events, status: 'empty', distance: next };
+    // Recompute surviving intersections at the exact event before advancing.
+    try {
+      const p = vertices(edges, current + 1e-8);
+      if (crossings(p))
+        return { points: p, events, status: 'unsupported split/merge', distance: current };
+    } catch {
+      return { points: [], events, status: 'unsupported parallel event', distance: current };
+    }
+  }
+  return { points: [], events, status: 'iteration limit', distance: current };
+}
+
+// Generated from bundled Open Sans Bold via make-fixtures.mjs.
+const fixtures = [
+  {
+    id: 'acute',
+    name: 'Acute triangular opening',
+    points: [
+      [0, 1],
+      [0.1, 0],
+      [-0.1, 0],
+    ],
+    hole: true,
+    width: 0.02,
+    max: 0.15,
+    note: 'Expansion grows the acute miter; a triangle alone has no disappearing edge here.',
+  },
+  {
+    id: 'collapse',
+    name: 'Shrinking triangle',
+    points: [
+      [-0.1, 0],
+      [0.1, 0],
+      [0, 1],
+    ],
+    hole: false,
+    width: 0.12,
+    max: 0.18,
+    note: 'Beyond its inradius, raw offsets resurrect a triangle with nonzero winding.',
+  },
+  {
+    id: 'notch',
+    name: 'Flat-bottomed V-notch',
+    points: [
+      [-2, 2],
+      [-1, 2],
+      [-0.01, 0],
+      [0.01, 0],
+      [1, 2],
+      [2, 2],
+      [2, -1],
+      [-2, -1],
+    ],
+    hole: true,
+    width: 0.04,
+    max: 0.12,
+    note: 'The tiny flat ledge disappears as the opening expands.',
+  },
+  {
+    id: 'mapleM',
+    name: 'Actual Open Sans Bold M',
+    points: [
+      [0.424609375, 0],
+      [0.31367187500000004, 0],
+      [0.176171875, 0.448046875],
+      [0.17265625, 0.448046875],
+      [0.1751953125, 0.39980468750000003],
+      [0.178515625, 0.33125000000000004],
+      [0.180078125, 0.265625],
+      [0.180078125, 0],
+      [0.07187500000000001, 0],
+      [0.07187500000000001, 0.5710937500000001],
+      [0.23671875, 0.5710937500000001],
+      [0.371875, 0.134375],
+      [0.37421875000000004, 0.134375],
+      [0.517578125, 0.5710937500000001],
+      [0.6824218750000001, 0.5710937500000001],
+      [0.6824218750000001, 0],
+      [0.56953125, 0],
+      [0.56953125, 0.2703125],
+      [0.5705078125, 0.33242187500000003],
+      [0.5730468750000001, 0.3994140625],
+      [0.575390625, 0.447265625],
+      [0.571875, 0.447265625],
+    ],
+    hole: true,
+    width: 0.02,
+    max: 0.08,
+    note: 'Exact MODEL M outline at the plaque scale .8; no source-outline edits.',
+  },
+];
+
+
+
+const $ = (id) => document.getElementById(id);
+for (const f of fixtures) {
+  const option = document.createElement('option');
+  option.value = f.id;
+  option.textContent = f.name;
+  $('case').append(option);
+}
+$('case').value = 'mapleM';
+let point = null;
+const path = (p) => (p.length ? `M${p.map((p) => `${p[0]},${-p[1]}`).join('L')}Z` : '');
+let panels = [];
+function render() {
+  const f = fixtures.find((f) => f.id === $('case').value);
+  const d = Number($('width').value);
+  const limit = Number($('limit').value);
+  const raw = rawOffset(f.points, d);
+  const clipped = rawOffset(f.points, d, limit);
+  const result = eventOffset(f.points, d);
+  panels = [
+    { id: 'raw', points: raw, color: '#d24a50', label: 'Raw offset' },
+    { id: 'clip', points: clipped, color: '#a56b08', label: 'Clipped miter' },
+    { id: 'event', points: result.points, color: '#137c63', label: 'Local edge events' },
+  ];
+  const all = [...f.points, ...raw, ...clipped, ...result.points];
+  const xmin = Math.min(...all.map((p) => p[0]));
+  const xmax = Math.max(...all.map((p) => p[0]));
+  const ymin = Math.min(...all.map((p) => p[1]));
+  const ymax = Math.max(...all.map((p) => p[1]));
+  const extent = Math.max(xmax - xmin, ymax - ymin);
+  const pad = extent * 0.16;
+  const box = [xmin - pad, -ymax - pad, xmax - xmin + 2 * pad, ymax - ymin + 2 * pad];
+  $('value').textContent = d.toFixed(6);
+  $('limit-value').textContent = limit.toFixed(1);
+  $('note').textContent = f.note;
+  $('status').textContent =
+    `${result.status} · ${f.hole ? 'opening expands' : 'material shrinks'} · ${f.points.length} source vertices`;
+  for (const panel of panels) {
+    const svg = $(panel.id);
+    svg.setAttribute('viewBox', box.join(' '));
+    svg.style.background = f.hole ? '#e7f2ef' : '#fff';
+    svg.innerHTML = `<title>${panel.label}</title><path d="${path(panel.points)}" fill="${f.hole ? '#fff' : `${panel.color}25`}" fill-rule="nonzero" stroke="${panel.color}" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${path(f.points)}" fill="none" stroke="#8c939a" stroke-dasharray="4 4" stroke-width="1" vector-effect="non-scaling-stroke"/><circle class="probe" r="${extent * 0.009}" fill="#172126"/>`;
+    $(`${panel.id}-metrics`).textContent =
+      `${panel.points.length} vertices · ${crossings(panel.points)} proper crossings · |area| ${Math.abs(area(panel.points)).toFixed(5)}`;
+    svg.onpointermove = (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+      point = [p.x, -p.y];
+      probe();
+    };
+  }
+  const future = eventOffset(f.points, Number($('width').max));
+  $('events').replaceChildren();
+  for (const [i, e] of future.events.entries()) {
+    const row = document.createElement('button');
+    row.className = `event-row${e.distance <= d + 1e-9 ? ' passed' : ''}`;
+    row.textContent = `${i + 1}. d=${e.distance.toFixed(9)} · remove edge ${e.edges.join(', ')}`;
+    row.onclick = () => {
+      $('width').value = String(Math.min(Number($('width').max), e.distance + 1e-7));
+      render();
+    };
+    $('events').append(row);
+  }
+  if (!future.events.length) $('events').textContent = 'No local edge collapses in this range.';
+  $('boundary-note').textContent = result.status.startsWith('unsupported')
+    ? `Stopped at d=${result.distance.toFixed(8)}. A split/merge needs a general topology solution.`
+    : 'Prototype handles local edge collapses. It stops at nonlocal contacts; it does not repair split/merge events.';
+  if (!point)
+    point =
+      f.id === 'collapse' && raw.length
+        ? raw.reduce((sum, p) => [sum[0] + p[0] / raw.length, sum[1] + p[1] / raw.length], [0, 0])
+        : [(xmin + xmax) / 2, (ymin + ymax) / 2];
+  probe();
+}
+function probe() {
+  if (!point) return;
+  const f = fixtures.find((f) => f.id === $('case').value);
+  $('probe').textContent = `Probe (${point[0].toFixed(3)}, ${point[1].toFixed(3)})`;
+  for (const p of panels) {
+    const w = winding(p.points, point);
+    const material = f.hole ? 1 + w : w;
+    $(`${p.id}-winding`).textContent =
+      `boundary winding ${w} · material ${material !== 0 ? 'filled' : 'empty'}`;
+    const c = $(p.id).querySelector('.probe');
+    c?.setAttribute('cx', String(point[0]));
+    c?.setAttribute('cy', String(-point[1]));
+  }
+}
+function choose() {
+  const f = fixtures.find((f) => f.id === $('case').value);
+  $('width').max = String(f.max);
+  $('width').value = String(f.width);
+  point = null;
+  render();
+}
+$('case').onchange = choose;
+$('width').oninput = render;
+$('limit').oninput = render;
+for (const [id, direction] of [
+  ['before', -1],
+  ['after', 1],
+])
+  $(id).onclick = () => {
+    const f = fixtures.find((f) => f.id === $('case').value);
+    const r = eventOffset(f.points, Number($('width').max));
+    if (r.events.length) {
+      $('width').value = String(Math.max(0, r.events[0].distance + direction * 1e-6));
+      render();
+    }
+  };
+choose();
+</script></html>

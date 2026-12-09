@@ -1,0 +1,21 @@
+startshape SCENE
+duration 4
+fps 1
+maxiter 100
+linerule PROFILE
+rule BREATH {
+  FRAME { s 0.5 }
+  FRAME { s 2 }
+  FRAME { s 1.5 }
+  FRAME { s 0.6666666666666666 }
+  FRAME { s 0.5 }
+}
+rule PROFILE : BREATH {
+  12*{rz 30} VERTEX { ry 90 z 0.2 }
+  CLOSE
+  CAP
+}
+rule SCENE dynamic {
+  MOVETO { x 1.2 rx -90 }
+  72*{} LINETO { ry -2.5 z 0.104686 ry -2.5 }
+}

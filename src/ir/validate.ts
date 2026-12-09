@@ -1,3 +1,4 @@
+import { validateMaterialPatch } from '../materials/index.js';
 import { type CommandStream, type Document, IR_VERSION, type Vec3, type Vec4 } from './types.js';
 
 export interface IrDiagnostic {
@@ -53,13 +54,39 @@ export function validateCommandStream(value: unknown): IrResult<CommandStream> {
   try {
     const document = asRecord(value, '$');
     validateVersion(document);
+    if (document.lineProfile !== undefined) {
+      validateLineProfile(document.lineProfile, 'lineProfile');
+    }
+    const profileNames = validateLineProfiles(document.lineProfiles, 'lineProfiles');
     asArray(document.commands, 'commands').forEach((command, index) => {
-      validateCommand(command, `commands[${index}]`);
+      validateCommand(command, `commands[${index}]`, profileNames);
     });
+    if (document.lights !== undefined) {
+      asArray(document.lights, 'lights').forEach((light, index) => {
+        validateLight(light, `lights[${index}]`);
+      });
+    }
+    if (document.camera !== undefined) {
+      validateCameraPose(document.camera, 'camera');
+    }
     return { ok: true, value: value as CommandStream, diagnostics: [] };
   } catch (error) {
     return toResult(error);
   }
+}
+
+function validateLineProfiles(value: unknown, path: string): Set<string> {
+  const names = new Set<string>();
+  if (value === undefined) return names;
+  const profiles = asRecord(value, path);
+  for (const [name, profile] of Object.entries(profiles)) {
+    if (name.length === 0) {
+      fail('IR-E002', `${path}.${name}`, 'Line profile names must be non-empty');
+    }
+    validateLineProfile(profile, `${path}.${name}`);
+    names.add(name);
+  }
+  return names;
 }
 
 export function parseCommandStream(json: string): IrResult<CommandStream> {
@@ -108,6 +135,7 @@ function validateScene(value: unknown, path: string): void {
     validateSelector(selector, `${path}.selectors[${index}]`, sources);
   });
   validateSettings(scene.settings, `${path}.settings`, sources);
+  validateProfileEligibility(scene, `${path}.rules`);
 
   if (scene.paramValues !== undefined) {
     validateParamValues(scene.paramValues, `${path}.paramValues`);
@@ -129,17 +157,41 @@ function validateParamValues(value: unknown, path: string): void {
 
 function validateRule(value: unknown, path: string, sources: Map<number, number>): void {
   const rule = asRecord(value, path);
+  if (
+    rule.name === 'MATERIAL' ||
+    (typeof rule.name === 'string' && rule.name.toUpperCase() === 'MATERIAL')
+  )
+    fail('MAT-E001', `${path}.name`, 'MATERIAL is reserved');
   requireKind(rule, ['rule'], path);
-  asString(rule.name, `${path}.name`);
+  if (['BALL', 'MESH'].includes(asString(rule.name, `${path}.name`).toUpperCase()))
+    fail('IR-E002', `${path}.name`, 'Name is a built-in drawable');
+  if (rule.animationMode !== undefined)
+    validateEnum(rule.animationMode, ['rigid', 'dynamic'], `${path}.animationMode`);
   asFiniteNumber(rule.weight, `${path}.weight`);
+  asArray(rule.iterators, `${path}.iterators`).forEach((iterator, index) => {
+    const iteratorPath = `${path}.iterators[${index}]`;
+    const record = asRecord(iterator, iteratorPath);
+    asString(record.name, `${iteratorPath}.name`);
+    validateEnum(record.mode, ['attach', 'iterate'], `${iteratorPath}.mode`);
+  });
+  const fps = asNullableFiniteNumber(rule.fps, `${path}.fps`);
+  if (fps !== null && fps <= 0) {
+    fail('IR-E002', `${path}.fps`, 'Rule fps must be positive');
+  }
   validateShape(rule.body, `${path}.body`, sources);
   validateOptionalSourceRef(rule.source, `${path}.source`, sources);
 }
 
 function validateSelector(value: unknown, path: string, sources: Map<number, number>): void {
   const selector = asRecord(value, path);
+  if (
+    selector.name === 'MATERIAL' ||
+    (typeof selector.name === 'string' && selector.name.toUpperCase() === 'MATERIAL')
+  )
+    fail('MAT-E001', `${path}.name`, 'MATERIAL is reserved');
   requireKind(selector, ['selector'], path);
-  asString(selector.name, `${path}.name`);
+  if (asString(selector.name, `${path}.name`).toUpperCase() === 'MESH')
+    fail('IR-E002', `${path}.name`, 'MESH is reserved');
   asString(selector.strategy, `${path}.strategy`);
   asNullableString(selector.arg, `${path}.arg`);
   validateOptionalSourceRef(selector.source, `${path}.source`, sources);
@@ -151,6 +203,14 @@ function validateSettings(value: unknown, path: string, sources: Map<number, num
   asNullableString(settings.startshape, `${path}.startshape`);
   asNullableFiniteNumber(settings.minsize, `${path}.minsize`);
   asNullableFiniteNumber(settings.duration, `${path}.duration`);
+  const fps = asNullableFiniteNumber(settings.fps, `${path}.fps`);
+  if (fps !== null && fps <= 0) {
+    fail('IR-E002', `${path}.fps`, 'fps must be positive');
+  }
+  const maxiter = asNullableInteger(settings.maxiter, `${path}.maxiter`);
+  if (maxiter !== null && maxiter <= 0) {
+    fail('IR-E002', `${path}.maxiter`, 'maxiter must be positive');
+  }
   validateBackground(settings.background, `${path}.background`);
   asNullableInteger(settings.hashsize, `${path}.hashsize`);
   asNullableFiniteNumber(settings.cellsize, `${path}.cellsize`);
@@ -158,6 +218,8 @@ function validateSettings(value: unknown, path: string, sources: Map<number, num
   validateNormal(settings.normal, `${path}.normal`);
   asNullableString(settings.linerule, `${path}.linerule`);
   asNullableString(settings.camerarule, `${path}.camerarule`);
+  asNullableString(settings.lightRule, `${path}.lightRule`);
+  asNullableString(settings.cameraTarget, `${path}.cameraTarget`);
   validateEnumOrNull(settings.evalmode, ['bfs', 'dfs'], `${path}.evalmode`);
   validateEnumOrNull(settings.wrapmode, ['none', 'repeat', 'clamp'], `${path}.wrapmode`);
 
@@ -197,8 +259,14 @@ function validateUniform(value: unknown, path: string, sources: Map<number, numb
 
 function validateIsosurface(value: unknown, path: string, sources: Map<number, number>): void {
   const isosurface = asRecord(value, path);
+  if (
+    isosurface.name === 'MATERIAL' ||
+    (typeof isosurface.name === 'string' && isosurface.name.toUpperCase() === 'MATERIAL')
+  )
+    fail('MAT-E001', `${path}.name`, 'MATERIAL is reserved');
   requireKind(isosurface, ['isosurface'], path);
-  asString(isosurface.name, `${path}.name`);
+  if (asString(isosurface.name, `${path}.name`).toUpperCase() === 'MESH')
+    fail('IR-E002', `${path}.name`, 'MESH is reserved');
   asArray(isosurface.properties, `${path}.properties`).forEach((property, index) => {
     validateIsoProperty(property, `${path}.properties[${index}]`);
   });
@@ -251,15 +319,84 @@ function validateExpression(value: unknown, path: string): void {
   }
 }
 
+function validateProfileEligibility(scene: Record<string, unknown>, path: string): void {
+  const ruleNames = new Set<string>();
+  for (const rule of asArray(scene.rules, path)) {
+    const record = asRecord(rule, path);
+    ruleNames.add(asString(record.name, `${path}.name`));
+  }
+  const isoNames = new Set<string>();
+  const settings = asRecord(scene.settings, 'scene.settings');
+  for (const isosurface of asArray(settings.isosurfaces, 'scene.settings.isosurfaces')) {
+    const record = asRecord(isosurface, 'scene.settings.isosurfaces');
+    isoNames.add(asString(record.name, 'scene.settings.isosurfaces.name'));
+  }
+  const walk = (value: unknown, shapePath: string): void => {
+    const shape = asRecord(value, shapePath);
+    asArray(shape.items, `${shapePath}.items`).forEach((item, index) => {
+      const itemPath = `${shapePath}.items[${index}]`;
+      const record = asRecord(item, itemPath);
+      if (record.kind === 'command') {
+        const name = asString(record.name, `${itemPath}.name`);
+        const glyphBuiltin =
+          name.toUpperCase() === 'GLYPHS' && !ruleNames.has(name) && !isoNames.has(name);
+        if (glyphBuiltin !== (record.glyphs !== undefined))
+          fail('IR-E002', itemPath, 'GLYPHS metadata requires the built-in');
+        for (const [builtin, field] of [
+          ['RAILWARP', 'rails'],
+          ['UVRECT', 'uvrect'],
+          ['BEVEL', 'bevel'],
+        ] as const) {
+          const active =
+            name.toUpperCase() === builtin && !ruleNames.has(name) && !isoNames.has(name);
+          if (active !== (record[field] !== undefined))
+            fail('IR-E002', itemPath, 'Invalid rail metadata owner');
+        }
+        if (record.profile !== undefined) {
+          const profile = asString(record.profile, `${itemPath}.profile`);
+          const eligible =
+            profile.length > 0 &&
+            !ruleNames.has(name) &&
+            !isoNames.has(name) &&
+            isProfileCommand(name);
+          if (!eligible) {
+            fail(
+              'IR-E002',
+              `${itemPath}.profile`,
+              'Command profile selectors are only valid on the built-in LINETO or ALINETO',
+            );
+          }
+        }
+        if (record.body !== null) walk(record.body, `${itemPath}.body`);
+      } else if (record.kind === 'repeat') {
+        walk(record.body, `${itemPath}.body`);
+      }
+    });
+  };
+  for (const rule of asArray(scene.rules, path)) {
+    const record = asRecord(rule, path);
+    walk(record.body, `${path}.body`);
+  }
+}
+
 function validateShape(value: unknown, path: string, sources: Map<number, number>): void {
   const shape = asRecord(value, path);
   requireKind(shape, ['shape'], path);
   asArray(shape.items, `${path}.items`).forEach((item, index) => {
     const itemPath = `${path}.items[${index}]`;
     const record = asRecord(item, itemPath);
-    const kind = requireKind(record, ['transform', 'command'], itemPath);
+    const kind = requireKind(record, ['transform', 'repeat', 'command'], itemPath);
+    if (
+      record.continuation !== undefined &&
+      (typeof record.continuation !== 'boolean' ||
+        kind === 'transform' ||
+        (typeof record.name === 'string' && record.name.toUpperCase() === 'MATERIAL'))
+    )
+      fail('IR-E002', itemPath, 'Invalid continuation flag');
     if (kind === 'transform') {
       validateTransform(record, itemPath, sources);
+    } else if (kind === 'repeat') {
+      validateRepeat(record, itemPath, sources);
     } else {
       validateCommandInvocation(record, itemPath, sources);
     }
@@ -272,9 +409,30 @@ function validateTransform(
   path: string,
   sources: Map<number, number>,
 ): void {
+  if (value.continuation !== undefined)
+    fail('IR-E002', path, 'Transform cannot carry continuation');
   asString(value.key, `${path}.key`);
   asFiniteNumber(value.value, `${path}.value`);
   asNullableString(value.unit, `${path}.unit`);
+  validateOptionalSourceRef(value.source, `${path}.source`, sources);
+}
+
+function validateRepeat(
+  value: Record<string, unknown>,
+  path: string,
+  sources: Map<number, number>,
+): void {
+  asNonNegativeInteger(value.iterations, `${path}.iterations`);
+  const total = asInteger(value.total, `${path}.total`);
+  if (total < 1) {
+    fail('IR-E002', `${path}.total`, 'Repeat total must be at least 1');
+  }
+  asBoolean(value.includeZero, `${path}.includeZero`);
+  asArray(value.transforms, `${path}.transforms`).forEach((transform, index) => {
+    const transformPath = `${path}.transforms[${index}]`;
+    validateTransform(asRecord(transform, transformPath), transformPath, sources);
+  });
+  validateShape(value.body, `${path}.body`, sources);
   validateOptionalSourceRef(value.source, `${path}.source`, sources);
 }
 
@@ -283,18 +441,107 @@ function validateCommandInvocation(
   path: string,
   sources: Map<number, number>,
 ): void {
-  asString(value.name, `${path}.name`);
+  if (value.name === 'MATERIAL') {
+    if (value.body !== null || value.material === undefined)
+      fail('MAT-E003', path, 'MATERIAL requires a patch and null body');
+    validatePatch(value.material, `${path}.material`);
+  } else if (value.material !== undefined)
+    fail('MAT-E003', path, 'Material patch requires MATERIAL command');
+  const commandName = asString(value.name, `${path}.name`);
+  if (commandName.toUpperCase() === 'MESH') {
+    const mesh = asString(value.mesh, `${path}.mesh`);
+    if (!mesh || mesh.length > 256) fail('IR-E002', path, 'Invalid mesh name');
+  } else if (value.mesh !== undefined) fail('IR-E002', path, 'Mesh metadata requires MESH');
+  if (value.bevel !== undefined) {
+    validateBevel(value.bevel, path);
+    if (value.body !== null || value.profile !== undefined)
+      fail('IR-E002', path, 'Invalid BEVEL body');
+  }
+  if (value.rails !== undefined) {
+    const r = asRecord(value.rails, path);
+    if (
+      !asString(r.lower, path).length ||
+      !asString(r.upper, path).length ||
+      value.body === null ||
+      value.profile !== undefined ||
+      value.uvrect !== undefined
+    )
+      fail('IR-E002', path, 'Invalid rail command');
+  }
+  if (value.uvrect !== undefined) {
+    const r = asArray(value.uvrect, path).map((v) => asFiniteNumber(v, path));
+    if (
+      r.length !== 4 ||
+      !((r[2] ?? 0) > (r[0] ?? 0)) ||
+      !((r[3] ?? 0) > (r[1] ?? 0)) ||
+      value.body !== null ||
+      value.profile !== undefined
+    )
+      fail('IR-E002', path, 'Invalid UV rectangle');
+  }
+  if (value.glyphs !== undefined) {
+    const g = asRecord(value.glyphs, `${path}.glyphs`);
+    if (!asString(g.font, path).length || value.body !== null || value.profile !== undefined)
+      fail('IR-E002', path, 'Invalid glyph command');
+    asString(g.text, path);
+    if (asFiniteNumber(g.tolerance, path) <= 0) fail('IR-E002', path, 'Invalid glyph tolerance');
+  }
+  if (value.profile !== undefined) {
+    const profile = asString(value.profile, `${path}.profile`);
+    if (profile.length === 0) {
+      fail('IR-E002', `${path}.profile`, 'Profile selector must be non-empty');
+    }
+  }
   if (value.body !== null) validateShape(value.body, `${path}.body`, sources);
   validateOptionalSourceRef(value.source, `${path}.source`, sources);
 }
 
-function validateCommand(value: unknown, path: string): void {
+function validateLight(value: unknown, path: string): void {
+  const light = asRecord(value, path);
+  if (light.radius !== undefined && asFiniteNumber(light.radius, `${path}.radius`) < 0)
+    fail('IR-E002', `${path}.radius`, 'Expected a nonnegative radius');
+  asVec3(light.position, `${path}.position`);
+  asVec3(light.color, `${path}.color`);
+}
+
+function validateCameraPose(value: unknown, path: string): void {
+  const pose = asRecord(value, path);
+  asVec3(pose.position, `${path}.position`);
+  asVec4(pose.orientation, `${path}.orientation`);
+  if (pose.target !== undefined) asVec3(pose.target, `${path}.target`);
+}
+
+function validateLineProfile(value: unknown, path: string): void {
+  const profile = asRecord(value, path);
+  if (profile.bevel !== undefined) validateBevel(profile.bevel, path);
+  asArray(profile.points, `${path}.points`).forEach((point, index) => {
+    const pointPath = `${path}.points[${index}]`;
+    const record = asRecord(point, pointPath);
+    asVec3(record.position, `${pointPath}.position`);
+    asVec3(record.normal, `${pointPath}.normal`);
+    asVec4(record.color, `${pointPath}.color`);
+    asVec4(record.weight, `${pointPath}.weight`);
+  });
+  asBoolean(profile.closed, `${path}.closed`);
+  asBoolean(profile.cap, `${path}.cap`);
+  if (profile.contours !== undefined) {
+    if (asArray(profile.points, path).length !== 0 || profile.closed !== false)
+      fail('IR-E002', path, 'Compound profiles require empty points and closed=false');
+    asArray(profile.contours, `${path}.contours`).forEach((entry, i) => {
+      const contour = asRecord(entry, `${path}.contours[${i}]`);
+      if ('contours' in contour) fail('IR-E002', path, 'Nested contours are invalid');
+      validateLineProfile({ ...contour, cap: false }, `${path}.contours[${i}]`);
+    });
+  }
+}
+
+function validateCommand(value: unknown, path: string, profileNames: Set<string>): void {
   const command = asRecord(value, path);
   if ('source' in command) {
     fail('IR-E002', `${path}.source`, 'CommandStream commands must not carry source spans in v1');
   }
-  const kind = requireKind(command, ['vertex', 'segment', 'isosurface'], path);
-  if (kind === 'vertex') {
+  const kind = requireKind(command, ['vertex', 'segment', 'isosurface', 'ball', 'mesh'], path);
+  if (kind === 'vertex' || kind === 'ball') {
     validateFrame(command.frame, `${path}.frame`);
     return;
   }
@@ -304,14 +551,34 @@ function validateCommand(value: unknown, path: string): void {
     if (command.command !== undefined) {
       asString(command.command, `${path}.command`);
     }
+    if (command.path !== undefined) {
+      asNonNegativeInteger(command.path, `${path}.path`);
+    }
+    if (command.profile !== undefined) {
+      const profile = asString(command.profile, `${path}.profile`);
+      if (
+        profile.length === 0 ||
+        typeof command.command !== 'string' ||
+        !isProfileCommand(command.command) ||
+        !profileNames.has(profile)
+      ) {
+        fail(
+          'IR-E002',
+          `${path}.profile`,
+          'Segment profiles require a LINETO/ALINETO command and a lineProfiles entry',
+        );
+      }
+    }
     return;
   }
-  asString(command.name, `${path}.name`);
+  const name = asString(command.name, `${path}.name`);
+  if (kind === 'mesh' && (!name || name.length > 256)) fail('IR-E002', path, 'Invalid mesh name');
   validateFrame(command.frame, `${path}.frame`);
 }
 
 function validateFrame(value: unknown, path: string): void {
   const frame = asRecord(value, path);
+  if (frame.material !== undefined) validatePatch(frame.material, `${path}.material`);
   asVec3(frame.position, `${path}.position`);
   asVec4(frame.orientation, `${path}.orientation`);
   asFiniteNumber(frame.scale, `${path}.scale`);
@@ -501,4 +768,30 @@ function validateEnum(value: unknown, allowed: readonly string[], path: string):
 function validateEnumOrNull(value: unknown, allowed: readonly string[], path: string): void {
   if (value === null) return;
   validateEnum(value, allowed, path);
+}
+
+function isProfileCommand(name: string): boolean {
+  const upper = name.toUpperCase();
+  return upper === 'LINETO' || upper === 'ALINETO';
+}
+
+function validatePatch(value: unknown, path: string): void {
+  try {
+    validateMaterialPatch(value);
+  } catch (error) {
+    fail('MAT-E002', path, error instanceof Error ? error.message : 'Invalid material patch');
+  }
+}
+
+function validateBevel(value: unknown, path: string): void {
+  const b = asRecord(value, path);
+  if (b.permissive !== undefined) asBoolean(b.permissive, `${path}.permissive`);
+  if (b.edgecollapse !== undefined) asBoolean(b.edgecollapse, `${path}.edgecollapse`);
+  if (b.miterlimit !== undefined && asFiniteNumber(b.miterlimit, path) < 1)
+    fail('IR-E002', path, 'Invalid miterlimit');
+  const width = asFiniteNumber(b.width, path);
+  const depth = asFiniteNumber(b.depth, path);
+  const segments = asFiniteNumber(b.segments, path);
+  if (width <= 0 || depth <= 0 || !Number.isInteger(segments) || segments < 1 || segments > 32)
+    fail('IR-E002', path, 'Invalid bevel dimensions');
 }

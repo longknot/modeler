@@ -1,0 +1,40 @@
+// Native BALL reference. Mirror assignment is a spike scene preset, not DSL material syntax.
+startshape SCENE
+camerarule CAMERA
+cameratarget TARGET
+lightrule LIGHTS
+
+rule CAMERA { FRAME { x 3 y 2.8 z 6 } }
+rule TARGET { FRAME { y 0.8 } }
+rule LIGHTS { LIGHT { x -1.8 y 3.8 z 2 R 32 G 30 B 27 } }
+
+rule FACE {
+  VERTEX { x -1 y -1 }
+  VERTEX { x 1 y -1 }
+  VERTEX { x 1 y 1 }
+  VERTEX { x -1 y -1 }
+  VERTEX { x 1 y 1 }
+  VERTEX { x -1 y 1 }
+}
+rule BOX {
+  FACE { z 1 }
+  FACE { z -1 ry 180 }
+  FACE { y 1 rx -90 }
+  FACE { y -1 rx 90 }
+  FACE { x 1 ry 90 }
+  FACE { x -1 ry -90 }
+}
+rule BACK {
+  VERTEX { x -3.5 y 0 z -2.5 }
+  VERTEX { x 3.5 y 0 z -2.5 }
+  VERTEX { x 3.5 y 4 z -2.5 }
+  VERTEX { x -3.5 y 0 z -2.5 }
+  VERTEX { x 3.5 y 4 z -2.5 }
+  VERTEX { x -3.5 y 4 z -2.5 }
+}
+rule SCENE {
+  FACE { s 3.5 rx -90 R 0.72 G 0.72 B 0.72 }
+  BACK { R 0.65 G 0.65 B 0.65 }
+  BOX { x -0.95 y 0.7 s 0.7 R 0.78 G 0.08 B 0.035 }
+  BALL { x 0.9 y 0.85 z 0.35 s 0.85 R 0.95 G 0.95 B 0.95 }
+}

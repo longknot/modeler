@@ -4,12 +4,13 @@ import { createWebGL2Backend, expect, fakeCanvas, frame, geometryBuffers, it } f
 
 it('[RND-R020] ignores malformed submissions while unavailable and restores accepted values', async () => {
   const canvas = fakeCanvas();
+  canvas.gl.maxTextureSize = 16;
   const backend = createWebGL2Backend(canvas.asCanvas());
   const buffers = geometryBuffers();
   backend.upload(buffers);
   backend.render(frame());
   backend.resize(12, 8, 1);
-  buffers.bones[0] = 32;
+  buffers.bones[0] = 64;
   expect(() => backend.upload(buffers)).toThrowError(expect.objectContaining({ code: 'RND-E004' }));
   canvas.dispatch('webglcontextlost');
   const calls = canvas.gl.calls.length;

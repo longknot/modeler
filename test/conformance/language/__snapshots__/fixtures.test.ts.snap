@@ -136,6 +136,8 @@ exports[`model fixtures > [LANG-R003] parses fixture lang-rule-weights.mdg 1`] =
           "start": 34,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "SCENE",
       "span": {
@@ -760,6 +762,8 @@ exports[`model fixtures > [LANG-R004] parses fixture lang-directives.mdg 1`] = `
           "start": 298,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "SCENE",
       "span": {
@@ -793,6 +797,8 @@ exports[`model fixtures > [LANG-R004] parses fixture lang-directives.mdg 1`] = `
           "start": 335,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "LINE",
       "span": {
@@ -835,6 +841,8 @@ exports[`model fixtures > [LANG-R004] parses fixture lang-directives.mdg 1`] = `
           "start": 355,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "CAM",
       "span": {
@@ -1105,6 +1113,8 @@ exports[`model fixtures > [LANG-R007] parses fixture lang-transforms.mdg 1`] = `
           "start": 31,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "TRANSFORMS",
       "span": {
@@ -1198,6 +1208,8 @@ exports[`model fixtures > [LANG-R013] parses fixture lang-rule-references.mdg 1`
           "start": 49,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "TREE",
       "span": {
@@ -1231,6 +1243,8 @@ exports[`model fixtures > [LANG-R013] parses fixture lang-rule-references.mdg 1`
           "start": 74,
         },
       },
+      "fps": null,
+      "iterators": [],
       "kind": "rule",
       "name": "TREE",
       "span": {

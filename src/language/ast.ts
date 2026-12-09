@@ -10,12 +10,23 @@ export interface Program {
 export type TopLevel = Rule | Selector | Directive | Isosurface | Import | Param | Preset;
 
 export interface Rule {
+  readonly animationMode?: 'rigid' | 'dynamic';
   readonly kind: 'rule';
   readonly name: string;
   readonly weight: number;
   /** Present when the weight is a `$name` parameter reference. */
   readonly weightParam?: string;
+  readonly iterators: readonly RuleIterator[];
+  readonly fps: number | null;
+  /** Present when the `fps` value is a `$name` parameter reference. */
+  readonly fpsParam?: string;
   readonly body: Shape;
+  readonly span: Span;
+}
+
+export interface RuleIterator {
+  readonly name: string;
+  readonly mode: 'attach' | 'iterate';
   readonly span: Span;
 }
 
@@ -25,7 +36,34 @@ export interface Shape {
   readonly span: Span;
 }
 
-export type ShapeItem = Transform | Command;
+export type ShapeItem = Transform | Repeat | Command | Material;
+
+export interface Material {
+  readonly kind: 'material';
+  readonly properties: readonly {
+    readonly name: string;
+    readonly values: readonly (NumberLiteral | ParamReference)[];
+    readonly text?: string;
+    readonly span: Span;
+  }[];
+  readonly span: Span;
+}
+
+export interface Repeat {
+  readonly kind: 'repeat';
+  readonly continuation?: boolean;
+  /** Null when the source used the `/total` form without a count. */
+  readonly count: number | null;
+  /** Present when the count is a `$name` parameter reference. */
+  readonly countParam?: string;
+  readonly total: number;
+  /** Present when the total is a `$name` parameter reference. */
+  readonly totalParam?: string;
+  readonly includeZero: boolean;
+  readonly transforms: readonly Transform[];
+  readonly body: Shape;
+  readonly span: Span;
+}
 
 export interface Transform {
   readonly kind: 'transform';
@@ -40,9 +78,27 @@ export interface Transform {
 }
 
 export interface Command {
+  readonly bevel?: {
+    readonly width: number;
+    readonly depth: number;
+    readonly segments: number;
+    readonly permissive?: boolean;
+    readonly edgecollapse?: boolean;
+    readonly miterlimit?: number;
+  };
   readonly kind: 'command';
+  readonly continuation?: boolean;
   readonly name: string;
   readonly body: Shape | null;
+  readonly profile?: string;
+  readonly mesh?: string;
+  readonly glyphs?: {
+    readonly font: string;
+    readonly text: string;
+    readonly tolerance: number;
+  };
+  readonly rails?: { readonly lower: string; readonly upper: string };
+  readonly uvrect?: readonly [number, number, number, number];
   readonly span: Span;
 }
 

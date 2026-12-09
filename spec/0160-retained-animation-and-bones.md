@@ -1,10 +1,10 @@
 ---
 id: SPEC-0160
 title: Retained Animation and Hierarchical Bones
-status: Approved
+status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-04
 ---
 
 # SPEC-0160 — Retained Animation and Hierarchical Bones
@@ -16,7 +16,7 @@ for camera/light animation and eligible hierarchical `:` transforms; preserve
 the CPU evaluation path for shape deformation and changing topology. A solar
 system with planetary orbits, satellite orbits and independent axial spins is
 the primary bone-animation acceptance case. The current tendrils camera orbit
-requires no scene edits. This is a planned extension, not implemented behavior.
+requires no scene edits. This specifies the retained execution extension; implementation evidence is recorded below.
 The execution-strategy decision is recorded in
 [ADR-0015](../adr/0015-retained-animation-plans.md).
 
@@ -67,7 +67,17 @@ retaining a CPU geometry path is necessary to keep that capability.
 | Pose | Absolute world-space matrices supplied to the renderer, not incremental rotations accumulated across ticks. |
 | Geometry work | Geometry-pass rule expansion, profile generation, isosurface extraction, mesh building, geometry fingerprinting or scanning mesh arrays for equality. |
 
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
+
 ## Requirements
+
+Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
+command, evaluated ball variant, optional analytic geometry metadata and portable
+fallback/retained-animation semantics supplement the contracts below.
 
 - **ANIM-R010** (MUST) Each successful view compile MUST create a dependency
   plan selecting uniform, bone or dynamic execution, conservatively using the
@@ -100,7 +110,7 @@ retaining a CPU geometry path is necessary to keep that capability.
   addition to identity bone zero MUST fall back to CPU geometry with identity
   bone zero, without truncating, merging unrelated instances, or rejecting an
   otherwise valid DSL scene solely for this reason.
-- **ANIM-R019** (MUST) An animated line profile MUST continue to change the
+- **ANIM-R019** (MUST) An animated line profile consumed under effective dynamic mode (SPEC0550) MUST continue to change the
   generated surface at explicit `t` through the dynamic path, including named
   profiles and caps, without being misclassified as a whole-object transform.
 - **ANIM-R020** (MUST) Cached tracks and selection state MUST preserve their
@@ -157,19 +167,15 @@ The implementation may use private plan/pose types. Such types do not change
 `evaluate` remains the reference path and does not silently start returning
 bind-space geometry in place of world-space evaluated commands.
 
-### Companion-contract transition
+### Companion contracts
 
-SPEC-0070 remains the sampling/timeline contract; SPEC-0160 adds a compiled
-execution strategy. This spec authorizes a future API implementation extension
-to API-R013/R014/R015/R022: compiled state may contain bind geometry plus a pose;
-eligible animated geometry reuses its mesh despite changing reference world
-commands; reuse requires no repeated `upload`. Identity bone zero remains
-present. SPEC-0100's current identity-only, world-buffer reuse descriptions and
-their tests must be amended before implementing that extension, including
-API-R015's PNG re-upload prose and SPEC-0070's baseline GPU-skinning non-goal.
-SPEC-0030, SPEC-0050, SPEC-0060, SPEC-0090, SPEC-0130 and SPEC-0140 retain their existing
-public layouts, low-level validation, encoding and backend responsibilities.
-Approval of this spec does not mark those future API changes implemented.
+SPEC-0070 remains the sampling/timeline contract; SPEC-0160 adds compiled
+execution. The companion SPEC-0100 API-R004/R013/R014/R015/R022 amendments
+permit bind geometry, sampled palettes, world-posed STL and zero-upload reuse
+and capture. SPEC-0070's non-goal is blended skinning, not rigid single-bone
+animation. No public signature changes are required. SPEC-0030, SPEC-0050,
+SPEC-0060, SPEC-0090, SPEC-0130 and SPEC-0140 retain their existing public
+layouts, validation, encoding and backend responsibilities.
 
 ## Semantics
 
@@ -231,17 +237,13 @@ path; otherwise those cases use the dynamic path.
 At time `t`, sample each time-driven track using SPEC-0070, then resolve the
 hierarchy from ancestors to children using the reference frame-composition
 operations. Construct absolute world-space pose matrices for the renderer.
-For unit-quaternion rigid transforms this is equivalent to parent-by-local
-matrix multiplication. Do not assume that equivalence for the current
-unnormalized component-wise quaternion interpolation: the implementation must
-preserve the reference frame operations and prove affine equivalence for each
-bound mesh rather than silently changing the interpolation to obtain it.
-Preserve the geometry builder's existing normalization of the final resolved
-orientation where that builder already performs it. In particular, leaf
-isosurface pose construction uses that normalized final orientation, while
-intermediate turtle translations still use the raw interpolated orientation
-exactly as the evaluator does. Geometry-boundary normalization is distinct
-from changing track interpolation or ancestor frame composition.
+SPEC0570 makes orientation unit length throughout SLERP sampling, composition
+and translation. Positive uniform-scale rigid transforms are consequently
+algebraically equivalent to parent-by-local matrix multiplication. Retention
+still requires whole-mesh equivalence, topology/attribute/numeric safety and
+existing scope/palette constraints; SPEC0560 group admission stays translation
+only until separately extended. Geometry ingestion normalizes external frames;
+pose and CPU construction share unit rotation and independent scalar scale.
 
 For a leaf whose local mesh is fixed, write its reference world transform as
 `W_b(t)`. If bind vertices are stored in the world coordinates of an invertible
@@ -376,9 +378,9 @@ Then both artifacts represent the current pose without modifying bind geometry
 ### Required fixtures and instrumentation
 
 Author isolated fixtures under `test/fixtures/models/`; do not import the legacy
-solar-system model. Planned files are `anim-solar-hierarchy.mdg`,
-`anim-camera-lights-static.mdg`, `anim-profile-breathing.mdg` and
-`anim-bone-budget.mdg`. The solar fixture has a sun, two planets and at least one
+solar-system model. Files are `anim-solar-hierarchy.mdg` and
+`anim-profile-breathing.mdg`; camera/light and palette-budget sources are
+authored in the shared retained test helpers/suite. The solar fixture has a sun, two planets and at least one
 satellite per planet, with distinct orbit/spin tracks and repeated leaf-rule
 instances. Use fixed attributes, deterministic position-independent expansion,
 no minsize pruning and independent leaf meshes (e.g. one isosurface command per
@@ -401,31 +403,31 @@ in CI alongside a manual full-sample run.
 
 ## Test Plan
 
-These are planned tests, not claims of current coverage. Titles include the
-listed stable tags; requirements remain Approved until implemented and tested.
+The shared retained conformance suite uses the listed stable tags. Related
+cases share fixtures and independent reference-comparison helpers.
 
-| Requirement | Planned test |
+| Requirement | Tagged conformance cases |
 | --- | --- |
-| ANIM-R010 | `test/conformance/animation/plan.test.ts` — `[ANIM-R010] selects retained plans only for proven dependencies` |
-| ANIM-R011 | `test/conformance/api/retained-playback.test.ts` — `[ANIM-R011] animates camera and light without geometry work or uploads` |
-| ANIM-R012 | `test/conformance/animation/bindings.test.ts` — `[ANIM-R012] retains independent invocation scopes` |
-| ANIM-R013 | `test/conformance/animation/solar-system.test.ts` — `[ANIM-R013] composes orbit placement and independent spin scopes` |
-| ANIM-R014 | `test/conformance/api/retained-playback.test.ts` — `[ANIM-R014] plays and seeks nested bones without mesh or grammar work` |
-| ANIM-R015 | `test/conformance/animation/bone-parity.test.ts` — `[ANIM-R015] matches reference positions normals and attributes between keys` |
-| ANIM-R016 | `test/conformance/animation/bindings.test.ts` — `[ANIM-R016] keeps iteration-indexed attachments static` |
-| ANIM-R017 | `test/conformance/animation/fallback.test.ts` — `[ANIM-R017] preserves pruning selectors attribute changes and later errors` |
-| ANIM-R018 | `test/conformance/animation/bone-budget.test.ts` — `[ANIM-R018] retains all objects at and beyond the binding budget` |
-| ANIM-R019 | `test/conformance/api/deformation-playback.test.ts` — `[ANIM-R019] animates default named and capped profiles through CPU geometry` |
-| ANIM-R020 | `test/conformance/animation/track-cache.test.ts` — `[ANIM-R020] preserves invocation RNG selector context and pass isolation` |
-| ANIM-R021 | `test/conformance/animation/retained-seek.test.ts` — `[ANIM-R021] reproduces pose bytes and exports after arbitrary seek order` |
-| ANIM-R022 | `test/conformance/api/posed-export.test.ts` — `[ANIM-R022] bakes the current pose into STL without mutating retained buffers` |
-| ANIM-R023 | `test/conformance/api/posed-export.test.ts` — `[ANIM-R023] captures the selected pose without advancing or uploading` |
-| ANIM-R024 | `test/conformance/api/animation-lifecycle.test.ts` — `[ANIM-R024] isolates and invalidates plans across views compile failure and disposal` |
+| ANIM-R010 | `test/conformance/animation/retained.test.ts` — `[ANIM-R010] selects retained plans only for proven dependencies` |
+| ANIM-R011 | `test/conformance/animation/retained.test.ts` — `[ANIM-R011] animates camera and light without geometry work or uploads` |
+| ANIM-R012 | `test/conformance/animation/retained.test.ts` — `[ANIM-R012] retains independent invocation scopes` |
+| ANIM-R013 | `test/conformance/animation/retained.test.ts` — `[ANIM-R013] composes orbit placement and independent spin scopes` |
+| ANIM-R014 | `test/conformance/animation/retained.test.ts` — `[ANIM-R014] plays and seeks nested bones without mesh or grammar work` |
+| ANIM-R015 | `test/conformance/animation/retained.test.ts` — `[ANIM-R015] matches reference positions normals and attributes between keys` |
+| ANIM-R016 | `test/conformance/animation/retained.test.ts` — `[ANIM-R016] keeps iteration-indexed attachments static` |
+| ANIM-R017 | `test/conformance/animation/retained.test.ts` — `[ANIM-R017] preserves pruning selectors attribute changes and later errors` |
+| ANIM-R018 | `test/conformance/animation/retained.test.ts` — `[ANIM-R018] retains all objects at and beyond the binding budget` |
+| ANIM-R019 | `test/conformance/animation/retained.test.ts` — `[ANIM-R019] animates default named and capped profiles through CPU geometry` |
+| ANIM-R020 | `test/conformance/animation/retained.test.ts` — `[ANIM-R020] preserves invocation RNG selector context and pass isolation` |
+| ANIM-R021 | `test/conformance/animation/retained.test.ts` — `[ANIM-R021] reproduces pose bytes and exports after arbitrary seek order` |
+| ANIM-R022 | `test/conformance/animation/retained.test.ts` — `[ANIM-R022] bakes the current pose into STL without mutating retained buffers` |
+| ANIM-R023 | `test/conformance/animation/retained.test.ts` — `[ANIM-R023] captures the selected pose without advancing or uploading` |
+| ANIM-R024 | `test/conformance/animation/retained.test.ts` — `[ANIM-R024] isolates and invalidates plans across views compile failure and disposal` |
 | ANIM-R025 | `test/conformance/render-contract/animation-reuse.test.ts` — `[ANIM-R025] preserves explicit same-object mutation validation and recovery snapshots` |
 | ANIM-R026 | `test/conformance/animation/solar-browser.test.ts` — `[ANIM-R026] renders orbital and spin landmarks on WebGL2 and WebGPU` |
-| ANIM-R027 | `test/conformance/api/retained-playback.test.ts` — `[ANIM-R027] samples fixed camera and light graphs without auxiliary expansion` |
+| ANIM-R027 | `test/conformance/animation/retained.test.ts` — `[ANIM-R027] samples fixed camera and light graphs without auxiliary expansion` |
 
-### Implementation sequence
+### Implementation sequence (completed)
 
 1. Amend the companion API clauses/tests before implementation. Add isolated
    fixtures, private dependency/plan types and failing tests for uniform reuse,
@@ -462,7 +464,38 @@ whole-scene CPU fallback is sufficient initially; bone zero reserves one of
 32 slots; excess render bindings fall back; no new public API/DSL; interpolation
 is preserved; mixed-scene partitioning and larger palettes require later specs.
 
+### Surface material authoring and transport
+
+SPEC-0200 static material patches survive retained rigid leaves, including
+BALL bind geometry. Patches are not bone transforms; material authoring in track
+definitions is deferred with MAT-E004. Existing varying-RGBA fallback remains
+conservative when RGB supplies an explicit material base color.
+
 ## Changelog
+
+- 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
+  remains a separate delivery. Existing material-free semantics are preserved.
+
+- 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
+  non-BALL layouts/behavior and raster/STL fallback compatibility.
+
+- 2026-11-18 — Implemented and Verified after independent conformance review
+  PASS. Shared immutable frame programs, track/frame/camera math and a private
+  compile recorder serve both unchanged raster backends. Eligible camera/light
+  and hierarchical isosurface playback performs no grammar/track generation,
+  mesh building, fingerprinting, array scans or uploads. Dynamic profiles,
+  selectors/pruning, negative leaf winding, palette overflow and unsafe numeric
+  precision conservatively use the reference path. Current-pose STL baking,
+  retained PNG capture and compile/recovery lifecycle are covered.
+  Full MODELER_RENDER_BROWSER=1 MODELER_WEBGPU_BROWSER=1
+  MODELER_ANIMATION_BROWSER=1 npm run check passes: 712 tests / 190 files,
+  all 18 new requirements covered; 251 total IDs / 245 covered, six superseded,
+  no orphan tags or uncovered active requirements. All 14 webapp browser tests
+  pass with WebGPU required, including the new solar-system sample and existing
+  tendrils/breathing ring. Local dummy-backend full-tendrils probe: one upload,
+  40 seeks, median 0.028 ms versus previous 261–277 ms; this measures CPU work,
+  not physical GPU FPS. Companion API and ADR-0015 CPU-first clarification were
+  independently reviewed; no existing behavioral tests were weakened.
 
 - 2026-11-18 — Approved under ADR-0009 after independent spec-reviewer PASS
   and self-review against the spec-authoring/review checklist: structure,
@@ -478,3 +511,42 @@ is preserved; mixed-scene partitioning and larger palettes require later specs.
 - 2026-11-18 — Created for the owner's agreed retained-animation direction:
   tendrils camera/light caching, nested solar-system orbit/spin bones and
   preserved geometry deformation. Implementation and tagged tests are pending.
+
+## Rule animation mode foundation
+
+SPEC0550 adds optional rigid/dynamic rule metadata and a rigid root default.
+Dynamic geometry owners preserve animated-profile CPU deformation. Untagged or
+explicit rigid owners consuming known varying profiles return ANIM-E003;
+profile-only tagging is insufficient. Other conservative eligibility fallbacks
+remain. This supersedes unconditional unannotated profile-deformation acceptance.
+
+- 2026-12-04 — SPEC0550 approved foundation: rule-header mode after fps,
+  optional animationMode in AST/IR, inherited dynamic/explicit rigid reset,
+  whole-scene CPU routing and animated-profile consumer diagnostics. Existing
+  API signatures/IR version unchanged; broader rigid mesh retention deferred.
+
+
+SPEC0560 extends retained execution to fixed triangle and profiled-extrusion
+translation groups with occurrence-based bindings and unchanged public ABI.
+Varying group rotation/scale and quantized edge-collapse bevels remain CPU cases;
+existing retained leaf rotation/scaling is unchanged.
+
+- 2026-12-04 — SPEC0560 bounded translation-group extension specified before
+  implementation; preserve all-time reference equivalence and32-slot budget.
+
+- 2026-12-04 — SPEC0570 approved direction supersedes raw quaternion LERP:
+  unit orientations, independent scale, SLERP, shared1e-12 validity threshold
+  and normalization-on-consumption; schema and existing retention scope unchanged.
+
+
+SPEC0580 extends SPEC0560 eligibility to unit-quaternion rotation with constant
+track scales/attributes. Its root-local orientation is identity, fixed root scale
+is baked once, and group bones carry absolute rotation/translation with scale1.
+SPEC0560's rotation fallback is superseded; scale/attribute/dynamic/topology/
+numeric/palette exclusions remain. No public layout or renderer ABI changes.
+
+- 2026-12-04 — SPEC0580 rotational-retention extension specified before code;
+  explicit local/world factorization and strengthened generated-geometry margins.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.

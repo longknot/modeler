@@ -45,7 +45,7 @@ it('[RND-R016] validates bones with empty geometry and ignores lights after the 
   backend.render(value);
   backend.upload(geometryBuffers());
   await backend.capturePixels(1, 1);
-  expect(canvas.gl.uniformMatrices.at(-1)).toEqual(new Float32Array(32 * 16));
+  expect(canvas.gl.boneTexels.at(-1)?.every((value) => value === 0)).toBe(true);
   expect(canvas.gl.uniforms.at(-1)?.value).toBe(4);
 });
 

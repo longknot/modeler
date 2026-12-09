@@ -4,7 +4,7 @@ title: Export (STL and PNG)
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-18
+updated: 2026-11-22
 ---
 
 # SPEC-0090 — Export (STL and PNG)
@@ -47,6 +47,10 @@ so they can be validated byte-for-byte.
 | Facet | 50-byte record: normal + 3 vertices + attribute. |
 
 ## Requirements
+
+Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
+command, evaluated ball variant, optional analytic geometry metadata and portable
+fallback/retained-animation semantics supplement the contracts below.
 
 - **EXP-R001** (MUST) STL export MUST produce the binary layout: a fixed 80-byte
   ASCII header padded with zero bytes, a little-endian `uint32` triangle count,
@@ -198,6 +202,9 @@ and 50-byte facet layout. Intentional divergences:
 - Whether to expose configurable capture formats (e.g. WebP) later.
 
 ## Changelog
+
+- 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
+  non-BALL layouts/behavior and raster/STL fallback compatibility.
 
 - 2026-11-18 — Adopted SPEC-0130 for the default WebGL2 backend. Legacy
   six-method injection, synchronous modeler creation, GLSL overrides, PNG

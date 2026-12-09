@@ -1,0 +1,117 @@
+{
+  "date": "2026-11-29",
+  "scope": "isolated native NVIDIA font outline spike",
+  "rows": [
+    {
+      "font": "Noto Sans Mono",
+      "sweep": "extrude",
+      "frames": 2,
+      "contours": 21,
+      "sideTriangles": null,
+      "capTriangles": null,
+      "legacy": false,
+      "parser": "typr",
+      "parseMs": 5,
+      "meshMs": 25.099999994039536,
+      "glyphs": 12,
+      "missing": [],
+      "holes": 9,
+      "filledArea": 1.501531005859378,
+      "curveCount": 176,
+      "pointCount": 739,
+      "triangles": 2944,
+      "bytes": 211968,
+      "fontFile": "NotoSansMono-Regular.ttf"
+    },
+    {
+      "font": "Loma",
+      "sweep": "extrude",
+      "frames": 2,
+      "contours": 21,
+      "sideTriangles": null,
+      "capTriangles": null,
+      "legacy": false,
+      "parser": "typr",
+      "parseMs": 8.100000001490116,
+      "meshMs": 25.399999998509884,
+      "glyphs": 12,
+      "missing": [],
+      "holes": 9,
+      "filledArea": 1.667449683159248,
+      "curveCount": 64,
+      "pointCount": 610,
+      "triangles": 2428,
+      "bytes": 174816,
+      "fontFile": "Loma.otf"
+    },
+    {
+      "font": "Noto Sans Mono",
+      "sweep": "extrude",
+      "frames": 2,
+      "contours": 21,
+      "sideTriangles": null,
+      "capTriangles": null,
+      "legacy": false,
+      "parser": "opentype",
+      "parseMs": 27.899999998509884,
+      "meshMs": 23,
+      "glyphs": 12,
+      "missing": [],
+      "holes": 9,
+      "filledArea": 1.501531005859378,
+      "curveCount": 176,
+      "pointCount": 739,
+      "triangles": 2944,
+      "bytes": 211968,
+      "fontFile": "NotoSansMono-Regular.ttf"
+    },
+    {
+      "font": "Loma",
+      "sweep": "extrude",
+      "frames": 2,
+      "contours": 21,
+      "sideTriangles": null,
+      "capTriangles": null,
+      "legacy": false,
+      "parser": "opentype",
+      "parseMs": 14.299999997019768,
+      "meshMs": 22.700000002980232,
+      "glyphs": 12,
+      "missing": [],
+      "holes": 9,
+      "filledArea": 1.6674496831592478,
+      "curveCount": 64,
+      "pointCount": 610,
+      "triangles": 2428,
+      "bytes": 174816,
+      "fontFile": "Loma.otf"
+    }
+  ],
+  "hole": {
+    "count": 41194,
+    "centerBlue": 20
+  },
+  "assets": [
+    {
+      "name": "index-ByM85xCi.js",
+      "bytes": 7211,
+      "gzipBytes": 3275
+    },
+    {
+      "name": "index-CQtiM9JA.js",
+      "bytes": 46208,
+      "gzipBytes": 14454
+    },
+    {
+      "name": "opentype.module-C1fjAqS-.js",
+      "bytes": 173529,
+      "gzipBytes": 50266
+    },
+    {
+      "name": "worker-Bsoh_V3g.js",
+      "bytes": 48027,
+      "gzipBytes": 16929
+    }
+  ],
+  "networkWrites": 0
+}

@@ -1,475 +1,355 @@
 ---
 id: SPEC-0200
 title: Backend-Independent Surface Materials
-status: Draft
+status: Verified
 owners: [core]
 created: 2026-11-19
-updated: 2026-11-19
+updated: 2026-12-05
 ---
 
 # SPEC-0200 — Backend-Independent Surface Materials
 
 ## Summary
 
-Defines a proposed explicit material model shared by raster and tracing
-backends: base color, roughness, metallic and emission. Existing RGBA and generic
-weight channels keep their current semantics. Material state belongs to DSL
-evaluation and geometry; the renderer interprets the resulting surface values.
-This companion to [SPEC-0190](0190-webgpu-path-tracer.md) separates material
-authoring/transport from ray traversal, sampling and GPU work organization.
-It remains Draft; the interface and integration decisions below precede any
-implementation approval.
+Owner-approved authoring model: base color, glossiness, reflectivity, metallicity,
+transmission, IOR and emission. This delivery implements DSL evaluation, resolved
+material-table storage and renderer admission. Shading follows separately, as
+explicitly selected by the owner on 2026-11-28. Existing renderers do not implement
+this material model and reject explicit surfaces; existing scenes stay unchanged.
+[ADR-0018](../adr/0018-material-table-and-triangle-sampling.md) defines shared-table
+storage and first-vertex triangle selection.
 
 ## Motivation
 
-Current vertices carry position, normal, RGBA, four generic weights and one
-bone index. Their final appearance is shader-defined: weights can select hue
-or the wrapper's lighting branch, but neither a grey color nor a Phong
-highlight specifies a metal or a reflective surface. Tracing needs an explicit
-way to distinguish a matte object, polished plastic, a metal disc and an
-emitting surface. These meanings should not change when the host switches
-between rasterization and tracing.
-
-The owner's older raytracer has explicit material coefficients and refraction
-state. Its separation of material data from ray-processing passes is useful
-evidence. This proposal uses a compact metallic/roughness model instead of
-independent diffuse/reflection coefficients, with glass reserved for a later
-extension.
+Procedural rules need inherited material properties without repurposing RGBA or
+u/v/H/L weights. Shared immutable records avoid repeating identical material data
+for every vertex. Authoring/transport must work independently of renderer shading.
 
 ## Goals and Non-goals
 
-**Goals**
-
-- Stable material meanings independent of backend and shader language.
-- Explicit authoring, inheritance and resolved per-surface values.
-- Smoothly varying material properties across generated geometry.
-- Existing-source compatibility and explicit unsupported-backend behavior.
-- A shared basis for future reflective shading and geometry emission.
-
-**Non-goals**
-
-- Implementing the raytracer, a microfacet BRDF, or raster PBR shaders here.
-- Reassigning u/v/H/L, changing existing RGBA operations or treating generic
-  weights as bone-blending coefficients.
-- Glass/transmission, configurable refractive index, volume absorption,
-  subsurface scattering, clearcoat, anisotropy, textures or normal maps.
-- Defining material tables, a shader graph, glTF import/export or new STL colors.
-- Treating emission automatically as an evaluated LIGHT command.
+Goals: deterministic authoring, scope, material tables, source diagnostics,
+validation, legacy preservation and explicit renderer admission.
+Non-goals for this delivery: shading, texture/UV support, emission light sampling,
+material animation in FRAME tracks, material overrides in profile definitions,
+relative material arithmetic and named material declarations.
 
 ## Terminology
 
 | Term | Meaning |
 | --- | --- |
-| Legacy surface | Geometry with no explicit material opt-in; existing shader behavior applies. |
-| Explicit surface | Geometry opting into metallic-roughness-v1 semantics. |
-| Base color | Linear RGB diffuse color for nonmetals, and normal-incidence reflection color for metals. |
-| Roughness | Scalar controlling the spread of the specular reflection. |
-| Metallic | Scalar blending dielectric and conductor responses, not reflection strength. |
-| Emission | Nonnegative linear RGB radiance leaving the surface independently of illumination. |
-| Material patch | Authored overrides inherited along a turtle/rule frame. |
-| Resolved material | Complete validated values evaluated at an emitted vertex/surface. |
+| Patch | Authored properties; absent means legacy behavior. |
+| Resolved material | Complete `surface-v1` record, immutable after sampling. |
+| Legacy ID | `0xffffffff`, selecting existing RGBA/weight interpretation. |
+| First sample | First logical vertex before winding/packing/reordering. |
 
 ## Requirements
 
-- **MAT-R001** (MUST) An explicit material MUST expose baseColor, roughness,
-  metallic and emission with the meanings, domains and defaults below, without
-  assigning additional meanings to the existing generic weight channels.
-- **MAT-R002** (MUST) A scene with no explicit material authoring MUST preserve
-  its existing evaluated geometry attributes and default raster image behavior;
-  adding this feature MUST NOT opt existing scenes into new shading implicitly.
-- **MAT-R003** (MUST) Material authoring MUST use explicit named properties,
-  resolve numeric literals and numeric parameter references deterministically,
-  and report malformed or invalid input as diagnostics rather than throwing.
-- **MAT-R004** (MUST) Material state MUST inherit and restore with the frame
-  scoping rules below, without mutation of parent frames or captured snapshots.
-- **MAT-R005** (MUST) Resolving a material MUST preserve original color/weight
-  attributes and apply the base-color fallback and property-assignment rules
-  below without a hidden hue or lighting transformation.
-- **MAT-R006** (MUST) Geometry generation MUST retain resolved materials on
-  isosurfaces, vertex-built triangles and line/profile/cap geometry, using the
-  interpolation and discrete material-model policy settled before approval.
-- **MAT-R007** (MUST) A backend receiving explicit materials MUST either
-  declare and implement their model or reject their use with RND-E006; it MUST
-  NOT silently ignore material attributes or render them as legacy surfaces.
-- **MAT-R008** (MUST) Material geometry data MUST obey the shared layout,
-  finiteness, accepted-value snapshot and atomic-rejection guarantees, including
-  reused-array mutation and in-flight captures.
-- **MAT-R009** (MUST) Changes in accepted material values MUST invalidate
-  shading/progressive accumulation without requiring position topology or
-  acceleration-bound changes when positions and bones remain identical.
-- **MAT-R010** (MUST) Material evaluation and sampling MUST be deterministic
-  for fixed source, parameters, seed and explicit scene time; time-varying
-  material values MUST NOT be misclassified as bone-only animation.
-- **MAT-R011** (MUST) Material alpha/coverage MUST remain distinct from
-  transmission, and the initial explicit profile MUST remain opaque to traced
-  visibility rays regardless of output alpha.
-- **MAT-R012** (MUST) Emission MUST be transported independently from base
-  color, scene lights and exposure, and MUST NOT synthesize LIGHT outputs or
-  change their order/count.
-- **MAT-R013** (MUST) Material-only changes MUST preserve position/normal/bone
-  buffers and STL bytes when the execution plan is unchanged; when material
-  animation requires a different plan, world-posed geometry MUST remain
-  equivalent under SPEC-0160's reference-conformance rules rather than requiring
-  identical bind-space buffers or cross-plan STL bytes.
-- **MAT-R014** (MUST) Every implemented material profile MUST provide tagged
-  numerical and real-device shading tests; transport-only tests MUST NOT claim
-  visual material conformance.
+- **MAT-R001** (MUST) Resolved materials MUST expose the domains/defaults below.
+- **MAT-R002** (MUST) Absent material authoring MUST preserve existing command
+  attributes, geometry arrays, legacy renderer behavior and exported STL bytes,
+  except the explicitly reserved MATERIAL declaration name.
+- **MAT-R003** (MUST) MATERIAL syntax MUST resolve literals/numeric parameters
+  deterministically and return diagnostics for invalid input rather than throw.
+- **MAT-R004** (MUST) Patches MUST inherit through calls, restore on return and
+  PUSH/POP, clear on RESET, and snapshot without mutating earlier samples.
+- **MAT-R005** (MUST) Assignments MUST be absolute; omitted properties inherit,
+  and absent basecolor MUST resolve from current RGB at the selected sample.
+- **MAT-R006** (MUST) Triangles, BALL fallback/analytic metadata, isosurfaces,
+  lines, blends, profile sweeps and caps MUST follow the first-sample rules below.
+- **MAT-R007** (MUST) An unsupported or undescribed backend MUST reject explicit
+  surfaces with RND-E006 before upload, without silently dropping materials.
+- **MAT-R008** (MUST) Material data MUST be validated and snapshotted, including
+  reused-array mutation, bad IDs, malformed records and inconsistent BALL ranges.
+- **MAT-R009** (MUST) Material-only changes MUST count as geometry shading-input
+  changes; accepted material values MUST not be hidden by geometry reuse.
+- **MAT-R010** (MUST) Material output MUST be deterministic for fixed inputs;
+  authoring in reachable track/profile definitions MUST return MAT-E004 rather
+  than be silently dropped or incorrectly classified as bone-only animation.
+- **MAT-R011** (MUST) Alpha and existing weights MUST remain independent of
+  transmission and all other material properties.
+- **MAT-R012** (MUST) Emission MUST preserve finite HDR values independently of
+  basecolor and MUST NOT synthesize or reorder LIGHT outputs.
+- **MAT-R013** (MUST) Material-only changes MUST preserve non-material geometry
+  and STL for fixed execution plans; static materials MUST preserve eligible
+  retained rigid animation, including material records on retained BALLs.
+- **MAT-R014** (MUST) Built-in default/no-map backend capability metadata MUST declare no support
+  for surface-v1 until an approved shading profile is implemented; material table
+  validation MUST precede unsupported-model rejection for direct backend uploads.
+- **MAT-R015** (MUST) Geometry MUST use a shared deterministic material table and
+  one reference per triangle; exact-equal records MUST share the first-used entry,
+  without approximate merging or interpolation of IDs.
+- **MAT-R016** (MUST) Each triangle MUST use its immutable first-sample material
+  or legacy state, independent of later samples and winding/packing changes.
 
 ## Grammar and Interface
 
-### Proposed authoring syntax
+```ebnf
+material_item = "MATERIAL" , "{" , { property } , "}" ;
+property = "basecolor" , scalar , scalar , scalar
+         | "glossiness" , scalar | "reflectivity" , scalar
+         | "metallicity" , scalar | "transmission" , scalar
+         | "ior" , scalar | "emission" , scalar , scalar , scalar ;
+scalar = numeric_literal | "$" , parameter_name ;
+```
 
-The proposed inline form is a shape item, not an implicit interpretation of
-existing transforms or weights:
+MATERIAL is case-insensitive and reserved as a rule/selector/isosurface name.
+Property names are lowercase/case-sensitive; duplicate/unknown properties,
+incorrect arity and units are errors. Empty blocks opt into defaults. Numeric
+parameters use the existing resolver and PARAM diagnostics. No expressions,
+commas, relative arithmetic, implicit t or text preprocessing is introduced.
+MATERIAL is a shape item, also allowed directly within ordinary command/call
+bodies alongside transforms. Material assignments nested inside another ignored
+command/repeat within such a transform-only body return MAT-E004 rather than
+being silently dropped; general command-body execution is outside this change.
+Repeat bodies allow it, repeat transform lists do not (MAT-E004).
 
 ```text
-rule DISC {
-  MATERIAL {
-    basecolor 0.9 0.9 0.9
-    roughness 0.1
-    metallic 1
-    emission 0 0 0
-  }
-  // Invoke the scene's disc geometry here.
+rule SILVER_BALL {
+  MATERIAL { basecolor 0.95 0.95 0.95 glossiness 1 metallicity 1 }
+  BALL {}
 }
 ```
 
-```ebnf
-material_item = "MATERIAL" , "{" , { material_property } , "}" ;
-material_property = "basecolor" , scalar , scalar , scalar
-                  | "roughness" , scalar
-                  | "metallic" , scalar
-                  | "emission" , scalar , scalar , scalar ;
-scalar = signed_number | param_ref ;
-```
-
-MATERIAL follows built-in command case handling; property names are lowercase
-and case-sensitive. Whitespace/comments separate values; commas and units are
-not accepted. A property occurs at most once per block; later blocks may
-override earlier blocks. Only finite numeric parameters are valid, using the
-existing parameter resolver rather than introducing a text preprocessor.
-An empty block opts into explicit material defaults. The block updates the
-current frame for subsequent items in its enclosing shape.
-
-This is a proposed new reserved shape item. Before approval, review existing
-rule-name compatibility and specify whether MATERIAL-name declarations are
-rejected/reserved or whether different syntax avoids the collision. Material
-blocks in drawable bodies, repeat transform lists and non-geometry passes also
-need an explicit grammar/evaluator policy; they must not accidentally be parsed
-as rule calls or treated as additive numeric transforms.
-
-### Logical types
-
-```ts
-export interface SurfaceMaterial {
-  readonly model: 'metallic-roughness-v1';
-  readonly baseColor: readonly [number, number, number];
-  readonly roughness: number;
-  readonly metallic: number;
-  readonly emission: readonly [number, number, number];
-}
-
-export interface MaterialPatch {
-  readonly baseColor?: readonly [number, number, number];
-  readonly roughness?: number;
-  readonly metallic?: number;
-  readonly emission?: readonly [number, number, number];
-}
-
-// Proposed additions; not current runtime fields or exports:
-// Frame.material?: MaterialPatch
-// GeometryBuffers: optional resolved material attributes/model metadata
-// BackendCapabilities: explicit supported-material-model metadata
-```
-
-An absent material patch means legacy mode. Presence, including an empty patch,
-opts into the explicit profile. These are semantic types; this Draft does not
-freeze GPU buffer packing, integer IDs or a material-table ABI. Per-vertex
-attributes can represent gradients. Constant materials may be deduplicated
-internally as long as that does not force interpolation of categorical IDs or
-change resolved surface values. Public exports require SPEC-0100 amendments.
+Public additive types (root export and IR/geometry types where appropriate):
+`MaterialPatch` uses optional camel-case `baseColor`, scalar names as above,
+`emission`; `SurfaceMaterial` has `model: 'surface-v1'` and all resolved fields.
+`Frame.material?: MaterialPatch` transports authored state, not a premature RGB
+fallback. IR uses the existing command kind:
+`{kind:'command', name:'MATERIAL', body:null, material:MaterialPatch, source?}`;
+AST retains property numeric tokens/parameter references and spans until lowering.
+IR version remains 1: only an optional command field is added, with no new IR
+node kind. Older evaluators reject the reserved unknown command rather than
+silently ignoring it. MATERIAL commands require that patch and a null body;
+other command names must not carry the material field.
+`GeometryBuffers.materials?: readonly SurfaceMaterial[]` and
+`materialIds?: Uint32Array` occur together when any selected triangle is explicit;
+IDs length equals positions.length/12 (complete triangles required).
+Legacy-only geometry omits both fields. Table length MUST be at most 0xffffffff; explicit IDs range from 0 to
+0xfffffffe. Builders reject exhaustion with MAT-E003. IDs may be the legacy sentinel, otherwise
+must index the table. Host-supplied tables may contain valid duplicate or unreferenced records;
+exact deduplication and first-use ordering are builder guarantees, not host
+canonicalization requirements.
+`BallPrimitive.materialId?: number` mirrors its fallback triangle range selection;
+explicit BALL metadata requires a matching ID on every fallback triangle. This
+is bidirectional: an explicit fallback range requires a present equal materialId;
+a legacy range allows only absent materialId or the legacy sentinel. Mixed IDs
+inside a BALL range are invalid.
+`BackendCapabilities.supportedMaterialModels?: readonly string[]` defaults to []
+for old/undescribed backends. Existing built-ins report []; declaring surface-v1
+is a promise to shade it and requires a separate approved renderer profile.
 
 ## Semantics
 
-### Property model
-
-| Property | Domain | Default after explicit opt-in |
+| Field | Domain | Default |
 | --- | --- | --- |
-| baseColor | Three finite linear RGB components in [0,1] | clamp(current frame RGB,0,1), without weight-driven hue |
-| roughness | Finite scalar in [0,1] | 0.5 |
-| metallic | Finite scalar in [0,1] | 0 |
-| emission | Three finite nonnegative linear components, representable in f32 | [0,0,0] |
+| baseColor | linear RGB [0,1] | clamp first-sample RGB to [0,1] |
+| glossiness | [0,1], 1 sharp | 0.5 |
+| reflectivity | [0,1], nonmetal normal-incidence reflection | ((ior-1)/(ior+1))² |
+| metallicity | [0,1], conductor blend | 0 |
+| transmission | [0,1], non-reflected nonmetal transmission | 0 |
+| ior | finite Float32-representable, >=1 | 1.5 |
+| emission | nonnegative finite Float32-representable RGB | [0,0,0] |
 
-Emission may exceed1; it is not an 8-bit display color. Finite JS inputs that
-cannot be stored as finite f32 are invalid. Intermediate rendering arithmetic
-still requires the backend's separately specified numerical safeguards.
-Explicit out-of-domain properties fail validation; they are not silently
-clamped. The base-color fallback clamps because existing RGB accumulators are
-not restricted to [0,1]; original RGB is preserved unchanged alongside it.
+Explicit reflectivity overrides IOR-derived reflectivity, independently of later
+IOR assignments; omitted reflectivity remains derived at resolution time. An
+explicit basecolor stops live RGB fallback. Domain validation does not clamp
+explicit values. Store resolved numeric values as JS f64 numbers; require finite Math.fround
+(not exact f32 equality), without quantizing values for interning. Normalize
+negative zero for table equality. Overflow of Float32 representation is invalid.
 
-This model is inspired by the
-[glTF metallic/roughness material](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#metallic-roughness-material),
-not a promise of glTF interchange or identical defaults. Our emission permits
-HDR values, and our legacy alpha convention remains separate.
+The future shader must interpret metallicity1 as colored reflection with no
+diffuse component; reflectivity controls the nonmetal response. Glossiness affects
+spread, not energy. Reflection/transmission/diffuse must share energy with Fresnel
+behavior. These descriptions define authoring intent, not an implemented BRDF.
+Alpha remains existing clamp(1+A,0,1); u/v/H/L remain generic weights, not texture UVs.
 
-At metallic0, baseColor describes diffuse reflectance and the dielectric
-normal-incidence specular reflectance is fixed at0.04 (equivalent to IOR1.5
-against air). At metallic1, baseColor describes the conductor's normal-incidence
-reflection color and the diffuse component is zero. Intermediate metallic
-values blend those responses; they do not mean semitransparent metal.
-Roughness determines reflection spread, not a standalone reflection weight.
-The renderer must balance reflected energy rather than independently adding
-unbounded diffuse and specular coefficients. Exact BRDF sampling, masking,
-Fresnel approximation and treatment of roughness0 belong to an approved
-renderer material profile, not to generic weights or DSL evaluation.
+Calls copy patch state; local changes do not leak to caller. FRAME/MOVETO and
+other existing state-changing drawable bodies apply material assignments alongside
+transforms; drawable sample-only bodies remain sample-local. PUSH/POP and RESET
+follow existing frame behavior. Repeat assignments are not divided by total.
+Light passes may carry patches but do not interpret them or alter lights.
+Camera FRAME tracks follow the track restriction below. Any material item reachable through a track rule or profile rule,
+including inside command bodies/calls/repeats, is rejected with MAT-E004. Profile
+points retain existing color/weight composition; their resulting RGB participates
+in fallback to the sweep material. Material animation remains deferred.
 
-Examples of proposed values, not image reference oracles:
+Triangle source first sample: VERTEX triples select their first emitted vertex;
+plain strip quads use the from endpoint for both triangles; blends use the from
+endpoint of each subdivision (discrete material from the original from endpoint
+until t=1, no property interpolation). Profile side/cap triangles select their
+first constructed vertex, using its sweep frame patch and composed profile RGB.
+Isosurface triangles use their invocation frame; BALL uses its invocation frame
+for analytic and fallback geometry. Later winding correction never changes the
+selected first sample. A first legacy sample selects legacy even if later samples
+are explicit. If any emitted vertex carries material state, incomplete trailing triples
+(including trailing legacy vertices) return MAT-E003, not partial IDs.
 
-| Surface | baseColor | roughness | metallic | emission |
-| --- | --- | --- | --- | --- |
-| Polished silvery disc | [0.9,0.9,0.9] | 0.1 | 1 | [0,0,0] |
-| Red plastic | [0.7,0.03,0.02] | 0.3 | 0 | [0,0,0] |
-| Matte grey | [0.4,0.4,0.4] | 0.9 | 0 | [0,0,0] |
-| Emitting orange surface | [0,0,0] | 0.5 | 0 | [4,1,0.1] |
-
-### Inheritance and compatibility
-
-A material block assigns properties; it does not add to their previous values.
-Omitted properties inherit earlier authored overrides. An omitted baseColor
-remains a live fallback to the current RGB at emission, rather than freezing
-the color when MATERIAL was first encountered. Once baseColor is assigned,
-later legacy RGB changes do not tint it. Existing RGBA and u/v/H/L values still
-accumulate and are available unchanged to custom shaders and legacy surfaces.
-
-Rule calls inherit a deep copy of material state and follow existing call
-scope; an override in a called rule does not leak back to its caller. PUSH/POP
-save and restore patches; RESET clears explicit material state to legacy mode.
-Snapshots and geometry buffers own independent copies of their accepted values.
-Position/orientation/scale and bone transforms do not themselves change material
-values. Repetition repeats an assignment; it does not distribute roughness or
-metallic by the repeat divisor.
-
-Existing scenes produce no new material opt-in or changes to shader branches.
-On an explicit surface, generic weights carry their original values but do not
-implicitly tint baseColor, select the webapp's H-driven lighting branch or become
-roughness/metallic. This is a deliberate author-controlled shading boundary.
-Supporting explicit materials does not require changing legacy shader images.
-
-### Geometry, interpolation and animation
-
-Material values belong to the emitted surface, not screen pixels. A rasterizer
-interpolates continuous vertex attributes perspective-correctly; a raytracer
-uses the hit triangle's barycentric coordinates. Base color, roughness,
-metallic and emission interpolate component-wise before BRDF evaluation, in
-linear space. Material-model tags and integer IDs are never interpolated.
-
-Before approval, freeze representation and rules for triangles crossing
-legacy/explicit state, line endpoint interpolation, profile-local versus sweep
-overrides, caps and adaptive-isosurface emission. Do not invent those rules by
-observing whichever behavior a new builder happens to produce. Existing line
-color/weight arithmetic alone does not define material-patch composition.
-
-The same applies to material-bearing FRAME tracks: capture, sparse inheritance,
-interpolation and track composition must be specified before supporting material
-animation. Prefer replacement/override semantics for absolute material values,
-rather than copying additive RGBA track composition. No implicit t is added.
-Any animated material attribute invalidates the current rigid-only certificate
-unless a separately approved GPU material-update path handles it. It must take
-the conservative reference/geometry path, rather than freezing the material or
-silently treating it as a bone transform. Static materials must not by themselves
-force mesh regeneration during pure bone or camera animation.
-
-If animated materials select the CPU fallback, its world-space buffers and
-identity bone bindings may differ from retained bind geometry. Compare the
-posed surface using SPEC-0160's position/normal tolerances and exact triangle
-order; do not require cross-plan STL byte equality despite valid Float32
-rounding differences. For a fixed execution plan, material-only changes leave
-positions, normals, bone assignments and STL bytes exact.
-
-### Renderer responsibilities
-
-Transporting a material and implementing its shading are separate milestones.
-Before implementation, extend SPEC-0130 with model capability discovery and
-geometry validation; choose how ModelerView preflights described and legacy
-injected backends so explicit materials cannot be silently dropped. No existing
-capability currently promises metallic-roughness-v1. Unsupported explicit use
-must reject RND-E006 before replacing accepted GPU geometry, while retaining
-SPEC-0100's established CPU-first compile/error state and STL availability.
-
-Raster material shaders may approximate reflection using separately specified
-lighting/environment data; this spec does not promise scene-object reflections
-from the raster backends. A tracing material profile specifies actual reflected
-paths and sampling. Both interpret the same roughness/metallic/emission data.
-Cross-backend pixel equality is not required.
-
-Emission contributes outgoing radiance when a ray hits an emitting surface.
-That does not automatically make the surface an efficiently sampled area light.
-Area-light selection and multiple-importance sampling need renderer approval;
-do not insert emission into the evaluator's four-element light list. A raster
-profile may display emission without using it to light neighboring geometry.
-Exposure/tone mapping occur after lighting in the backend and do not modify
-authored or transported emission.
-
-Alpha keeps the existing `clamp(1+A,0,1)` output convention in this revision.
-It does not control index of refraction, glass transmission or path branching.
-All initial explicit surfaces are opaque to visibility rays. Which visible
-compositing modes eventually use alpha is a separate rendering decision.
+Static material patches survive retained rigid/camera animation. Track RGB changes
+retain the existing conservative animation classification; material evaluation
+must not introduce a stale table. No promise of material-only GPU updates or BVH
+refit optimization is made before a tracing shading profile exists.
 
 ## IR Mapping
 
-Proposed pipeline: material shape item and source spans -> lowered material
-patch operation -> frame patch snapshots -> resolved geometry attributes ->
-renderer surface inputs. Preserve existing RGB, weight, position, normal and
-bone arrays. Use one shared property-validation/default-resolution definition
-across evaluation, geometry and renderer admission instead of implementing
-different defaults in each shader.
-
-No material values are graphics handles, and DSL/IR evaluation acquires no GPU
-resources. New optional public frame/geometry fields, validation and import/
-export behavior require amendments to SPEC-0030/0035/0040/0050/0100/0130. Grammar
-and animation/profile amendments also affect SPEC-0010/0070/0125/0126/0160.
-Only those actually needed by an approved first-delivery scope should change;
-the existing approved contracts remain authoritative until amended.
-
-SPEC-0190 retains its current diffuse-only draft profile until its integrator
-is explicitly amended and reviewed for this model. A cross-reference is not
-approval for glossy paths or emissive geometry. Backend module organization,
-wavefront versus single-kernel execution and BVH algorithms are independent
-of this data model.
+AST property samples -> resolved numeric IR patch -> scoped Frame patch -> first
+vertex resolution -> exact-value interning -> triangle IDs and BALL metadata.
+Shared validation is used by lowering, IR admission, geometry and renderer boundary;
+accepted snapshots own their arrays/records. Existing attributes are not modified.
+Modeler compile remains CPU-first: exports remain available after unsupported GPU
+admission; the backend upload must not receive unsupported material data.
 
 ## Errors and Edge Cases
 
-Proposed material diagnostics, owned by the new MAT area:
-
 | Code | Meaning |
 | --- | --- |
-| MAT-E001 | Malformed material block, property name, arity or duplicate property; include source span. |
-| MAT-E002 | Material value is nonnumeric, nonfinite, outside its domain or not finitely representable in f32. |
-| MAT-E003 | Invalid/inconsistent material layout or unresolved material-model boundary in supplied data. |
+| MAT-E001 | Unknown/duplicate property, malformed block or reserved name. |
+| MAT-E002 | Invalid/nonnumeric/out-of-domain/non-Float32 property. |
+| MAT-E003 | Invalid table/reference/frame layout, incomplete explicit triples or BALL mismatch. |
+| MAT-E004 | Unsupported authoring context (track/profile/repeat transforms). |
 
-Parameter declaration/reference failures retain existing PARAM diagnostics;
-once a numeric reference resolves, its material-domain validation is MAT-E002.
-Parsing/lowering/evaluation/geometry report diagnostics as values through their
-existing result types. Renderer submission maps malformed material data to
-RND-E008 and unsupported models to RND-E006; capture failures remain RND-E005.
-Error phase precedence and reservation conflicts must be fixed with the grammar
-before approval. No parser exception or silent material fallback is permitted.
-
-Tests must cover empty blocks/geometry, duplicate properties, unknown/reserved
-fields, inherited versus assigned baseColor, zero/one bounds, HDR emission,
-NaN/Infinity/overflow, source-span diagnostics, reused-buffer mutation,
-categorical model boundaries and unsupported legacy injected backends.
+Lexer/general syntax and missing/nonnumeric parameters retain existing LANG/PARAM
+codes when those fail before material validation. IR validation reports MAT-E002
+for invalid patches. Geometry reports material diagnostics as values. Render
+boundary maps malformed data to RND-E008, unsupported valid data to RND-E006.
+Rejection precedes replacement of accepted buffers. Legacy-only empty geometry
+continues its existing behavior; empty MATERIAL with no emitted samples creates
+no material table. No reserved texture handles or placeholder texture storage.
 
 ## Acceptance Criteria
 
 ```gherkin
-Given an existing scene using only RGBA and generic weights
-When the material feature is available but no material block is authored
-Then its geometry attributes and legacy raster pixels remain unchanged
+Given inherited glossiness0.4 and metallicity1
+When a child overrides glossiness0.95 and emits a triangle
+Then that triangle selects glossiness0.95 and metallicity1
+And later caller geometry retains glossiness0.4
 
-Given an explicit material with metallic1 and roughness0.1
-When geometry is evaluated and sampled by a material-capable backend
-Then the surface carries the authored color as conductor reflectance
-And the generic weight channels are unchanged
+Given first vertex material A and later vertex material B
+When a triangle is emitted with winding correction
+Then its ID selects an immutable A record across the entire triangle
 
-Given an inherited patch without an assigned baseColor
-When RGB changes before vertex emission
-Then baseColor resolves from that vertex's current RGB
-When a nested rule assigns baseColor and returns
-Then the caller's inherited patch and RGB remain unchanged
+Given an explicit table and a backend with no surface-v1 capability
+When compilation reaches GPU submission
+Then RND-E006 occurs before upload and CPU export remains available
 
-Given a valid HDR emission value and the same evaluated scene lights
-When geometry is emitted and inspected
-Then its emission preserves the value above1
-And no new LIGHT entry is generated
+Given repeated identical resolved materials and one almost-equal material
+When geometry is built twice
+Then identical values share IDs, distinct values remain distinct and output repeats
 
-Given explicit material geometry and an unsupported backend
-When the modeler attempts GPU submission
-Then RND-E006 is reported without replacing accepted GPU geometry
-And CPU compile/STL state follows the established API contract
-
-Given a material-only change with fixed geometry and bones
-When it is accepted by a progressive tracer
-Then accumulated shading resets
-And the position topology and acceleration bounds remain reusable
+Given a static material on a rigid animated BALL
+When seek changes only its bone pose
+Then its material table remains unchanged and geometry does not regenerate
 ```
 
 ## Test Plan
 
-Planned tagged tests; none are claimed to exist for this Draft.
-
-| Requirement | Planned file and tagged title |
+| Requirement | Test evidence |
 | --- | --- |
-| MAT-R001 | `test/conformance/materials/model.test.ts` — `[MAT-R001] validates material domains and explicit defaults` |
-| MAT-R002 | `test/conformance/materials/compatibility.test.ts` — `[MAT-R002] preserves legacy attributes and raster pixels` |
-| MAT-R003 | `test/conformance/materials/language.test.ts` — `[MAT-R003] parses named properties and resolves numeric parameters with diagnostics` |
-| MAT-R004 | `test/conformance/materials/evaluator.test.ts` — `[MAT-R004] inherits restores and snapshots independent frame patches` |
-| MAT-R005 | Same — `[MAT-R005] assigns absolute properties and resolves live RGB fallback without hue` |
-| MAT-R006 | `test/conformance/materials/geometry.test.ts` — `[MAT-R006] carries materials through triangles profiles caps and isosurfaces` |
-| MAT-R007 | `test/conformance/materials/backend.test.ts` — `[MAT-R007] rejects explicit models unsupported by the selected backend` |
-| MAT-R008 | Same — `[MAT-R008] snapshots material arrays and rejects invalid replacements atomically` |
-| MAT-R009 | `test/conformance/materials/invalidation.test.ts` — `[MAT-R009] resets shading on material changes without acceleration work` |
-| MAT-R010 | `test/conformance/materials/animation.test.ts` — `[MAT-R010] reproduces material sampling and rejects unsafe rigid-only reuse` |
-| MAT-R011 | `test/conformance/materials/browser.test.ts` — `[MAT-R011] keeps output alpha separate from opaque ray visibility` |
-| MAT-R012 | `test/conformance/materials/emission.test.ts` — `[MAT-R012] preserves independent HDR emission without synthesizing lights` |
-| MAT-R013 | `test/conformance/materials/api.test.ts` — `[MAT-R013] preserves plan-local buffers and equivalent posed geometry across fallback` |
-| MAT-R014 | `test/conformance/materials/browser.test.ts` — `[MAT-R014] validates the implemented profile on a real graphics device` |
+| MAT-R001 | `test/conformance/materials/model.test.ts` — domains/defaults/IOR derivation |
+| MAT-R002 | `test/conformance/materials/geometry.test.ts` — legacy bytes/STL |
+| MAT-R003 | `test/conformance/materials/language.test.ts` — valid/invalid syntax and parameters |
+| MAT-R004 | `test/conformance/materials/evaluator.test.ts` — nested calls/PUSH/POP/RESET snapshots |
+| MAT-R005 | Same — absolute assignments/live RGB fallback |
+| MAT-R006 | `test/conformance/materials/geometry.test.ts` — geometry families and BALL consistency |
+| MAT-R007 | `test/conformance/materials/backend.test.ts` — described/legacy preflight rejection |
+| MAT-R008 | Same — invalid tables/IDs and reused mutation |
+| MAT-R009 | Same — changed material snapshots invalidate equality |
+| MAT-R010 | `test/conformance/materials/evaluator.test.ts` — repeatability and context rejection |
+| MAT-R011 | Same — independent RGBA/weights/transmission |
+| MAT-R012 | Same — HDR emission and unchanged LIGHT output |
+| MAT-R013 | `test/conformance/materials/animation.test.ts` — static material retained BALL and STL |
+| MAT-R014 | `test/conformance/materials/backend.test.ts` — built-in admission metadata and precedence |
+| MAT-R015 | `test/conformance/materials/geometry.test.ts` — deterministic exact interning |
+| MAT-R016 | Same — first-sample/legacy boundary/winding |
 
-Before approval, freeze geometry/animation policies and map each to executable
-fixtures. CPU tests prove resolution/interpolation and transport; backend image
-tests prove shading under their approved renderer profile. Initial visual
-fixtures should compare a grey dielectric and metal under the same explicit
-environment, a roughness ramp and visible HDR emission. Define analytical/CPU
-references and tolerances in the renderer profile rather than blessing a first
-implementation screenshot. Device absence is an explicit skip, not proof.
+Implementation order: shared model/validation (MAT-R001/008/011/012);
+parser/lowering/IR (MAT-R003); scoped evaluator (MAT-R004/005/010); geometry
+interning and first samples (MAT-R002/006/015/016); renderer/API admission and
+retained integration (MAT-R007/009/013/014). Write tagged tests first for each.
 
-Implementation plan after approval: amend the owning contracts; add failing
-language/model/compatibility tests; implement shared state/validation/resolution;
-carry attributes through all approved geometry paths; add capability admission
-and retained-animation classification; implement one approved shading profile;
-run full npm run check and independent conformance review. Do not label a
-transport-only implementation Verified as a complete material renderer.
+All executable test titles carry their requirement IDs. Full engine check is
+required for this production change; spike rendering tests are outside this scope.
 
 ## Parity Notes
 
-Legacy modeler/ and the owner's raytracer/ are read-only behavioral references
-for this task. The old raytracer's explicit material identity and separate
-reflection/refraction state inform the separation of concerns. This proposal
-does not reproduce its fixed-point coefficients, byte-color layer composition,
-texture mapping or transparency model. Existing v2 RGBA/weights remain intact;
-explicit metallic/roughness authoring is an intentional opt-in extension.
+Legacy modeler/ remains read-only. Explicit material state is an opt-in addition;
+RGBA/weight and legacy render semantics do not change. MATERIAL is newly
+reserved, so prior rules/selectors/isosurfaces using that name must be renamed. No old raytracer's packing,
+transparency or coefficient model is copied. Metallic-roughness draft names are
+replaced with the owner's accepted glossiness/metallicity controls.
 
 ## Open Questions
 
-Decisions required before implementation approval:
+None blocking authoring/storage. Future shading profiles must specify BRDFs,
+roughness conversion, transmission/nested media, absorption, light sampling and
+backend resource layouts. Textures, relative arithmetic and material animation
+need later specifications; they are not silently enabled by this data model.
 
-1. Finalize inline MATERIAL syntax and reservation policy, or select named
-   declarations/references. No material table or DSL reservation is implemented.
-2. Freeze resolved geometry layout, optional compatibility fields, capability
-   metadata and preflight of legacy injected backends; decide whether constant
-   material IDs supplement continuous attributes in the first delivery.
-3. Specify mixed legacy/explicit triangles, line/profile/cap composition and
-   track patch capture/interpolation/composition. Either cover each affected
-   path in the first delivery or explicitly defer it with deterministic errors.
-4. Choose the first renderer profile using these properties and amend SPEC-0190
-   if it gains reflective transport/emission. Freeze exact BRDF behavior,
-   perceptual-roughness-to-BRDF mapping, roughness0 handling, front/back emission
-   policy, numeric safeguards and image oracles there. This data specification
-   alone does not make the current diffuse-only integrator metal.
+### Production diffuse path-tracer admission
 
-Reserved for a later extension: transmission, configurable IOR, absorption/
-thickness and nested-medium rules. They must not be encoded through alpha or
-unused generic weights. Initial dielectric IOR remains fixed at1.5.
+SPEC-0190's owner-approved initial diffuse profile accepts valid surface-v1
+records and evaluates baseColor/emission. Other property shading is explicitly
+postponed, not rejected, per the owner's 2026-11-28 decision. This documented
+approximation is limited to that tracer. The new ./render factory exports
+WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
+projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
 
-- 2026-11-19 — Independent draft review clarified MAT-R013: exact buffer/STL
-  preservation applies within an unchanged execution plan; material-animation
-  fallback compares posed surfaces under SPEC-0160's existing rounding rules.
-  No material shading or runtime implementation is claimed.
+- 2026-12-05 — SPEC0650 authorizes surface-v1 on the opt-in WebGPU environment
+  profile. MAT-R014 continues to govern no-map/default raster and WebGL2; no
+  existing unsupported admission tests are weakened.
 
-- 2026-11-19 — Drafted at the owner's request after agreement on explicit
-  material properties. Initial scope is base color, roughness, metallic and
-  emission; transmission/IOR are future extensions. Records legacy preservation,
-  inheritance, transport, renderer admission and related raytracer decisions
-  without changing runtime code or approved renderer semantics.
+- 2026-11-28 — SPEC-0220 supersedes initial reflection/metallicity postponement;
+  remaining production-baseline guarantees stay intact.
+
+- 2026-11-28 — Integrated SPEC-0190 production diffuse tracer factory/profile,
+  accepting material data while postponing non-diffuse property shading per owner.
+
+- 2026-11-28 — Implemented then Verified for the owner-selected engine-only
+  delivery. All MAT-R001–016 are covered by 21 focused tests. Independent
+  conformance review PASS; prototype-property key handling fixed and tested.
+  Full npm run check PASS: 765 tests passed, three optional browser tests skipped,
+  typecheck/lint/spec lint/traceability and ES/UMD/declaration builds passed.
+  No shading profile was added; current backends reject explicit materials.
+
+- 2026-11-28 — Conformance review clarified that material authoring inside
+  otherwise ignored nested command-body constructs is rejected with MAT-E004;
+  camera FRAME tracks follow the same deferred-track policy.
+- 2026-11-28 — Approved under ADR-0009 after independent material_spec_review
+  PASS and self-review of authoring/traceability checklists. Owner explicitly
+  approved this model and selected engine-only delivery. IR compatibility,
+  complete triples, BALL ID consistency and numeric equality clarified.
+
+- 2026-11-28 — Owner selected engine DSL/material table first, shading separately.
+  Replaced prior Draft metallic-roughness scope with accepted properties/syntax;
+  froze first-sample/table/legacy/admission rules, generated sampling and explicit
+  deferred contexts. Existing MAT IDs preserved and mapped to focused tests.
+- 2026-11-28 — Owner accepted ADR-0018 for shared-table/first-vertex selection.
+- 2026-11-19 — Initial Draft of backend-independent surface material properties.
+
+### First production material shading milestone (2026-11-28)
+
+SPEC-0220 now defines ideal reflection, Fresnel energy sharing and metallicity
+for the production path tracer. Glossiness and transmission shading remain
+postponed. This extends the earlier baseColor/emission-only admission decision.
+
+
+## Smooth transmission amendment
+
+SPEC-0370 supersedes opaque transmission for supported smooth nonmetal glass in
+ordinary path tracing and alongside opaque targeted replacement (SPEC0370 RND-R103).
+Existing DSL/API remain; photon/BVH-map glass combinations
+reject RND-E006. Opaque and raster behavior remain unchanged.
+
+Changelog: 2026-12-01 — Approved SPEC-0370 cross-reference before implementation.
+
+### Material base-color textures — 2026-12-05
+
+SPEC0740 adds optional material texture/UV/sampler fields, WebGPU options.images
+with copied RGBA8 TextureImage records, render snapshot/mip helpers and optional
+BackendCapabilities.supportedMaterialTextures boolean. The opt-in images profile
+uses mapped surface shading even without an environment, with the same limits.
+Other backends reject textures. Assets supports PNG/JPEG and portable dependencies.
+Existing non-opt-in behavior and material records remain unchanged. MATERIAL gains
+texture STRING, uvscale numeric numeric, uvoffset numeric numeric, wrap STRING and
+filter STRING. Empty texture clears inherited mapping. See0740 for exact semantics.

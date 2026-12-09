@@ -1,6 +1,15 @@
-import type { Frame, Quat, Transform, Vec3, Vec4 } from '../ir/index.js';
+import type { FrameProgram } from '../animation/program.js';
+import { type Track, trackVaries } from '../animation/tracks.js';
+import type { Frame, Quat, Shape, Transform, Vec3, Vec4 } from '../ir/index.js';
+import { type MaterialPatch, validateMaterialPatch } from '../materials/index.js';
+import { axisAngle, multiply, normalizeQuat, rotateVector } from '../math/quaternions.js';
+import { fail } from './errors.js';
 
 export interface MutableFrame {
+  animationMode?: 'rigid' | 'dynamic' | undefined;
+  material?: MaterialPatch | undefined;
+  /** Private recording metadata; never serialized into a public Frame. */
+  program?: FrameProgram | undefined;
   position: [number, number, number];
   orientation: [number, number, number, number];
   scale: number;
@@ -18,10 +27,18 @@ export function rootFrame(): MutableFrame {
   };
 }
 
-export function cloneFrame(frame: MutableFrame): MutableFrame {
+export function cloneFrame(
+  frame: Frame & {
+    readonly program?: FrameProgram | undefined;
+    readonly animationMode?: 'rigid' | 'dynamic' | undefined;
+  },
+): MutableFrame {
   return {
+    ...(frame.program === undefined ? {} : { program: frame.program }),
+    ...(frame.animationMode === undefined ? {} : { animationMode: frame.animationMode }),
+    ...(frame.material === undefined ? {} : { material: validateMaterialPatch(frame.material) }),
     position: [...frame.position],
-    orientation: [...frame.orientation],
+    orientation: unitOrientation(frame.orientation),
     scale: frame.scale,
     color: [...frame.color],
     weight: [...frame.weight],
@@ -30,6 +47,7 @@ export function cloneFrame(frame: MutableFrame): MutableFrame {
 
 export function freezeFrame(frame: MutableFrame): Frame {
   return {
+    ...(frame.material === undefined ? {} : { material: validateMaterialPatch(frame.material) }),
     position: [...frame.position] as unknown as Vec3,
     orientation: [...frame.orientation] as unknown as Quat,
     scale: frame.scale,
@@ -39,6 +57,10 @@ export function freezeFrame(frame: MutableFrame): Frame {
 }
 
 export function applyTransform(frame: MutableFrame, transform: Transform): void {
+  frame.orientation = unitOrientation(frame.orientation);
+  if (frame.program !== undefined) {
+    frame.program = { kind: 'transform', input: frame.program, transform };
+  }
   const { key, value } = transform;
   switch (key) {
     case 'x':
@@ -51,13 +73,13 @@ export function applyTransform(frame: MutableFrame, transform: Transform): void 
       translate(frame, [0, 0, value]);
       return;
     case 'rx':
-      frame.orientation = multiply(frame.orientation, axisAngle('x', value));
+      frame.orientation = unitOrientation(multiply(frame.orientation, axisAngle('x', value)));
       return;
     case 'ry':
-      frame.orientation = multiply(frame.orientation, axisAngle('y', value));
+      frame.orientation = unitOrientation(multiply(frame.orientation, axisAngle('y', value)));
       return;
     case 'rz':
-      frame.orientation = multiply(frame.orientation, axisAngle('z', value));
+      frame.orientation = unitOrientation(multiply(frame.orientation, axisAngle('z', value)));
       return;
     case 's':
       frame.scale *= value;
@@ -91,41 +113,119 @@ export function applyTransform(frame: MutableFrame, transform: Transform): void 
   }
 }
 
+function unitOrientation(q: Quat): [number, number, number, number] {
+  const orientation = normalizeQuat(q);
+  if (!orientation) fail('ANIM-E004', 'Invalid frame orientation');
+  return orientation;
+}
+
 function translate(frame: MutableFrame, local: Vec3): void {
-  const offset = rotateVector(frame.orientation, local);
+  frame.orientation = unitOrientation(frame.orientation);
+  const offset = rotateVector(frame.orientation, [
+    local[0] * frame.scale,
+    local[1] * frame.scale,
+    local[2] * frame.scale,
+  ]);
   frame.position[0] += offset[0];
   frame.position[1] += offset[1];
   frame.position[2] += offset[2];
 }
 
-function axisAngle(axis: 'x' | 'y' | 'z', radians: number): [number, number, number, number] {
-  const half = radians / 2;
-  const sin = Math.sin(half);
-  const cos = Math.cos(half);
-  if (axis === 'x') return [sin, 0, 0, cos];
-  if (axis === 'y') return [0, sin, 0, cos];
-  return [0, 0, sin, cos];
+export function applyRepeatTransform(
+  frame: MutableFrame,
+  transform: Transform,
+  total: number,
+): void {
+  if (total === 1) {
+    applyTransform(frame, transform);
+    return;
+  }
+  const value = transform.key === 's' ? transform.value ** (1 / total) : transform.value / total;
+  applyTransform(frame, { ...transform, value });
 }
 
-export function multiply(a: Quat, b: Quat): [number, number, number, number] {
-  const [ax, ay, az, aw] = a;
-  const [bx, by, bz, bw] = b;
-  return [
-    aw * bx + ax * bw + ay * bz - az * by,
-    aw * by - ax * bz + ay * bw + az * bx,
-    aw * bz + ax * by - ay * bx + az * bw,
-    aw * bw - ax * bx - ay * by - az * bz,
-  ];
+export function applyTrackFrame(frame: MutableFrame, trackFrame: Frame, track?: Track): void {
+  frame.orientation = unitOrientation(frame.orientation);
+  const orientation = unitOrientation(trackFrame.orientation);
+  if (track !== undefined && trackVaries(track)) {
+    frame.program = {
+      kind: 'track',
+      input: frame.program ?? { kind: 'constant', frame: freezeFrame(frame) },
+      track,
+    };
+  } else if (frame.program !== undefined) {
+    frame.program = { kind: 'fixed-track', input: frame.program, frame: trackFrame };
+  }
+  const offset = rotateVector(frame.orientation, [
+    trackFrame.position[0] * frame.scale,
+    trackFrame.position[1] * frame.scale,
+    trackFrame.position[2] * frame.scale,
+  ]);
+  frame.position[0] += offset[0];
+  frame.position[1] += offset[1];
+  frame.position[2] += offset[2];
+  frame.orientation = unitOrientation(multiply(frame.orientation, orientation));
+  frame.scale *= trackFrame.scale;
+  for (let i = 0; i < 4; i++) {
+    frame.color[i] = (frame.color[i] ?? 0) + (trackFrame.color[i] ?? 0);
+    frame.weight[i] = (frame.weight[i] ?? 0) + (trackFrame.weight[i] ?? 0);
+  }
 }
 
-export function rotateVector(q: Quat, v: Vec3): Vec3 {
-  const [qx, qy, qz, qw] = q;
-  const tx = 2 * (qy * v[2] - qz * v[1]);
-  const ty = 2 * (qz * v[0] - qx * v[2]);
-  const tz = 2 * (qx * v[1] - qy * v[0]);
-  return [
-    v[0] + qw * tx + (qy * tz - qz * ty),
-    v[1] + qw * ty + (qz * tx - qx * tz),
-    v[2] + qw * tz + (qx * ty - qy * tx),
-  ];
+export function applyBody(body: Shape | null, frame: MutableFrame): MutableFrame {
+  const target = cloneFrame(frame);
+  if (body === null) return target;
+  for (const item of body.items) {
+    if (item.kind === 'transform') applyTransform(target, item);
+    if (item.kind === 'command' && item.name === 'MATERIAL') applyMaterial(target, item.material);
+    else if (item.kind === 'repeat' || item.kind === 'command') {
+      if (item.body && containsMaterial(item.body))
+        fail('MAT-E004', 'Nested material execution in a transform-only body is unsupported');
+    }
+  }
+  return target;
+}
+
+export function replaceFrame(frame: MutableFrame, source: MutableFrame): void {
+  frame.program = source.program;
+  if (source.material === undefined) frame.material = undefined;
+  else frame.material = validateMaterialPatch(source.material);
+  frame.position[0] = source.position[0];
+  frame.position[1] = source.position[1];
+  frame.position[2] = source.position[2];
+  frame.orientation[0] = source.orientation[0];
+  frame.orientation[1] = source.orientation[1];
+  frame.orientation[2] = source.orientation[2];
+  frame.orientation[3] = source.orientation[3];
+  frame.scale = source.scale;
+  frame.color[0] = source.color[0];
+  frame.color[1] = source.color[1];
+  frame.color[2] = source.color[2];
+  frame.color[3] = source.color[3];
+  frame.weight[0] = source.weight[0];
+  frame.weight[1] = source.weight[1];
+  frame.weight[2] = source.weight[2];
+  frame.weight[3] = source.weight[3];
+}
+
+export function applyMaterial(frame: MutableFrame, patch: unknown): void {
+  try {
+    frame.material = { ...frame.material, ...validateMaterialPatch(patch) };
+  } catch (error) {
+    fail('MAT-E002', error instanceof Error ? error.message : 'Invalid material patch');
+  }
+}
+
+function containsMaterial(shape: Shape): boolean {
+  const pending = [shape];
+  while (pending.length) {
+    const next = pending.pop();
+    if (!next) continue;
+    for (const item of next.items) {
+      if (item.kind === 'command' && item.name === 'MATERIAL') return true;
+      if (item.kind === 'repeat') pending.push(item.body);
+      else if (item.kind === 'command' && item.body) pending.push(item.body);
+    }
+  }
+  return false;
 }

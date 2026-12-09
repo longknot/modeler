@@ -13,6 +13,7 @@ center
 normal 0 0 1
 linerule LINE
 camerarule CAM
+cameratarget TARGET
 evalmode bfs
 wrapmode repeat
 uniform lightPos[0] 1 2 3
@@ -34,6 +35,11 @@ describe('directives and declarations', () => {
       kind: 'arrayref',
       name: 'lightPos',
       index: 0,
+    });
+
+    expect(directiveNamed(ast, 'cameratarget').values[0]).toMatchObject({
+      kind: 'identifier',
+      value: 'TARGET',
     });
 
     const selector = ast.statements.find((statement) => statement.kind === 'selector');

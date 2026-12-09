@@ -4,12 +4,14 @@ title: Geometry Drawables
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-12-05
 ---
 
 # SPEC-0050 — Geometry Drawables
 
 ## Summary
+
+SPEC-0430 extends this contract with optional BEVEL metadata and convex profile bevels. Zero-length beveled segments reject GEO-E005 rather than being skipped; SPEC-0440 adds topology-preserving compound bevel support.
 
 Defines how the evaluator's resolved turtle commands become non-indexed typed
 vertex buffers: frames, vertices, segments, isosurface instances, normals,
@@ -49,17 +51,29 @@ buffers. We keep the drawable semantics but consume the evaluator's resolved
 | Ribbon | A segment expanded into a thin quad made of two triangles. |
 | Isosurface instance | A mesh extracted by `ISO`, transformed by an `isosurface` command frame, and appended as non-indexed triangles. |
 
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
+
 ## Requirements
 
+Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
+command, evaluated ball variant, optional analytic geometry metadata and portable
+fallback/retained-animation semantics supplement the contracts below.
+
 - **GEO-R001** (MUST) The builder MUST consume the evaluator's resolved
-  `vertex`, `segment`, and `isosurface` commands in stream order. Frame-stack
+  `vertex`, `segment`, `ball`, and `isosurface` commands in stream order. Frame-stack
   commands (`PUSH`/`POP`/`RESET`/`FRAME`) are executed by `EVAL` (`EVAL-R009`)
   and MUST NOT be re-executed or re-interpreted by geometry.
 - **GEO-R002** (MUST) `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `ALINETO`, and
   `AMOVETO` MUST emit the documented geometry into typed buffers: `VERTEX`
   emits one vertex; `LINETO`/`SLINETO`/`ALINETO`/`AMOVETO` emit one straight
-  ribbon (six vertices); `BLENDTO` emits an eased ribbon (`BLEND_STEPS` quads).
-  `MOVETO` is a pen move executed by `EVAL` and emits no geometry.
+  ribbon (six vertices) when no effective line profile exists; `BLENDTO` emits an
+  eased ribbon (`BLEND_STEPS` quads). A profiled `LINETO`/`ALINETO` follows
+  `GEO-R014`/`GEO-R022` instead. `MOVETO` is a pen move executed by `EVAL` and
+  emits no geometry.
 - **GEO-R003** (MUST) Normals and triangle/segment winding MUST be deterministic
   and follow the documented quaternion convention. Every non-zero-area triangle
   produced from `vertex`/`segment` commands MUST have a geometric normal
@@ -79,9 +93,11 @@ buffers. We keep the drawable semantics but consume the evaluator's resolved
   (`position`, `orientation`, `scale`, `color`, `weight`) MUST be rejected with
   `GEO-E003` at build time, as MUST any finite value that would
   become non-finite when stored in a `Float32Array`; implementations MUST NOT
-  clamp or silently skip them. Zero-length segments and zero-scale isosurface
+  clamp or silently skip them. Raw `LineProfilePoint` fields are the exception:
+  a non-finite profile position, normal, color, or weight is `GEO-E005`
+  (`SPEC-0125`/`SPEC-0126`). Zero-length segments and zero-scale isosurface
   instances are the only geometry that is skipped, and that skip is
-  deterministic.
+  deterministic and happens before fixed-ribbon or profiled emission.
 - **GEO-R008** (MUST) Bone indices in `GeometryBuffers` MUST be `Uint16Array`
   values with `0 ≤ index < boneCap`, where the v1 cap is 32 (`spec/0060`);
   overflow or a non-integer bone index MUST raise `GEO-E004`. An omitted
@@ -160,7 +176,7 @@ export function smoothstep(t: number): number;
 
 ### Command consumption
 
-- Commands are consumed in `stream.commands` order. `vertex`, `segment`, and
+- Commands are consumed in `stream.commands` order. `vertex`, `segment`, `ball`, and
   `isosurface` commands produce vertices; `isosurface` geometry is defined by
   `GEO-R009` and `spec/0080`.
 - Geometry never restores frames: the evaluator has already resolved
@@ -267,7 +283,7 @@ export function smoothstep(t: number): number;
 
 ## IR Mapping
 
-Consumes `CommandStream` `vertex`/`segment`/`isosurface` commands from
+Consumes `CommandStream` `vertex`/`segment`/`ball`/`isosurface` commands from
 `spec/0030-ir.md` — including the optional `segment.command` and `Frame.bone`
 additive fields — and produces `GeometryBuffers`. Frame-stack resolution belongs
 to `spec/0040-evaluator.md`; isosurface extraction belongs to `spec/0080`.
@@ -282,6 +298,10 @@ to `spec/0040-evaluator.md`; isosurface extraction belongs to `spec/0080`.
   quaternion/side basis, or a value that overflows float32) → `GEO-E003`
   (reject; no clamping/skipping).
 - Bone index out of `[0, 32)` or non-integer → `GEO-E004`.
+- Malformed line-profile metadata, an explicit `segment.profile` with no
+  matching `lineProfiles` entry, a profile selector on a non-`LINETO`/`ALINETO`
+  segment, or a non-finite raw profile point/normal → `GEO-E005`. A finite
+  profile vertex that overflows float32 after transformation remains `GEO-E003`.
 - Missing/unknown isosurface definition, including absent
   `options.isosurfaces` → `ISO-E005` with `commandIndex`. Invalid field,
   non-finite sample, or extraction failure → its `ISO-E001`–`ISO-E004` code,
@@ -365,12 +385,35 @@ legacy's context objects.
 
 ## Open Questions
 
-- Whether to reintroduce `settings.linerule`-driven extrusion and wider normal
-  generation for blended/extruded lines beyond the v1 ribbon.
 - When to adopt indexed buffers once profiling justifies it (deferred by
   ADR-0006).
 
+### Surface material authoring and transport
+
+SPEC-0200 and ADR-0018 define optional shared materials/materialIds geometry
+fields and matching BALL materialId metadata. Every triangle selects its first
+logical vertex material before winding correction. Generated geometry sampling
+and legacy sentinel rules are specified there; legacy attribute arrays stay intact.
+
 ## Changelog
+
+- 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
+  remains a separate delivery. Existing material-free semantics are preserved.
+
+- 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
+  non-BALL layouts/behavior and raster/STL fallback compatibility.
+
+- 2026-11-17 — Verified after implementing the `SPEC-0126` multiple line-profile amendments.
+
+- 2026-11-17 — Clarified the raw-profile `GEO-E005` versus transformed
+  float32-overflow `GEO-E003` boundary, made `GEO-R002` conditional on no
+  effective profile, and removed the stale linerule open question.
+
+- 2026-11-16 — Documented `GEO-E005` for named line profiles (`SPEC-0126`);
+  status moved to `In review` until implementation.
+
+- 2026-11-15 — Linked the `linerule` open question to the draft
+  `SPEC-0125` line-profile specification. No geometry behavior changed.
 
 - 2026-11-15 — Corrected isosurface winding preservation. `GEO-R003`/`GEO-R009`
   previously reoriented each isosurface triangle to agree with the sum of its
@@ -415,3 +458,36 @@ legacy's context objects.
 - 2026-11-15 — Encoded ADR-0006: non-indexed buffers, non-finite rejection,
   uint16 bone indices with a 32-bone cap.
 - 2026-11-15 — Created.
+
+- 2026-12-02 — Approved SPEC-0430 extension under ADR-0009 after self-review, including the zero-length bevel exception and optional metadata.
+
+- 2026-12-02 — SPEC0440 compound bevel extension approved under ADR-0009 after self-review and Verified after independent review, numeric/font/browser witnesses and full909-test pass. Existing syntax/metadata unchanged; compound rejection superseded for safe topology-preserving offsets.
+
+SPEC0570 defines unit orientation and shortest-path SLERP with independent scale.
+External finite nonunit frame tuples normalize on consumption without mutation;
+IR validation/serialization remain structural. Invalid norm<=1e-12/nonfinite
+orientation uses GEO-E003 in geometry, CAM-E002 at camera boundaries, ANIM-E004
+inside frame/track evaluation. Geometry ingestion normalizes once; unchanged
+Frame/CameraPose tuple layouts and irVersion.
+
+- 2026-12-04 — SPEC0570 semantics specified before implementation; unit rotations,
+  explicit scale, shortest-path sampling and consistent orientation diagnostics.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
+
+
+### OBJ/STL mesh assets — SPEC0760
+
+SPEC0760 extends the approved contract with literal MESH("name") placements and
+serializable mesh frame/reference commands, bounded copied MeshData resources via
+ModelerOptions.meshes/GeometryOptions.meshes, and root mesh parser/snapshot/types.
+Mesh scenes use reference evaluation rather than retained plans. Geometry inherits
+existing transforms/bones/colors/materials and renderer capability rules. Scene
+resources add kind mesh with explicit obj/stl format; loadScene optionally returns
+meshes and eagerly validates declared meshes. Assets supports explicit mesh imports,
+previews, usage/copied references and portable saves. Old unmeshed records/behavior
+remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
+
+- 2026-12-05 — SPEC0760 companion amendment precedes mesh implementation; no legacy
+  changes or unrelated library/renderer API expansion.

@@ -1,8 +1,10 @@
+import { NATIVE_TINT_GLSL } from './color-tints.js';
 import type { ShaderSources } from './types.js';
 
 export const DEFAULT_SHADERS: ShaderSources = {
   vertex: `#version 300 es
 precision highp float;
+precision highp int;
 
 in vec4 aPosition;
 in vec3 aNormal;
@@ -11,7 +13,7 @@ in vec4 aColor;
 in uint aBone;
 
 uniform mat4 uPMatrix;
-uniform mat4 uBoneMatrix[32];
+uniform highp sampler2D uBoneTexture;
 uniform vec3 uCameraPos;
 
 out vec3 vNormal;
@@ -21,7 +23,10 @@ out vec4 vWeight;
 out vec3 vCameraPos;
 
 void main() {
-  mat4 bone = uBoneMatrix[int(aBone)];
+  int offset=int(aBone)*4;
+  int width=textureSize(uBoneTexture,0).x;
+  ivec2 p=ivec2(offset%width,offset/width);
+  mat4 bone=mat4(texelFetch(uBoneTexture,p,0),texelFetch(uBoneTexture,p+ivec2(1,0),0),texelFetch(uBoneTexture,p+ivec2(2,0),0),texelFetch(uBoneTexture,p+ivec2(3,0),0));
   vec4 world = bone * aPosition;
   gl_Position = uPMatrix * world;
   vNormal = mat3(bone) * aNormal;
@@ -32,7 +37,7 @@ void main() {
 }
 `,
   fragment: `#version 300 es
-precision mediump float;
+precision highp float;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
@@ -46,20 +51,16 @@ uniform int uLightCount;
 
 out vec4 outColor;
 
-vec3 hsv2rgb(vec3 c) {
-  vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
-  return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
-}
+${NATIVE_TINT_GLSL}
 
 void main() {
-  // Phong shading with a weight-driven hue rotation.
+  // Native H/L color tint; lighting remains Phong.
   float normalLength = length(vNormal);
   vec3 normal = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
   if (!gl_FrontFacing) {
     normal = -normal;
   }
-  vec3 hue = hsv2rgb(vec3(fract(vWeight.x), 0.65, 1.0));
-  vec3 base = vColor.rgb * hue;
+  vec3 base = nativeTint(vColor.rgb, vWeight.zw);
   vec3 color = base * 0.15;
   vec3 viewDir = normalize(vCameraPos - vWorldPosition);
   for (int i = 0; i < 4; i++) {

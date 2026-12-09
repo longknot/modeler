@@ -65,3 +65,9 @@ lifecycles; and textured BVH/photon cache behavior. Existing generic weights and
 old scenes must remain compatible. TEX-S001..006 are spike-local requirements;
 they do not allocate production traceability IDs. SPEC.md and PLAN.md record
 review and test targets. See results.json for actual verification evidence.
+
+Native tint compatibility (SPEC0320): texture-off now follows the native H/L
+shader. This isolated custom-shader experiment retains its explicit optional
+u-palette multiplication only while texture is enabled; production renderers
+interpret H/L as color and leave u/v independent. This is not production material
+or texture authoring syntax.

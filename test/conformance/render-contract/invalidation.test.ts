@@ -24,6 +24,6 @@ it('[RND-R019] submits changed camera, light and bone values in a reused frame',
   if (bone === undefined) throw new Error('Expected bone zero');
   bone[12] = 0.5;
   backend.render(value);
-  expect(canvas.gl.uniformMatrices.at(-2)?.[12]).toBe(0.25);
-  expect(canvas.gl.uniformMatrices.at(-1)?.[12]).toBe(0.5);
+  expect(canvas.gl.uniformMatrices.at(-1)?.[12]).toBe(0.25);
+  expect(canvas.gl.boneTexels.at(-1)?.[12]).toBe(0.5);
 });

@@ -1,4 +1,5 @@
 import type { GeometryBuffers } from '../geometry/index.js';
+import { packedBones, requiredBones } from './bones.js';
 import {
   BONE_CAP,
   type BackendCapabilities,
@@ -9,6 +10,7 @@ import {
   type ShaderSources,
   type WebGL2BackendOptions,
 } from './types.js';
+import { assertMaterialSupport } from './validation.js';
 import { snapshotFrame, snapshotGeometry, validateOptions } from './validation.js';
 
 interface AttributeLocations {
@@ -54,6 +56,11 @@ class WebGL2Backend implements DescribedRenderBackend {
   private readonly gl: WebGL2RenderingContext;
   private readonly shaders: ShaderSources;
 
+  private readonly maxBones: number;
+  private readonly boneWidth: number;
+  private boneTexture: WebGLTexture | null = null;
+  private boneHighWater = 1;
+  private geometryBoneCount = 1;
   private program: WebGLProgram | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private geometry: GeometryResources = NO_GEOMETRY;
@@ -108,6 +115,11 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.canvas = canvas;
     this.gl = gl;
     this.shaders = shaders;
+    const textureLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    if (!Number.isInteger(textureLimit) || textureLimit < 4)
+      throw new RenderError('RND-E003', 'Invalid bone texture limit');
+    this.boneWidth = Math.min(1024, Math.floor(textureLimit / 4) * 4);
+    this.maxBones = Math.min(BONE_CAP, (this.boneWidth / 4) * textureLimit);
     this.lastBackingWidth = canvas.width;
     this.lastBackingHeight = canvas.height;
     this.canvas.addEventListener('webglcontextlost', this.handleContextLost as EventListener);
@@ -134,11 +146,13 @@ class WebGL2Backend implements DescribedRenderBackend {
 
   getCapabilities(): BackendCapabilities {
     return {
+      maxBones: this.maxBones,
       contractVersion: 1,
       technology: 'webgl2',
       mode: 'raster',
       supportedFeatures: [],
       enabledFeatures: [],
+      supportedMaterialModels: [],
     };
   }
 
@@ -178,7 +192,9 @@ class WebGL2Backend implements DescribedRenderBackend {
       });
       safely(() => this.gl.viewport(0, 0, oldWidth, oldHeight));
       if (this.lastFrame !== null && this.isAvailable())
-        safely(() => this.draw(this.lastFrame as RenderFrame, packBones(this.lastFrame?.bones)));
+        safely(() =>
+          this.draw(this.lastFrame as RenderFrame, this.packBones(this.lastFrame?.bones)),
+        );
       throw new RenderError('RND-E008', `Resize failed: ${String(error)}`);
     }
     this.lastBackingWidth = backingWidth;
@@ -188,7 +204,8 @@ class WebGL2Backend implements DescribedRenderBackend {
 
   upload(buffers: GeometryBuffers): void {
     if (!this.isAvailable()) return;
-    const snapshot = snapshotGeometry(buffers, this.lastBuffers);
+    const snapshot = snapshotGeometry(buffers, this.lastBuffers, this.maxBones);
+    assertMaterialSupport(snapshot, this.getCapabilities());
     if (snapshot === this.lastBuffers) return;
     try {
       this.uploadData(snapshot);
@@ -200,14 +217,15 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
     this.lastBuffers = snapshot;
     this.vertexCount = snapshot.positions.length / 4;
+    this.geometryBoneCount = requiredBones(snapshot.bones);
   }
 
   render(frame: RenderFrame): void {
     if (!this.isAvailable()) return;
-    const snapshot = snapshotFrame(frame);
+    const snapshot = snapshotFrame(frame, this.maxBones);
     if (this.vertexCount > 0) {
       try {
-        this.draw(snapshot, packBones(snapshot.bones));
+        this.draw(snapshot, this.packBones(snapshot.bones));
         this.checkError('RND-E008');
       } catch (error) {
         throw new RenderError('RND-E008', `Frame submission failed: ${String(error)}`);
@@ -267,7 +285,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       gl.viewport(0, 0, width, height);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (frame !== null && this.vertexCount > 0) this.draw(frame, packBones(frame.bones));
+      if (frame !== null && this.vertexCount > 0) this.draw(frame, this.packBones(frame.bones));
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       this.checkError('RND-E005');
       if (!this.isAvailable() || contextRevision !== this.contextRevision)
@@ -340,7 +358,20 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.bindVertexArray(this.vao);
 
     gl.uniformMatrix4fv(locations.uniforms.projection, false, frame.viewProjection);
-    gl.uniformMatrix4fv(locations.uniforms.bones, false, packedBones);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      0,
+      0,
+      this.boneWidth,
+      packedBones.length / (this.boneWidth * 4),
+      gl.RGBA,
+      gl.FLOAT,
+      packedBones,
+    );
+    gl.uniform1i(locations.uniforms.bones, 0);
 
     const camera = frame.cameraPosition ?? [0, 0, 0];
     gl.uniform3f(locations.uniforms.camera, camera[0], camera[1], camera[2]);
@@ -366,6 +397,26 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.program = program;
     this.locations = this.locateContract(program);
     this.createGeometryResources();
+    const gl = this.gl;
+    this.boneTexture = gl.createTexture();
+    if (!this.boneTexture) throw new RenderError('RND-E003', 'Unable to allocate bone texture');
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA32F,
+      this.boneWidth,
+      Math.ceil(this.maxBones / (this.boneWidth / 4)),
+      0,
+      gl.RGBA,
+      gl.FLOAT,
+      null,
+    );
   }
 
   private applyState(): void {
@@ -455,7 +506,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       },
       uniforms: {
         projection: uniform('uPMatrix'),
-        bones: uniform('uBoneMatrix'),
+        bones: uniform('uBoneTexture'),
         camera: uniform('uCameraPos'),
         lightPosition: uniform('uLightPosition'),
         lightColor: uniform('uLightColor'),
@@ -541,6 +592,12 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   }
 
+  private packBones(bones: readonly Float32Array[] | undefined): Float32Array {
+    this.boneHighWater = Math.max(this.boneHighWater, this.geometryBoneCount, bones?.length ?? 0);
+    const perRow = this.boneWidth / 4;
+    return packedBones(bones, Math.ceil(this.boneHighWater / perRow) * perRow);
+  }
+
   private validateSize(width: number, height: number, code: string): void {
     const gl = this.gl;
     if (
@@ -577,6 +634,9 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.program = null;
     this.vao = null;
     this.locations = null;
+    const texture = this.boneTexture;
+    this.boneTexture = null;
+    if (texture !== null) safely(() => gl.deleteTexture(texture));
     for (const buffer of Object.values(geometry))
       if (buffer !== null) safely(() => gl.deleteBuffer(buffer));
     if (program !== null) safely(() => gl.deleteProgram(program));
@@ -599,24 +659,6 @@ function flipRows(pixels: Uint8Array, rowBytes: number, height: number): Uint8Ar
     flipped.set(pixels.subarray(source, source + rowBytes), row * rowBytes);
   }
   return flipped;
-}
-
-function packBones(bones: readonly Float32Array[] | undefined): Float32Array {
-  if (bones === undefined) return new Float32Array(BONE_CAP * 16);
-  if (bones.length > BONE_CAP) {
-    throw new RenderError(
-      'RND-E004',
-      `Bone count ${bones.length} exceeds the ${BONE_CAP}-bone cap`,
-    );
-  }
-  const packed = new Float32Array(BONE_CAP * 16);
-  bones.forEach((matrix, index) => {
-    if (matrix.length !== 16) {
-      throw new RenderError('RND-E004', `Bone matrix ${index} must have 16 elements`);
-    }
-    packed.set(matrix, index * 16);
-  });
-  return packed;
 }
 
 export function createWebGL2Backend(

@@ -84,3 +84,12 @@ exceeds the guaranteed minimum and can fail to link on low-end hardware.
 - Document the quaternion convention in `spec/0050`.
 - Add UBO or texture-skinning requirements only when a real model needs >32 bones.
 - Add capture tests for the offscreen PNG path.
+
+## 2026-12-04 amendment — scalable tables
+
+SPEC0590 supersedes the fixed32-slot uniform ABI and limit. WebGL2 uses an
+RGBA32F vertex texture, WebGPU raster uses matrix storage, and the tracer appends
+matrices to its attribute storage binding to keep eight storage buffers.
+`maxBones` advertises device capacity including identity0; absent custom metadata
+defaults32. Uint16 geometry allows65,536 entries. Shader overrides adopt the new
+ABI explicitly. See [ADR0019](0019-scalable-bone-tables.md) for the tradeoffs.

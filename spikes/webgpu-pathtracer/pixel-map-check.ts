@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { hemisphereCenterCamera, hemisphereSource } from './hemisphere-source.js';
+const trace = readFileSync(new URL('./trace.wgsl', import.meta.url), 'utf8');
+const center = hemisphereCenterCamera(trace);
+const rendered = hemisphereSource(trace);
+assert.ok(center.includes('jitter=vec2<f32>(0.5);'));
+assert.ok(rendered.includes('jitter=cameraSampleOffset(2u,sampleIndex%4u);'));
+assert.ok(rendered.includes('hemisphereViews[pixel].w==f32(bounce+1u)'));
+assert.ok(!rendered.includes('hemisphereViews[(state.size.w%4u)'));
+console.log('pixel-map center/sharing/depth hooks PASS');

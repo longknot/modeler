@@ -1,0 +1,206 @@
+---
+id: SPEC-0580
+title: Retained Rigid Rotation Groups
+status: Verified
+owners: [core]
+created: 2026-12-04
+updated: 2026-12-06
+---
+
+# SPEC-0580 — Retained Rigid Rotation Groups
+
+## Summary
+
+Extend SPEC0560 groups to rigid rotation and translation, using SPEC0570 unit
+quaternions and the existing shared bone ABI.
+
+## Motivation
+
+The owner requests GPU retention after resolving quaternion consistency. Fixed
+triangle and extrusion assemblies can now share one rigid transform across
+rotation keys, including independently animated children, without mesh rebuilding.
+
+## Goals and Non-goals
+
+Retain rotating triangle helpers and eligible axial profile sweeps/caps/ordinary
+bevels, simplify the existing group compiler, and provide a visible sample.
+No varying group scale, new palette/table, hybrid meshes, blended skinning,
+quantized edge-collapse meshes or general unsupported sweep admission.
+
+## Terminology
+
+Root: latest varying time-track FrameProgram node, identified by occurrence.
+Rigid group: fixed geometry sharing root world rotation/translation and fixed
+scale/attributes. Constant local suffix: operations after the root, including
+static transforms and fixed indexed track placements.
+
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
+
+## Requirements
+
+- **ANIM-R038** (MUST) Eligible triangle and axial-profile groups MUST retain
+  geometry under varying unit rotation and translation, including nested
+  noncommuting ancestor/child rotations, translated pivots, static helpers,
+  indexed placements, caps and ordinary/compound bevels. One root occurrence
+  MUST share one group binding regardless of triangle count; independent roots
+  MUST remain independent. Static geometry MUST use identity bone zero.
+- **ANIM-R039** (MUST) Admission MUST prove fixed binding-space geometry across
+  all supported times. All ancestor track scales and attributes MUST remain
+  constant; current positive/bounded command scale, topology/path/triple,
+  numeric/pruning/selection and 31 nonidentity binding guards MUST remain.
+  Dynamic geometry, cross-root geometry, unsupported sweeps, quantized
+  edge-collapse bevels, varying scales/attributes and uncertain numeric cases
+  MUST use whole-scene CPU fallback without new source diagnostics. Generated
+  profile extents and rotated normal uncertainty MUST enter the numeric proof;
+  comparing selected poses MUST NOT replace structural admission.
+- **ANIM-R040** (MUST) Retained rigid playback/seek/capture MUST reuse immutable
+  uploaded geometry without core/raster mesh scans, evaluation or mesh building,
+  preserving SPEC0160 surface/normal/attribute/order tolerances and deterministic
+  current-pose STL/PNG. Both WebGL2 and WebGPU raster MUST execute the supplied
+  rigid-motion demo with no post-compile vertex uploads. The wrapper sample
+  rigid-motion.mdg MUST expose nested triangle/beveled-extrusion rotation.
+  Path tracing retains its existing shader poses and CPU BVH refit/cache work.
+
+## Grammar and Interface
+
+No syntax, public API/IR signatures or backend ABI change. Keep 32 palette slots:
+identity zero plus 31 actual bindings. The wrapper demo is registered in the
+sample selector and supports ?sample=rigid-motion.mdg.
+
+## Semantics
+
+Local replay starts with root position zero, orientation identity, root's fixed
+scale and fixed attributes. Replay the constant suffix using shared frame
+operations; preserve final command material/color/weight. Bake root scale into
+local geometry exactly once. Group matrix is poseMatrix(sampledRoot with scale1),
+containing absolute world rotation and translation. Child matrices are absolute;
+do not multiply their parent bone a second time. Existing BALL/isosurface leaves
+keep full-pose matrices and separate binding identities even for the same root.
+
+Keep SPEC0560 endpoint/path/contiguous-triple and axial XY sweep restrictions,
+conditioning margins and edge-collapse exclusion. Source unit rotations imply
+positions transform by R(t)p+T(t) and normals by R(t)n, so these geometric
+predicates are invariant in real arithmetic; floating predicates require margins.
+Use memoized all-ancestor constant-scale checks; orientation may vary. Track
+keys already satisfy SPEC0570's normalization/SLERP validity checks.
+
+### Numeric admission
+
+Retain the conservative Float32 guard 8*2^-24*(absoluteTerms+1)<=1e-5.
+For explicit vertices, absoluteTerms includes root position bound plus Euclidean
+local-position extent, bounding rotated dot-product absolute sums. For generated
+profile meshes use root position bound plus generated vertex L1 extent, including
+all bevel/miter vertices. Intermediate operation position sums remain bounded by
+ProgramAnalysis, preventing large-coordinate cancellation from being hidden.
+
+Keep the original double roundoff budget
+256*Number.EPSILON*(programDepth+1)*(positionBound+1) for endpoint guards.
+For profile conditioning enlarge this by (1+generatedL1Extent), accounting for
+quaternion composition and rotated generated vertex coordinates. Bound transported
+normal perturbation N by 256*Number.EPSILON*(maxProgramDepth+1), in addition to
+existing Float32 inspection-normal uncertainty. For every explicit vertex as
+well as sweep endpoint, require the Float32 absolute-term budget plus double
+position error N*(positionBound+localPositionNorm+1) <=1e-5, and require
+8*sqrt(3)*2^-24+8*N <=1e-5 for transported unit normals. Thus raw triangles also
+reject excessive composition depth/roundoff. For conditioned faces add
+8*N/|summedStoredNormals| to the existing normal-direction uncertainty. The winding projection margin
+MUST include this perturbation in the existing 1024*doubleCrossError +
+8*floatCrossError + 8*area*normalQuantizationError predicate budget. Keep minimum
+edge/area/alignment and safe axial/depth margins; ambiguous cases fall back.
+These are compile-time inspections only. Runtime work scales with the animation
+DAG and bindings; no generated mesh is captured by the pose sampler.
+
+## IR Mapping
+
+Existing command frame bone IDs and immutable GeometryBuffers only. Public
+reference evaluate/buildGeometry remain world-space. Private group helper may
+be renamed to rigid-groups; no dual translation/rotation compiler is required.
+
+## Errors and Edge Cases
+
+No new diagnostics. Preserve ANIM-E003 dynamic-profile ownership, ANIM-E004
+invalid quaternion, existing geometry/camera/renderer errors and lifecycle.
+Antipodal keys sample through SPEC0570 normally. Shared parent/child motion,
+source-order transforms, RESET/POP/mode scoping and independent repeated
+occurrences remain reference semantics. Existing static interleaved drawables
+must not lose uniform retention solely because of extension boundary checks.
+
+## Acceptance Criteria
+
+Given a rotating assembly with many helper triangles, fractional SLERP seeks
+match reference geometry with one binding. Given a translated rotating parent
+and independently rotating child, both match noncommuting world poses without
+double transformation or scale. Given capped/beveled axial profiles and mixed
+BALL leaves, buffers/normals/materials/order remain current. Given31/32 groups,
+retain/fallback preserves the palette budget. Given dynamic breathing geometry,
+scale/attribute changes or numeric ambiguity, CPU behavior remains. Both raster
+browsers show the demo, preserve current-pose exports and make no extra uploads.
+
+## Test Plan
+
+| Requirement | Test |
+| --- | --- |
+| ANIM-R038 | test/conformance/animation/rigid-groups.test.ts and ../webapp/test/conformance/animation/rigid-groups.test.ts — hierarchy, many triangles, helpers, indexed placement, sweeps/bevels and mixed leaves |
+| ANIM-R039 | same file and groups.test.ts — scale/attribute/pruning/cross-scope/precision/palette/dynamic safeguards |
+| ANIM-R040 | same file — reference/exports/no-work playback; wrapper browser.test.mjs — rigid-motion both raster backends and upload counters |
+
+## Parity Notes
+
+No legacy edits. Retention uses current unit-quaternion reference semantics.
+This extends SPEC0560 eligibility; it does not change authored motion.
+
+## Open Questions
+
+Positive uniform-scale group admission and larger palettes remain future tasks.
+
+## Changelog
+
+- 2026-12-04 — Drafted before implementation. Owner authorizes rotational GPU
+  retention; initial independent design review supports local replay with scale
+  baked once, absolute child poses and strengthened rotational numeric margins.
+
+- 2026-12-04 — Approved under ADR-0009 after self-review against authoring,
+  animation/geometry/renderer checklists and independent specification approval.
+  Root-I factorization, absolute poses and strengthened raw/generated numeric
+  margins are explicit; no remaining review blockers before implementation.
+
+- 2026-12-04 — Independent implementation review confirmed the factorization
+  over300 randomized poses. Demo loop keys must use isolated helper calls,
+  because track collection intentionally ignores non-FRAME commands including
+  RESET. Require the authored closed cycle's t4 STL/pose to equal t0 exactly;
+  preserve existing track semantics rather than adding RESET behavior.
+
+- 2026-12-04 — Implemented one renamed rigid-groups compiler, constant-scale
+  all-ancestor proof, root-I local replay and shared poseMatrix rotation/translation
+  matrices. Strengthened raw/generated position and transported-normal budgets;
+  retained existing fallback guards.21new tests cover hierarchy, caps/bevels,
+  materials, palette/lifecycle, path-tracer refit, exact demo loop and an active
+  numeric-boundary witness (.07151 retained/.07152 CPU). Two old unconditional
+  rotation-fallback cases replaced with stronger positive retention witnesses
+  under the amended SPEC0560 requirement. Public demo and browser harness exist;
+  final checks/review/browser evidence pending before Verified.
+
+- 2026-12-04 — Verified after independent specification and conformance approval.
+  /tmp/rotation-final-check.log exits0:1083tests pass/19prior optional skips,
+  245passing files/7skipped; typecheck/lint/spec/trace/ESM/UMD/declarations pass.
+  65specs446IDs440covered; six prior Draft gaps unchanged. Independent21tests
+  pass (/tmp/rotation-independent-final.log);30models/300poses have max errors
+  1.18e-7 positions/6.81e-8 normals (/tmp/rotation-independent-probe.log).
+  Final wrapper build /tmp/rotation-final-web-build.log passes. Actual Chromium
+  SwiftShader /tmp/rotation-browser.log exits0:4tests pass/0skip with
+  REQUIRE_WEBGPU=1 on BOTH raster backends: breathing-ring, solar hierarchy,
+  translated groups and the public rigid-motion sample. Rigid demo has no
+  post-compile vertex uploads on seek/play/capture, preserves current-pose
+  PNG/STL and exact t4/t0 cycle exports; posed STL is backend-independent.
+  Both /tmp/modeler-rigid-groups-{webgl2,webgpu}.png previews visually inspected.
+  No native GPU/performance claim, legacy edits, changed track semantics or
+  larger palette. Path tracer retains its existing CPU refit responsibilities.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
+
+- 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.

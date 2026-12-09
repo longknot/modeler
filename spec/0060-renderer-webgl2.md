@@ -4,7 +4,7 @@ title: WebGL2 Renderer
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-18
+updated: 2026-11-29
 ---
 
 # SPEC-0060 — WebGL2 Renderer
@@ -43,6 +43,12 @@ WebGL2 behind a backend interface so a WebGPU backend can be added later.
 | Backend | Object implementing the render interface. |
 | Program | Linked vertex+fragment shader pair. |
 | Bone | A model-view matrix in a capped stack. |
+
+SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
+ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
+backend (identity included), and unspecified custom capacity defaults32. Built-in
+and override shaders follow the explicit texture/storage ABI in SPEC0590.
+All geometry/animation semantics and non-capacity safeguards remain unchanged.
 
 ## Requirements
 
@@ -429,3 +435,16 @@ validation without geometry.
 - 2026-11-15 — Encoded ADR-0006: built-in shaders with host override, 32-bone cap
   with WebGL2 rationale, non-indexed draws, WebGL2-only.
 - 2026-11-15 — Created.
+
+
+### Native color tint amendment (2026-11-29)
+
+Approved SPEC0320 supersedes built-in u-driven hue and wrapper H lighting-switch
+interpretation. H/L use native hue turns/signed HSL lightness after attribute
+interpolation; zero is identity, u/v do not tint, and explicit material baseColor/
+emission remain unchanged. This intentionally changes native legacy appearance;
+no public API/geometry/IR or custom shader ABI change. Lighting contracts remain
+separate. Changelog:2026-11-29 — Added owner-authorized SPEC0320 cross-reference.
+
+- 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
+  Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.

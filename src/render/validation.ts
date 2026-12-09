@@ -1,5 +1,9 @@
 import type { GeometryBuffers } from '../geometry/index.js';
+import { equalMaterialData, snapshotMaterialData } from '../geometry/materials.js';
+import { equalPrimitives, snapshotPrimitives } from '../geometry/primitives.js';
+import { LEGACY_MATERIAL_ID } from '../materials/index.js';
 import { DEFAULT_SHADERS } from './shaders.js';
+import type { BackendCapabilities } from './types.js';
 import {
   BONE_CAP,
   MAX_LIGHTS,
@@ -50,6 +54,7 @@ export function validateOptions(options: WebGL2BackendOptions): ShaderSources {
 export function snapshotGeometry(
   buffers: GeometryBuffers,
   previous: GeometryBuffers | null,
+  maxBones = BONE_CAP,
 ): GeometryBuffers {
   if (buffers === null || typeof buffers !== 'object')
     invalid('Geometry must contain typed attribute arrays');
@@ -71,8 +76,29 @@ export function snapshotGeometry(
     bones.length !== count
   )
     invalid('Geometry attribute tuple counts must match');
+  let primitives: ReturnType<typeof snapshotPrimitives>;
+  try {
+    primitives = snapshotPrimitives(buffers.primitives, Math.floor(count / 3));
+  } catch (error) {
+    invalid(error instanceof Error ? error.message : 'Invalid primitive metadata');
+  }
+  let materialData: ReturnType<typeof snapshotMaterialData>;
+  try {
+    materialData = snapshotMaterialData(buffers, count / 3, primitives);
+  } catch (error) {
+    invalid(error instanceof Error ? error.message : 'Invalid material data');
+  }
+  for (const primitive of primitives ?? []) {
+    if (primitive.bone >= maxBones)
+      throw new RenderError(
+        'RND-E004',
+        `Primitive bone ${primitive.bone} exceeds the ${maxBones}-bone capacity`,
+      );
+  }
   if (
     previous !== null &&
+    equalMaterialData(materialData, previous) &&
+    equalPrimitives(primitives, previous.primitives) &&
     equal(positions, previous.positions) &&
     equal(normals, previous.normals) &&
     equal(colors, previous.colors) &&
@@ -81,8 +107,8 @@ export function snapshotGeometry(
   )
     return previous;
   for (const bone of bones) {
-    if (bone >= BONE_CAP)
-      throw new RenderError('RND-E004', `Bone index ${bone} exceeds the ${BONE_CAP}-bone cap`);
+    if (bone >= maxBones)
+      throw new RenderError('RND-E004', `Bone index ${bone} exceeds the ${maxBones}-bone capacity`);
   }
   for (const array of [positions, normals, colors, weights]) {
     for (const value of array)
@@ -91,11 +117,13 @@ export function snapshotGeometry(
   for (let offset = 3; offset < positions.length; offset += 4)
     if (positions[offset] !== 1) invalid('Position W must be 1');
   return {
+    ...materialData,
     positions: positions.slice(),
     normals: normals.slice(),
     colors: colors.slice(),
     weights: weights.slice(),
     bones: bones.slice(),
+    ...(primitives === undefined ? {} : { primitives }),
   };
 }
 
@@ -118,11 +146,11 @@ function tuple(value: readonly number[]): boolean {
   );
 }
 
-export function snapshotFrame(frame: RenderFrame): RenderFrame {
+export function snapshotFrame(frame: RenderFrame, maxBones = BONE_CAP): RenderFrame {
   if (frame === null || typeof frame !== 'object') invalid('Frame must be an object');
   if (frame.bones !== undefined) {
-    if (!Array.isArray(frame.bones as unknown) || frame.bones.length > BONE_CAP)
-      throw new RenderError('RND-E004', `Expected at most ${BONE_CAP} bone matrices`);
+    if (!Array.isArray(frame.bones as unknown) || frame.bones.length > maxBones)
+      throw new RenderError('RND-E004', `Expected at most ${maxBones} bone matrices`);
     for (const matrix of frame.bones) {
       if (!(matrix instanceof Float32Array) || matrix.length !== 16)
         throw new RenderError('RND-E004', 'Bone matrices must be Float32 mat4s');
@@ -142,10 +170,12 @@ export function snapshotFrame(frame: RenderFrame): RenderFrame {
         light === null ||
         typeof light !== 'object' ||
         !tuple(light.position) ||
-        !tuple(light.color),
+        !tuple(light.color) ||
+        (light.radius !== undefined &&
+          (typeof light.radius !== 'number' || !Number.isFinite(light.radius) || light.radius < 0)),
     )
   )
-    invalid('Light position and color must be finite vec3s');
+    invalid('Light position/color must be finite vec3s and radius finite nonnegative');
   return {
     viewProjection: frame.viewProjection.slice(),
     ...(frame.bones === undefined ? {} : { bones: frame.bones.map((matrix) => matrix.slice()) }),
@@ -156,9 +186,30 @@ export function snapshotFrame(frame: RenderFrame): RenderFrame {
       ? {}
       : {
           lights: lights.map((light) => ({
+            ...(light.radius === undefined ? {} : { radius: light.radius }),
             position: [...light.position] as const,
             color: [...light.color] as const,
           })),
         }),
   };
+}
+
+/** Admission is separate from validation/snapshotting so hosts may transport data. */
+export function assertMaterialSupport(
+  buffers: GeometryBuffers,
+  capabilities: BackendCapabilities | undefined,
+): void {
+  if (!buffers.materialIds?.some((id) => id !== LEGACY_MATERIAL_ID)) return;
+  if (
+    buffers.materialIds?.some(
+      (id) => id !== LEGACY_MATERIAL_ID && buffers.materials?.[id]?.texture,
+    ) &&
+    capabilities?.supportedMaterialTextures !== true
+  )
+    throw new RenderError('RND-E006', 'Backend does not support material textures');
+  const models = capabilities?.supportedMaterialModels ?? [];
+  if (!Array.isArray(models) || !models.every((m) => typeof m === 'string'))
+    invalid('Invalid material capability metadata');
+  if (!models.includes('surface-v1'))
+    throw new RenderError('RND-E006', 'Backend does not support surface-v1 materials');
 }

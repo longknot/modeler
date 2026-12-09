@@ -2,6 +2,7 @@ import { createModeler } from '../../src/api/index.js';
 import { attachOrbitControls } from '../../src/camera/index.js';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import type { RenderBackend, RenderFrame } from '../../src/render/types.js';
+import { packRayScene } from './ball-geometry.js';
 import { BvhDiffuse, emptyDiffusePreparation } from './bvh-diffuse.js';
 import { type BvhStrategy, DEFAULT_BVH_STRATEGY, bvhStrategyFromQuery } from './bvh-strategy.js';
 import { buildBvh } from './bvh.js';
@@ -16,8 +17,31 @@ import { validateDenoise } from './denoise-source.js';
 import { DiffuseDenoiser } from './denoise.js';
 import { type IndirectMode, validateIndirect } from './diffuse-summary.js';
 import displayShader from './display.wgsl?raw';
+import { type HemisphereGeometry, validateHemisphere } from './hemisphere-data.js';
+import {
+  HEMISPHERE_PROJECTIONS,
+  type HemisphereProjection,
+  type HemisphereVisibility,
+} from './hemisphere-projection.js';
+import { Hemispheres } from './hemispheres.js';
 import { type LoopMode, loopModeFromQuery, loopSource } from './loop-source.js';
-import { appendMirrorPanels, packTriangles } from './mirror-geometry.js';
+import {
+  MIRROR_SOURCES,
+  MIRROR_VIEWS,
+  type MirrorSource,
+  type MirrorView,
+  validateMirrorDiagnostic,
+} from './mirror-diagnostic-data.js';
+import { appendMirrorPanels } from './mirror-geometry.js';
+import { type GuidedEstimator, validateGuidedEstimator } from './mirror-replacement-data.js';
+import { validateGuidedBalance, validateGuidedBudget } from './normal-guided-data.js';
+import {
+  type NormalLighting,
+  validateNormalLighting,
+  validateNormalMaps,
+} from './normal-map-data.js';
+import { NormalMaps } from './normal-maps.js';
+import { type NormalStorage, validateNormalStorage } from './normal-storage.js';
 import {
   type MapProjection,
   type MapSize,
@@ -28,6 +52,18 @@ import {
   validateMapTriangleBatch,
 } from './occlusion-maps.js';
 import {
+  type CausticMode,
+  type PhotonGather,
+  meshPhotons,
+  photonEstimate,
+  unifiedPhotons,
+  validateCaustics,
+  validatePhotonGather,
+} from './photon-data.js';
+import { PhotonCaustics } from './photons.js';
+import { PlanarLighting } from './planar-lighting.js';
+import { validatePlanarSamples } from './planar-mirrors.js';
+import {
   type AtlasCandidates,
   type AtlasClipping,
   validateAtlasCandidates,
@@ -35,18 +71,47 @@ import {
 } from './raster-atlas.js';
 import { rasterGrid } from './raster-grid.js';
 import { DEFAULT_RASTER_TEAM, type RasterTeam, validateRasterTeam } from './raster-team.js';
+import { applyReflectiveModel } from './scene-materials.js';
 import { SCENES, type SceneName, type ScenePreset, prepareStudio } from './scenes.js';
 import { MAX_BATCH_SAMPLES, batchSize, shouldPresent } from './scheduling.js';
+import { appendStudioMirrorBall } from './studio-ball.js';
 import { validateProbeSettings } from './surface-probe-data.js';
 import { SurfaceProbes } from './surface-probes.js';
 import { GpuTimer, TIMING_BATCH_SIZE, TimingRun } from './timing.js';
 import traceShader from './trace.wgsl?raw';
 
 interface Settings {
+  causticMode: CausticMode;
+  photonGather: PhotonGather;
+  planarSamples: number;
+  photonBudget: number;
+  photonRadius: number;
   denoise: boolean;
   probeBudget: number;
   probeSimplified: boolean;
   indirectMode: IndirectMode;
+  hemisphereProjection: HemisphereProjection;
+  hemisphereVisibility: HemisphereVisibility;
+  hemisphereBatching: boolean;
+  hemisphereIsolate: boolean;
+  hemisphereOriginalNormals: boolean;
+  hemisphereMirrors: boolean;
+  hemisphereSize: number;
+  hemisphereGeometry: HemisphereGeometry;
+  hemisphereExtent: number;
+  normalMapLighting: NormalLighting;
+  normalMapStorage: NormalStorage;
+  normalMapSize: number;
+  normalMapExtent: number;
+  normalMapAngle: number;
+  normalMapSamples: number;
+  guidedBudget: number;
+  guidedEstimator: GuidedEstimator;
+  suppressMirrorChains: boolean;
+  suppressUntargetedMirrors: boolean;
+  guidedBalance: number;
+  mirrorView: MirrorView;
+  mirrorSource: MirrorSource;
   proxyAngle: number;
   proxySamples: number;
   samples: number;
@@ -122,6 +187,9 @@ class TracingExperiment implements RenderBackend {
   private suspended = false;
   private triangles = 0;
   private mirrorTriangles = 0;
+  private mirrorModelTriangles = 0;
+  private balls = 0;
+  private meshTriangles = 0;
   private frame: RenderFrame | null = null;
   private key = '';
   private samples = 0;
@@ -135,12 +203,17 @@ class TracingExperiment implements RenderBackend {
   private sums: GPUBuffer;
   private readonly uniform: GPUBuffer;
   private presentation: GPUBindGroup;
+  private frequencyDisplay = false;
   private readonly uniformStride: number;
   private groups: GPUBindGroup[] = [];
   private readonly timer: GpuTimer | null;
   private readonly diffuse: BvhDiffuse;
+  private readonly normalMaps: NormalMaps;
   private readonly denoiser: DiffuseDenoiser;
   private readonly probes: SurfaceProbes;
+  private readonly hemispheres: Hemispheres;
+  private readonly photons: PhotonCaustics;
+  private readonly planar: PlanarLighting;
   private diffusePreparation = emptyDiffusePreparation();
   private readonly dummyHits: GPUBuffer;
   private readonly dummyMaps: GPUBuffer;
@@ -164,11 +237,30 @@ class TracingExperiment implements RenderBackend {
   ) {
     this.timer = device.features.has('timestamp-query') ? new GpuTimer(device) : null;
     this.denoiser = new DiffuseDenoiser(device, compute.getBindGroupLayout(0), loopMode);
+    this.planar = new PlanarLighting(
+      device,
+      compute.getBindGroupLayout(0),
+      this.denoiser.layout,
+      loopMode,
+    );
+    this.photons = new PhotonCaustics(
+      device,
+      compute.getBindGroupLayout(0),
+      this.denoiser.layout,
+      loopMode,
+    );
+    this.hemispheres = new Hemispheres(device, compute.getBindGroupLayout(0), loopMode);
     this.probes = new SurfaceProbes(
       device,
       compute.getBindGroupLayout(0),
       this.denoiser.layout,
       loopMode,
+    );
+    this.normalMaps = new NormalMaps(
+      device,
+      compute.getBindGroupLayout(0),
+      loopMode,
+      this.denoiser.layout,
     );
     this.diffuse = new BvhDiffuse(
       device,
@@ -179,7 +271,7 @@ class TracingExperiment implements RenderBackend {
     const alignment = device.limits.minUniformBufferOffsetAlignment;
     this.uniformStride = Math.ceil(128 / alignment) * alignment;
     // Each queued dispatch reads a separate immutable aligned slot. The final
-    // slot holds presentation dimensions and is changed only when resizing.
+    // slot holds presentation dimensions and the diagnostic display flag.
     this.uniform = device.createBuffer({
       size: this.uniformStride * (UNIFORM_SLOTS + 1),
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -203,6 +295,14 @@ class TracingExperiment implements RenderBackend {
   resize(width: number, height: number, dpr: number): void {
     const backingWidth = Math.round(width * dpr);
     const backingHeight = Math.round(height * dpr);
+    this.validateHemisphereDimensions(backingWidth, backingHeight);
+    if (
+      ['planar', 'planar-only'].includes(this.settings.causticMode) &&
+      backingWidth * backingHeight > 128 * 96
+    )
+      throw Error(
+        'Per-hit planar comparison requires128×96 or less; select cached planar lighting',
+      );
     if (backingWidth === this.canvas.width && backingHeight === this.canvas.height) return;
     if (!this.suspended) throw new Error('Pause the experiment before resizing');
     const targets = this.createTargets(backingWidth, backingHeight);
@@ -213,6 +313,15 @@ class TracingExperiment implements RenderBackend {
     this.canvas.height = backingHeight;
     this.createGroups();
     this.restart();
+  }
+
+  private validateHemisphereDimensions(width: number, height: number, settings = this.settings) {
+    if (
+      settings.indirectMode === 'hemisphere-maps' &&
+      width * height * 48 >
+        Math.min(this.device.limits.maxBufferSize, this.device.limits.maxStorageBufferBindingSize)
+    )
+      throw Error('Hemisphere receiver scratch exceeds device limits; select a lower resolution');
   }
 
   private createTargets(width: number, height: number) {
@@ -248,6 +357,7 @@ class TracingExperiment implements RenderBackend {
         this.uniformStride * UNIFORM_SLOTS,
         new Uint32Array([width, height, 0, 0]),
       );
+      this.frequencyDisplay = false;
       return { sums, presentation };
     } catch (error) {
       sums.destroy();
@@ -319,7 +429,134 @@ class TracingExperiment implements RenderBackend {
     );
   }
 
+  syncControls() {
+    this.syncMapControls();
+  }
   private syncMapControls(): void {
+    const nativeBalls = (SCENES[this.sceneName] as ScenePreset).nativeBalls === true;
+    const mirrorTendrils = (SCENES[this.sceneName] as ScenePreset).mirrorTendrils === true;
+    element<HTMLSelectElement>('#bounces').value = String(this.settings.bounces);
+    element('#reflective-tendrils-note').hidden = !mirrorTendrils;
+    const photonScene = (SCENES[this.sceneName] as ScenePreset).mirrorBalls === true;
+    element<HTMLSelectElement>('#photon-gather').value = this.settings.photonGather;
+    const planarScene = (SCENES[this.sceneName] as ScenePreset).mirrors === true;
+    element<HTMLSelectElement>('#photon-gather').disabled =
+      !(photonScene || planarScene) ||
+      (mirrorTendrils && !meshPhotons(this.settings.causticMode)) ||
+      this.settings.causticMode.startsWith('planar') ||
+      this.settings.indirectMode === 'hemisphere-maps';
+    element('#photon-gather-note').hidden =
+      this.settings.photonGather !== 'cached' || this.settings.indirectMode === 'hemisphere-maps';
+    element<HTMLSelectElement>('#caustic-mode').value = this.settings.causticMode;
+    element<HTMLSelectElement>('#caustic-mode').disabled = !(photonScene || planarScene);
+    const perHit = ['planar', 'planar-only'].includes(this.settings.causticMode);
+    for (const option of element<HTMLSelectElement>('#caustic-mode').options) {
+      const planar = option.value.startsWith('planar');
+      option.hidden = planar
+        ? !planarScene
+        : unifiedPhotons(option.value)
+          ? !(photonScene || planarScene)
+          : option.value !== 'paths' && !photonScene;
+      option.disabled =
+        option.hidden ||
+        (['normal-maps', 'normal-guided'].includes(this.settings.indirectMode) &&
+          option.value !== 'paths') ||
+        (this.settings.indirectMode === 'hemisphere-maps' &&
+          this.settings.hemisphereMirrors &&
+          option.value === 'paths') ||
+        (this.settings.indirectMode === 'hemisphere-maps' &&
+          !['paths', 'mesh-photons'].includes(option.value)) ||
+        (mirrorTendrils && photonEstimate(option.value) && !meshPhotons(option.value)) ||
+        (['planar', 'planar-only'].includes(option.value) &&
+          (this.canvas.width * this.canvas.height > 128 * 96 || this.settings.planarSamples > 16));
+    }
+    element<HTMLSelectElement>('#planar-samples').value = String(this.settings.planarSamples);
+    element<HTMLSelectElement>('#planar-samples').disabled =
+      !this.settings.causticMode.startsWith('planar') ||
+      ['planar-paths', 'planar-reference-only'].includes(this.settings.causticMode);
+    element<HTMLOptionElement>('#planar-samples option[value="64"]').disabled = perHit;
+    element('#planar-note').hidden = !this.settings.causticMode.startsWith('planar');
+    for (const option of element<HTMLSelectElement>('#resolution').options)
+      option.disabled =
+        (perHit && Number(option.value) > 128) ||
+        (this.settings.indirectMode === 'hemisphere-maps' &&
+          Number(option.value) * resolutionHeight(Number(option.value)) * 48 >
+            Math.min(
+              this.device.limits.maxBufferSize,
+              this.device.limits.maxStorageBufferBindingSize,
+            ));
+    for (const [id, value] of [
+      ['#photon-budget', this.settings.photonBudget],
+      ['#photon-radius', this.settings.photonRadius],
+    ] as const) {
+      const select = element<HTMLSelectElement>(id);
+      if (!Array.from(select.options).some((o) => o.value === String(value))) {
+        const option = document.createElement('option');
+        option.value = String(value);
+        option.textContent = String(value);
+        select.append(option);
+      }
+      select.value = String(value);
+      select.disabled = !photonEstimate(this.settings.causticMode);
+    }
+    element('#photon-note').hidden =
+      this.settings.causticMode === 'paths' ||
+      this.settings.causticMode.startsWith('planar') ||
+      unifiedPhotons(this.settings.causticMode);
+    element('#unified-photon-note').hidden =
+      !unifiedPhotons(this.settings.causticMode) || meshPhotons(this.settings.causticMode);
+    element('#mesh-photon-note').hidden =
+      !meshPhotons(this.settings.causticMode) || this.settings.indirectMode === 'hemisphere-maps';
+    const hemisphere = this.settings.indirectMode === 'hemisphere-maps';
+    element<HTMLInputElement>('#denoise').disabled =
+      this.settings.causticMode.endsWith('only') ||
+      hemisphere ||
+      (this.settings.indirectMode === 'normal-guided' && this.settings.mirrorView !== 'render');
+    element('#hemisphere-note').hidden = !hemisphere;
+    element<HTMLInputElement>('#hemisphere-batching').checked = this.settings.hemisphereBatching;
+    element<HTMLInputElement>('#hemisphere-batching').disabled = !hemisphere;
+    element<HTMLInputElement>('#hemisphere-isolate').checked = this.settings.hemisphereIsolate;
+    element<HTMLInputElement>('#hemisphere-isolate').disabled = !hemisphere;
+    element<HTMLInputElement>('#hemisphere-original-normals').checked =
+      this.settings.hemisphereOriginalNormals;
+    element<HTMLInputElement>('#hemisphere-original-normals').disabled = !hemisphere;
+    element<HTMLInputElement>('#hemisphere-mirrors').checked = this.settings.hemisphereMirrors;
+    element<HTMLInputElement>('#hemisphere-mirrors').disabled =
+      !hemisphere || !planarScene || mirrorTendrils;
+    for (const [id, value] of [
+      ['#hemisphere-projection', this.settings.hemisphereProjection],
+      ['#hemisphere-size', this.settings.hemisphereSize],
+      ['#hemisphere-geometry', this.settings.hemisphereGeometry],
+      ['#hemisphere-extent', this.settings.hemisphereExtent],
+    ] as const) {
+      const select = element<HTMLSelectElement>(id);
+      select.value = String(value);
+      select.disabled =
+        !hemisphere ||
+        (id === '#hemisphere-extent' && this.settings.hemisphereGeometry === 'source');
+    }
+    const visibility = element<HTMLSelectElement>('#hemisphere-visibility');
+    visibility.value = this.settings.hemisphereVisibility;
+    visibility.disabled = !hemisphere || this.settings.hemisphereProjection !== 'pyramid';
+    element<HTMLOptionElement>('#hemisphere-visibility option[value="raster"]').disabled =
+      !this.device.features.has('clip-distances');
+    for (const option of element<HTMLSelectElement>('#hemisphere-projection').options)
+      option.disabled = !this.device.features.has('clip-distances') && option.value !== 'pyramid';
+    for (const option of element<HTMLSelectElement>('#shadow-mode').options)
+      option.disabled =
+        (nativeBalls ||
+          mirrorTendrils ||
+          hemisphere ||
+          this.settings.indirectMode === 'normal-guided') &&
+        option.value !== 'rays';
+    for (const option of element<HTMLSelectElement>('#indirect-mode').options)
+      option.disabled =
+        (nativeBalls &&
+          !['paths', 'one-bounce', 'hemisphere-maps', 'normal-guided'].includes(option.value)) ||
+        (mirrorTendrils &&
+          !['paths', 'one-bounce', 'hemisphere-maps', 'normal-maps', 'normal-guided'].includes(
+            option.value,
+          ));
     element<HTMLSelectElement>('#probe-budget').value = String(this.settings.probeBudget);
     element<HTMLInputElement>('#probe-simplified').checked = this.settings.probeSimplified;
     element<HTMLSelectElement>('#probe-budget').disabled =
@@ -335,6 +572,61 @@ class TracingExperiment implements RenderBackend {
       this.settings.indirectMode !== 'bvh-proxies';
     element<HTMLSelectElement>('#proxy-samples').disabled =
       this.settings.indirectMode !== 'bvh-proxies';
+    for (const [id, value] of [
+      ['normal-map-size', this.settings.normalMapSize],
+      ['normal-map-extent', this.settings.normalMapExtent],
+      ['normal-map-angle', this.settings.normalMapAngle],
+      ['normal-map-samples', this.settings.normalMapSamples],
+    ] as const) {
+      const control = element<HTMLSelectElement>(`#${id}`);
+      control.value = String(value);
+      control.disabled = !['normal-maps', 'normal-guided'].includes(this.settings.indirectMode);
+    }
+    element<HTMLSelectElement>('#normal-map-lighting').value = this.settings.normalMapLighting;
+    element<HTMLSelectElement>('#normal-map-lighting').disabled = ![
+      'normal-maps',
+      'normal-guided',
+    ].includes(this.settings.indirectMode);
+    element<HTMLSelectElement>('#normal-map-samples').disabled =
+      !['normal-maps', 'normal-guided'].includes(this.settings.indirectMode) ||
+      this.settings.normalMapLighting === 'material';
+    element<HTMLSelectElement>('#normal-map-storage').value = this.settings.normalMapStorage;
+    element<HTMLSelectElement>('#normal-map-storage').disabled = ![
+      'normal-maps',
+      'normal-guided',
+    ].includes(this.settings.indirectMode);
+    element('#normal-map-note').hidden = this.settings.indirectMode !== 'normal-maps';
+    const guided = this.settings.indirectMode === 'normal-guided';
+    element<HTMLSelectElement>('#guided-budget').value = String(this.settings.guidedBudget);
+    element<HTMLSelectElement>('#guided-budget').disabled = !guided;
+    element('#guided-note').hidden = !guided;
+    element<HTMLSelectElement>('#guided-estimator').value = this.settings.guidedEstimator;
+    element<HTMLSelectElement>('#guided-estimator').disabled = !guided;
+    element<HTMLOptionElement>('#guided-estimator option[value="replacement"]').disabled =
+      nativeBalls;
+    element<HTMLInputElement>('#suppress-mirror-chains').checked =
+      this.settings.suppressMirrorChains;
+    element<HTMLInputElement>('#suppress-mirror-chains').disabled =
+      !guided || this.settings.guidedEstimator === 'additive';
+    element<HTMLInputElement>('#suppress-untargeted-mirrors').checked =
+      this.settings.suppressUntargetedMirrors;
+    element<HTMLInputElement>('#suppress-untargeted-mirrors').disabled =
+      !guided || this.settings.guidedEstimator === 'additive';
+    element('#replacement-note').hidden = !guided || this.settings.guidedEstimator === 'additive';
+    if (guided && this.settings.guidedEstimator !== 'additive')
+      for (const id of ['normal-map-size', 'normal-map-extent', 'normal-map-storage'])
+        element<HTMLSelectElement>(`#${id}`).disabled = true;
+    element<HTMLSelectElement>('#mirror-view').value = this.settings.mirrorView;
+    element<HTMLSelectElement>('#mirror-view').disabled = !guided;
+    element<HTMLSelectElement>('#mirror-source').value = this.settings.mirrorSource;
+    element<HTMLSelectElement>('#mirror-source').disabled =
+      !guided || this.settings.mirrorView === 'render';
+    element('#mirror-diagnostic-note').hidden = !guided || this.settings.mirrorView === 'render';
+    element<HTMLSelectElement>('#guided-balance').value = String(this.settings.guidedBalance);
+    element<HTMLSelectElement>('#guided-balance').disabled =
+      !guided || this.settings.guidedEstimator !== 'additive';
+    for (const id of ['normal-map-lighting', 'normal-map-samples', 'normal-map-angle'])
+      if (guided) element<HTMLSelectElement>(`#${id}`).disabled = true;
     element('#indirect-note').hidden = !['one-bounce', 'bvh-proxies'].includes(
       this.settings.indirectMode,
     );
@@ -432,26 +724,37 @@ class TracingExperiment implements RenderBackend {
   }
 
   upload(input: GeometryBuffers): void {
-    if (input.bones.some((bone) => bone !== 0))
+    if (input.bones.some((bone) => bone !== 0) || input.primitives?.some((p) => p.bone !== 0))
       throw new Error('This experiment accepts static bone-zero geometry only');
     const preset: ScenePreset = SCENES[this.sceneName];
-    const prepared = prepareStudio(input, preset.studio);
-    const mirror = preset.mirrors ? appendMirrorPanels(prepared.buffers, prepared.wall) : null;
-    const buffers = mirror?.buffers ?? prepared.buffers;
+    const prepared = prepareStudio(input, preset.studio, preset.mirrorTendrils);
+    const base = preset.studioMirrorBall
+      ? appendStudioMirrorBall(prepared.buffers)
+      : prepared.buffers;
+    const mirror = preset.mirrors ? appendMirrorPanels(base, prepared.wall) : null;
+    const buffers = mirror?.buffers ?? base;
     this.mirrorTriangles = mirror ? buffers.positions.length / 12 - mirror.firstMirror : 0;
     this.scale = prepared.scale;
     this.offset = prepared.offset;
+    const scene = packRayScene(buffers, mirror?.firstMirror, preset.mirrorBalls);
+    this.mirrorModelTriangles = preset.mirrorTendrils ? input.positions.length / 12 : 0;
+    if (preset.mirrorTendrils) {
+      if (scene.balls) throw Error('Reflective tendrils require triangle-only model geometry');
+      applyReflectiveModel(scene.packed, this.mirrorModelTriangles);
+    }
+    this.balls = scene.balls;
+    this.meshTriangles = scene.meshTriangles;
     const start = performance.now();
-    const bvh = buildBvh(buffers.positions, this.bvhStrategy);
+    const bvh = buildBvh(scene.positions, this.bvhStrategy);
     this.buildMs = performance.now() - start;
     this.nodeCount = bvh.nodeCount;
     this.builds++;
     this.geometry?.destroy();
     this.bvhNodes?.destroy();
     this.bvhIndices?.destroy();
-    this.triangles = Math.floor(buffers.positions.length / 12);
+    this.triangles = scene.positions.length / 12;
     if (!this.triangles) throw new Error('The experiment needs at least one triangle');
-    const packed = packTriangles(buffers, mirror?.firstMirror);
+    const packed = scene.packed;
     this.geometry = this.device.createBuffer({
       size: packed.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
@@ -468,7 +771,20 @@ class TracingExperiment implements RenderBackend {
     this.device.queue.writeBuffer(this.bvhNodes, 0, bvh.nodes);
     this.device.queue.writeBuffer(this.bvhIndices, 0, bvh.indices);
     this.diffuse.setGeometry(packed, bvh);
+    this.normalMaps.setGeometry(packed, bvh);
     this.probes.setGeometry(packed, bvh);
+    this.hemispheres.setGeometry(
+      packed,
+      bvh,
+      preset.mirrors && !preset.mirrorTendrils
+        ? this.triangles - this.mirrorTriangles
+        : Number.POSITIVE_INFINITY,
+    );
+    this.photons.setGeometry(packed);
+    this.planar.setGeometry(
+      packed,
+      preset.mirrorTendrils ? this.triangles - this.mirrorTriangles : 0,
+    );
     this.createGroups();
     this.uploads++;
     this.restart();
@@ -496,9 +812,137 @@ class TracingExperiment implements RenderBackend {
 
   configure(patch: Partial<Settings>): void {
     const next = { ...this.settings, ...patch };
+    if ((SCENES[this.sceneName] as ScenePreset).mirrorTendrils) {
+      if (
+        next.shadowMode !== 'rays' ||
+        !['paths', 'one-bounce', 'hemisphere-maps', 'normal-maps', 'normal-guided'].includes(
+          next.indirectMode,
+        )
+      )
+        throw Error(
+          'Reflective tendrils require shadow rays and paths, one-bounce, normal maps or hemisphere maps',
+        );
+      if (photonEstimate(next.causticMode) && !meshPhotons(next.causticMode))
+        throw Error(
+          'Reflective tendrils exceed the256 photon mirror target limit; use Mesh photon mode, path tracing or planar virtual light',
+        );
+    }
+    if (
+      this.balls &&
+      (next.shadowMode !== 'rays' ||
+        !['paths', 'one-bounce', 'hemisphere-maps', 'normal-guided'].includes(next.indirectMode))
+    )
+      throw Error(
+        'Native BALL scenes require shadow rays and paths, one-bounce, hemisphere maps or additive normal guides',
+      );
+    validateCaustics(next.causticMode, next.photonBudget, next.photonRadius);
+    validatePhotonGather(next.photonGather);
+    validatePlanarSamples(next.planarSamples);
+    if (next.causticMode.startsWith('planar')) {
+      if (
+        !(SCENES[this.sceneName] as ScenePreset).mirrors ||
+        next.shadowMode !== 'rays' ||
+        !['paths', 'one-bounce'].includes(next.indirectMode)
+      )
+        throw Error(
+          'Planar lighting requires a planar mirror scene, shadow rays and paths/one-bounce',
+        );
+      if (
+        ['planar', 'planar-only'].includes(next.causticMode) &&
+        (this.canvas.width * this.canvas.height > 128 * 96 || next.planarSamples > 16)
+      )
+        throw Error(
+          'Per-hit planar comparison requires128×96 or less and <=16 strata; select cached mode',
+        );
+    } else if (next.causticMode !== 'paths' || ['cached', 'fixed'].includes(next.photonGather)) {
+      if (
+        !(
+          (SCENES[this.sceneName] as ScenePreset).mirrorBalls ||
+          ((unifiedPhotons(next.causticMode) || next.causticMode === 'paths') &&
+            (SCENES[this.sceneName] as ScenePreset).mirrors)
+        ) ||
+        next.shadowMode !== 'rays' ||
+        !['paths', 'one-bounce', 'hemisphere-maps', 'normal-guided'].includes(next.indirectMode)
+      )
+        throw Error(
+          'Caustics experiment requires supported mirrors, shadow rays and paths/one-bounce',
+        );
+    }
+    if (next.causticMode.endsWith('only') && next.denoise)
+      throw Error('Disable denoise for isolated caustics');
+    if (
+      next.indirectMode === 'hemisphere-maps' &&
+      next.hemisphereVisibility !== 'rays' &&
+      !this.device.features.has('clip-distances')
+    )
+      throw Error('Hemisphere maps require WebGPU clip-distances');
+    if (typeof next.hemisphereBatching !== 'boolean')
+      throw Error('Hemisphere batching must be boolean');
+    if (typeof next.hemisphereIsolate !== 'boolean')
+      throw Error('Hemisphere isolate must be boolean');
+    if (typeof next.hemisphereOriginalNormals !== 'boolean')
+      throw Error('Original source normals must be boolean');
+    if (typeof next.hemisphereMirrors !== 'boolean')
+      throw Error('Hemisphere mirror lighting must be boolean');
+    if (
+      next.indirectMode === 'hemisphere-maps' &&
+      next.hemisphereMirrors &&
+      (!(SCENES[this.sceneName] as ScenePreset).mirrors ||
+        (SCENES[this.sceneName] as ScenePreset).mirrorTendrils ||
+        next.causticMode !== 'mesh-photons')
+    )
+      throw Error('Secondary map lighting requires planar panels and Mesh photons');
+    if (!['raster', 'rays'].includes(next.hemisphereVisibility))
+      throw Error('Unknown hemisphere visibility');
+    if (next.hemisphereVisibility === 'rays' && next.hemisphereProjection !== 'pyramid')
+      throw Error('Ray hemisphere visibility requires pyramid projection');
+    if (!HEMISPHERE_PROJECTIONS.includes(next.hemisphereProjection))
+      throw Error('Unknown hemisphere projection');
+    validateHemisphere(next.hemisphereSize, next.hemisphereGeometry, next.hemisphereExtent);
+    if (
+      next.indirectMode === 'hemisphere-maps' &&
+      (next.shadowMode !== 'rays' ||
+        next.denoise ||
+        !['paths', 'mesh-photons'].includes(next.causticMode))
+    )
+      throw Error('Hemisphere maps require shadow rays, denoise off and paths or Mesh photons');
+    this.validateHemisphereDimensions(this.canvas.width, this.canvas.height, next);
     validateDenoise(next.denoise);
     validateProbeSettings(next.probeBudget, next.probeSimplified);
     validateIndirect(next.indirectMode, next.proxyAngle, next.proxySamples);
+    validateNormalLighting(next.normalMapLighting);
+    validateGuidedBudget(next.guidedBudget);
+    validateGuidedEstimator(next.guidedEstimator);
+    if (
+      this.balls &&
+      next.indirectMode === 'normal-guided' &&
+      next.guidedEstimator === 'replacement'
+    )
+      throw Error(
+        'Use Additive or Specular connections for BALL; planar replacement does not handle spheres',
+      );
+    if (typeof next.suppressMirrorChains !== 'boolean')
+      throw Error('Chained mirror suppression must be boolean');
+    if (typeof next.suppressUntargetedMirrors !== 'boolean')
+      throw Error('Untargeted mirror suppression must be boolean');
+    validateGuidedBalance(next.guidedBalance);
+    validateMirrorDiagnostic(next.mirrorView, next.mirrorSource);
+    if (next.indirectMode === 'normal-guided' && next.mirrorView !== 'render' && next.denoise)
+      throw Error('Disable denoise for mirror diagnostic views');
+    if (next.indirectMode === 'normal-guided' && next.shadowMode !== 'rays')
+      throw Error('Guided mirrors require shadow rays');
+    validateNormalStorage(next.normalMapStorage);
+    validateNormalMaps(
+      next.normalMapSize,
+      next.normalMapExtent,
+      next.normalMapAngle,
+      next.normalMapSamples,
+    );
+    if (
+      ['normal-maps', 'normal-guided'].includes(next.indirectMode) &&
+      (next.causticMode !== 'paths' || next.photonGather !== 'reference')
+    )
+      throw Error('Normal maps require path caustics and reference photon gathering');
     if (next.indirectMode !== 'paths' && next.traversal !== 'bvh')
       throw new Error('Experimental indirect modes require BVH traversal');
     validateCameraSamples(next.cameraSamples);
@@ -549,8 +993,12 @@ class TracingExperiment implements RenderBackend {
   stats() {
     return {
       ...this.settings,
+      planarLighting: this.planar.stats(),
+      photonCaustics: this.photons.stats(),
       denoising: this.denoiser.stats(),
       surfaceProbes: this.probes.stats(),
+      hemispheres: this.hemispheres.stats(),
+      normalMaps: this.normalMaps.stats(),
       diffuseProxies: { ...this.diffuse.stats(), ...this.diffusePreparation },
       loopMode: this.loopMode,
       bvhStrategy: this.bvhStrategy,
@@ -581,7 +1029,10 @@ class TracingExperiment implements RenderBackend {
       bvhBuilds: this.builds,
       bvhBuildMs: this.buildMs,
       triangles: this.triangles,
+      balls: this.balls,
+      meshTriangles: this.meshTriangles,
       mirrorTriangles: this.mirrorTriangles,
+      mirrorModelTriangles: this.mirrorModelTriangles,
       available: this.available,
       elapsedMs: this.elapsed,
       width: this.canvas.width,
@@ -606,10 +1057,37 @@ class TracingExperiment implements RenderBackend {
   }
 
   selectScene(name: SceneName): void {
+    this.settings = { ...this.settings, hemisphereMirrors: false };
+    if (['hemisphere-maps', 'normal-maps', 'normal-guided'].includes(this.settings.indirectMode))
+      this.settings = { ...this.settings, indirectMode: 'paths' };
+    if (this.settings.causticMode.startsWith('planar'))
+      this.settings = { ...this.settings, causticMode: 'paths' };
     this.sceneName = name;
     this.frame = null;
     this.key = '';
-    this.settings = { ...this.settings, traversal: 'bvh' };
+    this.settings = {
+      ...this.settings,
+      traversal: 'bvh',
+      ...(!(
+        (SCENES[name] as ScenePreset).mirrorBalls ||
+        ((SCENES[name] as ScenePreset).mirrors && unifiedPhotons(this.settings.causticMode))
+      )
+        ? { causticMode: 'paths' as const, photonGather: 'indexed' as const }
+        : {}),
+      ...((SCENES[name] as ScenePreset).nativeBalls
+        ? ({ shadowMode: 'rays', indirectMode: 'paths' } as const)
+        : {}),
+      ...((SCENES[name] as ScenePreset).mirrorTendrils
+        ? ({
+            shadowMode: 'rays',
+            indirectMode: 'paths',
+            bounces: 8,
+            causticMode: 'paths',
+            photonGather: 'indexed',
+          } as const)
+        : {}),
+    };
+    this.syncMapControls();
   }
 
   resume(): void {
@@ -627,6 +1105,36 @@ class TracingExperiment implements RenderBackend {
     return this.readBuffer('guides');
   }
 
+  async readPlanarLighting() {
+    await this.idle();
+    if (!['planar-cached', 'planar-cached-only'].includes(this.settings.causticMode))
+      throw Error('Enable cached planar lighting');
+    const revision = this.revision;
+    const data = await this.planar.read();
+    if (!this.available || revision !== this.revision) throw Error('View changed');
+    return Array.from(data);
+  }
+  async profilePhotonGather() {
+    await this.idle();
+    if (!photonEstimate(this.settings.causticMode))
+      throw Error('Enable photon caustics before profiling');
+    const revision = this.revision;
+    return await this.photons.profileGather(
+      this.resources(),
+      this.settings.photonGather !== 'reference',
+      () => this.available && revision === this.revision,
+    );
+  }
+  async readGatheredPhotons() {
+    await this.idle();
+    if (this.settings.photonGather !== 'cached' || !photonEstimate(this.settings.causticMode))
+      throw Error('Enable cached photon gathering first');
+    const revision = this.revision;
+    const data = await this.photons.readGathered();
+    if (!this.available || revision !== this.revision)
+      throw Error('View changed during gather readback');
+    return Array.from(data);
+  }
   async readSurfaceProbes() {
     await this.idle();
     if (
@@ -680,8 +1188,12 @@ class TracingExperiment implements RenderBackend {
     this.uniform.destroy();
     this.maps.dispose();
     this.diffuse.dispose();
+    this.normalMaps.dispose();
     this.denoiser.dispose();
     this.probes.dispose();
+    this.hemispheres.dispose();
+    this.photons.dispose();
+    this.planar.dispose();
     this.dummyHits.destroy();
     this.dummyMaps.destroy();
     this.timer?.dispose();
@@ -728,6 +1240,23 @@ class TracingExperiment implements RenderBackend {
       firstPresentedSamples: 0,
       maxBatchSamples: 0,
     };
+  }
+
+  async profileNormalMaps(pattern: 'coherent' | 'random', queries: number) {
+    await this.idle();
+    if (this.settings.indirectMode !== 'normal-maps') throw Error('Enable normal maps first');
+    const revision = this.revision;
+    const result = await this.normalMaps.profile(pattern, queries);
+    if (!this.available || revision !== this.revision)
+      throw Error('Normal lookup benchmark changed');
+    return result;
+  }
+
+  private photonPipeline() {
+    return (
+      this.settings.causticMode !== 'paths' ||
+      ['cached', 'fixed'].includes(this.settings.photonGather)
+    );
   }
 
   private async pump(): Promise<void> {
@@ -806,32 +1335,104 @@ class TracingExperiment implements RenderBackend {
             )
           : null;
         if (!current()) continue;
+        if (first === 0 && ['normal-maps', 'normal-guided'].includes(this.settings.indirectMode))
+          element('#status').textContent =
+            this.settings.normalMapLighting === 'material'
+              ? 'Preparing normal-map materials…'
+              : 'Preparing BVH normal-map lighting…';
         const indirect =
-          this.settings.indirectMode === 'paths'
-            ? null
-            : this.settings.indirectMode === 'surface-probes'
-              ? await this.probes.prepare(
-                  this.settings.probeBudget,
-                  this.settings.probeSimplified,
-                  mapped,
+          this.settings.indirectMode === 'hemisphere-maps'
+            ? await this.prepareHemispheres(
+                new Uint8Array(data, 0, 128),
+                timer !== null,
+                current,
+                first === 0,
+              )
+            : this.settings.causticMode.startsWith('planar')
+              ? await this.planar.prepare(
+                  this.settings.causticMode,
+                  this.settings.planarSamples,
+                  this.settings.indirectMode === 'one-bounce',
+                  this.settings.denoise,
                   this.resources(),
                   new Uint8Array(data, 0, 128),
                   timer !== null,
                   current,
-                  this.settings.denoise,
                   first === 0,
                 )
-              : await this.diffuse.prepare(
-                  this.settings.indirectMode,
-                  this.settings.proxyAngle,
-                  this.settings.proxySamples,
-                  mapped,
-                  this.resources(),
-                  new Uint8Array(data, 0, 128),
-                  timer !== null,
-                  current,
-                  this.settings.denoise,
-                );
+              : this.photonPipeline()
+                ? await this.photons.prepare(
+                    this.settings.causticMode,
+                    this.settings.photonBudget,
+                    this.settings.photonRadius,
+                    this.settings.indirectMode === 'one-bounce',
+                    this.settings.denoise,
+                    this.resources(),
+                    new Uint8Array(data, 0, 128),
+                    timer !== null,
+                    current,
+                    first === 0,
+                    this.settings.photonGather,
+                  )
+                : this.settings.indirectMode === 'paths'
+                  ? null
+                  : this.settings.indirectMode === 'surface-probes'
+                    ? await this.probes.prepare(
+                        this.settings.probeBudget,
+                        this.settings.probeSimplified,
+                        mapped,
+                        this.resources(),
+                        new Uint8Array(data, 0, 128),
+                        timer !== null,
+                        current,
+                        this.settings.denoise,
+                        first === 0,
+                      )
+                    : ['normal-maps', 'normal-guided'].includes(this.settings.indirectMode)
+                      ? await this.normalMaps.prepare(
+                          this.settings.normalMapSize,
+                          this.settings.normalMapExtent,
+                          this.settings.normalMapAngle,
+                          this.settings.normalMapSamples,
+                          mapped,
+                          this.resources(),
+                          new Uint8Array(data, 0, 128),
+                          timer !== null,
+                          current,
+                          this.settings.denoise,
+                          first === 0,
+                          this.settings.normalMapStorage,
+                          this.settings.normalMapLighting,
+                          this.settings.indirectMode === 'normal-guided'
+                            ? this.settings.guidedBudget
+                            : null,
+                          this.settings.guidedBalance,
+                          this.settings.indirectMode === 'normal-guided'
+                            ? MIRROR_VIEWS.indexOf(this.settings.mirrorView)
+                            : 0,
+                          MIRROR_SOURCES.indexOf(this.settings.mirrorSource),
+                          this.settings.indirectMode === 'normal-guided' &&
+                            this.settings.guidedEstimator !== 'additive',
+                          this.settings.indirectMode === 'normal-guided' &&
+                            this.settings.guidedEstimator !== 'additive' &&
+                            this.settings.suppressMirrorChains,
+                          this.settings.indirectMode === 'normal-guided' &&
+                            this.settings.guidedEstimator === 'connections',
+                          this.settings.indirectMode === 'normal-guided' &&
+                            this.settings.guidedEstimator !== 'additive' &&
+                            this.settings.suppressUntargetedMirrors,
+                        )
+                      : await this.diffuse.prepare(
+                          this.settings.indirectMode,
+                          this.settings.proxyAngle,
+                          this.settings.proxySamples,
+                          mapped,
+                          this.resources(),
+                          new Uint8Array(data, 0, 128),
+                          timer !== null,
+                          current,
+                          this.settings.denoise,
+                        );
         if (!this.available || this.suspended || revision !== this.revision) continue;
         preparationMs += performance.now() - indirectStart;
         if (indirect && 'preparation' in indirect && first === 0)
@@ -874,7 +1475,16 @@ class TracingExperiment implements RenderBackend {
         }
         this.device.queue.writeBuffer(this.uniform, 0, data);
         const encoder = this.device.createCommandEncoder();
-        const groups = mapped ? this.maps.groups : this.groups;
+        const groups = mapped
+          ? this.maps.groups
+          : indirect && 'primaryMaps' in indirect && indirect.primaryMaps
+            ? (this.settings.indirectMode === 'hemisphere-maps'
+                ? this.hemispheres
+                : this.settings.causticMode.startsWith('planar')
+                  ? this.planar
+                  : this.photons
+              ).viewGroups(this.resources(), this.uniformStride, UNIFORM_SLOTS)
+            : this.groups;
         for (let slot = 0; slot < count; slot++) {
           // Resolve all camera paths before averaging cached direct light.
           for (let camera = 0; camera < cameras; camera++) {
@@ -901,9 +1511,17 @@ class TracingExperiment implements RenderBackend {
               if (!denoising)
                 pass.setBindGroup(
                   1,
-                  this.settings.indirectMode === 'surface-probes'
-                    ? this.probes.emptyGroup
-                    : this.diffuse.emptyGroup,
+                  this.settings.indirectMode === 'hemisphere-maps'
+                    ? this.hemispheres.emptyGroup
+                    : this.settings.causticMode.startsWith('planar')
+                      ? this.planar.emptyGroup
+                      : this.photonPipeline()
+                        ? this.photons.emptyGroup
+                        : this.settings.indirectMode === 'surface-probes'
+                          ? this.probes.emptyGroup
+                          : ['normal-maps', 'normal-guided'].includes(this.settings.indirectMode)
+                            ? this.normalMaps.emptyGroup
+                            : this.diffuse.emptyGroup,
                 );
               pass.setBindGroup(2, indirect.group);
             }
@@ -922,6 +1540,17 @@ class TracingExperiment implements RenderBackend {
             ? this.denoiser.encode(encoder, this.canvas.width, this.canvas.height, timer !== null)
             : 0;
         if (refresh) {
+          const frequency =
+            this.settings.indirectMode === 'normal-guided' &&
+            this.settings.mirrorView === 'frequency';
+          if (frequency !== this.frequencyDisplay) {
+            this.device.queue.writeBuffer(
+              this.uniform,
+              this.uniformStride * UNIFORM_SLOTS + 8,
+              new Uint32Array([+frequency]),
+            );
+            this.frequencyDisplay = frequency;
+          }
           const screen = encoder.beginRenderPass({
             ...(timer ? { timestampWrites: timer.writes(last, 'presentation') } : {}),
             colorAttachments: [
@@ -991,6 +1620,49 @@ class TracingExperiment implements RenderBackend {
     }
   }
 
+  private async prepareHemispheres(
+    data: Uint8Array,
+    profiling: boolean,
+    current: () => boolean,
+    first: boolean,
+  ) {
+    let world = null;
+    if (this.settings.causticMode === 'mesh-photons') {
+      const ready = await this.photons.prepare(
+        'mesh-photons',
+        this.settings.photonBudget,
+        this.settings.photonRadius,
+        false,
+        false,
+        this.resources(),
+        data,
+        profiling,
+        current,
+        first,
+        'indexed',
+      );
+      if (!ready || !current()) return null;
+      world = this.photons.worldState();
+    }
+    return this.hemispheres.prepare(
+      this.settings.hemisphereSize,
+      this.settings.hemisphereGeometry,
+      this.settings.hemisphereExtent,
+      world,
+      this.resources(),
+      data,
+      profiling,
+      current,
+      first,
+      this.settings.hemisphereProjection,
+      this.settings.hemisphereMirrors,
+      this.settings.hemisphereOriginalNormals,
+      this.settings.hemisphereIsolate,
+      this.settings.hemisphereVisibility,
+      this.settings.hemisphereBatching,
+    );
+  }
+
   private showReport(): void {
     element('#status').textContent =
       `${this.canvas.width} × ${this.canvas.height} · ${this.samples}/${this.settings.samples} samples${this.mapActive() ? ` · ${this.settings.cameraSamples} camera samples` : ''} · ${this.triangles.toLocaleString()} triangles · ${this.settings.traversal} · ${this.elapsed.toFixed(0)} ms elapsed · ${this.progress.completedBatches} batches · ${this.progress.presentations} previews`;
@@ -1004,6 +1676,31 @@ class TracingExperiment implements RenderBackend {
         ? `${name}: ${value.totalMs.toFixed(2)} ms total · ${value.meanMs.toFixed(3)} ms/${unit} (min ${value.minMs.toFixed(3)}, p95 ${value.p95Ms.toFixed(3)}, max ${value.maxMs.toFixed(3)})`
         : `${name}: waiting for measurements`;
     element('#timing-status').textContent = [
+      ...(this.settings.causticMode.startsWith('planar')
+        ? [
+            `Planar reflected light: ${this.planar.stats().planes} mirrors · ${this.planar.stats().active ? `${this.settings.planarSamples} strata · ${this.planar.stats().builds} view builds · ${this.planar.stats().submissions} tiles · ${this.planar.stats().gpuMs?.toFixed(2) ?? 'off'} ms GPU setup · ${(this.planar.stats().bytes / 1048576).toFixed(2)} MiB · ${this.planar.stats().reused ? 'reused' : 'prepared'}` : ['planar', 'planar-only'].includes(this.settings.causticMode) ? `${this.settings.planarSamples} strata per hit` : 'fixed-camera path reference or inactive bounce budget'}`,
+          ]
+        : []),
+      ...(photonEstimate(this.settings.causticMode)
+        ? [
+            `Photon caustics: ${this.photons.stats().deposits.toLocaleString()} deposits / ${this.photons.stats().emitted.toLocaleString()} launches · ${this.photons.stats().targets} targets (${this.photons.stats().sphereTargets} spheres / ${this.photons.stats().planarTargets} mirror triangles) · ${this.photons.stats().reused ? 'cached' : `${this.photons.stats().wallMs.toFixed(0)} ms setup`} · ${(this.photons.stats().cacheBytes / 1048576).toFixed(2)} MiB cache · ${(this.photons.stats().scratchPeakBytes / 1048576).toFixed(2)} MiB scratch`,
+            `Target table: ${(this.photons.stats().targetBytes / 1048576).toFixed(2)} MiB · ${this.photons.stats().targetReused ? 'reused' : `${this.photons.stats().targetBuildMs.toFixed(0)} ms build`} · deposit depths1–4: ${this.photons.stats().depthDeposits.join(' / ')}`,
+            `Photon bake GPU ${this.photons.stats().bakeGpuMs?.toFixed(2) ?? 'off'} ms · readback incl. GPU wait ${this.photons.stats().readbackMs.toFixed(0)} ms · CPU index ${this.photons.stats().indexMs.toFixed(0)} ms`,
+          ]
+        : []),
+      ...(this.settings.indirectMode !== 'hemisphere-maps' &&
+      this.settings.photonGather === 'cached' &&
+      photonEstimate(this.settings.causticMode)
+        ? [
+            `Photon gather: fixed2×2 camera cycle · ${this.photons.stats().gathered.builds} view builds · ${(this.photons.stats().gathered.bytes / 1048576).toFixed(2)} MiB · ${this.photons.stats().gathered.reused ? 'reused' : `${this.photons.stats().gathered.gpuMs?.toFixed(2) ?? 'off'} ms GPU setup`}`,
+          ]
+        : []),
+      ...(this.settings.indirectMode === 'hemisphere-maps'
+        ? [
+            `Hemisphere maps: ${this.settings.hemisphereVisibility} · ${this.settings.hemisphereProjection} · ${this.settings.hemisphereSize}×${this.settings.hemisphereSize} · ${this.settings.hemisphereGeometry} · ${this.hemispheres.stats().dispatches} dispatches / ${this.hemispheres.stats().submissions} submissions / ${this.hemispheres.stats().readbacks} timing readbacks · ${this.hemispheres.stats().diffusePatches} diffuse patches / ${this.hemispheres.stats().mirrorProxies} mirror proxy triangles (from ${this.triangles})`,
+            `Source lighting: ${this.hemispheres.stats().sourceReused ? 'reused' : `${this.hemispheres.stats().sourceWallMs.toFixed(0)} ms setup / ${this.hemispheres.stats().sourceGpuMs?.toFixed(1) ?? 'off'} ms GPU`} · view ${this.hemispheres.stats().viewReused ? 'reused' : `${this.hemispheres.stats().mapWallMs.toFixed(0)} ms setup / ${this.hemispheres.stats().mapGpuMs?.toFixed(1) ?? 'off'} ms GPU`} · ${this.hemispheres.stats().submissions} batches · ${((this.hemispheres.stats().sourceBytes + this.hemispheres.stats().viewBytes) / 1048576).toFixed(2)} MiB cache / ${(this.hemispheres.stats().scratchPeakBytes / 1048576).toFixed(2)} MiB peak scratch`,
+          ]
+        : []),
       ...(this.settings.indirectMode === 'surface-probes'
         ? [
             `Surface probes: ${this.probes.stats().probeCount} · ${this.probes.stats().reused ? 'cached' : `${this.probes.stats().wallMs.toFixed(0)} ms bake / ${this.probes.stats().gpuMs?.toFixed(2) ?? 'unavailable'} ms GPU`} · ${this.probes.stats().selectedTriangles} projected triangles over probes · ${(this.probes.stats().probeBytes / 1024).toFixed(1)} KiB cache · ${(this.probes.stats().scratchPeakBytes / 1048576).toFixed(2)} MiB peak scratch · ${this.probes.stats().compileMs.toFixed(0)} ms compile`,
@@ -1015,6 +1712,11 @@ class TracingExperiment implements RenderBackend {
           ]
         : []),
       `Indirect lighting: ${this.settings.indirectMode}${this.settings.indirectMode === 'paths' ? '' : ' · one diffuse bounce'}`,
+      ...(['normal-maps', 'normal-guided'].includes(this.settings.indirectMode)
+        ? [
+            `Normal maps: ${this.settings.indirectMode === 'normal-guided' ? `guided mirrors · ${this.settings.guidedEstimator} · ${this.normalMaps.stats().replacementPlanes} supported targets · budget ${this.settings.guidedBudget} · area balance ${this.settings.guidedBalance} · ${this.settings.mirrorView}/${this.settings.mirrorSource}` : this.settings.normalMapLighting} · ${this.settings.normalMapStorage} · ${this.normalMaps.stats().occupiedBins}/${this.normalMaps.stats().totalBins} occupied bins · 2 × ${this.settings.normalMapSize}×${this.settings.normalMapSize} · ${this.normalMaps.stats().clusters} clusters / ${this.normalMaps.stats().mappedTriangles} triangles · ${this.normalMaps.stats().reused ? 'cached summary' : `${this.normalMaps.stats().wallMs.toFixed(1)} ms bake / ${this.normalMaps.stats().gpuMs?.toFixed(2) ?? 'off'} ms GPU`} · ${(this.normalMaps.stats().persistentBytes / 1048576).toFixed(2)} MiB cache · ${(this.normalMaps.stats().scratchPeakBytes / 1048576).toFixed(2)} MiB peak scratch`,
+          ]
+        : []),
       ...(this.settings.indirectMode === 'bvh-proxies'
         ? [
             `Diffuse proxies: ${this.diffuse.stats().eligibleNodes} eligible nodes · ${this.diffusePreparation.reused ? 'cached lighting' : `${this.diffusePreparation.wallMs.toFixed(1)} ms lighting setup / ${this.diffusePreparation.gpuMs?.toFixed(2) ?? 'unavailable'} ms GPU`} · ${this.diffusePreparation.buildMs.toFixed(1)} ms CPU summaries · ${this.diffusePreparation.compileMs.toFixed(1)} ms pipeline lookup/compile`,
@@ -1066,9 +1768,10 @@ class TracingExperiment implements RenderBackend {
   }
 }
 
-async function start() {
+export async function start() {
   const gpu = navigator.gpu;
   if (!gpu) throw new Error('WebGPU unavailable. Use a supporting browser on localhost or HTTPS.');
+  element('#status').textContent = 'Requesting WebGPU adapter…';
   const adapter = await gpu.requestAdapter();
   if (!adapter) throw new Error('No WebGPU adapter available');
   const query = new URLSearchParams(location.search);
@@ -1078,6 +1781,7 @@ async function start() {
   const features: GPUFeatureName[] = timestamps ? ['timestamp-query'] : [];
   if (adapter.features.has('clip-distances') && query.get('clip') !== 'off')
     features.push('clip-distances');
+  element('#status').textContent = 'Creating WebGPU device…';
   const device = await adapter.requestDevice({ requiredFeatures: features });
   try {
     const canvas = element<HTMLCanvasElement>('#canvas');
@@ -1087,6 +1791,7 @@ async function start() {
     const context = canvas.getContext('webgpu');
     if (!context) throw new Error('WebGPU canvas unavailable');
     const format = gpu.getPreferredCanvasFormat();
+    element('#status').textContent = 'Compiling WebGPU shaders…';
     const module = device.createShaderModule({ code: loopSource(traceShader, loopMode) });
     const compilation = await module.getCompilationInfo();
     const errors = compilation.messages.filter((message) => message.type === 'error');
@@ -1113,10 +1818,37 @@ async function start() {
       present,
       maps,
       {
+        planarSamples: 4,
+        causticMode: 'paths',
+        photonGather: 'indexed',
+        photonBudget: 65536,
+        photonRadius: 0.2,
         denoise: false,
         probeBudget: 64,
         probeSimplified: true,
         indirectMode: 'paths',
+        hemisphereIsolate: false,
+        hemisphereOriginalNormals: false,
+        hemisphereMirrors: false,
+        hemisphereProjection: 'fisheye',
+        hemisphereVisibility: 'raster',
+        hemisphereBatching: true,
+        hemisphereSize: 8,
+        hemisphereGeometry: 'patches',
+        hemisphereExtent: 0.4,
+        normalMapLighting: 'material',
+        normalMapStorage: 'rgb8',
+        normalMapSize: 8,
+        normalMapExtent: 0.4,
+        normalMapAngle: 0.8,
+        normalMapSamples: 4,
+        guidedBudget: 1,
+        guidedEstimator: 'additive',
+        suppressMirrorChains: false,
+        suppressUntargetedMirrors: false,
+        guidedBalance: 0.5,
+        mirrorView: 'render',
+        mirrorSource: 'both',
         proxyAngle: 0.2,
         proxySamples: 4,
         samples: 32,
@@ -1190,12 +1922,13 @@ async function start() {
       view.resize(desiredWidth, resolutionHeight(desiredWidth), 1);
       element<HTMLSelectElement>('#scene').value = desiredScene;
       element<HTMLSelectElement>('#resolution').value = String(desiredWidth);
+      experiment.syncControls();
       const stats = experiment.stats();
       element<HTMLSelectElement>('#traversal').value = stats.traversal;
       element<HTMLOptionElement>('#brute-option').disabled =
         stats.shadowMode !== 'rays' || stats.indirectMode !== 'paths' || stats.triangles > 20000;
       element('#scene-info').textContent =
-        `${SCENES[desiredScene].label} · ${stats.triangles.toLocaleString()} triangles${stats.mirrorTriangles ? ` · ${stats.mirrorTriangles} mirror triangles` : ''} · ${stats.bvhStrategy} BVH · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
+        `${SCENES[desiredScene].label} · ${stats.meshTriangles.toLocaleString()} triangles${stats.balls ? ` · ${stats.balls} native BALL` : ''}${stats.mirrorTriangles ? ` · ${stats.mirrorTriangles} mirror panel triangles` : ''}${stats.mirrorModelTriangles ? ` · ${stats.mirrorModelTriangles.toLocaleString()} reflective model triangles` : ''} · ${stats.bvhStrategy} BVH · ${stats.bvhNodes.toLocaleString()} BVH nodes · ${stats.bvhBuildMs.toFixed(0)} ms CPU BVH build · ${stats.loopMode} traversal loops`;
       experiment.resume();
       element<HTMLFieldSetElement>('#controls').disabled = false;
     };
@@ -1206,11 +1939,43 @@ async function start() {
     };
     const setResolution = async (nextWidth: number) => {
       resolutionHeight(nextWidth);
+      if (
+        experiment.stats().indirectMode === 'hemisphere-maps' &&
+        nextWidth * resolutionHeight(nextWidth) * 48 >
+          Math.min(device.limits.maxBufferSize, device.limits.maxStorageBufferBindingSize)
+      )
+        throw Error('Hemisphere receiver scratch exceeds device limits; select a lower resolution');
+      if (['planar', 'planar-only'].includes(experiment.stats().causticMode) && nextWidth > 128)
+        throw Error('Select cached planar lighting for larger resolutions');
       desiredWidth = nextWidth;
       await applySelection();
     };
     await applySelection();
     const detach = attachOrbitControls(view, canvas, { invertY: true });
+    element('#planar-samples').addEventListener('change', () =>
+      experiment.configure({
+        planarSamples: Number(element<HTMLSelectElement>('#planar-samples').value),
+      }),
+    );
+    element('#photon-gather').addEventListener('change', () =>
+      experiment.configure({
+        photonGather: element<HTMLSelectElement>('#photon-gather').value as PhotonGather,
+      }),
+    );
+    element('#caustic-mode').addEventListener('change', () => {
+      const mode = element<HTMLSelectElement>('#caustic-mode').value as CausticMode;
+      experiment.configure({
+        causticMode: mode,
+        ...(mode.endsWith('only') ? { denoise: false } : {}),
+      });
+    });
+    for (const [id, key] of [
+      ['#photon-budget', 'photonBudget'],
+      ['#photon-radius', 'photonRadius'],
+    ] as const)
+      element(id).addEventListener('change', () =>
+        experiment.configure({ [key]: Number(element<HTMLSelectElement>(id).value) }),
+      );
     element('#probe-budget').addEventListener('change', () =>
       experiment.configure({
         probeBudget: Number(element<HTMLSelectElement>('#probe-budget').value),
@@ -1228,8 +1993,148 @@ async function start() {
       experiment.configure({
         indirectMode: element<HTMLSelectElement>('#indirect-mode').value as IndirectMode,
         traversal: 'bvh',
+        ...(['normal-maps', 'normal-guided'].includes(
+          element<HTMLSelectElement>('#indirect-mode').value,
+        )
+          ? { causticMode: 'paths' as const, photonGather: 'reference' as const }
+          : {}),
+        ...(element<HTMLSelectElement>('#indirect-mode').value === 'normal-guided'
+          ? {
+              shadowMode: 'rays' as const,
+              ...(experiment.stats().mirrorView !== 'render' ? { denoise: false } : {}),
+              ...(experiment.stats().balls ? { guidedEstimator: 'additive' as const } : {}),
+            }
+          : {}),
+        ...(element<HTMLSelectElement>('#indirect-mode').value === 'hemisphere-maps'
+          ? {
+              shadowMode: 'rays' as const,
+              ...(!device.features.has('clip-distances')
+                ? {
+                    hemisphereProjection: 'pyramid' as const,
+                    hemisphereVisibility: 'rays' as const,
+                  }
+                : {}),
+              denoise: false,
+              causticMode: ((SCENES[desiredScene] as ScenePreset).mirrors ||
+              (SCENES[desiredScene] as ScenePreset).mirrorBalls
+                ? 'mesh-photons'
+                : 'paths') as CausticMode,
+            }
+          : {}),
       }),
     );
+    element('#mirror-view').addEventListener('change', () =>
+      experiment.configure({
+        mirrorView: element<HTMLSelectElement>('#mirror-view').value as MirrorView,
+        ...(element<HTMLSelectElement>('#mirror-view').value !== 'render'
+          ? { denoise: false }
+          : {}),
+      }),
+    );
+    element('#mirror-source').addEventListener('change', () =>
+      experiment.configure({
+        mirrorSource: element<HTMLSelectElement>('#mirror-source').value as MirrorSource,
+      }),
+    );
+    element('#suppress-untargeted-mirrors').addEventListener('change', () =>
+      experiment.configure({
+        suppressUntargetedMirrors: element<HTMLInputElement>('#suppress-untargeted-mirrors')
+          .checked,
+      }),
+    );
+    element('#suppress-mirror-chains').addEventListener('change', () =>
+      experiment.configure({
+        suppressMirrorChains: element<HTMLInputElement>('#suppress-mirror-chains').checked,
+      }),
+    );
+    element('#guided-estimator').addEventListener('change', () =>
+      experiment.configure({
+        guidedEstimator: element<HTMLSelectElement>('#guided-estimator').value as GuidedEstimator,
+      }),
+    );
+    element('#guided-balance').addEventListener('change', () =>
+      experiment.configure({
+        guidedBalance: Number(element<HTMLSelectElement>('#guided-balance').value),
+      }),
+    );
+    element('#guided-budget').addEventListener('change', () =>
+      experiment.configure({
+        guidedBudget: Number(element<HTMLSelectElement>('#guided-budget').value),
+      }),
+    );
+    element('#normal-map-lighting').addEventListener('change', () =>
+      experiment.configure({
+        normalMapLighting: element<HTMLSelectElement>('#normal-map-lighting')
+          .value as NormalLighting,
+      }),
+    );
+    element('#normal-map-storage').addEventListener('change', () =>
+      experiment.configure({
+        normalMapStorage: element<HTMLSelectElement>('#normal-map-storage').value as NormalStorage,
+      }),
+    );
+    for (const id of [
+      'normal-map-size',
+      'normal-map-extent',
+      'normal-map-angle',
+      'normal-map-samples',
+    ])
+      element(`#${id}`).addEventListener('change', () =>
+        experiment.configure({
+          normalMapSize: Number(element<HTMLSelectElement>('#normal-map-size').value),
+          normalMapExtent: Number(element<HTMLSelectElement>('#normal-map-extent').value),
+          normalMapAngle: Number(element<HTMLSelectElement>('#normal-map-angle').value),
+          normalMapSamples: Number(element<HTMLSelectElement>('#normal-map-samples').value),
+        }),
+      );
+    element('#hemisphere-batching').addEventListener('change', () =>
+      experiment.configure({
+        hemisphereBatching: element<HTMLInputElement>('#hemisphere-batching').checked,
+      }),
+    );
+    element('#hemisphere-visibility').addEventListener('change', () =>
+      experiment.configure({
+        hemisphereVisibility: element<HTMLSelectElement>('#hemisphere-visibility')
+          .value as HemisphereVisibility,
+      }),
+    );
+    element('#hemisphere-isolate').addEventListener('change', () =>
+      experiment.configure({
+        hemisphereIsolate: element<HTMLInputElement>('#hemisphere-isolate').checked,
+      }),
+    );
+    element('#hemisphere-original-normals').addEventListener('change', () =>
+      experiment.configure({
+        hemisphereOriginalNormals: element<HTMLInputElement>('#hemisphere-original-normals')
+          .checked,
+      }),
+    );
+    element('#hemisphere-mirrors').addEventListener('change', () =>
+      experiment.configure({
+        hemisphereMirrors: element<HTMLInputElement>('#hemisphere-mirrors').checked,
+        causticMode: 'mesh-photons',
+      }),
+    );
+    for (const id of [
+      '#hemisphere-projection',
+      '#hemisphere-size',
+      '#hemisphere-geometry',
+      '#hemisphere-extent',
+    ])
+      element(id).addEventListener('change', () =>
+        experiment.configure({
+          hemisphereProjection: element<HTMLSelectElement>('#hemisphere-projection')
+            .value as HemisphereProjection,
+          hemisphereVisibility:
+            element<HTMLSelectElement>('#hemisphere-projection').value === 'pyramid'
+              ? (element<HTMLSelectElement>('#hemisphere-visibility').value as HemisphereVisibility)
+              : 'raster',
+          hemisphereSize: Number(element<HTMLSelectElement>('#hemisphere-size').value),
+          hemisphereGeometry: element<HTMLSelectElement>('#hemisphere-geometry')
+            .value as HemisphereGeometry,
+          hemisphereExtent: Number(element<HTMLSelectElement>('#hemisphere-extent').value),
+        }),
+      );
     element('#proxy-angle').addEventListener('change', () =>
       experiment.configure({
         proxyAngle: Number(element<HTMLSelectElement>('#proxy-angle').value),
@@ -1361,6 +2266,11 @@ async function start() {
       readRadiance: (filtered = false) => experiment.readRadiance(filtered),
       readDenoiseGuides: () => experiment.readDenoiseGuides(),
       readSurfaceProbes: () => experiment.readSurfaceProbes(),
+      profileNormalMaps: (pattern: 'coherent' | 'random' = 'random', queries = 65536) =>
+        experiment.profileNormalMaps(pattern, queries),
+      profilePhotonGather: () => experiment.profilePhotonGather(),
+      readGatheredPhotons: () => experiment.readGatheredPhotons(),
+      readPlanarLighting: () => experiment.readPlanarLighting(),
       readMapWork: async () => {
         await experiment.idle();
         if (!experiment.stats().mapActive) throw new Error('Occlusion maps inactive');
@@ -1438,8 +2348,3 @@ async function start() {
     throw error;
   }
 }
-
-void start().catch((error: unknown) => {
-  element('#error').textContent = String(error);
-  element('#status').textContent = 'WebGPU experiment could not start';
-});

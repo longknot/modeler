@@ -5,7 +5,5250 @@
 
 ## Handover
 
-### Current completed work and owner-directed workflow (2026-11-22)
+### Test ownership migration — 2026-12-06
+
+- Objective: migrate wrapper/sample tests to webapp and preserve strict requirement traceability. SPEC0790 GOV-R001–004 approved under ADR0009 after independent spec review, then Verified after independent conformance review and full checks.
+- Completed migration across51files:34entire suites moved and17mixed suites split. Library keeps engine assertions and isolated fixtures; webapp/test/conformance owns UI, gallery/provenance, bundled-resource and actual sample acceptance. Compact-sample baselines and environment-demo generator moved to webapp. AST preservation audit retained every original title, matcher assertion and native gate. One additional GPU gate preserves three actual demo-fixture checks after separating them from backend probes.
+- Ownership registry spec/test-ownership.json explicitly assigns104IDs to webapp; remaining432belong to library (426active, sixsuperseded). Each owner requires its own Implemented/Verified evidence; supplemental tags cannot replace it. Local library audit performs no sibling I/O and labels external declarations as not audited. Webapp and workspace audits fail missing roots, ownership/schema errors, orphan tags and missing owner tests. Static tags are evidence locations, not executed coverage.
+- Commands: library npm run check and npm run traceability; webapp npm run check (build, test-typecheck, traceability, CPU conformance and tracer-adapter); webapp npm test additionally retains native browser suite. Library npm run traceability:workspace requires both roots. Reports: library spec/TRACEABILITY.md, webapp test/TRACEABILITY.md, combined spec/TRACEABILITY-WORKSPACE.md. Exact generated reports excluded from spec lint; fake fixture tags assembled dynamically to prevent false production evidence. Ten tagged governance regressions pass.
+- Library owns its Playwright dev dependency; browser-session imports no sibling node_modules. Shared WebGPU environment probes accept supplied demo data; wrapper script loads its own three public sources/HDRs. No library src or wrapper runtime changes. Updated affected spec test paths, READMEs and root conformance skill.
+- Evidence: /tmp/test-ownership-library-check.log exit0,1029pass17optional skips; types/lint86specs/trace/libraryES+UMD/declarations green. /tmp/test-ownership-standalone-check.log exit0 repeats full gate in /tmp/modeler-standalone-dlw8l8uf/modeler-v2 with no sibling webapp; node_modules links to library's own installed dependencies. /tmp/test-ownership-webapp-check.log exit0 records wrapper build/test-typecheck/104of104trace/183conformance pass17gated skips plus4tracer-adapter pass0skip. /tmp/test-ownership-native.log4pass0skip verifies three moved editor/canvas native cases plus one CPU sizing case. /tmp/test-ownership-environment-native.log2pass0skip verifies both environment entry points and three supplied fixtures on native hardware. Independent reviewer ran focused10of10and audited assertions/gates; no remaining blockers.
+- Matrices cover530active of536total IDs; sixsuperseded exempt, no missing owner evidence or orphan tags. Default17library/17wrapper skips are retained opt-in integrations; only five selected native cases were rerun, not the entire native suite.
+- Repo state: large earlier dirty/untracked baseline remains in both nested repositories; webapp still has no initial commit. No staging, commit, push, history rewrite, legacy or loop control-plane edits. Migration touches baseline files, so do not stage whole files without considering their prior content. Root knowledge skill lives outside either nested repo.
+- Next: owner review and commit-scope decision. Library checks now reproduce without webapp; wrapper checks intentionally depend on sibling library/specs. No remaining migration work or open questions.
+
+## Historical handovers
+
+### Bone animation explorations — 2026-12-05
+
+- Objective: six additional Bones scenes exploring different ideas. SPEC0780
+  ANIM-R044/045 and RND-R173 approved under ADR0009 after independent spec review;
+  final independent conformance PASS and status Verified.
+- Completed six standalone public/samples/bones sources/manifests:05-orbital-orrery,
+  06-clockwork-manta,07-mechanical-lotus,08-robotic-gripper,09-concertina and
+  10-pendulum-mobile. Subjects: nested orbital joints, segmented swimming fins/tail,
+  three-link hinged petals, articulated arm/wrist/fingers, translating bellows and
+  nested balance bars/pendulums. Eight-second closed absolute key tracks, constant
+  scales/appearance, local reusable profiles/rods/rings/pins/panels;35..49lines each,
+  239total. Original four sources unchanged. No engine/API/legacy changes.
+- Moving bindings exclude identity:10/11/25/8/9/9. Triangles2448/728/1480/1988/4692/
+  1856. All retained, depth>=2, under20ktri and128moving limit. Fin root/profile
+  normals explicitly outward to preserve rigid-sweep admission; no weakened guards.
+  Manta fins widened and gripper armored for readable silhouettes. Artistic authored
+  mechanisms, no claim of physical constraints or IK/skin deformation.
+- SPEC0600 companion amendment precedes additions: its original-four rig criteria
+  remain unchanged, folder no longer exhausted by that collection. Old membership
+  assertion checks original-four subset; new test asserts exact full-ten list,
+  preserving complete folder coverage. Bones category now10, full gallery127.
+  New titles/descriptions/tags and native192px previews/current hashes supplied.
+  Folder README documents hierarchies, moving counts and edit tracks.
+- Evidence: /tmp/bones-explore-red.log missing-file/membership red. Early test
+  WeakMap.values misuse fixed to inspect recorded stream command frames; early
+  fallback findings fixed in ring/body/fin profile normals. Final all-rig reference
+  tests match posed positions/normals at1.35/3.2, repeat exact STL and0/8 closure,
+  verify static track attributes and one geometry upload. Independent CPU7/7pass.
+- /tmp/bones-explore-full.log/.status exit0:1202tests pass33optional skips,
+  269files pass9skip, types/lint/specs/trace/libraryES+UMD/declarations green.
+  Original-four nested-scenes regression6/6pass.85specs532IDs526covered; three new
+  requirements covered, six preexisting approved-spec gaps unchanged.
+- /tmp/bones-explore-browser-final.log6pass0fail0skip on native Chrome158/NVIDIA
+  fallback=false. All six on WebGL2+WebGPU: actual public files/direct URLs,
+  visible changed fractional poses, portrait/landscape uncropped frames, PNG/STL,
+  exact loop STL and invariant geometry-upload counters across seek/play/capture.
+  Native gallery assertion verifies10Bones entries. All six start/fractional visual
+  reviews accepted. Screenshots /tmp/bones-{name}-{backend}-{start,1440,1100}.png.
+- Preview logs /tmp/bones-explore-gallery2.log, gallery3.log and gallery-final.log;
+  temporary screenshot generator removed. Final wrapper build succeeds in
+  /tmp/bones-explore-web-build-final.log, JS index-DrpqTQm2.js, existing CSS
+  index-DyEmNCzk.css. Public17exact-file comparison /tmp/bones-explore-public.json
+  at https://7vygumr6o72y.shares.zrok.io/. Reload for new samples/category entries.
+- Repo state: large preexisting uncommitted/interleaved tree (518statusentries),
+  webapp outside nested Git. No broad staging/commit/push, history rewrite, legacy
+  or control-plane edits. Core additions: spec/plan/tagged tests, companion0600
+  membership amendment and generated traceability/handover. Model/metadata/gallery/
+  selector/native tests are outside nested Git; coherent isolated commit cannot
+  include unversioned webapp content.
+- Next: owner feedback. No remaining task work or open questions.
+
+### Fantasy collection — 2026-12-05
+
+- Objective: five fancy fantasy scenes, then owner added sixth Chinese dragon
+  inspired by tendrils. SPEC0770 GEO-R070/071 and RND-R172 approved under ADR0009
+  after independent spec review (including sixth-scene amendment before dragon
+  authoring); final independent conformance PASS; status Verified.
+- Completed six original standalone sources/manifests in webapp/public/samples/
+  fantasy: Skyglass Citadel, Moonweaver Gate, Amethyst Reliquary, Lanterncap Hamlet,
+  Astral Cartographer and Jade Cloud Dragon. Sources36..59physical lines,266total.
+  Local named motifs/profiles and bounded native repeats keep geometry DRY without
+  external modules or asset dependencies. Unused kit helpers removed. No engine/
+  API changes or legacy edits. Read-only tendrils supplies the curved/tapered tube
+  construction idea; dragon body/whiskers and composed anatomy are original/static.
+- Native review corrected initially dark palette shortcuts, floating spire finials,
+  repeated body-local coordinates, excessive bead spheres and obscured dragon limbs.
+  Dragon now has a tapering coil, large horned head, mane, whiskers, four legs and
+  visible foot/claw tips;32020triangles in native STL. Approved limit60k retained.
+  All six independent visual/framing reviews accepted. Low-poly repeated beads
+  keep ornament light; each scene uses existing RGB/lights/raster paths.
+- Gallery now121selectable samples, Fantasy category6entries, original titles/tags/
+  descriptions, native192px previews and current source provenance. First startup
+  sample remains primitives. README documents source kit reuse and tendrils origin.
+- Evidence: /tmp/fantasy-red.log missing-file red. Initial failed budget and import
+  test iterations superseded by final green tests. /tmp/fantasy-focused-final.log
+  9pass1gatedskip; all5geometryarrays compared byte-exact across compiles, explicit
+  seed1 evaluated geometry matches API output; AST asserts authored camera directive.
+  /tmp/fantasy-full.log/.status exit0:1195tests pass33optional skips,268files pass9skip,
+  types/lint/specs/trace/libraryES+UMD/declarations green.84specs529IDs523covered;
+  three new requirements covered, six preexisting approved-spec gaps unchanged.
+- Native NVIDIA Chrome158 fallback=false preview logs /tmp/fantasy-gallery2.log,
+  gallery3.log and gallery-final.log; screenshots /tmp/fantasy-*.mdg.png. Temporary
+  screenshot variant of gallery generator removed. /tmp/fantasy-browser-final.log
+  1pass0skip verifies6Fantasycards/titles and dragon activation/STL export; gallery
+  UI screenshot /tmp/fantasy-gallery-ui.png. Existing gallery provenance tests pass.
+- Wrapper /tmp/fantasy-web-build-final.log succeeds, JS index-BMald6Kj.js and existing
+  CSS index-DyEmNCzk.css. Public17file exact comparison /tmp/fantasy-public.json at
+  https://7vygumr6o72y.shares.zrok.io/. Reload for new category/samples.
+- Repo state: large preexisting uncommitted/interleaved tree (516statusentries);
+  webapp outside nested Git. No broad staging/commit/push, history rewrite, legacy
+  edits or control-plane edits. Core additions are approved spec/plan/tagged tests
+  and generated traceability/handover; content/selector/gallery/native test outside
+  nested Git. Coherent isolated commit cannot include unversioned webapp content.
+- Next: owner feedback. No remaining task work or open questions.
+
+
+### OBJ/STL mesh assets — 2026-12-05
+
+- Objective: implement owner-approved OBJ and ASCII/binary STL mesh resources in
+  library and webapp. SPEC0760 MSH-R001–007 approved before code under ADR0009 after
+  independent review; final independent conformance PASS; status Verified.
+- Completed: bounded parseMesh and snapshotMeshResources root APIs; MeshData/types/
+  MeshError; OBJ planar polygon triangulation, independent/negative indices,
+  preserved supplied normals/complete UVs, generated missing normals; strict ASCII
+  and exact-length-priority binary STL with derived face normals. No MTL, imported
+  materials/colors/animation or source units/axes/origin conversion.
+- MESH("name") placements flow through parser/AST/serializable IR/reference evaluator
+  and ordinary triangle geometry. Inherited transform/color/material/UVoffset/bone,
+  reflected winding/normals, zero-scale behavior and expanded bounds verified.
+  Mesh scenes conservatively disable retained plans; static reference seeks reuse
+  geometry identity. Compile snapshots copied mesh pools and seek uses the snapshot.
+- Scene kind mesh requires explicit obj/stl format. loadScene eagerly loads meshes,
+  optional LoadedScene.meshes preserves old unmeshed result shapes. Webapp mutable
+  host pool updates on accepted scene/assets and clears on plain MDG. Portable Save
+  keeps original bytes/formats and prototype-sensitive names. No network in parser.
+- Assets adds staged named Meshes Add/Replace/Cancel, bounded on-demand CPU wireframe
+  previews with dimensions/count/UV/format/size, Copy reference and usage-protected
+  removal. No source rewrite or backend switch solely for meshes. Source file max
+  16MiB/100ktri; pool16names/200ktri; expanded MESH200ktri/build. Mesh geometry stays
+  on existing backend paths; textured OBJ uses existing WebGPU material image path,
+  STL without UVs rejects textures. Ordinary colored meshes work on all3 backends.
+- Original public/samples/meshes fixtures/demo show OBJ pyramid, ASCII STL tetrahedron
+  and repeated placement; UV panel exercises textures. Gallery now115 selectable
+  samples with a real192px WebGL2 PNG and source/OBJ/STL dependency hashes. Existing
+  owner-removed animation.mdg/glyph-profile.mdg remain absent from selector.
+- Evidence: missing-module/parser red logs /tmp/mesh-assets-red.log and
+  /tmp/mesh-assets-placement-red.log. Final focused /tmp/mesh-assets-core-final.log
+  17/17; full /tmp/mesh-assets-full.log/.status exit0:1189tests pass/33optional skips,
+  267files pass/9skip, types/lint/specs/trace/libraryES+UMD/declarations green.
+  83specs526IDs520covered; six preexisting approved-spec gaps unchanged.
+- Final native /tmp/mesh-assets-browser-final.log10pass0fail0skip on Chrome158/native
+  NVIDIA fallback=false covers all3 backends, identical16triangle STL/nonempty PNG,
+  staged assets/preview/usage/copy/replace/invalid/race/mobile/portable reopen, OBJ
+  texture pixels and no-UV STL recovery, plus font/image/HDR/stale-edit regressions.
+  Earlier broad /tmp/mesh-assets-browser-regression.log11pass2fail is superseded:
+  gallery recovery fixture now uses supported primitives instead of owner-removed
+  animation; same assertions remain. Real missing-image lifecycle bug fixed by moving
+  accepted-document refreshAssets before compile/switchBackend in openSource; its
+  form resets no longer invalidate its own async texture operation. Independent
+  amendment approval in0760/0750 preceded fix; subsequent edits still cancel stale
+  work. Both original failure and direct new missing-image case pass final suite.
+- Wrapper /tmp/mesh-assets-web-build-final.log succeeds, JS index-Dohhh4qb.js and CSS
+  index-DyEmNCzk.css. /tmp/mesh-assets-tracer-adapter.log4/4. Desktop/mobile/renderer/
+  texture screenshots /tmp/mesh-assets-*.png inspected. Final public9file exact-match
+  evidence /tmp/mesh-assets-public.json at https://7vygumr6o72y.shares.zrok.io/.
+- Repo state: large preexisting uncommitted/interleaved tree (513 status entries),
+  webapp outside nested Git. No broad staging/commit/push, history rewrite, legacy
+  edits or control-plane edits. Mesh changes depend on prior uncommitted library
+  work; isolated coherent commit cannot be made without sweeping that work.
+- Next: owner feedback. No remaining task work or open questions. Future GLB,
+  imported materials, procedural assets and retained instancing require new specs.
+
+
+### Reset view availability — 2026-12-05
+
+- Objective: disable Reset view when the host camera is already at its reset pose.
+  SPEC0170 CAM-R041 approved before code under ADR0009 after independent spec
+  review; final independent conformance PASS. No library/control/API changes.
+- Completed: private webapp/reset-view helper compares getCamera against existing
+  defaults with1e-10 tolerance, canonical quaternion precedence/sign equivalence,
+  periodic legacy angles and zero optional pan. updateExports, render finally and
+  reset finally refresh disabled state. Compiled changed views remain resettable
+  while source is edited; initialization/no compiled active view stays disabled.
+  Authored animation, resizing and unrelated content changes do not mark a user
+  offset. Manual inverse actions return to disabled within floating-point residue.
+- Evidence: /tmp/reset-view-red.log missing-helper red; tagged CPU2/2 pass.
+  /tmp/reset-view-native-final.log1pass0fail0skip on native NVIDIA exercises WebGL2
+  and WebGPU: initial/no-op, authored seek/playback, orbit/pan/zoom, inverse zoom,
+  edited-source/compile retention, keyboard reset and failed-draw state refresh.
+  It asserts the exact singleton deliberately injected frame error; initial []
+  assertion failure is superseded, with no unexpected errors allowed.
+- Existing orbit/reset/PNG/STL and right-pan regressions2pass in
+  /tmp/reset-view-native.log; only redundant neutral setup click changed to an
+  explicit disabled assertion. Full /tmp/reset-view-core.log/.status exit0:
+  1172tests pass/33 optional skips;264files pass/9 skip, all checks/library builds
+  green.82specs519IDs513covered: new CAM041 covered, six preexisting gaps unchanged.
+- Wrapper /tmp/reset-view-build.log succeeds (JS DUsIy4k1, existing CSS). Public
+  https://7vygumr6o72y.shares.zrok.io/ exact HTML/JS/CSS comparison is recorded in
+  /tmp/reset-view-public.json. Reload the existing webapp to load the new bundle.
+- Repo state: preexisting large uncommitted/interleaved tree; webapp outside nested
+  Git. No broad staging/commit/push, history rewrite, legacy edits or control-plane
+  edits. Only camera availability wrapper/helper, tagged tests, spec/docs/handover
+  changed for this task. Source formatting after build is whitespace-only.
+- Next: owner feedback. No open questions or remaining task work.
+
+### Scene Assets usability — 2026-12-05
+
+- Objective: implement owner-approved usability review: discoverable multiple fonts,
+  explicit Add/Replace, grouped lists/previews/usage, named HDR, copied references
+  and visible Save. SPEC0750 approved before code under ADR0009 after independent
+  review; final independent conformance PASS.0730/0740 UI amendments precede code.
+- Completed: Fonts/Images/Environments each have counts, named lists and staged
+  file/style selection. Add rejects collisions; row Replace locks name/kind with
+  Cancel and no silent overwrite. Named HDR additions activate default settings;
+  active replacement keeps intensity/rotation, inactive replacement leaves active
+  selection unchanged. Default next names are unused; bindings remain independent.
+- Lazy Preview & file details shows FontFace specimen, bounded opaque image thumbnail/
+  dimensions/bytes, HDR dimensions/bytes. Generated font families and transient
+  canvases are cleaned up; stale preview never installs an old face. Per-resource
+  filename provenance handles identical bytes/different names, prunes replaced/
+  removed resources and clears per accepted document/dispose.
+- Parsed root-AST font/texture usage plus manifest thumbnail/active environment/
+  preset thumbnail/environment usage blocks known-used removal with visible reasons.
+  Invalid MDG marks usage unknown; module discovery remains outside scope.
+  Copy reference uses lexer-compatible quoting (only slash/quote escaped), reveals
+  readonly selectable snippets and handles denied clipboard without source edits.
+- Assets header Save delegates existing portable snapshot/cancellation path. Visible
+  in-memory/download note; Scene details collapses metadata; compact rows reveal
+  reference on Copy. Existing pane exclusivity and Gallery/primitives startup stay.
+  Separate accepted assetDocumentVersion prevents canceled scene-load attempts from
+  resetting a newer explicit import. Portable dictionary now null-prototype so
+  legal __proto__/constructor resources survive export/reopen.
+- Evidence: /tmp/assets-usability-red.log missing-helper red; focused new4CPU pass,
+  /tmp/assets-usability-portable-final.log9pass/2 optional skips with four font names
+  including prototype keys. Full /tmp/assets-usability-core-final.log/.status exit0:
+  1170tests pass/33 optional skips;263 files pass/9 skip; all checks/builds green.
+  82specs518IDs512covered: all four new covered, six preexisting gaps unchanged.
+- Native NVIDIA fallback=false: /tmp/assets-usability-native5.log4/4 green covers
+  local-font glyph pixels/error retention, default gallery and existing Assets
+  metadata/save/reopen/cancellation. Native4 usability and bundled-font race cases
+  pass on final afF2sQRn bundle; local fixture failure there is superseded by native5
+  after adding explicit fixture RGB, preserving >1000 rendered-pixel assertion.
+  Native3 texture replacement/PNG/unsupported-mode recovery, circle text and
+  disclosure cases pass. Native2 UV/filter/mip/JPEG/stale decode cases pass; its
+  obsolete generic status assertion is superseded by native3 specific Replaced
+  Quadrants message and byte equality. Do not treat intermediate logs as final.
+- New native usability case additionally covers keyboard Add/Cancel, delayed
+  FontFace completion, independent filenames for identical bytes, unused removal,
+  preset-only thumbnail protection, manual copy fallback,2fonts/2HDR portable
+  reopen and390/667px layouts. Preview/copy do not mutate source or main scene.
+- Inspected /tmp/assets-usability-desktop.png, -390.png, -667.png. Final wrapper
+  /tmp/assets-usability-build5.log succeeds (JS afF2sQRn, CSS DyEmNCzk). Existing
+  https://7vygumr6o72y.shares.zrok.io/ verified byte-for-byte through
+  /tmp/assets-usability-public.json (HTML, JS/CSS and gallery catalog).
+- Repo state: large preexisting interleaved/uncommitted core tree; webapp outside
+  nested Git. No broad staging/commit/push or history rewrite. Legacy modeler and
+  loop control-plane files untouched. Do not infer a clean commit from handover.
+- Decisions/limits: no source rewrite/rename, bulk import, storage/backend or
+  schema/library API expansion. Import picks stage until explicit commit; known
+  used UI removal now requires detaching/editing references (library helper remains
+  unchanged). Generic unpreviewable resources show local preview error without
+  invalidating accepted assets. Metadata editing stays immediate and saveable.
+- Next: owner review. No remaining scope questions; later candidates remain BALL UVs
+  and other texture backends, not started. Older font tests now use explicit import
+  helpers; deleted gallery glyph sample is replaced only by an isolated test model.
+
+### Material-bound base-color textures — 2026-12-05
+
+- Objective: promote the UV spike to production material-attached images, starting
+  with WebGPU raster and webapp Assets/portable scenes. SPEC0740 approved before
+  code under ADR0009 after independent spec review; final independent conformance
+  PASS. Companion grammar/material/API/WebGPU/environment/Assets specs amended.
+- Completed: MATERIAL texture/uvscale/uvoffset/wrap/filter literal/numeric fields,
+  scoped inheritance/clearing/dedup and copied canonical material records. Named
+  bounded RGBA8 snapshots and full odd-size area-weighted linear-light sRGB mips.
+  WebGPU images profile uses the mapped surface shader with real/black environment,
+  per-image sRGB textures/samplers, ordered bounded per-material runs and white
+  fallback. Atomic binding/vertex allocation, capture reuse, loss/dispose cleanup.
+  WebGL2/rays reject used textures; missing names/BALL/custom shaders report typed
+  errors. Untextured/no-images backend behavior preserved.
+- Assets accepts named opaque PNG/JPEG, validates headers before browser decode,
+  conservative parsed root-AST references and generation/request ownership. Manual
+  Compile prepares newly referenced images; Save scene embeds/revalidates images.
+  Plain MDG clears image cache; manifest kind checked before cached reuse. Stale
+  decode cannot replace newer edits; picker cleanup and prototype-name collisions
+  fixed. Error display includes typed renderer codes. No source rewriting.
+- Demos: textures/material-quads.scene.json (two images and sampling modes) and
+  textures/uv-ribbon.scene.json (explicit-UV sweep), original local64px PNGs,
+  actual192px rendered thumbnails and source/image SHA provenance.114 samples;
+  primitives remains first/default and Gallery remains selected at startup.
+  Gallery generator supports selected samples without rewriting other previews.
+- Evidence: red /tmp/material-textures-red.log; focused/mock independent27/27.
+  Full /tmp/material-textures-core.log/.status exits0,1166pass/32 optional skips,
+  262pass files/9skip; typecheck/lint/specs/traceability/tests/library build green.
+  81specs514IDs508covered: all six new IDs covered, six preexisting gaps unchanged.
+  Wrapper /tmp/material-textures-build-final.log succeeds (JS C_g46vDS).
+- Native NVIDIA fallback=false: /tmp/material-textures-native-final.log4pass0fail
+  (default Gallery, pixels/UV/orientation/offset/wrap/filter/mips/PNG, portable
+  reopen, backend errors/recovery, alpha/JPEG/stale decode/new Compile binding).
+  /tmp/material-textures-native4.log5pass0fail covers old WebGPU sphere/ring/
+  primitives PNG/STL/orbit, gallery/font/HDR, existing Assets and image races.
+  /tmp/material-textures-names-final.log1pass0fail additionally verifies legal
+  constructor resource name and green-only replacement JPEG pixels.
+- Inspected /tmp/material-texture-quads.png and /tmp/material-texture-ribbon.png.
+  Public share remains https://7vygumr6o72y.shares.zrok.io/ ; final byte comparison
+  report /tmp/material-textures-public.json covers HTML, JS/CSS, gallery, both
+  manifests and both original image assets. Existing local server serves dist.
+- Decisions/limits: explicit UV only, no BALL UV generation; no alpha/cutouts,
+  normal/roughness maps, WebGL/ray texture rendering or module asset discovery.
+  Images1..4096axis,16 names/16M base pixels,256 bindings/4096 runs. Browser
+  decoder opaque only; core alpha ignored. Active texture profile uses calibrated
+  physical preview lighting. Invalid source stays editable/savable as before.
+- Repo state: large preexisting uncommitted/interleaved tree (507 status entries,
+  including previously untracked material/renderer infrastructure); webapp outside
+  nested modeler-v2 Git repo. No broad staging/commit/push or history rewrite.
+  Legacy modeler and loop control-plane files untouched. Do not treat this handover
+  as evidence of a clean commit. Earlier logs include resolved red/test-fixture
+  failures and should not be substituted for final logs above.
+- Next: owner reassessment; possible follow-up generated spherical UVs/BALL or
+  texture support in other backends. Neither started. No open scope questions.
+
+### Assets package icon and editable scene metadata — 2026-12-05
+
+- Objective: recommend/use Codicon package for Assets and allow editing title and
+  description there. Amended SPEC0730 RND-R160 before code; ADR0009 approval and
+  independent spec/conformance review. No schema/API/renderer changes.
+- Completed: package U+EB29 uses existing local font, decorative glyph, explicit
+  Assets name/title/pressed state and text fallback; glyph test now covers11glyphs.
+  Title input and multiline description at top of Assets hydrate from manifest.
+  Input updates exact working metadata/readonly JSON only; no compile or geometry
+  upload, including empty strings and Unicode. Metadata edits invalidate pending
+  resource preparation/saves. Save status now starts with Preparing to clear old
+  cancellation status. Fields persist through portable Save scene/reopen.
+- Evidence: missing-field red /tmp/asset-metadata-red.log. Final native
+  /tmp/asset-metadata-browser-final.log2pass0fail0skip covers empty/café/multiline,
+  zero uploads, roundtrip, metadata edit canceling pending save and existing asset
+  races. Earlier run /tmp/asset-metadata-browser.log hit a navigation failure during
+  rebuilding dist; final run after build supersedes it. Inspected updated phone
+  /tmp/scene-assets-390.png: readable fields, package icon and retained scene.
+- Verification: /tmp/asset-metadata-core-final.log/.status full check exit0, wrapper
+  /tmp/asset-metadata-build.log passes. All existing test assertions preserved;
+  spec/trace settlement repeated. Initial run had one stale catalog entry for the
+  owner-removed glyph-profile selection; only the index entry was removed, preserving
+  the source/manifest/provenance and RND-R139 checks. Final full rerun passes.
+  Prior6Draft gaps remain, no new gaps/orphans.
+  /tmp/asset-metadata-public.log confirms200 and matching final JS/CSS/fields/icon.
+- Next: owner feedback. Same portable-download persistence as previous handover;
+  no repository writes/autosave. Webapp outside core Git; publication/boundary/
+  checkpoint cleanup remains separate. Working-tree changes only, no broad staging,
+  legacy edits, pushes/history rewriting. Prior unrelated wrapper limitations remain.
+
+
+### Scene Assets and portable Save scene — 2026-12-05
+
+- Objective: owner accepted Assets panel replacing misplaced font controls, named
+  fonts/environment management and Save scene in the menu. SPEC0730 RND-R160–163
+  independently reviewed/revised and ADR0009 approved before implementation;
+  companion0280/0640/0660/0710 pane/font/menu contracts amended. No engine/schema/API
+  changes or backend/repository writes. SPEC0730 Verified after conformance PASS.
+- Completed UI: Assets/Editor/Gallery/none exclusive toggles; Gallery-first retained.
+  Existing bundled/local font pickers now in Assets with target binding name,
+  inventory/removal, HDR upload/existing-resource selection, detach/rotation/intensity,
+  visible errors and readonly manifest. Selected Assets styled; inactive environment
+  fields disabled. Editor no longer contains font disclosure. Save scene menuitem
+  works for edited/uncompiled source; folder picker accepts .mdg and .scene.json.
+- Document model: scene-document.ts uses existing scene parser/loaders to prepare
+  source/fonts/active HDR before commit; images/inactive maps remain lazy opaque
+  bytes. All bundled samples use companion manifests, replacing font-name special
+  cases. Four font demo manifests declare local-font. Each new document replaces
+  font ownership; plain MDG starts minimal assets. Metadata/presets/thumbnail preserved.
+- Asset edits: same-kind names replace, cross-kind collisions reject; binding-name
+  field targets next operation rather than renaming. Resource delete clears direct
+  thumbnail/active env references; preset dangling references reject. Detach keeps
+  environment resource. Successful preparation commits editable asset state even
+  when MDG/backend compilation subsequently fails, with normal preview/diagnostics.
+- Portable save: current UTF8 source and every declared resource embedded in one
+  compact model.scene.json; validates final font/active HDR snapshot. Decoded source/
+  resources16MiB limit; exact UTF8 serialized JSON64MiB limit before download/import
+  parse. No ZIP, external-file export, thumbnail editing or filesystem persistence.
+  Source/settings/asset/document generations cancel stale acceptance; only newest
+  Save downloads. Manifest preview refreshes after source acceptance, not before.
+- Evidence: missing helper red /tmp/scene-assets-red.log. CPU5pass1optional native
+  skip /tmp/scene-assets-unit.log covers Unicode/font roundtrip/isolation, invalid
+  HDR/font/changed external bytes, dangling presets, source and exact byte limits.
+  Native /tmp/scene-assets-final-browser.log3pass0skip: gallery fonts/env loading;
+  resource edits, invalid retention, HDR/settings/portable edited-source save/reopen,
+  bad JSON retention, responsive layouts; delayed font/new scene cancellation,
+  committed font removal causing compile failure, edited-source save cancellation,
+  reverse-order Saves yielding only newest download. No assertions/timeouts weakened.
+- Regression/build: /tmp/scene-assets-regressions.log menu/gallery cases pass; its
+  visibility failure exposed zero-height preview with no pane in short landscape.
+  Specified/fixed minimum240px row; /tmp/scene-assets-layout-final.log final1pass
+  retains loaded font/undo/Tab, ray settings and zero GPU pipeline/map recreation
+  checks. Inspected /tmp/scene-assets-390.png and667.png. Final wrapper build
+  /tmp/scene-assets-build-final.log succeeds; final TS /tmp/scene-assets-types-final.log
+  and Biome pass. Shared lighting and renderer APIs unchanged.
+- Full check: /tmp/scene-assets-core.log/.status exit0;261filespass/9optional skipped,
+  1157testspass/31optional skipped. Includes final6 asset tests; final static checks
+  repeated after settlement. Trace80specs/508IDs/502covered, six prior Draft gaps,
+  no new gaps/orphans. Independent final conformance PASS across all four IDs.
+- Hosting: https://7vygumr6o72y.shares.zrok.io/ serves rebuilt Assets/Save scene app.
+  /tmp/scene-assets-public.log confirms200, matching JS/CSS and manifest-owned font.
+  Existing static server/tunnel retained. Historical thumbnails unchanged; source/
+  asset dependency hashes unchanged, no thumbnail regeneration required here.
+- Next: owner feedback; optional thumbnail authoring, metadata forms or external-file
+  bundle export remain future work. Local JSON with unresolved relative paths reports
+  failure; use exported portable JSON to reopen without companion files. Webapp is
+  still outside core Git; publication/repository-boundary/checkpoint cleanup remains
+  separate. Working-tree changes only, no broad staging, legacy edits, pushes/history
+  rewriting. Full-wrapper historical unrelated fixtures are not claimed passing.
+
+
+### Shared preview lighting rig — 2026-12-05
+
+- Objective: owner selected one bounds-relative preview rig for scenes without
+  declared lighting/environment. SPEC0720 RND-R156–159 independently reviewed,
+  revised and ADR0009 approved before code; companion0115/0190 notes preserve
+  engine model-light and authored ray compatibility semantics. No shader/engine/
+  library API changes, custom shader override, source injection or new UI settings.
+- Completed: webapp/src/preview-lighting.ts creates key/fill/rim RenderFrame lights
+  for WebGL2, WebGPU raster and ray tracing. Empty lightrule, any frame lights, or
+  an environment (including intensity0) suppress fallback. World-fixed offsets/RGB
+  are shared; ray powers multiply by PI*reference-distance-squared once. Existing
+  authored-light legacy normalization/Scene intensities opt-out remains separate;
+  Scene intensities does not remove a generated rig in an otherwise unlit scene.
+- Bounds/cache: first rendered pose after accepted geometry upload, mesh plus
+  affine analytic-ball bounds; missing/zero supplied palette entries excluded.
+  Center clamped±999000 and scale[0.0001,100] keep generated positions/powers
+  within ray1e6 limits. Extreme fits are approximate; empty/degenerate defaults
+  deterministic. Retained pose/camera changes reuse bounds until upload. Host compile
+  rollback preserves accepted rig/pending geometry, legacy reference, declaration
+  policy and last source/display frame on failure. Source, geometry and STL untouched.
+- Tests first/evidence: missing helper red /tmp/preview-lighting-red.log. Tagged
+  CPU6pass1optional native skip /tmp/preview-lighting-unit.log, independently rerun.
+  Native /tmp/preview-lighting-verified-browser.log4pass0fail0skip covers all3backends:
+  sphere shaped lighting, deliberate empty-light suppression, same STL/source,
+  ray Scene intensities and failed-edit redraw retaining darkness. Actual canvas
+  readback excludes DOM diagnostics, with lit readback guard preventing blank-canvas
+  false positives. Screenshots /tmp/shared-preview-lighting-{webgl2,webgpu,pathtracer}.png
+  inspected: directional shading; backend shading differences remain intentional.
+- Regressions: existing export, camera/reset and both environment-mode suites pass
+  /tmp/preview-lighting-browser.log. Corrected playback passes in
+  /tmp/preview-lighting-final-browser.log; that run's DOM-overlay screenshot assertion
+  is superseded by final direct-canvas checks. Animation fixture uses real native file
+  input because it still exists but was removed from SAMPLES before this task; no
+  selector restoration or assertion weakening. Tracer adapter now only converts
+  authored lights; all4 adapter tests pass /tmp/preview-lighting-tracer-adapter.log
+  after canonical pathtracer fixture path correction. Wrapper build passes
+  /tmp/preview-lighting-build-final.log. Initial cross-project type-only alias errors
+  resolved by relative type imports without runtime dependency changes.
+- Full check: /tmp/preview-lighting-core-verified.log/.status exit0; all static/spec/
+  trace/test/build checks pass with two workers. Earlier full run found one existing
+  RND-R139 mismatch (113SAMPLES versus114gallery entries). Removed only stale
+  animation index entry; source/manifest/provenance retained. Targeted gallery passes
+  /tmp/preview-lighting-gallery.log; full check rerun preserves assertions/timeouts.
+  Trace79specs/504IDs/498covered; six prior Draft gaps, no new gaps/orphans.
+  Final result1152pass/30optional skips,260filespass/9skip; independent conformance
+  PASS across RND-R156–159 and SPEC0720 Verified. No remaining source blockers.
+- Hosting: https://7vygumr6o72y.shares.zrok.io/?sample=sphere.mdg serves the rebuilt
+  app; /tmp/preview-lighting-public.log confirms200, matching JS/CSS and113entry
+  catalog. Detached static server/tunnel retained. Existing gallery thumbnails are
+  historical renders and are not regenerated by this scope; new live views use rig.
+- Next: owner feedback or next selected task. No open design questions. The rig fits
+  initial uploaded pose rather than full animation swept bounds. Webapp remains outside
+  core Git; repository-boundary/publication cleanup and reviewed checkpoint commits
+  remain separate pending work. Working-tree changes only; no broad staging, legacy
+  edits, pushes or history rewriting. Other historical full-wrapper native limitations
+  remain separate and are not claimed passing.
+
+
+### Actions menu and scene parameter overlay — 2026-12-05
+
+- Objective: owner-requested rightmost Codicon menu for Compile/Export STL/PNG and
+  hover scene overlay containing preset selector followed by stacked parameter sliders.
+  SPEC0710 RND-R151–155 independently reviewed/revised and ADR0009 approved before
+  implementation; SPEC0700 presentation amended first. No library/API/renderer changes.
+- Completed menu: #action-menu-button with local menu glyph opens named native
+  menuitem buttons retaining #compile/#stl/#png, full labels and disabled states.
+  Enter/Space/click and ArrowUp/Down/Home/End work, disabled actions are skipped;
+  selection/Escape/Tab/outside pointer dismiss with appropriate focus. Ctrl/Meta+Enter
+  still compiles without opening the menu. PNG selection closes correctly even when
+  export synchronously disables the selected button. All-disabled menu retains trigger
+  focus and dismisses by Tab. Settings/menu glyphs bring pinned local font CSS to10.
+- Completed overlay: #scene-parameter-controls inside #view consumes no layout space.
+  Hover reveals preset-first region; leaving hides unless pinned or focus is inside.
+  Parameters toggle supplies touch/keyboard access. Escape restores toggle focus;
+  outside pointer clears pin and latches dismissal until re-entry/explicit activation.
+  Empty metadata hides/reset wrapper. Panel scrolls internally on narrow/short scenes;
+  events stay off canvas camera controls. Text fallback remains if font fails.
+- Parameters: stacked named numeric ranges/readouts, native boolean/enum controls.
+  Authored bounds retained; missing finite UI bounds include accepted defaults/values
+  and expand for presets without shrinking during reuse or adding engine constraints.
+  Parameter edits/presets/same-source Compile reuse nodes and sync values, preserving
+  drag/focus, selected preset and expanded bounds. Manual parameter edits clear preset;
+  source/backend replacements may rebuild/reset. Existing compile/engine behavior used.
+- Evidence: missing-menu native red before implementation /tmp/actions-overlay-red.log.
+  Wrapper production build /tmp/actions-overlay-build.log passes. All four new native
+  cases pass in /tmp/actions-overlay-final-native.log (that run also exposed an old
+  Knots URL, corrected separately); /tmp/actions-overlay-knots.log final1pass0fail0skip
+  verifies actual Knots controls/preset/render and canonical legacy/knots.mdg URL.
+  New cases exercise keyboard/all-disabled/menu actions, hover/touch/dismissal/empty,
+  continuous drag/focus/node identity, unbounded5/-4/12 values, preset and same-source
+  compile retention, actual changed PNG/STL, overlay-free identical exports and camera
+  pan/reset outside panel. Explicit-camera/color fixture keeps image checks meaningful.
+- Existing regressions: /tmp/actions-overlay-browser.log records16 existing editor/
+  shortcut/export/file/focus/playback/backend/camera/pane/icon cases passing, plus3new
+  cases. Its two test-fixture failures (obsolete Knots path and black camera fixture)
+  are resolved by the final evidence above; no assertions/timeouts weakened. Helpers
+  open the actual menu/overlay before moved actions, including affected preset tests.
+- Full verification: /tmp/actions-overlay-core.log/.status exit0; typecheck/lint/specs/
+  trace/test/build all pass with two workers. 259files pass/9optional skipped;
+  1146tests pass/29optional skipped. Trace78specs/500IDs/494covered, six prior Draft
+  gaps, no new gaps/orphans. Independent source review has no remaining blockers;
+  same-source control/preset/bounds preservation was fixed and covered after review.
+  Final independent conformance PASS across all five IDs; SPEC0710 is Verified.
+- Visual/hosting: inspected updated /tmp/actions-overlay-{1440,390,667}.png and
+  /tmp/actions-menu-{1440,390}.png; menu/readouts/scrolling fit, scene remains active.
+  https://7vygumr6o72y.shares.zrok.io/ serves rebuilt menu/overlay/assets (200).
+  Existing detached static server/tunnel retained; metadata /tmp/modeler-webapp-server.json
+  and /tmp/modeler-zrok-share.json. Gallery-first, Editor/Gallery/none, font/ray
+  disclosures and128samples/Canvas1x/collapsed defaults retained.
+- Next: owner UX feedback or selected publication work; no open design questions.
+  Webapp remains outside core Git; repository-boundary/publication cleanup and reviewed
+  checkpoint commits remain separate pending work. Working-tree changes only, no broad
+  staging/legacy edits/push/history rewriting. Prior full-wrapper adapter fixture-path
+  and historical native limitations remain separate; not claimed passing.
+
+
+### Codicon toolbar trial — 2026-12-05
+
+- Objective: owner accepted the Codicon trial for common webapp actions. SPEC0700
+  RND-R147–150 reviewed independently and approved under ADR0009 before code;
+  companion0280/0660 notes permit icon presentation with unchanged pane semantics.
+- Completed: bundled pinned @vscode/codicons0.0.46-24 TTF (149508 bytes), CC-BY4
+  font/MIT code notices and provenance under webapp/public/icons. No extension/CDN
+  dependency. Scoped eight-glyph CSS uses20px symbols,40px desktop/44px narrow targets.
+  Font readiness switches from visible text only after FontFace loading succeeds;
+  absent API, rejected or empty results retain text without exposing private-use glyphs.
+- Actions: Open, Editor/Gallery, Compile, Reset and Play/Pause use icons with explicit
+  native accessible names/tooltips; STL/PNG formats stay visible. Native IDs, types,
+  pressed/disabled/focus and actions retained. setPlayLabel updates existing spans,
+  aria-label/title only. Gallery-first and deselectable panes preserved; ray defaults
+  remain128samples/Canvas1x/collapsed. No renderer/engine/API changes.
+- Tests first: pinned asset test failed before implementation (missing asset,
+  /tmp/icon-toolbar-red.log), then passed including real outlines for all eight glyphs.
+  Native tests cover names/targets/overflow/keyboard, Play/Pause/seek/natural end/
+  compile/static reset with node identity, blocked/no-API/empty font fallback, and
+  delayed readiness retaining edited source, focus, canvas/editor nodes and zero
+  geometry buffer uploads. Corrected test-only ambiguous file selector and animated
+  sphere fixture assumption by using scoped Open control and static ring fixture.
+- Evidence: wrapper build /tmp/icon-toolbar-build.log passes. Final tagged asset+
+  native witness /tmp/icon-toolbar-verified-browser.log passes both tests and invokes
+  all six native acceptance cases with zero skips. Earlier /tmp/icon-toolbar-browser.log
+  records all nine existing layout/edit/shortcut/export/file/focus/playback/editor/
+  camera/pane regressions passing; that initial run's new selector failure is fixed
+  in the final witness. /tmp/icon-toolbar-final-native.log additionally proves natural
+  completion and delayed-readiness checks (its static-fixture assertion was corrected).
+- Full verification: /tmp/icon-toolbar-core-final.log and .status record npm run
+  check exit0 with two workers and unchanged tests/timeouts. All static/spec/trace/
+  tests and ESM/UMD/declarations pass. Prior run terminated with SIGTERM before
+  completion; detached supervisor completed the replacement. Trace77specs/495IDs/
+  489covered; six existing Draft gaps, no new gaps/orphans. Independent source review
+  found no blockers; identified evidence gaps closed. SPEC0700 is Verified.
+- Visual/hosting: inspected /tmp/icon-toolbar-1440.png,390.png,667.png: actual glyphs,
+  readable exports, preserved focus/layout. https://7vygumr6o72y.shares.zrok.io/ serves
+  rebuilt toolbar, localfont and notice (all200); font SHA256matches pinned source.
+  Existing detached static server/tunnel retained; metadata /tmp/modeler-webapp-server.json
+  and /tmp/modeler-zrok-share.json. No credentials in docs/source.
+- Next: owner feedback on icon choices or next selected UX/publication work. No open
+  decisions for this trial. Existing webapp remains outside core Git; publication/
+  repository-boundary cleanup and reviewed checkpoint commits remain separate pending
+  work. Changes are working-tree only, no broad staging/legacy edits/push/history
+  rewriting. Full-wrapper adapter fixture-path and historical native limitations
+  remain separate and are not claimed passing.
+
+
+### Ray-tracing defaults and collapsed startup — 2026-12-05
+
+- Objective: owner-requested webapp defaults128samples, Canvas1× resolution and
+  collapsed ray controls. Amended SPEC0640 RND-R133 and companion0190 RND-R088
+  before code, retaining384 as a fixed-size option. ADR0009 approval after checklist/
+  self-review and independent environment_review; plan0640 includes this amendment.
+- Completed implementation: three HTML default changes only: select128samples,
+  select canvas mode and remove open from details#trace-controls. Native disclosure
+  also starts closed when reused for mapped-WebGPU Environment controls. Font panel
+  remains open. Existing main/engine/library factory logic unchanged; host passes
+  selected values to the tracer. Canvas1× uses CSS side independent of DPR.
+- Runtime/reload: controls continue rendering/progress while closed. User-chosen
+  quality and open/closed state survive backend/source/pane switches. Fresh/reload
+  defaults reset128/Canvas1×/closed; font disclosure returns open. Editor/Gallery/none
+  behavior and Gallery-first startup remain unchanged.
+- Tests/docs: new native RND-R133/R088 case checks JS-disabled HTML plus runtime,
+  DPR1/2 Canvas backing,128/128ready progress while collapsed, explicit8/fixed128
+  retention across modes/panes, and reset after reload. Existing quality-action
+  helpers expand the actual native summary before interacting (no direct .open
+  mutations); disclosure and resolution assertions updated without weakening deep
+  resize/capture/state checks. Fixed384 now explicitly selected/tested. Gated control
+  panel witness includes the new defaults test; README describes new defaults.
+- Evidence: /tmp/ray-defaults-red.log fails on old64sample default before code.
+  Wrapper production build passes (/tmp/ray-defaults-build.log). Native Chrome158
+  NVIDIA/Pascal fallback=false /tmp/ray-defaults-browser.log passes5/5, zero skips:
+  new defaults, DPR/capture/failed resize, disclosure preservation and both environment
+  modes. Inspected /tmp/ray-defaults-collapsed-dpr1.png anddpr2.png: active preview
+  and collapsed summary visible. Independent source/test review has no blockers.
+- Final verification: npm run check exits0 (/tmp/ray-defaults-core-check.log),
+  with two Vitest workers and unchanged assertions/timeouts:1145pass/27existing
+  optional skips;258 passing files/eight skipped. All static/spec/trace and ESM/UMD/
+  declarations pass. Independent conformance PASS; SPEC0640/RND-R088 amendments
+  Verified. Trace491IDs/485covered, six prior Draft gaps; no new IDs/gaps.
+- Next: owner-selected UX/publication work; this ray-default scope is complete
+  with no open decisions. Defaults128/Canvas1×/collapsed apply on fresh/reload;
+  runtime user choices remain retained across scene/renderer/pane transitions.
+- Hosting: https://7vygumr6o72y.shares.zrok.io/ serves rebuilt defaults; verified200,
+  samples128, resolutioncanvas and no ray open attribute. Existing detached static
+  server/tunnel retained; metadata in /tmp/modeler-webapp-server.json and
+  /tmp/modeler-zrok-share.json. No credentials in docs/source.
+- Repo caution: webapp remains outside core Git and changes remain working-tree
+  changes. Publication/repository-boundary cleanup and reviewed checkpoint commits
+  remain separate pending work. No broad staging, legacy edits, pushes or history
+  rewriting. Prior unrelated full-wrapper adapter fixture-path/historical native
+  fixture limitations remain separate; not claimed passing.
+
+
+### Deselectable Editor/Gallery pane buttons — 2026-12-05
+
+- Objective: owner-requested removal of separate Hide editor/gallery control;
+  clicking the selected Editor/Gallery button hides it, permitting no selection.
+  Amended SPEC0660 RND-R141 and companion0280 RND-R128 before implementation;
+  ADR0009 approval after checklist/self-review and independent environment_review.
+  Plan0660 includes transition-matrix and verification tasks.
+- Completed implementation: a single nullable workspacePane tracks editor/gallery/
+  none. Each button toggles its own selected state off or selects its pane; hidden
+  flags, aria-pressed and full-preview layout derive from that state. Removed old
+  toggleEditorEl, separate paneHidden state, header button/handler and obsolete CSS
+  selector. Editor/Gallery retain native keyboard behavior, aria-controls and stable
+  labels, with Show or hide tooltips. Gallery remains the fresh/reload default.
+- Preservation: source/history/selection/diagnostics/export state, editor/canvas/
+  renderer, metadata/filter/disclosure state and playback survive visibility changes.
+  Both hidden panes leave layout and Tab order; Preview fills the main grid at
+  desktop/phone/short landscape. No model/source/image/API/engine changes.
+- Tests/docs: migrated existing hide/show assertions to the active Editor or Gallery
+  button and pressed state, retaining deep undo/tab/focus/playback/zero-upload checks.
+  Added native Editor/Gallery/none transition matrix with pointer/Space/Enter, both
+  flags, focus, hidden Tab exclusion, full-layout bounds, filters/source/object identity
+  and responsive screenshots. Gallery Vitest native witness now includes the matrix.
+  README and environment-demo instructions describe deselection instead of old button.
+- Evidence: /tmp/pane-toggles-red.log fails because old separate button still exists.
+  Wrapper production build passes (/tmp/pane-toggles-build.log). Native Chrome158
+  NVIDIA/Pascal fallback=false passes12/12 with zero skips (/tmp/pane-toggles-browser.log):
+  toggle matrix plus startup, gallery loading/filter/races/failure, editor/undo/layout,
+  disclosures and both environment modes. Inspected /tmp/pane-toggles-none-1440.png
+  and390.png; both show Preview occupying the full main layout with no selected pane.
+  Changed conditional-witness file passes Biome after broadening native pattern.
+- Final verification: npm run check exits0 (/tmp/pane-toggles-core-check.log), using
+  two Vitest workers and unchanged assertions/timeouts:1145pass/27existing optional
+  skips;258 passing files/eight skipped. All static/spec/trace and ESM/UMD/declaration
+  builds pass. Independent conformance PASS; SPEC0660/RND-R128 amendments Verified.
+  Trace491IDs/485covered with six prior Draft gaps; no new requirement IDs or gaps.
+- Next: owner-selected UX/publication work. This pane-toggle scope is complete with
+  no open decisions. Gallery remains the default; clicking its selected button
+  clears both selections and gives Preview the whole main layout.
+- Hosting: https://7vygumr6o72y.shares.zrok.io/ serves rebuilt controls; verified200,
+  no separate toggle-editor element and both toolbar tooltips present. Existing
+  detached static server/tunnel retained; metadata in /tmp/modeler-webapp-server.json
+  and /tmp/modeler-zrok-share.json. No credentials in docs/source.
+- Repo caution: webapp remains outside core Git and working-tree changes remain
+  uncommitted. Owner-requested publication/repository-boundary cleanup and reviewed
+  checkpoint commits are separate pending work. No broad staging, legacy edits,
+  pushes or history rewriting. Prior unrelated full-wrapper adapter fixture-path
+  and historical native fixture limitations remain separate; not claimed passing.
+
+### Gallery-first webapp startup — 2026-12-05
+
+- Objective: owner-requested Gallery default instead of Editor. Amended SPEC0660
+  RND-R141 and companion0280 before code; ADR0009 approval after checklist/self-review
+  and independent environment_review. Existing plan0660 has startup amendment.
+- Completed implementation: initial HTML shows Gallery/hides Source with matching
+  pressed state and Hide gallery aria-controls; main.ts initializes Gallery and
+  starts metadata loading once. Initial preview compilation is independent, including
+  metadata failure. Editor remains available through the existing toolbar switch;
+  pane visibility preserves source/history/canvas/playback/settings as before.
+- Catalog repair: current sample-library.ts already had canonical pathtracer/* IDs,
+  while gallery.json/provenance retained11 flat IDs. Aligned only catalog IDs and
+  provenance keys (no model/image changes); all114 cards now load without warnings.
+  Startup normalizes historical flat trace query IDs with sampleSourcePath and uses
+  canonical pathtracer/trace-shadows fallback, preserving selector/current-card state.
+- Tests/docs: editor-focused openPage explicitly selects Editor; URL instrumentation
+  and metadata-failure routes install before automatic startup requests. Custom
+  unavailable-WebGPU and post-reload font tests explicitly enter Editor before input.
+  New RND141 case covers JS-disabled HTML, fresh/reload, legacy/direct/backend links,
+  canonical selection, decoded thumbs, metadata failure/Editor recovery and phone
+  layout. Red /tmp/gallery-default-red.log fails before change. README updated.
+- Evidence: initial targeted native8/8 pass (/tmp/gallery-default-browser.log), extra
+  unavailable-WebGPU/font2/2 pass (/tmp/gallery-default-extra-browser.log); final
+  strengthened startup case1/1 pass (/tmp/gallery-default-startup-verified.log).
+  Wrapper production build passes (/tmp/gallery-default-build-final.log). Inspected
+  /tmp/gallery-default-desktop.png (114/114 readable cards) and mobile.png (intentional
+  metadata503 recovery with live preview). Independent focused gallery CPU3pass1native
+  skip. First full check caught catalog mismatch; next was interrupted after asset
+  check timed out under heavy concurrent load. No assertions/timeouts weakened.
+- Final verification: full npm run check with VITEST_MAX_THREADS/FORKS=2 and
+  MIN_THREADS/FORKS=1 exits0 (/tmp/gallery-default-check-verified.log):1145pass,
+  27 pre-existing optional skips;258 passing files/eight skipped. All static/spec/
+  trace/ESM/UMD/declaration checks pass, unchanged assertions/timeouts. Independent
+  final conformance PASS; SPEC0660 amendment Verified.491 requirement IDs/485covered;
+  six pre-existing Draft gaps remain. Prior full-wrapper adapter fixture-path and
+  historical native fixture limitations remain separate and are not claimed passing.
+- Next: owner-selected UX/publication work; this startup scope has no open questions.
+- Hosting: prior zrok tunnel had stopped (old URL502) while local server still200.
+  Restored authorized detached share via existing account, now
+  https://7vygumr6o72y.shares.zrok.io/ (verified200/Gallery-first HTML). Existing static
+  server remains127.0.0.1:5174 serving webapp/dist. Runtime metadata remains in
+  /tmp/modeler-webapp-server.json and /tmp/modeler-zrok-share.json; no credentials
+  in source/docs. Old ypjlkwkud2bi URL is obsolete.
+- Repo caution: owner identified accumulated commit backlog during publication
+  discussion. Webapp remains outside core Git; changes are still working-tree
+  changes. Publication/repository-boundary cleanup and reviewed checkpoint commits
+  remain pending. No broad staging, legacy edits, pushes or history rewriting.
+
+### Compact skirt dancer — 2026-12-05
+
+- Objective: new dancing girl with pink skirt, orange trousers, yellow T-shirt,
+  purple hair/tassel and fewer vertices, borrowing AURORA's construction ideas.
+  SPEC0690 approved before implementation under ADR0009 after author checklist
+  self-review and independent skirt_review approval. Plan: plans/0690-skirt-dancer.md.
+- Completed: standalone editable webapp/public/samples/skirt-dancer.mdg (491lines,
+  approximately16KB), reusable capped six/eight-sided limb/body profiles, small
+  beveled head/clothing profiles, five separate digits per hand and a tied purple
+  ponytail with five separated tassel strands. No dense loft generator or BALL
+  tessellation. Mesh helpers scope pen changes away from child joint pivots.
+- Reduction: actual emitted non-indexed vertices3468 vs29688 for human-dancer:
+  88.3185percent fewer. Tagged tests enforce <=6000 and <=40percent of previous
+  human at0/.5/2/4/6/8 seconds, not source-token counts. Human dancer and AURORA
+  retained unchanged. /tmp/skirt-vertex-counts.json records measured counts.
+- Motion: closed eight-second absolute tracks; torso/head, paired arm/leg chains
+  and independent ponytail/fringe motion. Quarter-second offline two-bone leg keys
+  preserve actual sole contact within .005m; no runtime IK extension. Existing
+  dynamic/reference mode keeps full profile surfaces submitted during seeks.
+- Integration: skirt-dancer.mdg selector/direct URL, searchable Skirt Dancer card,
+  actual192px rendered thumbnail and source-matching provenance. Wrapper build
+  passes /tmp/skirt-web-build-final.log. Final thumbnail/provenance synced into
+  dist after rendering; source assets and built counterparts match.
+- Evidence: initial red5/5 in /tmp/skirt-red.log, five tagged tests cover
+  GEO-R067/GEO-R068/GEO-R069/RND-R146. Independent focused5/5 passes. Native
+  Chrome158 NVIDIA/Pascal fallback=false confirms direct load, multiple seeks,
+  playback, camera orbit/oblique capture, gallery search/image decode/activation
+  (/tmp/skirt-browser-final.log). Final /tmp/skirt-dancer-{start,wave,0.5,1,4,6,
+  oblique}.png visually show requested outfit, tassel and connected anatomy with
+  skirt front clear. Independent final conformance PASS and5/5 focused pass. Full npm check exits0 (/tmp/skirt-core-check-final.log):1145pass/27existing optional skips,258files/eight skips; typecheck/lint/spec/trace/ESM/UMD/types pass. Trace491IDs/485covered, six pre-existing Draft gaps. SPEC0690 Verified.
+- Decisions: stylized profile geometry prioritizes the requested reduction; no
+  cloth/hair simulation or photorealism. Tassel is a tied purple ponytail ending
+  in separated strands. Native initial seek captures omitted some retained profile
+  surfaces; existing dynamic mode chosen, no renderer/engine/API changes.
+- Next: owner feedback on appearance or dance. No open design question.
+- Repo caution: extensive pre-existing uncommitted changes retained. Webapp outside
+  nested core git means no isolated reproducible feature commit includes this
+  delivery without unrelated baseline work; no broad staging/partial feature
+  commit. No legacy/loop-control edits, pushes or history rewriting.
+
+### Procedural human dancer — 2026-12-05
+
+- Objective: owner-requested fairly realistic human able to dance. SPEC0680
+  approved before implementation under ADR0009 after author checklist self-review
+  and independent dancer_review spec approval. Plan: plans/0680-human-dancer.md.
+- Completed: human-dancer.mdg and deterministic Python3 authoring script
+  webapp/scripts/generate-human-dancer.py. Smooth-shaded elliptical lofts provide
+  adult head/face/ears/hair, neck, torso/pelvis, paired limbs, five digits per hand,
+  teal shirt, dark trousers and sneakers. This is a procedural articulated figure,
+  not a scan or photorealistic skin/deformation model.
+- Motion: eight-second closed groove,33 absolute quarter-second keys. Body weight
+  shifts, articulated spine/chest/head, shoulders/elbows/wrists and hips/knees/
+  ankles. Offline two-bone solutions plant shoes at z0; no runtime IK extension.
+  Existing dynamic/reference mode selected for dense explicit triangle surfaces.
+- Integration: human-dancer.mdg selector/direct URL and searchable Human Dancer
+  Gallery card, actual192px rendered thumbnail and matching source provenance.
+  Wrapper production build passes /tmp/dancer-web-build-final.log; final static
+  thumbnail/provenance synced into dist after rendering, source/dist mdg match.
+- Evidence: four tagged tests cover GEO-R065/GEO-R066/RND-R145: finite/bounded
+  anatomy, closed/repeated samples and isolated joint motion, actual transformed
+  shoe soles at all33 keys, registration/metadata/PNG. Initial red evidence in
+  /tmp/dancer-red.log; independent focused4/4 pass. Native Chrome158 NVIDIA/Pascal
+  fallback=false verifies direct load, multiple seeks, playback and gallery search/
+  image decode/activation (/tmp/dancer-browser-final.log). Final screenshots in
+  /tmp/human-dancer-{start,wave,0.5,1,4,6}.png show front-facing connected limbs,
+  visible hands, readable face and corrected shirt hem. Independent final conformance PASS.
+- Decisions/cautions: no visible platform; floor denotes mathematical z0. Native
+  render/capture intermittently omitted an optional platform despite identical CPU
+  geometry/API submission, independently diagnosed; no engine fix claimed. Rigid
+  joint surfaces approximate clothed anatomy; between-key foot interpolation is
+  approximate, while authored quarter-second keys meet .005m sole tolerance.
+- Earlier full suite had1139passes and one stale gallery-provenance assertion
+  because source was revised during the run; final rerun uses frozen source and
+  regenerated thumbnail/hash. No assertion weakened. Final npm run check exits0:1140pass/27existing optional skips,257files/eight skips; typecheck/lint/spec/trace/ESM/UMD/types pass (/tmp/dancer-core-check-final.log). Trace487IDs/481covered, six pre-existing Draft gaps. SPEC0680 Verified.
+- Next: owner feedback on appearance or dance choreography. No open design question.
+- Repo caution: extensive pre-existing uncommitted changes retained. Webapp outside
+  nested core git means no isolated reproducible feature commit can include this
+  delivery without unrelated baseline work; no broad staging or partial feature
+  commit. No legacy/loop-control edits, pushes or history rewriting.
+
+
+### Happy animated Christmas tree — 2026-12-05
+
+- Objective: owner-requested new animated webapp model: happy Christmas tree with
+  arms, hands, eyes and mouth. SPEC0670 approved before implementation under
+  ADR0009 after author checklist self-review and independent spec review.
+- Completed: webapp/public/samples/christmas-tree.mdg, three green conical tiers,
+  trunk, gold star, red/gold baubles, white eyes/dark pupils, upturned smile and
+  two jointed arms with five separated glove digits per hand. Eight-second body
+  sway and waving arm use existing closed absolute keyframe tracks. Fixed camera
+  and lights. No engine/API/legacy edits. Existing default document retained.
+- Integration: selector/direct URL christmas-tree.mdg; searchable Gallery title
+  Happy Christmas Tree; metadata manifest, actual 192px engine-rendered PNG and
+  source-hash provenance. Wrapper production assets rebuilt, including new sample.
+- Evidence: three new tagged tests cover GEO-R063/GEO-R064/RND-R144; red before
+  implementation in /tmp/christmas-red.log. Independent focused run 3/3 pass and
+  independent conformance review PASS. Native Chrome158 NVIDIA/Pascal fallback=false
+  verifies direct load, seek/playback, gallery search, image decode and activation
+  (/tmp/christmas-browser-final.log). Start/wave screenshots visually inspected:
+  /tmp/christmas-tree-start.png and /tmp/christmas-tree-wave.png. Initial profile
+  extrusion and cumulative pen issues corrected before final visual approval.
+- Full npm run check exits0:1136pass,27existing optional skips,256files/eight skips;
+  typecheck/lint/spec/trace and ESM/UMD/types builds pass. Trace484IDs/478covered,
+  six pre-existing Draft gaps/no new gaps. /tmp/christmas-core-check.log. Wrapper
+  build passes /tmp/christmas-web-build-final.log. SPEC0670 Verified.
+- Next: owner feedback or another model. No open decisions. Existing static share
+  server configuration was preserved; refreshed dist contains the new model.
+- Repo caution: extensive pre-existing uncommitted changes retained. Webapp is
+  outside nested core git, so no isolated reproducible feature commit can include
+  this delivery without unrelated baseline work; no broad staging or partial
+  implementation commit made. No pushes/history rewriting/loop-control edits.
+
+
+### Searchable thumbnail scene gallery — 2026-12-05
+
+- Objective: owner-requested searchable library with thumbnail previews and exclusive
+  Editor/Gallery panes in the webapp. SPEC0660 API-R032/RND-R139–R143 approved before
+  implementation under ADR0009 after author checklist and independent spec review.
+  Resolved pending/accepted selection states, metadata fallbacks and image lifetime;
+  companion0610/0100/0280 contracts updated. Plan: plans/0660-webapp-scene-gallery.md.
+- Completed: additive SceneManifest title/description/tags/thumbnail (image reference)
+  metadata with strict validation and no implicit I/O. All111 bundled samples have
+  metadata sidecars and actual192×192 engine PNGs embedded in named image resources.
+  Gallery catalog is samples/gallery.json; generator webapp/scripts/generate-gallery.mjs
+  and gallery-provenance.json record source/dependency hashes and render settings.
+  Offline generation rendered all111 at t=0; traced images use128pixels/8samples/3
+  interactions. External PNG/JPEG/WebP/GIF thumbnails also supported through bounded
+  resource loading, signature checks and object URL cleanup.
+- Host: first Gallery opening lazily loads metadata/images only, with six workers,
+  stable order, search across title/description/tags/category/ID, category filtering,
+  count/empty state and Retry/fallbacks. Opening cards uses existing versioned sample
+  load/compile action; plain/font/environment examples and selector/direct URLs remain
+  supported. Centralized sample IDs in src/sample-library.ts; historical flat trace-*
+  IDs now resolve to existing pathtracer files. Existing registration-test reads moved
+  to the centralized module; original query-flow/source/geometry assertions retained.
+- Visibility: Editor starts selected. Native Editor/Gallery buttons show only one
+  pane; existing hide/show follows that selected pane for preview-only layout. Source,
+  editor identity/undo, canvas/backend, playback and disclosure/filter state survive
+  pane changes. Cards stay visible after activation. Accepted ID controls current
+  card/URL; failure restores selector and stale loads cannot replace current source.
+  Edited/custom sources clear current marking; edited URL retains sample provenance.
+- Evidence: /tmp/gallery-red.log records3 expected CPU failures before schema/helpers/
+  assets existed. /tmp/gallery-generation.log completes111/111 native actual renders.
+  Final npm run check exits0 (/tmp/gallery-core-check-final.log):1133pass,27 optional
+  native skips,255 files/eight skipped; all static/spec/trace and ESM/UMD/types builds
+  pass. Wrapper production build passes (/tmp/gallery-build-final.log). Native Chrome158
+  NVIDIA/Pascal fallback=false /tmp/gallery-browser-regressions.log passes12/12 with
+  zero skips: gallery browsing/filter/pane/keyboard/mobile,111URL release, font/env
+  activation, failure/race/retry/safe metadata and existing editor/env/font/layout
+  regressions. Inspected /tmp/scene-gallery-desktop.png and mobile.png after fixing
+  image shrinking; dimension assertions prevent recurrence. Independent conformance PASS.
+- SPEC0660 Verified;481 requirements/475 covered, all six new requirements covered;
+  six pre-existing Draft gaps remain. Prior full-wrapper tracer-adapter.test.mjs
+  missing trace-metallic-tendrils fixture path and historical native WebGPU fixture
+  assertions remain unchanged; no claim that those separate suites now pass.
+- Live share https://ypjlkwkud2bi.shares.zrok.io/ serves rebuilt Gallery UI and all111
+  manifests with embedded PNGs, verified HTTP200. Choose Gallery in the toolbar;
+  reload defaults to Editor. Existing detached static server/tunnel retained; metadata
+  in /tmp/modeler-webapp-server.json and /tmp/modeler-zrok-share.json. No credentials
+  in docs/source. Refresh an existing browser tab to load rebuilt assets.
+- Next: owner-selected user-library/import/save workflows, preset cards or gallery
+  preferences. Current gallery scope complete with no open decisions. Thumbnail
+  regeneration is explicit via npm run gallery:generate after model/dependency changes.
+- Repo caution: extensive pre-existing uncommitted prerequisites/sample reorganization
+  retained. Wrapper sits outside nested core git; no isolated reproducible feature
+  commit can include this delivery without unrelated baseline work. No broad staging,
+  legacy/loop-control edits, push or history rewriting.
+
+
+### WebGPU raster environment lighting — 2026-12-05
+
+- Objective: start raster environment support with WebGPU. SPEC0650 RND-R134–R138
+  approved before implementation under ADR0009 after authoring checklist/self-review
+  and independent environment_review; companion API/profile/material/demo/control
+  specs amended first. Plan: plans/0650-webgpu-raster-environments.md.
+- Completed: optional snapshotted EnvironmentMap profile, deterministic SH9 diffuse
+  and six bounded GGX prefilter levels, mapped background, surface-v1 and legacy
+  shading, metal/rough reflection/emission and single-interface glass with TIR.
+  Raw float bits use integer textures/manual filtering without optional GPU features.
+  Shared projection inverse is extracted unchanged; mapped numeric bounds and
+  incompatible custom shaders reject before GPU mutation/platform acquisition.
+  Capture/update/resize remain atomic; owned textures release once on failure/loss/
+  dispose. Default/custom no-map WebGPU ABI/capabilities and WebGL2 are unchanged.
+- Host: current/explicit WebGPU is honored for all three existing environment demos.
+  Environment controls reuse the disclosure, hide tracer-only fields and show raster
+  limits; map/settings/disclosure state survive backend switches. Rotation/intensity
+  work without injected preview lights. Plain source clears the map. Raster glass
+  approximates a single interface; no scene shadows, object reflections, thickness,
+  absorption or caustics. Docs and direct-link instructions updated.
+- Evidence: CPU/host tagged red cases precede code (/tmp/webgpu-ibl-red.log and
+  /tmp/webgpu-ibl-host-red.log). Final core npm run check passes1130 tests/26 optional
+  skips,254 passing files/eight skipped; static/spec/trace and ESM/UMD/types builds
+  pass (/tmp/webgpu-ibl-core-check.log). Native library image/background/material/
+  roughness/TIR/legacy tint/snapshot/capture/loss/init/disposal checks pass with14
+  environment textures freed once (/tmp/webgpu-ibl-browser-final.log). Native host
+  regression run passes8/8 with zero skips, including existing WebGPU, demos, panels,
+  editor, CodeMirror, edit and layout cases (/tmp/webgpu-ibl-host-final.log).
+  Wrapper production build passes (/tmp/webgpu-ibl-host-build.log). Inspected three
+  /tmp/webgpu-ibl-*.png screenshots. Independent conformance review PASS.
+- SPEC0650 Verified;475 requirements/469 covered, all five new requirements covered;
+  six prior Draft gaps remain. Existing full-wrapper missing sample path in
+  tracer-adapter.test.mjs remains outside scope. Historical WebGPU browser-fixture.ts
+  has stale ambient/tint assertions; unchanged, not claimed passing. The new native
+  script checks current no-map ambient38/normal/depth/alpha and custom WGSL directly.
+- Live share https://ypjlkwkud2bi.shares.zrok.io/ serves final built assets (JS contains
+  Environment controls) and all three manifests, verified HTTP200. Direct links use
+  ?backend=webgpu&sample=environments/01-studio-metals.scene.json (also02/03).
+  Existing detached static server/tunnel retained; metadata in /tmp/modeler-webapp-
+  server.json and /tmp/modeler-zrok-share.json. No credentials in docs/source.
+- Next: owner-selected WebGL2 environment support or raster quality/performance
+  work; WebGPU scope complete with no open decisions. Larger-map CPU prefiltering,
+  BRDF LUT and visibility remain possible follow-ups, not delivered guarantees.
+- Repo caution: extensive pre-existing uncommitted prerequisites/sample reorganization
+  retained. Wrapper is outside nested core git; no isolated reproducible feature
+  commit can include this delivery without unrelated baseline work. No broad staging,
+  legacy/loop-control edits, push or history rewriting.
+
+### Collapsible font and ray-tracing controls — 2026-12-05
+
+- Objective: owner-requested visibility toggles for font/ray controls. SPEC0640
+  RND-R132/R133 approved before code under ADR0009 after authoring/review checklist
+  self-review and independent environment_review. Plan in plans/0640.
+- Completed: native open details/summary wrappers labelled Font controls and
+  Ray-tracing controls, with body IDs font-controls/trace-control-fields and
+  aria-controls. No custom toggle JS or state duplication; existing font fields
+  and ray-control fields/values stay in the DOM. trace-controls remains the
+  backend-gated outer ID, now typed HTMLDetailsElement. Summary styling follows
+  the dark UI/focus rules with mobile touch height; flex layout stays on bodies.
+- Semantics: expanded on reload, independently collapsible with pointer/Space/
+  Enter; hidden fields leave layout/Tab order. Font loading continues while hidden.
+  State survives source/editor and raster/tracer transitions; no resource reload,
+  editor/backend recreation or settings changes from visibility. Existing resize
+  observer still fits preview; fixed ray resolution remains unchanged.
+- Evidence: /tmp/control-panels-red.log fails on missing disclosure before code.
+  Final native /tmp/control-panels-browser.log, Chrome158 NVIDIA/Pascal,
+  fallback=false:6/6 pass, zero skips. Panel test covers pending font completion,
+  selection/status/source/undo, focus/Tab exclusion, environment/quality retention,
+  fixed128pixel output, zero new compute pipelines/map textures, identical canvas/
+  editor, desktop/phone/short landscape, backend/editor transitions and reload.
+  Existing environment demos, editor visibility, CodeMirror, edit and layout cases
+  also pass. Inspected /tmp/control-panels-collapsed.png. Independent conformance PASS.
+- Full core npm run check exits0 (/tmp/control-panels-core-check.log):1126 pass,
+  24 optional skips;253 passing files/eight skipped; all static and ESM/UMD/types
+  checks pass. Wrapper build passes (/tmp/control-panels-build.log). SPEC0640
+  Verified;470 requirements/464 covered, both new covered and six prior Draft
+  gaps unchanged. Full wrapper npm test still has the prior sample-path blocker;
+  no unrelated sample files/routes/assertions changed and no claim it now passes.
+- Live share https://ypjlkwkud2bi.shares.zrok.io/ serves rebuilt panels; verified200
+  with both summaries/body references. Refresh to see the update. Existing
+  background server/tunnel retained; state in /tmp/modeler-webapp-server.json and
+  /tmp/modeler-zrok-share.json. No credentials in docs or source.
+- Next: owner-selected UX or environment work. Existing sample-path/full-wrapper
+  repairs remain separate. No open decision for the completed visibility scope.
+- Repo caution: retain extensive pre-existing uncommitted prerequisites and sample
+  reorganization. Wrapper is outside nested core git; no isolated reproducible
+  feature commit can include this delivery without unrelated baseline work. No
+  broad staging, legacy/loop-control edits, push or history rewriting.
+
+### Webapp environment mapping demos — 2026-12-05
+
+- Objective: owner-requested visual environment demos in the webapp. SPEC0630
+  RND-R129–R131 approved before code under ADR0009 after authoring checklist /
+  self-review and independent environment_review. Plan in plans/0630.
+- Completed: three selectable/direct-link manifests under
+  webapp/public/samples/environments/:01-studio-metals,02-daylight-diffuse,
+  03-glass-gallery (all .scene.json), with separate current-DSL .mdg sources.
+  Three analytic balls plus two ground triangles each; explicit cameras/materials,
+  no authored LIGHTs or emission. Two original 128x64 synthetic HDR panoramas:
+  studio warm/cool softboxes and daylight sky/ground/broad sun. Reproducible
+  generator scripts/generate-environment-demos.ts and origin/usage README added
+  as workspace files; no external assets, dependencies, randomness or library API.
+- Wrapper src/scene-samples.ts explicitly prepares manifest/source/HDR through
+  ./scene APIs; main accepts both together only after loadVersion guard. Failures
+  and stale resolutions/rejections preserve accepted source/map. Demo chooses
+  tracer even from raster/direct URL. TypeScript/Vite aliases admit @modeler/scene.
+- Active map is host-owned across source editing, compilation, quality and
+  backend switches. Environment name/intensity[0,10]/rotation[0,360]degree controls
+  recreate immutable tracer backend; invalid values restore UI without replacing
+  accepted renderer. Plain sample/file clears map; existing preview lighting returns.
+  No preview-light injection with map, including the separate Lighting change path.
+  Raster surface-v1 selection retains existing unsupported-material failure and
+  tracer recovery restores settings; raster IBL remains out of scope.
+- Tests-first: /tmp/environment-demos-red.log missing files;
+  /tmp/environment-demos-browser-red.log absent selector. Four CPU asset tests
+  pass (manifest-relative resolution, HDR radiance variation, material/camera/
+  bounded geometry/determinism). Review found secondary Lighting handler bug;
+  /tmp/environment-demos-lighting-red.log proves live LIGHT count3!=0 before fix.
+  PNG capture can rerender and mask this preview-only issue, so regression checks
+  live uniform LIGHT count0 before confirming black intensity0 PNG.
+- Final native evidence /tmp/environment-demos-browser-final.log:Chrome158,
+  NVIDIA/Pascal, fallback=false;5/5 pass, no skips. Three selector/direct-link
+  demos, real environment textures, zero injected lights, repeated PNGs, rotation,
+  zero/off-step/invalid intensity, edited source/quality/backend retention,
+  HTTP/malformed HDR rejection, delayed success/failure races, plain sample/file
+  clearing; existing CodeMirror/editor-toggle/edit/responsive layout tests pass.
+  Screenshots /tmp/environment-demo-01-studio-metals.png,
+  /tmp/environment-demo-02-daylight-diffuse.png and
+  /tmp/environment-demo-03-glass-gallery.png inspected. Independent conformance PASS.
+- Full core npm run check exits0 (/tmp/environment-demos-core-check.log):1126
+  tests pass/23 optional skips;253 passing files/seven skipped, all static and
+  ESM/UMD/declaration checks pass. Wrapper build exits0
+  (/tmp/environment-demos-build.log). SPEC0630 Verified;468 requirements/462 covered,
+  all three new covered, six pre-existing Draft gaps unchanged. Final spec/trace
+  lint regenerated after status settlement. No claim that unrelated full wrapper
+  npm test passes: old trace-metallic-tendrils path issue from prior handover remains.
+- Live share https://ypjlkwkud2bi.shares.zrok.io/ serves rebuilt static assets.
+  Append ?sample=environments/01-studio-metals.scene.json (or02-daylight-diffuse /
+  03-glass-gallery) to open demos. All manifest/source/HDR dependencies verified200
+  over share. Background server/tunnel state remains in /tmp/modeler-webapp-server.json
+  and /tmp/modeler-zrok-share.json; URL lifetime depends on these processes.
+- Next task: owner-selected HDR import/manifest UI, faster environment importance
+  sampling or raster IBL. Existing unrelated sample-path repairs/full wrapper
+  rerun remain separate. Quality remains user-selected; glass benefits from6–8
+  interactions and128+samples. No open decision for the completed demo scope.
+- Repo caution: preserve extensive uncommitted prerequisites and reorganized sample
+  folders. Wrapper sits outside nested core git; no isolated reproducible feature
+  commit can include this delivery without pre-existing uncommitted work. No
+  legacy/loop-control edits, broad staging/push/history rewriting or credential
+  recording. Existing zrok environment/share retained; no tokens in source/docs.
+
+### Webapp editor visibility — 2026-12-05
+
+- Objective: owner-requested hide/show editor in the separate webapp. Amended
+  SPEC0280 before implementation with RND-R128; independent spec approval and
+  authoring checklist/self-review under ADR0009. Plan: plans/0280-editor-visibility.
+- Completed: Preview-header Hide editor/Show editor button with aria-controls /
+  aria-expanded, complete source-pane hiding and one-cell responsive preview
+  layout. Same editor and renderer remain alive; source/selection/history,
+  diagnostics, exports and playback are preserved. Existing ResizeObserver fits
+  the canvas. Visibility is page-local and defaults to shown on reload. Matched
+  existing compact Reset view styling to avoid narrowing the phone preview.
+- Tests/evidence: tests-first missing-control failure /tmp/editor-visibility-red.log.
+  Final native Chrome158 NVIDIA/Pascal focused run4/4 pass, no skips:
+  /tmp/editor-visibility-focused.log covers R128 and existing workspace, edited
+  state and CodeMirror workflows. Witness proves zero program/geometry uploads
+  and identical editor/canvas. Desktop/phone/short landscape, keyboard/tab/focus,
+  undo/selection, diagnostics/playback and reload covered. Inspected screenshots
+  /tmp/editor-visible.png and /tmp/editor-hidden.png. Independent conformance PASS.
+- Full core npm run check exits0 (/tmp/editor-visibility-core-check.log):1122 tests
+  pass/22 optional skips;252 passing files/seven skipped, all builds and static
+  checks pass. Trace465 requirements/459 covered;new R128 covered, six prior Draft
+  gaps unchanged. Wrapper build passes (/tmp/editor-visibility-build.log).
+- Verification limit: full wrapper npm test exits1 before browser suite because
+  an existing adapter test reads public/samples/trace-metallic-tendrils.mdg while
+  file resides at public/samples/pathtracer/trace-metallic-tendrils.mdg. Three
+  adapter tests pass, one ENOENT failure; evidence
+  /tmp/editor-visibility-wrapper-check.log. No assertions/sample routes changed.
+  SPEC0280 amendment is Implemented; do not claim full-wrapper Verified yet.
+- Next: repair the pre-existing sample-path mismatch under the relevant sample
+  specs, rerun full wrapper npm test, then settle SPEC0280 Verified. Owner may
+  choose further editor UI; no open design question for the implemented toggle.
+- Live app: static build served in background on127.0.0.1:5174, existing zrok
+  public URL https://ypjlkwkud2bi.shares.zrok.io/ verified200 with toggle markup.
+  Runtime state/log paths /tmp/modeler-webapp-server.json and
+  /tmp/modeler-zrok-share.json; background processes own the URL lifetime.
+  Account credentials remain in zrok's home configuration; never put tokens here.
+- Repo caution: extensive pre-existing uncommitted core/wrapper work; wrapper is
+  outside nested core git. Only toggle, tests/docs/spec/trace/handover changed in
+  this task. Preserve baseline sample reorganization. No legacy/loop-control edits,
+  broad staging, push or history changes; no isolated reproducible feature commit
+  is possible without the pre-existing uncommitted wrapper/prerequisites.
+
+### HDR environment mapping — 2026-12-05
+
+- Objective: continue scene manifests with actual environment-map transport.
+  SPEC0620 API-R030/R031 and RND-R125–R127 approved under ADR0009 before code,
+  after authoring checklist/self-review and independent environment_review.
+  Companion SPEC0100/0190/0610 amended first; implementation plan in plans/0620.
+- Completed: CPU Radiance RGBE decoder (flat, legacy repeat, modern RLE), signed
+  Y/X normalization and header exposure/colour correction. Strict encoded/dimension/
+  pixel/radiance bounds and API-E007 decode errors. Shared EnvironmentImage/Map
+  types and immutable map snapshots; no new dependencies or root exports.
+- ./scene adds decodeRadianceHDR and explicit loadSceneEnvironment: selected
+  preset override/scene fallback, success(null) when absent, snapshotted async
+  preparation through existing URI/data loaders. SPEC0610 base loadScene remains
+  source/fonts-only and keeps images/environments lazy until explicitly requested.
+- ./render path-tracer options accept environmentMap. Optional shader variant
+  uses an owned rgba32uint float-bit texture and manual bilinear filtering, wraps
+  longitude/clamps poles, applies intensity/rotation to all ray escapes, including
+  background, diffuse, glossy/mirror and glass. Constant-only variant remains
+  available without map GPU resources. Mapped transport bypasses the indirect
+  normal-map-cache shortcut; photon emission still comes from authored lights.
+- Evidence: /tmp/environment-red.log and /tmp/environment-browser-red.log record
+  tests-first missing-function failures. Focused scene/path-tracer suite:55 pass,
+  13 gated skips. Independent environment_review conformance PASS, including
+  decoder bounds, snapshots, shader compatibility and lifecycle.
+- Native GPU evidence: /tmp/environment-browser.log, Chrome158 NVIDIA/Pascal,
+  fallback=false. Direction/seam/pole/intensity/rotation probes, uniform-map vs
+  constant diffuse/mirror/gloss/glass images, directional mirror/glass captures,
+  backgrounds, finite secondary diffuse cache-bypass fixture, caller mutation,
+  repeat/concurrent captures; all16 textures released once, including init failure,
+  device loss and repeated disposal. Browser harness uses an isolated blank page
+  to avoid unrelated spike-page sample imports.
+- Full npm run check exits0 (/tmp/environment-full-check.log):1122 tests pass,
+  21 optional skips;252 passing files/seven skipped. Typecheck/lint/spec/trace and
+  ESM/UMD/declarations pass. Built scene/render imports prepare embedded HDR from
+  a manifest in Node with no root exports. SPEC0620 Verified;464 total requirements,
+  458 covered;all five new requirements covered, six pre-existing Draft gaps remain.
+- Next task: owner-selected wrapper manifest/environment controls, raster IBL,
+  or HDR importance sampling/MIS for faster bright-source convergence. No editor
+  UI or raster IBL is included in this library pass. README documents integration.
+- Decisions/limits: explicit immutable map per backend; recreate backend to change
+  map. Linear top-to-bottom RGB, <=4096 per axis/4194304 pixels, radiance<=1e6,
+  intensity<=1000. At least two interactions for diffuse/environment escape;
+  existing stochastic sampling can converge slowly around small bright sources.
+  EXR/LDR decoders, X-major HDR and environment photon emission remain future work.
+- Repo state/cautions: extensive pre-existing tracked/untracked work, including
+  prerequisite fonts, manifest API, tracer and sibling wrapper. This pass only
+  edits modeler-v2; no legacy/loop-control edits, broad staging, push or history
+  changes. No isolated reproducible commit can include this feature without its
+  pre-existing uncommitted prerequisites; retain all changes for owner review.
+
+### AURORA humanoid sample — 2026-12-05
+
+- Objective: owner-requested fancy humanoid with many joints, added alongside
+  the prior three bones samples. SPEC0600 amended before implementation to four
+  samples under existing ANIM-R042/R043/RND-R124. Independent spec review asked
+  for explicit anatomy/gesture witnesses and accurate lifecycle status; resolved
+  and amendment Approved under ADR0009 after re-review and self-review. Original
+  three-scene verification history preserved. No engine/API/grammar changes.
+- Added webapp/public/samples/bones/04-aurora-humanoid.mdg, registered in sample
+  selector and URL loader, documented in folder README. AURORA has pearl/navy
+  beveled armor, cyan visor/chest core, gold joints, backpack radiator, antennae
+  and marked display plinth. Eight-second greeting with raised waving hand,
+  finger curling, torso/head/eye/jaw/antenna and leg/toe motion.
+- Exact measured rig:80 moving bindings,14 nested track levels,3856 triangles,
+  1546 emitted commands.14 axial/head bindings +24per arm +9per leg. Each hand
+  has five digits with three animated joints each; both feet have three animated
+  toes. Independent doubling of maxiter10000->20000 leaves the entire stream
+  identical (/tmp/robot-independent-probe.log). No skinning/IK/dynamic tags,
+  external assets, capacity exceptions or eligibility changes.
+- Shell mesh helpers scope MOVETO/LINETO frame advancement away from anatomical
+  child pivots. Colors are additive in the DSL; bevel endpoints preserve the
+  start attributes. Shallow armor chamfers fit their sweep depth. All scales
+  and attributes stay constant; isolated POSE_KEY helpers close absolute keys
+  exactly at0/8. No implementation guard was relaxed for authoring.
+- Extended generic public-file tests to fourth scene and exact80 count. Added
+  executable joint-tree test using isolated component root-track signatures:
+  two palms, each five three-joint digit chains; two feet each three moving toes;
+  local head/chest/digit tracks vary, and right palm rises above shoulder at2s.
+  Existing reference position/normal, one-upload, deterministic repeated seek,
+  exact loop STL/poses and frustum checks apply; robot adds peak2s framing.
+- Independent specification/conformance approval; focused humanoid generic and
+  anatomy cases2/2 pass (/tmp/robot-focused3.log, /tmp/robot-independent.log).
+  Actual /tmp/robot-browser.log:1pass0skip with REQUIRE_WEBGPU=1, BOTH raster
+  backends and both window layouts. Public file/URL, changed poses, STL/PNG,
+  closed loop and zero extra vertex uploads through seek/play/resize/capture.
+  Added raised-hand peak preview/framing. All six captures visually inspected;
+  GL/GPU views match, complete hands/head/feet and greeting. Contact sheet
+  /tmp/robot-contact.png; individual /tmp/bones-04-aurora-humanoid-*.png.
+  No native hardware/performance claim.
+- Wrapper build /tmp/robot-final-web-build.log passes (existing bundle advisory).
+  First full run /tmp/robot-check.log passed all1,104 tests/20 optional skips
+  before process SIGTERM143 ahead of build. Standalone core build passes
+  /tmp/robot-core-build.log. Complete rerun /tmp/robot-final-check.log exits0
+  with VITEST_MAX_THREADS/MAX_FORKS=4 and MIN_THREADS/MIN_FORKS=1 (no test or
+  coverage changes):1,104 tests pass/20 optional skips,249 passing files/seven
+  skipped. All six nested-scene cases pass; typecheck/lint/spec/trace and
+  ESM/UMD/declarations pass. SPEC0600 Verified including the humanoid amendment;
+  67 specs/454 requirements/448 covered, six prior Draft gaps unchanged/no new
+  orphans. Earlier three source models remain unchanged.
+- Next task owner-selected; no blocking design questions. Preserve the extensive
+  pre-existing dirty/untracked core and unrelated wrapper work. No legacy or
+  loop-control edits, broad staging/commit, pushes or history changes. An isolated
+  commit is not formed from mixed prior untracked engine and sibling wrapper data.
+
+### Nested joint animation samples — 2026-12-04
+
+- Objective: owner-requested three animated scenes in webapp/public/samples/bones.
+  SPEC0600 ANIM-R042/R043/RND-R124 approved under ADR0009 after independent spec
+  approval and authoring/animation/conformance self-review, before sample code.
+  No engine, API, grammar, eligibility or capacity changes.
+- Public standalone files registered in selector and URL loading:
+  01-mechanical-centipede.mdg:86 moving bindings,15 joint levels,3780 triangles;
+  02-kinetic-canopy.mdg:64 bindings,7 levels,4684 triangles;
+  03-clockwork-aviary.mdg:80 bindings,9 levels,3068 triangles. Counts exclude
+  static identity0. README explains rigs, edit points, retention and playback.
+- Centipede has twelve nested spine roots,24 hip/knee/toe chains and neck/jaw.
+  Canopy has an animated trunk and six binary crown tiers. Aviary instances four
+  hover roots, each with two eight-joint wings and three tail hinges. Finite
+  named levels terminate all rigs. Independent doubling of maxiter leaves each
+  complete command stream unchanged (/tmp/nested-independent-probe.log).
+- All animation uses existing attached rigid rotation/translation tracks,
+  constant scales/attributes and isolated absolute POSE_KEY helpers. Exact first/
+  last keys close an8-second cycle. Capped struts, pins, armor/panels keep all
+  meshes small. No blended skinning/IK/dynamic tags or external assets.
+- Tagged tests in test/conformance/animation/nested-scenes.test.ts read actual
+  public files, measure executable varying-track depth, verify exact binding
+  counts/finite meshes, constant key scales/attributes, reference positions and
+  normals at1.35/3.2, repeated seeks, one geometry upload and exact0/8 STL/poses.
+  Added vertex frustum checks at square/wide aspects over four poses. Depth-plane
+  checks use abs(NDCz)<1; the .99 silhouette margin applies to x/y only. Initial
+  test incorrectly applied the edge margin to nonlinear depth; corrected without
+  changing sample cameras or weakening the actual visibility contract.
+- Independent specification and conformance reviews approve; independent initial
+  conformance suite4/4 pass (/tmp/nested-independent.log). All twelve browser
+  captures visually inspected; GL/GPU views match, complete silhouettes and clear
+  nested assemblies. Contact sheet /tmp/bones-contact.png.
+- Actual Chromium SwiftShader final /tmp/nested-browser-final.log:3pass0skips
+  with REQUIRE_WEBGPU=1. Each PUBLIC scene on BOTH raster backends at1440x900
+  and1100x1200 layouts; visible changed pose, STL/PNG, exact loop, play/seek/
+  resize/capture zero extra vertex uploads and sample URL load pass. Explicit
+  colored-silhouette inset>5px passes. Independent PNG landscape margins68/103/
+  26px respectively, identical GL/GPU. Wrapper always uses a square canvas in
+  both window orientations; arbitrary tall library canvases are outside this
+  sample task. No native hardware/performance claim.
+- Wrapper build /tmp/nested-web-build.log passes (existing bundle advisory).
+  Final full core check /tmp/nested-final-check.log exits0:1,102 tests pass/
+  20 optional skips,249 passing files/seven skipped. Corrected nested-scenes
+  file4/4 pass in the full run. Typecheck/lint/spec/trace, ESM/UMD/types pass.
+  SPEC0600 Verified;67 specs/454 requirements/448 covered; six pre-existing
+  Draft gaps unchanged, no new orphans. Initial full run had only the depth
+  margin test bug; all settled checks pass.
+- No blocking design questions. Next task is owner-selected; these samples are
+  complete and Verified. Preserve extensive pre-existing
+  dirty/untracked core and unrelated wrapper work. No legacy or loop-control
+  edits, broad staging/commit, pushes or history changes. An isolated commit is
+  not formed from mixed prior untracked engine sources and sibling wrapper data.
+
+### Scalable bone tables — 2026-12-04
+
+- Objective: owner-authorized next step after retained rigid groups: SPEC0590,
+  GEO-R062/RND-R121/R122/R123/ANIM-R041. Uint16 representation ceiling is65,536
+  entries (indices0..65,535); actual backend maxBones includes identity0.
+  Optional custom capability defaults32; malformed host metadata throws API-E004
+  after clearing compile state. Capacity overflow uses whole-scene CPU fallback
+  above maxBones-1 moving bindings. Every rigidity/numeric guard is retained.
+- Shared geometry constant, capacity/packing helpers and backend-aware snapshots
+  replace fixed32 validation. Valid vertex and analytic primitive indices beyond
+  actual capacity reject RND-E004; malformed primitive representation remains
+  RND-E008. BALL fixtures explicitly accept32 and65535 and reject65536.
+- WebGL2 uses a nearest/clamped RGBA32F texture at reserved unit0, four texels per
+  column-major matrix; width<=1024 and capacity derive from MAX_TEXTURE_SIZE.
+  Active/required/attempted-high-water rows clear missing slots. Context recovery,
+  capture, partial initialization and disposal own their texture resources.
+- WebGPU raster uses read-only matrix storage at group0 binding1, compact224-byte
+  uniform State at binding0. Capacity=min65536/device buffer byte limits divided
+  by64. Both raster backends retain GPU geometry and update only pose data.
+- Tracer preserves its eight-storage-binding budget: append a matrix tail after
+  immutable CPU scene attributes at binding6. State is288bytes, with base/count
+  in boneInfo. Reserve half the device binding budget for the palette (max4MiB),
+  validate combined buffer limits. Shared attributeBoneTable packs upload,
+  capture and photon-job transport; saved captures/jobs own attributes AND poses
+  across asynchronous photon preparation and later live scene replacements.
+  Tracer default missing/empty palette remains identity0; explicit zero stays
+  zero, missing nonzero slots are zero on CPU/shader. Existing CPU BVH refits,
+  cache rebuilds and native BALL restrictions remain; no GPU-refit claim.
+- Independent conformance review caught/fixed pre-validation tracer tail writes
+  and photon jobs missing the new tail. All CPU refit/cache validation and
+  candidate allocations now precede tail writes; synchronous failed pose writes
+  mark unavailable rather than allow mixed accepted/attempted preview state.
+  Same-key frames still restore the requested palette. Primitive metadata
+  capacity is checked before snapshot reuse. Review approves32 distinct focused
+  tests (/tmp/tables-independent-focused.log, /tmp/tables-independent-final.log).
+- Public sample webapp/public/samples/bone-table-256.mdg equals isolated fixture
+  test/fixtures/models/anim-bone-table-256.mdg; selector/URL registered.16x16
+  beveled tiles use256 distinct bindings,257 matrices including identity. Tests
+  compare positions/normals against evaluator geometry and prove no evaluator/
+  mesher work during retained seek. Unknown/constrained custom fallback and
+  malformed capability after a successful compile are covered.
+- Actual Chromium SwiftShader /tmp/tables-webapp-browser.log:3pass0skip for
+  translation/rigid/256 scenes on BOTH raster backends with REQUIRE_WEBGPU=1.
+  Seek/play/capture perform zero extra vertex uploads; current-pose STL/PNG,
+  backend-independent STL and exact closed-loop export restoration pass.
+  /tmp/modeler-256-groups-{webgl2,webgpu}.png visually inspected; matching16x16
+  arrays. No native hardware/performance claim.
+- Actual /tmp/tables-tracer-browser3.log PASS: high-index tracing/shrink/default
+  palettes, invalid CPU pose performs zero tail writes, saved captures across
+  live geometry AND pose replacements, real2048-deposit high-index triangle
+  caustics across pending photon work. /tmp/tables-photon-regression2.log passes
+  all existing photon lifecycle, point/finite energy, gather,1..4 mirror chains,
+  cutoff/Fresnel, covered/later-diffuse/mirror-prefix and index/flat oracles.
+  /tmp/tables-tints-regression.log passes native colors across raster/tracer;
+  /tmp/tables-direct-oracles.log passes reflection and mixed glass/target paths,
+  registry, deterministic/zero captures and atomic rejection. Direct GPU fixture
+  uniforms/attribute/shading transports were migrated to the new ABI; public
+  unsupported glass now checks the pre-existing SPEC0370 RND-R101 rejection.
+  Independent review approved those fixture migrations without weakening.
+  Wrapper settled build passes /tmp/tables-settled-webapp-build.log (existing
+  bundle-size advisory).
+- Verification complete: /tmp/tables-final-check.log exits0,1,098 tests pass/
+  20 optional skips (including the new browser opt-in case separately exercised),
+  248 passing files/seven skipped. Typecheck/lint/spec/trace and ESM/UMD/types
+  builds pass; settled lint /tmp/tables-settled-lint.log also passes after direct
+  oracle migrations. SPEC0590 Verified;66 specs/451 requirement IDs/445 covered,
+  six pre-existing Draft gaps unchanged/no new orphans. Independent32 focused
+  tests plus six BALL tests pass. Prior full check exposed two obsolete BALL
+  fixed32 assertions; SPEC0210 amended before strengthening Uint16 boundaries.
+- Companion specs0030/0050/0060/0100/0130/0140/0160/0190/0210/0560/0580,
+  ADR0006/0019, README and renderer/geometry skills document the new capacity and
+  explicit WIP shader override ABI. No legacy uniform shim; hosts update GLSL
+  uBoneTexture and WGSL matrix storage overrides according to SPEC0590.
+- Next candidate: guarded constant uniform-scale groups, broader fixed sweeps,
+  pose dirty ranges, or hybrid meshes (separate specs). No blocking design open
+  questions. Preserve the extensive pre-existing dirty/untracked core and
+  unrelated wrapper changes. No broad staging/commit, pushes/history rewrite,
+  legacy or loop-control edits. An isolated commit is not formed from mixed
+  prior untracked retained-animation/tracer sources.
+
+### Retained rigid rotation groups — 2026-12-04
+
+- Objective: owner-requested GPU retention after unit-quaternion semantics.
+  SPEC0580 ANIM-R038/R039/R040 implemented. Fixed triangle/helper assemblies
+  and eligible axial XY profiles/caps/ordinary or compound bevels share one
+  binding per animated root under rotation and translation, with independent
+  nested and repeated instances. Static geometry retains identity bone zero.
+- Renamed private animation/translation-groups.ts to rigid-groups.ts and extended
+  the same compiler, rather than adding a second path. Latest time-track node
+  occurrence identifies a root. Local suffix replay starts at position0 and
+  identity orientation while baking the fixed root scale once. Group matrix is
+  poseMatrix(sampled world root with scale1), so child matrices are absolute and
+  parent motion is not applied twice. Existing BALL/isosurface leaves retain
+  separate full-pose bindings; both kinds share the existing 31 usable slots.
+- Preserved all-ancestor constant scale/attribute proof and existing dynamic,
+  pruning/selection, positive/bounded command scale, contiguous triangle,
+  same-root endpoints/paths, axial XY sweep, near-degenerate/tangent conditioning,
+  Float32/cancellation and edge-collapse-quantization fallbacks. Varying group
+  scale, unsupported sweeps and mixed dynamic geometry stay whole-scene CPU.
+  Unit quaternions/SLERP and source/API/IR/shader layouts remain unchanged.
+- Strengthened numeric admission for quaternion reassociation: raw vertices and
+  sweep endpoints include depth-dependent double position and transported-normal
+  budgets. Generated-mesh conditioning includes actual bevel/miter extents and
+  rotated-normal uncertainty, in addition to existing Float32 inspection margins.
+  Cheap active budget regression: parent x19.9 with .07151 offsets retains;
+  .07152 falls back although the prior Float32-only budget still passes.
+- Public sample webapp/public/samples/rigid-motion.mdg equals isolated fixture
+  test/fixtures/models/anim-rigid-groups.mdg and is registered in the selector
+  plus ?sample=rigid-motion.mdg. It combines static context, helper triangles,
+  beveled shells and noncommuting parent/child motion. Independent review caught
+  RESET being ignored during track collection; fixed sample authoring with
+  isolated absolute POSE_KEY helpers, preserving track semantics. Exact t4/t0
+  bone poses and STL now match in a regression test.
+- Independent specification and conformance reviews approve current source.
+  New rigid-groups.test.ts has 21 passing tests (/tmp/rotation-final-focused.log),
+  including reference fractional poses/normals/materials, root-scale baking,
+  sibling isolation, indexed placement, palette, poisoned-mesh/no-evaluator
+  playback, deterministic STL/PNG, recompile/failure lifecycle, quantized/
+  tangent/pruning/cross-scope fallbacks and path-tracer refit containment with
+  immutable packed geometry/BVH topology. Two obsolete unconditional rotation
+  fallback cases in groups.test.ts were replaced by stronger positive R038
+  witnesses after amending SPEC0560 R033; scale/attribute negatives remain.
+- Independent 21-test run passes. /tmp/rotation-independent-probe.log checks
+  30 randomized nested models at 300 poses, one upload per model, max position
+  error1.18e-7 and normal error6.81e-8. Initial fullcheck /tmp/rotation-check.log
+  passes1081 tests/19prior optional skips. Final /tmp/rotation-final-check.log
+  exits0 after loop/budget additions:1083pass/19prior optional skips,245passing
+  files/7skipped; typecheck/lint/spec/trace/ESM/UMD/declarations all pass.
+  SPEC0580 Verified; traceability65specs446requirements440covered, six prior
+  Draft gaps unchanged/no new orphans. Independent final21tests pass in
+  /tmp/rotation-independent-final.log.
+- /tmp/rotation-final-web-build.log passes. Browser harness now shares upload/
+  seek/capture assertions for translation and rigid fixtures, selecting the
+  public rigid sample and asserting its exact closed cycle. Final actual
+  Chromium SwiftShader browser /tmp/rotation-browser.log exits0 with4pass/0skip,
+  REQUIRE_WEBGPU=1 for breathing-ring, solar, translation and rigid groups on
+  BOTH raster backends. Rigid sample zero additional vertex uploads and exact
+  t4/t0 exports pass. /tmp/modeler-rigid-groups-{webgl2,webgpu}.png previews both
+  visually inspected. No native GPU/performance claim. Path tracer mechanism remains shader poses
+  plus CPU BVH refit/cache updates when bones change; no GPU-refit claim.
+- Companion specs0100/0160/0560/0570 and README updated before implementation;
+  wrapper changes are one selector entry, the new sample and shared browser test.
+  Preserve extensive pre-existing dirty/untracked core and unrelated wrapper work.
+  No broad staging/commit, pushes/history rewrite, legacy/control-plane edits or
+  unrelated fixes. An isolated commit is not formed from mixed prior untracked
+  retained-animation sources. Next candidate: guarded uniform-scale groups,
+  broader fixed sweeps or larger bone tables; hybrid meshes remain separate.
+
+### Unit quaternion animation — 2026-12-04
+
+- Objective: owner explicitly authorizes corrected WIP semantics without a
+  compatibility mode. SPEC0570 implements unit Hamilton orientation, independent
+  scalar scale, shortest-path SLERP and shared normalization. No schema/API
+  signatures, shader ABI or palette changes. Legacy is untouched/read-only.
+- src/math/quaternions.ts now owns robust normalization (finite components,
+  norm >1e-12, max-component scaling for huge finite tuples, copy-on-use,
+  already-unit fast path within2*Number.EPSILON). One shared cutoff and no
+  per-call epsilon overrides. SLERP normalizes endpoints, aligns signs for
+  negative dot, keeps supplied sign on exact zero-dot ties, and uses NLERP
+  above dot0.9995. rotationSpeedBound uses aligned chord/sum, with numerical
+  headroom, avoiding acos rounding tiny rotations to zero.
+- animation/tracks.ts normalizes exact/single/clamped samples, reuses shared
+  vector/scalar lerp helpers and exposes original-key angular-speed bounds.
+  evaluator/frame.ts normalizes frame inputs/composition/local translations;
+  retained DAG replay reuses these operations. Geometry normalizes command
+  frames once in readQuat/readFrame, removing repeated per-point normalization
+  from BALL/isosurface/profile/cap/vertex/ribbon operations. Vector normal
+  normalization remains. Camera orbit uses the shared normalizer.
+- Invalid orientation uses ANIM-E004 inside evaluator boundaries, GEO-E003 in
+  geometry (tuple shape remains GEO-E001), CAM-E002 at camera boundaries.
+  Host orbit subnormal tuples are intentionally rejected now. Structural IR
+  validation/serialization retains caller input; normalization is on use and
+  does not mutate data. Quaternion magnitude carries no implicit scale.
+- Retained analysis replaces normMin/normMax/rotation amplification with
+  orientationValid across keys and constants. Spatial segmentNormMin remains
+  for eye/target separation. Camera up/view safety uses the stable angular
+  bound from ORIGINAL key intervals during subdivision, with position/error
+  margins. All other scale/pruning/attribute/numeric/topology/palette guards
+  remain. SPEC0560 groups remain translation-only; rotating/scaling BALL and
+  isosurface leaves remain retained. General polygon rotation proof is NEXT.
+- Independent specification review approved after catching tiny-angle camera
+  bound rounding. Independent conformance review passed all4requirements:
+  ANIM-R035/R036/R037 and GEO-R061.11new tagged unit tests cover angles, ties,
+  shortest paths, antipodal/clamped keys, full-turn authoring, nested distance,
+  explicit scale, replay, huge/invalid/near-cutoff inputs, immutable geometry
+  and all-time camera hazards. New retained antipodal+seek/STL test replaces
+  obsolete360degree norm-collapse expectation. Prior raw-LERP component and
+  subnormal camera tests intentionally amended with stronger new-contract
+  assertions; no assertions removed simply to hide failures.
+- Numerical review found a valid norm just above1e-12 rejected by a redundant
+  second cutoff comparison; red/green regression now locks the fix. Independent
+  /tmp/units-independent-focused.log11pass and /tmp/units-independent-math.log
+  100k normalization probes: zero above-cutoff rejections, max norm error
+  3.34e-16; sampled derivatives below angular bounds. Focused broader run
+  /tmp/units-focused.log177pass/1prior optional skip. Initial fullcheck
+  /tmp/units-check.log exits0,1063pass/19prior optional skips; final cutoff
+  regression/code simplification /tmp/units-final-check.log exits0 with1064pass/
+  19prior optional skips,244passing files/7skipped. Typecheck/lint/spec/trace,
+  ESM/UMD/declarations all pass. SPEC0570 is Verified after independent approval.
+- Initial wrapper build/browser pass: /tmp/units-web-build.log,
+  /tmp/units-browser.log3pass/0skip, REQUIRE_WEBGPU=1, actual Chromium SwiftShader
+  on BOTH WebGL2 and WebGPU: nested solar motion, dynamic breathing-ring1728
+  triangles with deterministic full cycle, retained groups zero extra vertex
+  uploads, current-pose PNG/STL, backend-independent posed STL and exact seeks.
+  Final /tmp/units-final-web-build.log passes; /tmp/units-final-browser.log exits0
+  with3pass/0skips, REQUIRE_WEBGPU=1, on final rebuilt code. All three scenes and
+  both raster backends preserve the same guarantees. No native GPU/performance
+  claim; path-tracer CPU BVH refit remains unchanged.
+- Companion specs0030/0040/0050/0070/0100/0160/0180/0550/0560, ADR0015,
+  README and .opencode evaluator/animation/geometry domain skills updated.
+  Current traceability64specs443requirements437covered; six prior Draft gaps
+  unchanged. Full turns need intermediate keys; q/-q represent one rotation.
+  Existing raw key-component variation tests for profile/group eligibility
+  remain deliberately conservative about antipodal signs.
+- Next task: extend retained rigid groups to rotations using the coherent unit
+  reference, with complete geometry/numeric/topology proof; uniform-scale group
+  admission can be separately guarded. Bigger palettes and hybrid meshes stay
+  separate. Preserve extensive pre-existing dirty/untracked core/wrapper work.
+  No broad staging/commit, pushes/history rewrite, legacy/control-plane edits or
+  unrelated fixes. An isolated commit is not formed from mixed prior untracked
+  retained-animation sources. Skills outside core changed only to match specs.
+
+
+### Retained translation groups — 2026-12-04
+
+- Objective: extend GPU retention beyond BALL/isosurface leaves while preserving
+  rigid-default/dynamic-owner semantics, existing interpolation and32slots.
+  Implemented SPEC0560 ANIM-R032/R033/R034. Fixed VERTEX helpers and eligible
+  axial XY profile LINETO assemblies share one binding per latest animated
+  FrameProgram occurrence; nested translating children have independent groups.
+  Caps, ordinary/compound bevels, static orientation/scale, indexed placements,
+  colors/weights and material tables survive localization. Fixture:
+  test/fixtures/models/anim-translation-groups.mdg (lit scene, static triangle,
+  twelve helper triangles, beveled shell and independent moving child).
+- New private src/animation/translation-groups.ts proves all ancestor track keys
+  have constant raw quaternion/scale/attributes, replays constant suffix at root
+  position0 and binds one pure translation matrix to root position(t). plan.ts
+  retains separate full-pose leaf bindings and shares31nonidentity-slot budget.
+  The old uniform/leaf subset bypasses extension checks; a red/green regression
+  preserves static interleaved drawables. No public API/IR/shader/renderer ABI
+  changes. Public reference evaluate/buildGeometry remain world-space.
+- Eligibility is deliberately conservative: varying group rotation/scale,
+  cross-root triples/endpoints/cap paths, interleaved animated triples, dynamic
+  geometry, unsupported animated segments, edge-collapse quantization, unsafe
+  extents/precision, selectors/pruning or palette overflow use whole-scene CPU.
+  Existing rotating/scaling BALL/isosurface retention remains. Breathing-ring
+  stays dynamic. General polygon rotation needs a compatibility/proof decision
+  because raw quaternion lerp/translation differs from normalized mesh offsets.
+- Independent reviews identified cap-sign and face-winding flips caused by
+  translated-double cancellation. Final proof admits axial positive sweeps with
+  XY profiles, matching endpoint q/scale, safe length/depth margins and robust
+  emitted-triangle area/stored-normal alignment. Compile-only scratch meshes
+  bound actual generated bevel/miter extents and Float32 inspection error.
+  Prefix absolute sums/depth bound cancellation; ambiguous faces keep CPU.
+- Independent spec review approved and conformance review passed.25new tagged
+  group tests pass independently (/tmp/groups-independent-verified.log) and in
+  /tmp/groups-final-focused.log. They cover between-key reference positions/
+  normals/attributes, helper/group identity, nested/ancestor motion, indexed
+  placements, plain/compound caps/bevels, distinct leaf matrix semantics,
+  materials, precision/tangent fallbacks, shared palette, no mesh reads/work
+  during playback, deterministic STL and current-pose PNG.
+- SPEC0560 Verified: final check /tmp/groups-final-check.log exits0 with1052
+  tests passing/19existing optional skips,243passing files/7skipped; typecheck,
+  lint/spec/trace/ESM/UMD/declarations pass.63specs439requirements,433covered/
+  six prior Draft gaps unchanged; no new uncovered/orphan requirements.
+  Independent specification and conformance reviews approve final code/scope.
+- /tmp/groups-final-web-build.log passes. Initial actual Chromium SwiftShader
+  browser /tmp/groups-browser.log2pass/0skip covers BOTH WebGL2 and WebGPU:
+  retained group seek/play/capture make no additional gl.bufferData or WebGPU
+  vertex writeBuffer calls; posed STL backend-independent and seek restores
+  exact initial STL. Breathing-ring1728triangle deformation remains correct.
+  Final /tmp/groups-final-browser.log exits0,2pass/0skip, REQUIRE_WEBGPU=1,
+  against the final bundle and lit fixture; upload counters, backend-independent
+  STL, current-pose PNG and exact seek restoration all pass. Screenshots
+  /tmp/modeler-translation-groups-{webgl2,webgpu}.png (WebGL2 visually inspected).
+  No native GPU/performance claim. Path tracer mechanism unchanged:
+  shader-posed triangles plus CPU BVH refit/cache updates when bones change.
+- Next useful increment: prove positive uniform-scale groups with constant raw
+  quaternion and topology/epsilon guards, or decide rotation semantics before
+  general polygon rotation retention. Larger bone tables and hybrid meshes
+  remain separate future work. No new public sample/catalog entry; load fixture
+  source in the wrapper to inspect this scene.
+- Preserve extensive pre-existing dirty/untracked core and unrelated wrapper work.
+  No broad staging/commit, pushes/history rewrite, legacy/control-plane edits or
+  unrelated fixes. An isolated commit is not formed from mixed prior untracked
+  retained-animation source. README and companion specs0100/0160 document scope.
+
+
+### Rigid/dynamic rule-mode foundation — 2026-12-04
+
+- Objective: initial adjustments for owner-approved rigid default and explicitly
+  tagged deformation. Implemented optional rule-header rigid/dynamic after
+  iterator/weight/fps clauses, e.g. rule DOOR : SWING rigid or rule SCENE dynamic.
+  Omitted mode inherits enclosing construction mode; root defaults rigid.
+  Explicit rigid resets dynamic inheritance; helper/sibling scopes stay isolated.
+- SPEC0550 Verified after independent specification/conformance review. New
+  LANG-R032/IR-R038/ANIM-R029/R030/R031 covered by9tagged tests. AST/IR optional
+  animationMode preserved/lowered/validated without version change; old omitted
+  AST shapes remain unchanged. Formal grammar/IR/error lists and companions
+  0010/0030/0040/0070/0100/0160 amended before implementation. README documents
+  mode syntax, migration, scope and initial enforcement limits.
+- Reached dynamic geometry rule disables retained execution for whole scene.
+  Track/auxiliary collection does not force fallback just because a track has a
+  dynamic tag. Mode remains lexical across RESET, POP and continuation; it is
+  cloned into invocation state but not copied by geometric frame replacement.
+- Shared per-evaluation contracts observer checks default/named profile consumers
+  in both reference evaluate and recorded compile. Every LINETO/ALINETO/SLINETO/
+  BLENDTO/AMOVETO under effective rigid mode registers profile ownership; known
+  varying time-attached profile tracks cause ANIM-E003 naming profile and asking
+  for dynamic owner. Profile-only tagging cannot exempt rigid consumers.
+  trackVaries uses Object.is on raw resolved frame fields including quaternions;
+  indexed attachments under an iterate clause remain static placements.
+- Migrated webapp breathing-ring and test fixture anim-profile-breathing SCENE
+  owners to dynamic; API geometry-reuse changing-profile source likewise. All
+  pre-existing deformation/reference/seek/export assertions retained. Both
+  default/named retained deformation tests pass. No legacy edits or renderer/
+  palette changes. New tests cover header diagnostics, IR validation/roundtrip,
+  scope reset/isolation DFS/BFS, all five consumers, auxiliary-track retention,
+  indexed placement and dynamic CPU routing plus actual sample deformation.
+- IMPORTANT SCOPE: this is foundation only. It checks known varying profile
+  attachments, not a complete all-time rigidity proof for every dependency.
+  Existing fallback for attributes/pruning/selectors/unsupported rigid leaves
+  remains. Broader retained triangle/extrusion groups, mixed dynamic/rigid mesh
+  partitioning, bigger bone tables and blended skinning are NOT implemented.
+  Next task: extend retained rigid groups with checked dependency boundaries.
+- Verification: /tmp/modes-verified-check.log exits0,1027tests pass/19prior optional
+  skips,242passing files/7skipped; typecheck/lint/spec/trace/build/declarations
+  pass.62specs/436IDs/430covered, six prior Draft gaps unchanged/no new orphans.
+  /tmp/modes-final-focused.log9pass, /tmp/modes-migration.log17pass (modes+API),
+  earlier modes+retained31pass; independent modes9pass. Initial review caught
+  and resolved missing non-LINETO consumers, auxiliary-track fallback, lexical
+  turtle-mode leaks and exact parser code mismatch. Invalid recognized mode
+  headers now LANG-E009; malformed numeric fps slot retains LANG-E014.
+- /tmp/modes-web-build-verified.log passes. /tmp/modes-browser-verified.log1pass/
+  0skip in actual Chromium SwiftShader on BOTH WebGL2 and WebGPU: breathing
+  thickness changes at t2 with constant1728triangles, STL/geometry returns exactly
+  at t4, playback/seek/capture work. /tmp/modes-breathing-contact.png inspected.
+  No native GPU claim. Core includes final parser guard and mode-scope fixes.
+- Preserve extensive pre-existing dirty/untracked core and unrelated wrapper work.
+  No broad staging/commit, pushes/history rewrite, legacy/control-plane edits or
+  unrelated fixes. Mixed prior core changes are not staged as an isolated commit.
+
+
+### Ten creative architecture scenes — 2026-12-04
+
+- Objective complete: exactly10 original standalone .mdg scenes in
+  webapp/public/samples/architecture, registered in selector and direct
+  ?sample=architecture/<file>.mdg URLs. README lists constructions, edit/open
+  guidance and conceptual scope. Subjects: spiral terrace tower, courtyard riad,
+  cliff dwellings, lotus pavilion, suspension footbridge, brutalist library,
+  bamboo canopy market, tidal observatory, hanging gardens and hyperboloid atrium.
+  Native profiles/triangles/BALL/RGB/LIGHT only; no MATERIAL, runtime resources,
+  engine/API/legacy or control-plane edits. Geometry authored as reusable units.
+- SPEC0540 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R059/R060/RND-R120 map to21tagged tests: ten compile/budget/guard/
+  repeatability/camera cases, distinct collection outputs and ten emitted
+  architectural construction cases. Every default finite/nonempty/<150000tris,
+  exact seek0 after1/recompile; explicit guard6000->12000 is non-vacuous and all5
+  buffers agree. Square and16:9 full-AABB frusta tested. No old assertions changed.
+- Distinct component witnesses:9floors/72posts;16arches/onefountain;6pods/6balconies/
+  3cliff tiers;8four-triangle petals/8columns;2contiguous24segment cables/18vertical
+  hangers;3book stacks/36fins/7steps;12branching columns/48canopytriangles;1dome/
+  24drumfins/12pierposts;5scaled garden tiers/60trees;48crossed generators in two
+  opposite110degree24rod families/6floor rings/1oculus. All counted profile
+  components have unique centers; roof triangle centroids are distinct.
+- Independent probes validate all80raw roof triangles nondegenerate with matching
+  normals; hanger ends lie inside cable radius; riad roofs at centered four-side
+  positions; gardens have exact five .82-scaled cumulative-rise tiers; atrium
+  glazing profiles uncapped and floor/oculus contours have correct outer/hole
+  winding. Fixed initial riad repeat cursor drift via isolated ARCH_BAYS.
+  Final bridge beam lowered .10 so cable ends meet supports;21focused tests
+  rerun and pass after that isolated final placement change. No further issues.
+- /tmp/architecture-full-check.log exits0:1018tests pass/19existing optional skips,
+  241passing files/7skipped; typecheck/lint/spec-lint/trace/ESM/UMD/declarations
+  pass.61specs/431IDs/425covered; six prior Draft gaps unchanged, no new gaps/
+  orphans. /tmp/architecture-focused-final.log21pass after final beam polish;
+  independent architecture-only21pass at /tmp/architecture-independent-focused.log.
+- /tmp/architecture-web-build-final.log passes. All11 source/dist architecture
+  files identical; final minor beam/comment changes mirrored as static assets.
+  /tmp/architecture-browser-final.log1pass/0skips: actual Chromium SwiftShader,
+  all10 selector/direct URLs, visible/export enabled, WebGL2 and no page errors.
+  Root and independent reviewer inspected all10 final /tmp/architecture-<name>.png
+  captures and /tmp/architecture-contact.png, including corrected riad and bridge.
+  No native GPU claim. Scene assemblies are conceptual; opaque colored glazing,
+  static water/landscaping, no engineering/boolean-union claim.
+- Next optional task: owner explores scenes or requests variants/animation.
+  No outstanding blockers. Preserve extensive pre-existing dirty/untracked core
+  and unrelated wrapper work. Older samples reorganized into legacy/pathtracer
+  still have stale catalog entries outside this task. No broad staging/commit,
+  pushes, history rewrite or unrelated fixes. Mixed prior core history and
+  separate wrapper are not staged as an isolated commit.
+
+### Five more compact sample rewrites — 2026-12-04
+
+- Objective complete: exactly five additional, disjoint models rewritten in
+  webapp/public/samples. Physical lines include comments/blanks: chemistry06
+  diamond138->94, chemistry09 SiC141->97, sacred04 Metatron135->94, sci-fi10
+  holographic star map130->82, sacred10 yantra158->142. Total702->509,
+  193saved/27.5%. Nonblank noncomment675->474,201saved. Detailed report:
+  webapp/public/samples/COMPACTION-SECOND.md; first report/collection READMEs link
+  to it. SPEC0520 first-batch assets/counts remain unchanged.
+- SPEC0530 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R057/R058/RND-R119 mapped to5 new parity/count/report tests and
+  actual before/after five-model browser gallery. Existing chemistry19/sacred17/
+  sci-fi11 tests unchanged;52 focused tests pass. No engine/API/legacy or
+  control-plane changes; all five rewritten files remain standalone native DSL.
+- Diamond/3C-SiC each use16 bond seeds and seven Cartesian cell-track products
+  for86 links (56+8+8+2+8+2+2). Atom continuation assembly unchanged. Products
+  preserve orientations/finite boundaries, avoiding out-of-fragment neighbors.
+  Metatron uses10 sixfold connector seeds,2 diameter seeds,4 opposite-pair seeds
+  and4 fixed phase exceptions:60+6+8+4=78. Each repeat group isolated to prevent
+  accumulated rotation affecting siblings. Posed cross-sections preserve actual
+  hexagonal geometry and radial normals when reversing connector direction.
+- Holographic map reuses one zero-phase eight-sample unit OCTAGON across five
+  offset/scaled profiles; existing paths/constellation untouched. Yantra reuses
+  one20step PETAL_HALF with2*{} backslash continuation, preserving40segments
+  and ordered shared paths. Every original profile sample and triangle count
+  remains:63160/63160/12696/20288/15588 in the listed model order.
+- Original source SHA/counts/emitted primitives including path IDs, profiles and
+  geometry bounds/counts captured BEFORE editing in test/fixtures/
+  compact-samples-second/*.json. Independent reviewer authenticated fixtures
+  against saved original DSL. Throwaway spikes/compact-samples-second/before
+  copies removed after authentication, leaving no duplicate application sources.
+  Tests consume primitive multiplicity and complete ordered path groups; compare
+  endpoint attributes, posed section positions/normals, fixed BALL frames,
+  ordered raw triangle vertices/normals, contour points/caps, native bounds and
+  counts. Seek0 after1/recompile repeat positions; doubled guards preserve all5
+  buffers exactly. No existing test assertion weakened or changed.
+- /tmp/compact2-focused.log52pass. Final /tmp/compact2-full-check.log exits0:
+  997tests pass/19existing optional skips,240passing files/7skipped;
+  typecheck/lint/spec-lint/trace/ESM/UMD/declarations pass.60specs/428IDs/
+  422covered; six prior Draft gaps unchanged, no orphans/new gaps.
+- /tmp/compact2-{before,after}-build.log pass; final selected source/build copies
+  identical. /tmp/compact2-{before,after}-browser.log each1pass/0skips: actual
+  Chromium SwiftShader, all5 selector/direct URLs, visible/export enabled,
+  WebGL2 and no page errors. Both root and independent reviewer inspected all10
+  before/after images and /tmp/compact2-comparison.png. No native GPU claim.
+- Next optional task: owner explores compact rules or requests more candidates.
+  No remaining blockers. Preserve extensive pre-existing dirty/untracked core
+  and unrelated wrapper work. Older samples reorganized into legacy/pathtracer
+  still have stale catalog entries outside this task. No broad staging/commit,
+  pushes, history rewrite or unrelated fixes. Mixed prior core history and
+  separate wrapper are not staged as an isolated commit.
+
+### Five compact sample rewrites — 2026-12-04
+
+- Objective complete: inspected webapp samples and rewrote exactly five models
+  in place. Physical lines, including comments/blanks: mandala06 Silken Orbits
+  1177->135; mandala07 Moonwater Lotus1372->192; chemistry03 benzene60->45;
+  chemistry07 graphene74->50; chemistry08 NaCl192->59. Total2875->481,
+  2394saved/83.3%. Nonblank noncomment2832->418,2414saved. Detailed report:
+  webapp/public/samples/COMPACTION.md; adjacent collection READMEs updated.
+- SPEC0520 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R055/R056/RND-R118 mapped to5 new parity/count/report tests and actual
+  five-model browser gallery. Existing chemistry19tests remain, with only the
+  named-child source check following BENZENE->CARBON_RING instead of CARBON.
+  All behavioral assertions preserved, SPEC0510 changelog records extraction.
+- Mandala ellipses use indexed iterate/attach headers: offseta=(A+B)/2 rotated
+  theta, attach-2theta, offsetb=(A-B)/2. Keeps96samples/contour and clockwise
+  holes; lens uses two32sample elliptical arcs at30..150degrees. The old tables
+  were anisotropically scaled, so elliptical corrects old circular wording.
+  No new syntax or time-driven geometry. All curve samples/normals preserved
+  within1e-6; independent maximum errors4.98e-8/8.34e-8 and winding verified.
+- Benzene uses6site atom tracks with orientation counterrotation,6bond sectors
+  and3Kekule rails; native sphere frames/bounds retained. Graphene uses isolated
+  directional grids16+12+9links, avoiding caller drift and boundary wrapping.
+  NaCl repeats an isolated capped BOND_UNIT into3links then4x4 arrays, rotated
+  onto3axes, preserving all144links AND per-bond caps. Original atom continuation
+  assembly retained. Profile/primitive multiplicity, endpoint/color/weight/scale,
+  contour count/order/caps, extrusion orientation and sixfold roll symmetry,
+  native triangle counts and bounds are compared against original witnesses.
+  Triangles unchanged:64332/106700/11820/31460/64320 in the five-model order above.
+- Captured original SHA256/counts/emitted profiles/primitives/views/bounds in
+  test/fixtures/compact-samples/*.json BEFORE rewrites, plus fixture README.
+  Independent /tmp/compact-independent-review.mts authenticated each fixture
+  against saved original DSL. Throwaway spikes/compact-samples/before source
+  copies removed after authentication; no duplicate old application sources.
+  Only five .mdg files changed; no engine/API/legacy/control-plane changes.
+- /tmp/compact-focused.log24pass (five new + nineteen chemistry). Final
+  /tmp/compact-full-check.log exits0:992tests pass/19existing optional skips,
+  239passing files/7skipped; typecheck/lint/spec-lint/trace/build/declarations pass.
+  59specs/425IDs/419covered; six prior Draft gaps unchanged, no orphans/new gaps.
+  Initial full-check stopped on an inferred typed-array buffer type in newtest;
+  fixed explicit Float32Array annotation, final full suite passes.
+- /tmp/compact-{before,after}-build.log pass; final selected source/build assets
+  identical (last change only circular->elliptical comment mirrored to dist).
+  /tmp/compact-{before,after}-browser.log each1pass/0skips: actual Chromium
+  SwiftShader, all5 selector/direct URLs, visible/export enabled, WebGL2 and no
+  page errors. Both root and independent reviewer inspected before/after images
+  and /tmp/compact-comparison.png or /tmp/compact-before-after-contact.png.
+  No native GPU claim. Maxiter doubling preserves all5 buffers exactly;
+  seek0 after1 and recompilation exactly reproduce positions.
+- Next optional task: owner explores compact rules or requests more candidates.
+  No remaining blockers. Preserve extensive pre-existing dirty/untracked core
+  and unrelated wrapper work. Older samples reorganized into legacy/pathtracer
+  still have stale catalog entries outside this task. No broad staging/commit,
+  pushes, history rewrite or unrelated fixes. Mixed prior core history and
+  separate wrapper are not staged as an isolated commit.
+
+### Ten chemistry models — 2026-12-04
+
+- Objective complete: exactly10 standalone .mdg models in
+  webapp/public/samples/chemistry, registered in selector and direct
+  ?sample=chemistry/<file>.mdg URLs. README lists constructions, element colors,
+  editing/opening instructions, idealization/finite-boundary scope and primary
+  structural references. Subjects: water hydrogen bonds, methane, benzene,
+  ethanol, C60, diamond, graphene, NaCl, 3C-SiC and hexaamminecobalt(III).
+  Native BALL/capped profiles/R/G/B/LIGHT only; no MATERIAL, runtime resources,
+  engine/API, legacy implementation or control-plane edits.
+- SPEC0510 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R053/R054/RND-R117 covered by19 tagged conformance tests and actual
+  wrapper browser gallery. Every default finite/nonempty/<150000triangles,
+  exact seek/recompile repeatability, distinct position hashes; raising explicit
+  maxiter6000->12000 preserves all5 attribute buffers. Square and16:9 camera
+  frusta contain full geometry bounding boxes. No test assertions weakened.
+- Emitted atom/connector witnesses verify formulas, molecular angles and degrees,
+  tetrahedral/octahedral directions, C60 degree3/90edges/12pentagons/20hexagons,
+  nearest-neighbor lattice graphs and NaCl coordination histogram. Independent
+  probe additionally confirms C60 nearest lengths/radii, ethanol60-degree
+  staggered azimuths and benzene's three parallel inward-offset rails.
+  Graphene/NaCl/SiC marker-deletion tests demonstrate actual continuation:
+  unique atom placement breaks when continued CELL/ROW/LAYER calls are isolated.
+- Crystal assemblies publish explicit FRAME exits and continued resets per axis;
+  atoms and fixed nearest-bond lists are separate isolated assemblies. Diamond
+  and SiC have2x2x2 eight-site cells; graphene4x4 two-site cells; salt4x4x4 sites.
+  Legacy modeler/models/sic.mdg inspected read-only; reference checksum unchanged
+  (419b47f4bdc1b8b0db8428b00ff5ba243c8283c4d78a01a0c60d9e7840bf2b55).
+  Legacy ABCB4H inspires assembly, while new SiC is cubic3C zincblende. Models
+  are static idealized illustrations, without optimized conformers or measured
+  atom radii; NaCl sticks mark ionic neighbors, Co cation omits counterions.
+- /tmp/chemistry-full-check-final.log exits0:987 tests pass/19 existing optional
+  skips,238passing files/7skipped; typecheck/lint/spec-lint/trace/ESM/UMD/
+  declarations pass.58specs/422IDs/416covered, six prior Draft gaps unchanged,
+  no orphans/new gaps. /tmp/chemistry-first.log19focusedpass and independent
+  /tmp/chemistry-independent-focused.log19pass on final assets.
+- /tmp/chemistry-web-build-final.log passes; all11 source/build chemistry files
+  identical. /tmp/chemistry-browser-final.log1pass/0skips in actual Chromium
+  SwiftShader: all ten selector/direct URLs, visible models, export enabled,
+  no page errors, explicitly WebGL2. All /tmp/chemistry-<name>.png captures
+  and /tmp/chemistry-contact.png inspected by root and independent reviewer.
+  Final ethanol camera separates atom silhouettes and exposes the C-C-O backbone.
+  No native GPU claim.
+- Next optional task: owner explores scenes or requests variants/animation.
+  No outstanding collection blockers. Preserve extensive pre-existing dirty/
+  untracked core and unrelated wrapper work. Older samples reorganized by owner
+  into legacy/pathtracer still have stale root catalog entries outside this task.
+  No unrelated staging/commit, pushes or history rewrite. Mixed existing source
+  history not staged as an isolated commit; new assets remain reviewable in place.
+
+### Ten sacred-geometry scenes — 2026-12-04
+
+- Objective complete: exactly10 standalone .mdg scenes in
+  webapp/public/samples/sacred-geometry, all registered in selector and direct
+  ?sample=sacred-geometry/<file>.mdg URLs. README maps constructions/formulas,
+  editing and opening instructions. Subjects: Seed/Flower of Life, vesica piscis,
+  Metatron's Cube, Merkaba, five Platonic solids, golden spiral, toroidal weave,
+  Sierpinski tetrahedron and yantra-inspired relief. Existing DSL/native R/G/B/
+  LIGHT only; no MATERIAL, fonts/textures/imports, engine/API or legacy edits.
+- SPEC0500 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R051/R052/RND-R116 mapped to17 tagged conformance tests and actual
+  wrapper browser gallery. Every default finite/nonempty/<150000triangles,
+  exact seek/recompile repeatability, distinct full position hashes and5buffer
+  equality when maxiter6000->12000. Doubling guard is asserted non-vacuous.
+  Both square and16:9 resolved-camera full bounding-box frusta are tested.
+- Durable emitted-coordinate math witnesses:7/19circle center lattices; vesica
+  boundaries on both unit-circle arcs, exact intersection points and area within
+  .005; all78 unique center pairs among13points; V/E/F/face-plane/degree/unit-
+  radius checks on all5regularsolids; phi radius per quarter turn and phi frame;
+  64distinct tetrahedral leaf centers;9closed triangles with4up/5down apexes.
+  Independent review also proves opposite Merkaba tetrahedra and supporting
+  convex face planes, full192step analytic spiral and all24closed96step torus
+  paths. Maximum analytic/closure residuals below1e-12.
+- Construction choices: circle wires are true96step paths with6sided sections;
+  relative turtle translations/rotations sample analytic spiral/torus curves;
+  complete graph reuses7link lengths at constant thickness. Polyhedra use exact
+  normalized algebraic coordinates, filled triangulated faces and edge cages.
+  Gasket has3explicit4way half-scale levels and only leaf solids; yantra clearly
+  labeled inspired, without canonical proportions or43-subdivision claim. Static
+  geometric art only; no spiritual/physical effects or watertight-export claim.
+- /tmp/sacred-full-check.log exits0:968 tests pass/19 existing optional skips,
+  237passing files/7skipped; typecheck/lint/spec-lint/trace/ESM/UMD/declarations
+  pass.57specs/419IDs/413covered, six prior Draft gaps unchanged, no orphans/new
+  gaps. /tmp/sacred-first.log17focusedpass. No test assertions weakened.
+- /tmp/sacred-web-build.log passes; built copies match final .mdg sources.
+  /tmp/sacred-browser.log1pass/0skips in actual Chromium SwiftShader: all ten
+  selector and direct-URL loads, visible models, export enabled, no page errors,
+  explicitly WebGL2. All /tmp/sacred-geometry-<name>.png captures and
+  /tmp/sacred-geometry-contact.png visually inspected independently and by root.
+  No native GPU claim. Optional presentation note: gallery rear tetra partly
+  overlaps front dodecahedron in authored view; all5visible and orbit inspectable.
+- Next optional task: owner explores scenes or requests variants/animation.
+  No outstanding blockers for this collection. Preserve extensive pre-existing
+  dirty/untracked core and unrelated wrapper work. Existing owner reorganization
+  of older samples into legacy/pathtracer still has stale root catalog entries;
+  that integration remains outside this task (prior handover records details).
+  No unrelated staging/commit, legacy/control-plane edits or pushes/history
+  rewrite. Mixed existing source history not staged as an isolated commit.
+
+### Ten futuristic/sci-fi scenes — 2026-12-03
+
+- Objective complete: exactly10 standalone .mdg scenes in
+  webapp/public/samples/sci-fi with selector/direct ?sample=sci-fi/<file>.mdg
+  registration and local README opening/editing guide. Subjects: orbital ring
+  station, deep-space explorer, warp gate, neon megacity, fusion reactor, survey
+  mech, lunar outpost, Dyson swarm, quantum computer and holographic star map.
+  Existing DSL only; no engine/API or modeler/legacy implementation changes.
+- SPEC0490 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R049/R050/RND-R115 traced to11 new conformance tests and the wrapper
+  browser gallery. Tests cover compile/finite buffers/budgets, seek/recompile,
+  distinct complete position hashes, named constructions, all5 buffers equal
+  when maxiter6000->12000, catalog/README and square/widescreen camera frusta.
+- Important design correction: real WebGL2 advertises no surface-v1 MATERIAL
+  support. Removed all MATERIAL blocks and use native R/G/B and LIGHT rules;
+  the test backend does not advertise material support and source asserts no
+  MATERIAL. Browser explicitly asserts WebGL2 for every new sample. Native
+  bright accents suggest light without requiring emission/bloom/path tracing.
+- Corrected city street-repeat frame drift, station/gate front-offset transform
+  order, holo meridian/marker color scope, mech limb/shoulder joins and explorer
+  framing. Two recursive assemblies shrink (city.84; constellation.56/.49);
+  other repeats finite. Counts:3304,1856,3564,9156,12864,2644,8872,12816,4752,
+  20288triangles, all below150000. Independent stream witnesses confirm all
+  named constructions (/tmp/sci-fi-review.log). Scenes static, no simulation.
+- /tmp/sci-fi-verified-check.log exits0:951 tests pass/19 existing optional skips,
+  236passing files/7skipped; typecheck/lint/spec-lint/trace/ESM/UMD/declarations
+  pass.56specs/416IDs/410covered, six prior Draft gaps unchanged, no orphans/new
+  gaps. /tmp/sci-fi-raster-focused.log11pass; final full run includes latest
+  offsets, holo scope and three stale fixture-path corrections below.
+- /tmp/sci-fi-native-web-build.log passes. /tmp/sci-fi-browser.log1pass/0skips
+  in actual Chromium SwiftShader, all ten selector/direct URLs, visible models,
+  export enabled, no page errors, explicitly WebGL2. Individual
+  /tmp/sci-fi-<name>.png captures and /tmp/sci-fi-contact.png visually inspected
+  independently and by root. No native GPU claim. All requested files reviewable.
+- Existing workspace reorganization moved knots.mdg to samples/legacy and tracing
+  models to samples/pathtracer during this task. First full check failed3ENOENT;
+  updated ONLY fixture reader paths in geometry/knots-sample, pathtracer/refraction
+  and pathtracer/tendrils-mirrors-sample tests, plus existing spec verification
+  notes. All assertions retained, including exact glass-fixture equality. No
+  moved files restored/copied or model data changed. Independent path review pass.
+- Integration caution outside delivered sci-fi scope: main.ts still has older
+  root catalog entries such as knots.mdg/trace-glass.mdg while owner moved files
+  to subfolders. Old selector/direct links may need reconciliation. Preserve the
+  owner's ongoing reorganization; new sci-fi entries load correctly. Next
+  optional task: owner explores scenes or requests catalog integration/variants.
+  No blockers for this collection. Preserve extensive dirty/untracked core and
+  other wrapper work. No unrelated staging/commit, legacy/control-plane edits,
+  pushes/history rewrite. Mixed existing source history not staged as a commit.
+
+
+### Ten biology scenes — 2026-12-03
+
+- Objective complete: exactly10 standalone .mdg scenes in
+  webapp/public/samples/biology, all registered in the sample selector and direct
+  ?sample=biology/<file>.mdg URLs. README lists subjects, construction/edit ideas
+  and opening instructions. Subjects: DNA double helix, pyramidal neuron, fern,
+  branching coral, mushroom colony, sunflower phyllotaxis, diatom shell, virus
+  capsid, mycelium network and jellyfish medusa. No engine/API or legacy changes.
+- SPEC0480 Verified after independent spec_review approval and final
+  conformance_review pass. GEO-R047/R048/RND-R114 mapped to11 new tests in
+  test/conformance/geometry/biology-scenes.test.ts and a wrapper gallery browser
+  regression. Exact finite positions/normals/colors/weights, triangle budgets,
+  repeatable seek/recompile, distinct hashes, catalog/README and both square/
+  widescreen full camera-frustum bounds are tested.
+- Models use existing named rules, filled/revolved profiles, radial repeats and
+  shrinking recursion. Neuron, fern, coral and mycelium terminate by positive
+  minsize; other constructions use bounded repeats. Independent probe doubles
+  maxiter6000->12000: all10 positions/normals/colors/weights/bones remain exactly
+  equal (/tmp/biology-bounds-review.log). Counts:4592,10080,15996,41644,8312,4112,
+  10208,5696,21896,8736triangles, all below120000 budget. Precomputed literal
+  coordinates supplement sunflower golden-angle seeds and capsid orientations;
+  all files remain independently loadable without fonts/textures/imports.
+- Visual refinements verified: axon sheaths isolated from terminal frame;
+  cameras widened for mushrooms/jellyfish; fern joints continuous; coral denser
+  with .68/.65/.44 shrinking forks; sunflower backing hides stem through seeds;
+  mycelium tubes thickened; jelly canals follow outer meridian+.015 and ribbon
+  corner normals use45degree bisectors. Diatom's49 pores visibly open; mushroom
+  caps revolve closed meridians, jelly bell has an open underside.
+- /tmp/biology-verified-check.log exits0:940 tests pass,19 existing optional
+  skips;235 passing files/7skipped. Typecheck/lint/spec-lint/trace/build/ESM/UMD/
+  declarations pass.55specs/413IDs/407covered, six prior Draft gaps unchanged,
+  no orphan tags/new gaps. /tmp/biology-focused-final.log records11 focused
+  passes; final full run includes the latest ribbon-normal correction.
+- /tmp/biology-web-build-final.log passes; built copies match all final sources.
+  /tmp/biology-browser-final.log1pass/0skips in Chromium SwiftShader: all ten
+  selector and direct-URL loads, visible rendered specimens, exports enabled,
+  no page errors. Individual /tmp/biology-<name>.png captures and final contact
+  /tmp/biology-review-contact-final.png visually inspected independently and by
+  root. No native GPU claim. All requested files are concrete and reviewable.
+- Decisions/scope: static stylized biological studies, no simulation or exact
+  anatomical claim, no new DSL features or library code. Next optional task:
+  owner explores the collection or requests further variants/animation. No
+  outstanding blockers. Preserve extensive pre-existing dirty/untracked core
+  and unrelated mandala/wrapper work; no unrelated staging/commit, legacy or
+  control-plane edits, pushes/history rewrite. Mixed existing source history
+  was not staged as an isolated commit. Historical handovers below are archival.
+
+
+### Engine edge-collapse bevel MVP — 2026-12-03
+
+- Objective complete: opt-in engine bevels handle local boundary edge collapses
+  and point termination. SPEC0470 Verified after independent spec_review approval
+  and conformance_review pass. Syntax:
+  BEVEL { width .02 depth .02 segments 4 edgecollapse true }.
+  Actual text-cutout-circle.mdg now uses this, unchanged font/outline/scale/.28
+  extrusion thickness. M loses7 edges:22->15 at width.02. General growing/
+  shrinking controls are deferred; the offset-front solver is reusable core.
+- Production modules: geometry/offset-front.ts (affine supports, stable edge IDs,
+  chronological local events and nonlocal rejection), edge-collapse-bevel.ts
+  (union critical/ordinary rings, event-free patches, rebuilt compound caps),
+  quantized-cap.ts (long-diagonal flips preserve collinear boundary vertices),
+  bevel-shell.ts (exact final Float32 closure/directed-incidence admission).
+  No production spike imports. Compound moving-contour validator has cross-only
+  option for inter-contour separation across valid local collapse intervals;
+  its default and old strict/permissive/miter paths retain existing witnesses.
+- Review fixes: critical cluster positions canonicalized by stable adjacent-edge
+  pairs across incident stages (approximate welding hid tiny cracks); event
+  degeneracy checked after Float32 conversion. Actual-font collinear cap ears
+  repaired by diagonal flips retaining boundary vertices. Remaining quantized
+  ambiguity near event widths rejects GEO-E005 instead of emitting holes. Point
+  termination requires all edge-collapse times in the same documented1e-9 group;
+  a near-square's short nonpoint terminal segment rejects, rather than snapping.
+- Admission: one positive-local-Z segment/path, fixed positive scale/orientation/
+  frame attributes, thickness>2depth, uniform per-contour point color/weight,
+  max512points/contour and2048total. Reject split/merge, inter-contour collision,
+  nonpoint terminal fronts, ambiguous parallel/cascading/numeric cases. True
+  cannot combine with permissive true or any miterlimit; omitted/false unchanged.
+- Evidence:11 tagged tests in geometry/edge-collapse-bevel.test.ts cover
+  LANG-R031/GEO-R045/R046/RND-R113, plus retained old mode tests. Analytic triangle
+  ends at .0904987562112 with no resurrection. Nested cap area19.8 preserves hole
+  boundaries after island termination. Triangle/notch/actual plaque have exact
+  Float32 shell incidence (two opposite directions), no zero-area faces and
+  positive volume. Independent actual-font probe:15580triangles,0 inward faces,
+  0 bad edges/degenerates. Near-critical +/-1e-6..1e-16 widths close or reject.
+- /tmp/edge-collapse-verified-check.log exits0:929 tests pass/19 existing optional
+  skips,234passing files/7skipped; typecheck/lint/spec-lint/trace/build/declarations
+  pass.410 IDs/404covered; six pre-existing Draft gaps unchanged, no orphan/new
+  gaps. Independent front solver20k deterministic radial probes also passed all
+  17627accepted nonterminal orientation/containment checks (evidence, not proof).
+- /tmp/edge-collapse-verified-browser.log passes1/0skips in actual Chromium
+  SwiftShader, testing selector/direct font loading, exact repeated PNG, and
+  event-aware/raw permissive/clipped M comparison. /tmp/edge-collapse-M.png,
+  /tmp/raw-permissive-M.png and /tmp/miter-limited-M.png visually inspected;
+  /tmp/edge-collapse-bevel-web.png shows overview. Web build passes; no native
+  GPU claim. README/sample/spike docs point to bounded MVP and earlier modes.
+- Next optional task: owner evaluates result; future split/merge topology,
+  clipped event-aware joins, varying contour attributes, nonpoint terminations,
+  or explicit growth/shrink tracks require new/amended approved specs. No
+  remaining blockers for delivered MVP. Preserve the extensive pre-existing
+  dirty/untracked core. No unrelated staging/commit, legacy/control-plane edits,
+  push/history rewrite or extension refresh. Mixed source changes were not
+  staged as an isolated commit. Historical handovers below are archival.
+
+
+### 2D bevel offset event experiment — 2026-12-03
+
+- Latest owner request (experiment autonomously) complete as an isolated spike:
+  spikes/bevel-offset-events/index.html is a self-contained offline interactive
+  viewer with acute-opening, shrinking-triangle, V-notch and actual MODEL M.
+  Compare raw offsets, clipped miters and local-collapse fronts; sliders,
+  before/after buttons, event history and synchronized winding probe included.
+  No production src/DSL/sample behavior changed. Explicit AGENTS spike allowance
+  used; no unapproved code promoted into src and no new requirement IDs.
+- Numeric findings: shrinking triangle becomes empty at d=.0904987562112, while
+  raw offset resurrects a nonzero-winding triangle. Notch at d.04 loses one edge
+  (8->7 vertices,1->0 proper crossings). Actual M at d.02 loses7edges (22->15,
+  3->0 proper crossings). Exact bundled MODEL M at scale.8/tolerance.002 retained.
+  Earliest event .001603606650; previously observed .001960576605 ledge is second.
+- Algorithm retains supporting lines n*x=c-d, solves signed-length zero events,
+  removes support edges and recomputes neighboring intersections. Captures edge
+  IDs/adjacent-edge vertex keys and before/after event IDs for future 3D mapping.
+  No general split/merge construction, compound-front collisions, exact arithmetic,
+  3D stitching or cap generation. Clipped panel is separate from local cleanup.
+  Proper-crossing counts are diagnostics, not a global-validity proof.
+- Independent conformance_review initially found false successes for simultaneous
+  local collapse/nonlocal pinch and sub-EPS thin-neck contact. Fixed blind interval
+  and tie handling; only adjacent zero-edge collapse clusters exempt local contact.
+  Both regressions now stop unsupported at actual contact, initial metrics retained.
+  Final independent review passes bounded floating-point spike.
+- check.mjs passes analytic collapse/no resurrection, exact fixture metrics,
+  404 sampled distances, translation/scaling, support-line residuals, deterministic
+  immutable inputs and unsupported neck/tie/thin contacts. results.json records
+  results; README documents findings/repro/limits. make-fixtures.mjs regenerates
+  from bundled font; build.mjs embeds JS/data in offline HTML.
+- Full npm run check /tmp/offset-events-full-check.log exits0:918pass/19existing
+  optional skips,233passing files, builds/declarations. Final prototype checker
+  and browser rerun after review fixes: /tmp/offset-events-check-reviewed.json,
+  /tmp/offset-events-browser-reviewed.log. Browser checks all fixtures/controls/
+  winding/mobile/no runtime network; /tmp/offset-events-M.png and
+  /tmp/offset-events-triangle.png visually inspected. Final targeted lint passes.
+- Next task: promote event-aware bevel ring stitching through a new approved
+  spec: insert critical rings, close disappearing strips, then triangulate valid
+  cap contours; keep nonlocal events unsupported until implemented. No blockers
+  for the delivered experiment. Existing library remains on SPEC0460 behavior.
+  Preserve prior extensive dirty/untracked core. Only new spike folder, generated
+  trace (unchanged coverage) and this handover touched. No unrelated staging/
+  commit, legacy/control-plane edits, pushes/history rewrite or extension refresh.
+
+
+### Experimental clipped miter joins — 2026-12-03
+
+- Latest objective complete: optional BEVEL miterlimit>=1 in permissive mode.
+  text-cutout-circle.mdg now uses .02width/.02depth/4bands/permissive true/
+  miterlimit1.1. Remove limit to compare unlimited. To restore strict, remove
+  miterlimit and permissive (or set false), use width.001. No font/outline edits.
+- SPEC0460 Verified after independent spec_review and conformance_review pass.
+  LANG-R030/GEO-R043/R044/RND-R112 traced to miter-limit.test.ts and browser.
+  True clipped joins: excessive miter becomes two incoming/outgoing offset points
+  on bisector clip line. Expanded ring correspondence, original cap triangles
+  transported to incoming points plus one clip wedge per split corner. Omitted
+  limit preserves previous paths. Strict requires absent limit. No edge cleanup,
+  remeshing or topology guarantees; M inner fold intentionally remains visible.
+- Independent outer/hole probe equations error1.33e-15, split order and wedge
+  counts correct. Full npm run check /tmp/miter-check.log exits0:917pass/
+  19existingoptional skips,233passing files, builds/declarations. Extra hole test
+  added afterward: /tmp/miter-focused-final.log5miter tests pass; final typecheck/
+  lint pass. Earlier20focused regressions pass. Trace406IDs/400covered, six prior
+  Draft gaps unchanged. No assertions/checks weakened.
+- /tmp/miter-web-build-final.log passes after strict-restoration comment fix.
+  Actual Chromium SwiftShader /tmp/miter-browser.log1pass0skips: PNG repeats and
+  limited/unlimited M views differ. /tmp/miter-limited-M.png and
+  /tmp/miter-unlimited-M.png inspected: visible clip joins, residual small fold.
+  No native GPU claim. Source/core/experimental README explain experiment.
+- Next task: owner compares sample with/without miterlimit, decides whether edge
+  removal/remeshing is next. No blockers. Preserve extensive prior dirty/untracked
+  core; no stage/commit of mixed engine history. Task changes: parser/AST/IR/types/
+  validation, geometry/index/compound-bevel, miter test/strict fixture, SPEC0460/
+  plan/companions/trace/README/handover; wrapper sample/docs/browser comparison.
+  No legacy/control-plane edits, pushes/history rewrite or extension refresh.
+
+
+### Permissive bevel experiments — 2026-12-03
+
+- Latest objective complete: BEVEL now supports optional `permissive true` /
+  `permissive false`. Omitted/false remain strict; absence preserves metadata
+  shape. Explicit true renders folded/colliding/concave/overlapping-depth results
+  without repairing or clamping. Numeric1/other boolean spellings reject; optional
+  boolean metadata survives AST/IR/LineProfile validation and serialization.
+- SPEC0450 Verified after independent spec_review approval and conformance_review
+  pass. LANG-R029/GEO-R041/R042/RND-R111 tagged in new permissive-bevel.test.ts.
+  Plan0450 maps work. Existing0010/0030/0430/0440 companion contracts amended.
+- Original source contours still classified/validated. Permissive skips derived
+  continuous topology/inset validation and allows overlapping end bevels. Caps
+  transport original triangulation through vertex identity mapping; existing
+  emitted winding correction retained. Bands/normals use existing formulas.
+  Original valid planar contours, finite arithmetic/Float32 output and existing
+  straight positive-Z/constant-positive-frame sweep guards remain. No remeshing.
+- text-cutout-circle.mdg now uses width.02/depth.02/segments4/permissive true.
+  Original font, MODEL outline/scale and thickness unchanged. Source/README say
+  artifacts expected; use width.001 and omit flag or set false for strict result.
+  Strict .001 acceptance/.02 rejection and O/D island/open-stroke/cap witnesses
+  remain on an explicit strict copy of same source. The actual permissive scene
+  is independently tested for finite exact compile/seek/recompile output.
+- /tmp/permissive-bevel-focused.log17pass (fournew+thirteenprior). Full npm run
+  check /tmp/permissive-bevel-check.log exits0:913pass/19existingoptional skips,
+  232passing files and builds/declarations. Trace402IDs/396covered, six prior
+  Draft gaps unchanged. No strict assertions or tooling weakened.
+- /tmp/permissive-bevel-web-build.log passes. Actual Chromium SwiftShader
+  /tmp/permissive-bevel-browser.log1pass0skips: font/sample/directURL, repeat PNG.
+  /tmp/permissive-bevel-web.png overview and /tmp/permissive-bevel-cavity.png M
+  closeup inspected: visibly wider rims and folded cavity artifact as requested.
+  No native GPU claim. Scene preview and PNG use the same permissive geometry.
+- Next task: owner reloads text-cutout-circle or adds permissive true to BEVEL.
+  No blocking questions. Intended invalid output may overlap/invert/fill holes;
+  use strict mode for topology admission. Core extensive prior dirty/untracked
+  state preserved; no staging/commit of mixed engine history. Task changes:
+  parser/AST/IR/types/validate, geometry/index/compound-bevel, newtest and strict
+  font fixture adjustment, SPEC0450/plan/companions/trace/README/handover; wrapper
+  sample/README/browser captures. No legacy/control-plane edits, push/history
+  rewriting, font changes or extension bundle refresh.
+
+
+### Compound profile bevels / text plaque — 2026-12-02
+
+- Latest objective complete: BEVEL supports closed compound CONTOUR/GLYPHS
+  profiles with concave boundaries, holes and material islands. Existing syntax,
+  metadata and single positive-local-Z/constant-frame sweep restrictions remain;
+  bare profiles retain the existing convex path/output. No remeshing or clamping.
+- SPEC0440 Verified after independent spec_review and conformance_review passes.
+  GEO-R038/R039/R040 and RND-R110 covered by new compound-bevel.test.ts. Existing
+  exact sharp font area/volume assertions remain on an explicit BEVEL-removed
+  sample copy; new tests exercise the actual updated sample, including O/D cap
+  coverage, open stroke interiors, rejection and byte-exact compile/seek.
+- geometry/compound-bevel.ts classifies active material boundaries, offsets
+  right-side normals with negative distance, validates all affine offsets with
+  continuous quadratic vertex-edge incidence roots (including collinear cases)
+  and positive edge direction checks. Rejects collapse/contact/crossing GEO-E005.
+  Stitch only corresponding contour vertices and compound-triangulate inset caps.
+  Colors/weights preserved, normals face holes/exteriors correctly; input unchanged.
+- Important decision: unchanged Open Sans Bold MODEL has a .003515625-unit M
+  ledge collapsing at width about.00196. Proposed .02 and also .002 correctly
+  reject. Approved authored sample width is .001, depth.02, segments4. No glyph
+  contours, font tolerance, scale or outline changed to hide failure. Larger rims
+  require future remeshing; other profiles may admit wider values. Bevel is subtle.
+- Full npm run check /tmp/compound-bevel-complete-check.log exits0:909pass/
+  19existingoptional skips,231passing files and builds/declarations. Five new
+  tests+sevenconvex+oneoldsharp test13focused pass. Trace398IDs/392covered with
+  six prior Draft gaps. First full attempt passed909 tests then ended143 before
+  build; complete rerun passes. No check limits/tests weakened.
+- /tmp/compound-bevel-web-build.log passes. Actual Chromium SwiftShader browser
+  /tmp/compound-bevel-browser-closeup.log1pass0skips verifies font load, selector/
+  direct URL and repeat PNG. /tmp/compound-bevel-web.png overview and
+  /tmp/compound-bevel-closeup.png inspected: narrow rims, open strokes, O/D islands.
+  No native GPU claim. Source sample and README explain width restriction.
+- Next task: owner opens text-cutout-circle.mdg. No blocking questions. Future
+  work: remesh disappearing edges for larger bevel widths, not silent clamping.
+  Core extensive prior mixed dirty/untracked changes preserved; no staging/commit
+  of mixed source. Task files: new compound-bevel.ts/test/SPEC0440/plan; geometry
+  index/evaluator, old font test, companion specs/trace/README/handover; wrapper
+  sample/README/browser test. No legacy/control-plane edits, push/history changes
+  or extension bundle refresh.
+
+
+### Convex profile bevels — 2026-12-02
+
+- Latest objective complete: BEVEL {width .14 depth .14 segments8} profile marker
+  (actual syntax requires whitespace: segments 8). Width required; depth defaults
+  to width; segments defaults1/range1..32. Single strictly convex XY closed/CAP
+  outline, one positive-local-Z straight LINETO/ALINETO per path, constant positive
+  scale/orientation/bone/material/color/weight. Unsupported/collapsed/too-deep
+  cases GEO-E005; malformed syntax LANG-E009, IR metadata IR-E002/E003.
+- SPEC0430 Verified after independent spec_review approval and conformance_review
+  pass; companion0010/0030/0050/0125/0300 crossrefs approved before implementation.
+  Optional bevel metadata preserved AST -> lowered command -> evaluated profile
+  -> IR serialization/validation. Outside profile passes marker inert; exact rule
+  names retain precedence. No public method or shader changes.
+- geometry/bevel.ts computes real edge-offset intersections and rounded rings;
+  index.ts admits supported sweeps, stitches bands/wall, caps inset rings, computes
+  normals, preserves color/weight. Chamfer1band; rounded2..32. Independent review
+  caught raw quaternion admission; now normalize endpoints and reject differing
+  orientations with regression. Nonfinite/collapsed offsets reject.
+- Seven tagged tests in geometry/bevel.test.ts cover syntax/defaults/IR, offsets/
+  cap area, CW/rotated/independent paths, intermediate numeric ring/normals,
+  preserved attributes, deterministic output and scope/size/quaternion rejection.
+  /tmp/bevel-focused-verified.log7pass. Final full npm run check
+  /tmp/bevel-verified-check.log exits0:904pass/19existingoptional skips,
+  230passing files, typecheck/lint/spec/trace/builds/declarations all pass.
+- ../webapp/public/samples/experimental/beveled-disc.mdg available via selector/
+  direct URL: left sharp, middle chamfer, right rounded. Source, experimental
+  README and core README explain controls/scaling/restrictions.
+  /tmp/bevel-web-build.log passes. Actual headless Chromium SwiftShader
+  /tmp/bevel-preview-final.log passes with no page errors; wider-framed
+  /tmp/beveled-disc.mdg.png visually inspected, three distinct edge highlights.
+- Next task: owner tries beveled-disc and profile BEVEL blocks. Concave outlines,
+  holes, varying frames/multisegment paths remain future extensions, not silently
+  clamped. No open questions for delivered scope. Preserve prior mixed dirty/
+  untracked core; no staging/commit of mixed engine history. No legacy/control-
+  plane edits, pushes/history rewriting or extension bundle refresh.
+
+
+### Right-drag camera pan — 2026-12-02
+
+- Latest objective complete: library ModelerView.pan(dx,dy), optional finite
+  CameraView.pan world offset, shared attachOrbitControls right-button routing.
+  Webapp automatically uses the shared controls; canvas tooltip documents left
+  orbit/right pan/wheel zoom. README documents API and reset/persistence.
+- SPEC0420 Verified; SPEC0100/0110/0170 amended before implementation. Independent
+  spec_review and conformance_review pass. Plan0420 maps CAM-R038/R039/R040 to
+  eight new tagged tests and actual browser witness. Prior right-ignore fixture
+  now tests middle button; right pan has positive regression coverage.
+- Screen pan sensitivity uses current FOV/aspect/zoomed eye-pivot distance and
+  effective quaternion screen axes, including authored roll and post-pole orbit.
+  Offset added after orbit/zoom, persists compile/seek/playback/resize/capture;
+  reset omits pan. Snapshots deep-copy. No evaluation/upload for accepted meshes,
+  geometry/STL/lights/bones unchanged. Invalid deltas/overflow ignored; invalid
+  stored tuples CAM-E002, disposed pan API-E001. Capture/contextmenu/listener/
+  nonfinite-pointer lifecycle covered. No new DSL or shader behavior.
+- Independent review caught intermediate overflow in prospective-eye guard for
+  huge finite offsets; subtraction reordered before addition and regression added.
+  /tmp/pan-focused-final.log8pass; earlier full camera suite84pass before extra
+  numeric regression. Final full npm run check /tmp/pan-final-check.log exits0:
+  897pass/19existingoptional skips,229passing files, typecheck/lint/spec/trace/
+  builds/declarations pass. Trace390IDs/384covered; six prior Draft gaps unchanged.
+- /tmp/pan-web-build.log passes. Final actual headless Chromium SwiftShader
+  /tmp/pan-web-browser-final.log1pass0skips: right drag changes preview/PNG,
+  reset restores both exactly, left orbit still works, no page errors.
+  /tmp/pan-web.png visually inspected. No native GPU claim or renderer changes.
+- Next task: owner right-drags webapp preview, Reset view clears offset.
+  No open questions. Extension bundle refresh intentionally outside this scope.
+  Core had extensive prior mixed dirty/untracked changes; preserve them, no
+  staging/commit of mixed camera/API/spec history. Task changes: camera/math/
+  controls/types/index,api/modeler/types,new pan test and middle-pointer fixture,
+  SPEC0420/plan and companion specs,README/trace/handover; wrapper tooltip/test.
+  No legacy/control-plane edits, pushes or history rewriting.
+
+
+### Flower scene — 2026-12-02
+
+- Latest objective complete: ../webapp/public/samples/experimental/flower.mdg,
+  selector/direct URL and experimental README. Two nested rings of12 capped
+  pink petals, inner scale.76/offset15degrees, outer/inner tilts -13/+14degrees.
+  Golden BALL center and20 pollen details,20 joined .18 stem segments and two
+  capped leaves with midribs. Bloom called at final stem frame; yaw/pitch undone
+  for an upright head. No engine/API changes, external assets or animation.
+- SPEC0410 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R035/RND-R108 tagged test covers emitted counts/scales/thickness,
+  stem continuity/attachment, finite budget and exact seek/recompile identity.
+  Independent numeric probe confirms30degree outer/15degree staggered inner
+  angles. Plan0410 maps requirements. Petals are tilted planar capped shapes,
+  not curved surfaces; overlapping components and no welded/printability claim.
+- /tmp/flower-check.log full check exits0:889pass/19existingoptional skips,
+  228passing files and builds/declarations. Final focused test passes after
+  changing stem step length and leaf placements to improve visibility.
+  /tmp/flower-web-build.log passes. Browser actual direct URL
+  /tmp/flower-preview.log passes with no page errors; final
+  /tmp/flower.mdg.png visually inspected: pink flower/gold center/two leaves.
+  Capture during rebuilding incomplete; final stable-assets capture correct.
+- Next task: owner explores flower sample and petal profiles, counts/spread/
+  tilt. No open questions. Preserve extensive prior dirty/untracked core. No
+  unrelated staging/commit, no legacy/control-plane edits, pushes/history edits.
+  Core task files SPEC0410/plan/test, trace/handover; wrapper sample/selector/
+  README outside nested core git.
+
+
+### Rule-built maple leaf — 2026-12-02
+
+- Latest objective complete: ../webapp/public/samples/experimental/maple-leaf.mdg,
+  selector/direct URL and experimental README. Five lobes, reusable ordered tooth
+  rules, closed planar profile capped by .018 LINETO extrusion; separate raised
+  recursive veins and curved stem. Approximation of root red-maple-leaf.webp;
+  no texture, image alteration, exact trace or curved lamina. Existing DSL only.
+- SPEC0400 Verified after independent spec_review approval and conformance_review
+  pass. GEO-R034/RND-R107 tagged test proves symmetry, signed opposite cap areas
+  against shoelace polygon area, finite buffers, exact recompile/seek, separate
+  stem/veins and six contiguous primary segments. Plan0400 maps requirements.
+- First cap rejected crossed lobe margins; fixed outline. Visual/independent
+  review caught isolated helper repeats shortening veins; replaced with direct
+  LINETO repeats and explicit tapered fork placement. Regression covers starts/
+  ends. Boundary is finite nested generation; side veins shrink.55/minsize.05.
+- /tmp/maple-check.log full check exits0:888pass/19existingoptional skips,
+  227passing files and builds/declarations. Corrected focused test passes;
+  final typecheck/lint and /tmp/maple-web-build.log pass. Browser actual direct
+  URL /tmp/maple-preview.log passes, no page errors. Corrected screenshot
+  /tmp/maple-leaf.mdg.png visually inspected: red-orange lamina/veins/stem.
+- Next task: owner explores maple sample, edits lobe/tooth/vein proportions.
+  Keep boundary noncrossing and ordered. Cap triangulation does not follow vein
+  edges and veins are a separate layer. No open questions. Preserve extensive
+  prior dirty/untracked core. No unrelated staging/commit, no legacy/control-
+  plane edits, pushes or history rewriting. New core files SPEC0400/plan/test;
+  trace/handover updated; wrapper sample/selector/README outside nested core git.
+
+
+### Lathe vase on a disc — 2026-12-02
+
+- Latest objective complete: ../webapp/public/samples/experimental/lathe-vase.mdg
+  revolves a closed radial/height meridian around Y in96steps. Hollow inner/outer
+  walls, open lip and .16 bottom; radius.86/height2.1. Separate radius1.2 disc,
+  thickness.12, top0 meets vase bottom0. Named LINETO profiles only, no engine/API
+  changes. Unit-radius frame circle plus profile x=radius-1; symmetric half-angle
+  chord steps avoid zero-length rotation-only segments. Axis triangles may be
+  degenerate; no welded/manufacturing claim.
+- SPEC0390 Verified after independent spec_review approval and conformance_review
+  pass. Tagged test checks every meridian station including seam, separate disc
+  bounds, finite output and exact seek/recompile repeatability. Independent probes
+  confirm inward/outer normals. Source comments/experimental README explain edits;
+  selector/direct URL experimental/lathe-vase.mdg work.
+- Full npm run check /tmp/lathe-check.log exits0:887pass/19existingoptional skips,
+  226passing files and builds/declarations. /tmp/lathe-web-build.log passes.
+  /tmp/lathe-preview.log headlessChromium/SwiftShader direct URL/no page errors
+  passes; /tmp/lathe-vase.mdg.png visually inspected, useful framing/open mouth.
+- Next task: owner explores sample/profile edits. No open questions. Preserve
+  extensive prior dirty/untracked core. No unrelated staging/commit, no legacy
+  or loop-control edits, no push/history changes. Task files: SPEC0390, plan0390,
+  lathe-vase.test.ts, trace/handover; wrapper sample/selector/README.
+
+
+### Recursive and nested rule experiments — 2026-12-02
+
+- Objective complete: ten original standalone .mdg models in
+  ../webapp/public/samples/experimental: coral, fern, romanesco, tetrahedral
+  crystal cages, pagoda, nautilus, orbital relays, woven vortex, terraced city,
+  frost dendrites. Nine shrinking recursive systems and one finite nested weave.
+- SPEC0380 Verified after independent spec_review approval and
+  conformance_review pass. Plan in plans/0380-recursive-experiments.md;
+  eleven tagged tests in test/conformance/geometry/recursive-experiments.test.ts.
+  Requirements GEO-R031/R032 and RND-R105 all covered.
+- Selector includes all ten experimental paths; direct sample URLs work.
+  Local README explains each construction and suggests concrete edits.
+  Static studies: Play does not grow them. minsize bounds recursion; reducing
+  it can increase cost exponentially. No printability/physics guarantees.
+- Full npm run check /tmp/experiments-check.log exits0: 886pass/19existing
+  optional skips,225passing files; typecheck/lint/specs/trace/build/declarations
+  pass. Trace381IDs/375covered; six prior Draft gaps unchanged. All11new tests
+  pass finite/budget/exact seek and recompile identity/distinct buffers/frustum
+  at square and16:9. Webapp build /tmp/experiments-web-build.log passes.
+- Headless Chromium/SwiftShader loaded all10 actual direct URLs with no page
+  errors; /tmp/experiments-preview.log exits0. Canvas captures and assembled
+  /tmp/experiments-contact.png visually inspected. Native GPU not required for
+  sample-only changes; no new renderer transport behavior.
+- Next task: owner explores experimental entries and chooses forms to develop.
+  No open questions. Geometry/camera/rule behavior uses existing engine features.
+- Repo had extensive mixed tracked/untracked prior work. Only new spec/plan/test,
+  generated trace and this handover changed inside core; wrapper selector and
+  experimental directory outside nested git. No staging/commit of mixed prior
+  changes; no legacy/control-plane edits, pushes or history rewriting.
+
+### Earlier handover history — retained context
+
+
+- Latest objective: targeted opaque mirror replacement alongside ordinary glass.
+  Complete in engine SPEC0370 RND-R103, independently spec/conformance reviewed.
+
+### Mixed glass and targeted mirrors — 2026-12-01
+
+- Allow smooth glass in targeted mode; retain glass rejection for photon mapping
+  and BVH normal maps (including targets+maps). Check map mode before target mode
+  to prevent validation bypass. Glass remains excluded from target registry and
+  opaque to connection visibility; no refractive solver or photon transport added.
+- Any glass Fresnel/TIR/transmission specular event disables targeted suppression
+  for the segment until next sampled diffuse continuation; later opaque mirrors
+  preserve exemption. Diffuse resets eligibility. Partial glass diffuse weight can
+  still be an opaque mirror connection receiver. No DSL/API additions.
+- TDD CPU red: /tmp/glass-targets-red.log; GPU red caught vanished glass reflection:
+  /tmp/glass-targets-gpu-red.log. Final focused9pass/2optional skips; full check via
+  approved extension sync /tmp/glass-targets-sync.log:873pass/18optional skips,
+  223passing files. Specs44/377IDs and trace377/371covered pass (6prior Draft gaps).
+- Native Chrome158/NVIDIA/Pascal fallbackfalse /tmp/glass-targets-gpu.log passes
+  actual production trace glass transmission before/after mirror, Fresnel, TIR and
+  reflected glass before/after mirror: ordinary/registered/broad radiance matches
+  22.10485. Opaque DM/DMM suppression0; DTDM leaves legitimate direct .0948717 while
+  removing emitter endpoint. Registry/admission/K0/repeat captures/atomic rejection
+  of rough/photon/maps/targets+maps pass. Explicit GPU suites were run despite skips.
+- /tmp/glass-targets-refraction-gpu.log BALL/BOX opaque0/glass252 and ordinary/target
+  camera-prefix, material emission and backdrop-free center environment comparisons
+  pass. /tmp/glass-targets-mirror-gpu.log existing target planar123/sphere31/prefix230
+  and cache/visibility/suppression regressions pass. Independent conformance passes.
+- /tmp/glass-targets-webapp-build.log and /tmp/glass-targets-webapp-browser.log pass
+  actual sample targeted/stochastic/both suppression switches128px8samples8interactions.
+  /tmp/glass-targets-web.png visually inspected: two glass spheres, refracted colored
+  props/striped backdrop, lit gridded floor. Low sample noise expected.
+- Extension pinned archive refreshed only through sync-engine after full check;
+  installed offline using writable /tmp npm cache and verified archive/lock SHA512.
+  Package and preview/host evidence in ../modeler-vscode/HANDOVER.md. Advanced target
+  controls remain webapp-only; no new VSCode controls requested/added.
+- Changed task files: spec0370/0250 and0100/0200/0220/0290 crossrefs; plans/0370-glass-
+  targets.md; dielectric.ts/backend.ts/shaders.ts; refraction.test.ts; new scripts/
+  glass-targets-browser.mjs and glass-targets-probe-client.mjs; refraction-browser.mjs;
+  README/this handover/TRACEABILITY; ../webapp/test/browser.test.mjs focused R103 case.
+- Next action: select Targeted replacement + stochastic indirect in webapp; use6–8
+  interactions for glass. Photon/maps, nested media, rough glass, absorption and a
+  dedicated refractive caustic estimator remain unsupported; shadow rays stay opaque.
+- Core extensively dirty/untracked before task; preserve unrelated changes, do not
+  stage/commit mixed prior renderer work. No legacy/control-plane edits or pushes.
+
+### Earlier handover history — retained context
+
+- Latest objective: brighten/enrich glass scene. Completed2026-12-01; sample-only
+  RND-R102 amendment independently approved. No engine transport or extension change.
+
+### Bright glass studio — 2026-12-01
+
+- Updated ../webapp/public/samples/trace-glass.mdg and synchronized fixture
+  test/fixtures/models/glass.mdg with2separated clear spheres,3colored opaque props,
+  diffuse gridded floor, striped mildly emissive backdrop and2strong area lights.
+  Repeat transforms isolated in helper rules so props remain in front of camera.
+- Added RND-R102 geometry/material/light checks plus explicit glass position/nonoverlap
+  assertions in refraction.test.ts. New scripts/glass-studio-browser.mjs captures actual
+  sample, asserts brightness/color contrast and writes /tmp/glass-studio.png.
+- /tmp/glass-studio-gpu.log PASS nativeChrome158/NVIDIA/Pascal fallbackfalse:
+  mean213.6/255,7298colored pixels. Visually inspected actual image showing refracted
+  props/stripes/highlights and gridded floor. Initial GPU attempt caught repeat-context
+  displacement and failed color threshold; fixed scene, kept threshold intact.
+- /tmp/glass-studio-check.log full872pass/17optional skips; final focused geometry/
+  positions3pass/1optionalGPUskip and typecheck pass after layout correction
+  (/tmp/glass-studio-tests.log, /tmp/glass-studio-typecheck.log). Final webapp build
+  /tmp/glass-studio-webapp-build.log. Only files changed: sample, synchronizedfixture,
+  refraction.test.ts, new studio GPU script, SPEC0370 and this handover/traceability.
+- Next action: reload trace-glass sample/page, ordinary ray sampling,6interactions,
+  64+samples. Opaque shadows/no caustics/nested/rough glass limits unchanged. No
+  VSIX reinstall/engine resync needed for source-only scene update.
+- Core extensively dirty/untracked from earlier work; no unrelated staging/commit,
+  no legacy/control-plane edits or pushes. Preserve prior source changes.
+
+### Earlier handover history — retained context
+
+
+- Latest objective: smooth clear dielectric refraction. Complete; SPEC0370 Verified
+  after independent spec/conformance review. No remaining blocking questions.
+
+### Smooth refraction — 2026-12-01
+
+- Existing transmission/ior now reach GPU lanes9/10, opaque records unchanged.
+  Exact IOR Fresnel, Snell/TIR, eta² radiance weights, distinct transmission event;
+  geometric normals/offsets handle closed objects in air, analytic BALL and meshes.
+- Requires glossiness1/metallicity0/IOR1..4; glass ignores reflectivity, uses IOR.
+  Rough/metallic/high-IOR glass and photon/target/normal-map mode combinations reject
+  RND-E006 atomically. Shadow rays remain opaque. Nested/overlapping media, absorption,
+  rough glass and refractive caustics deferred. Closed outward topology is an authoring
+  precondition, not automatically validated. Entry and exit each consume an interaction.
+- New sample ../webapp/public/samples/trace-glass.mdg listed in selector, matching core
+  fixture test/fixtures/models/glass.mdg; README documents ordinary mode/6 interactions.
+- /tmp/refraction-check.log and /tmp/refraction-sync.log:871pass/17optional skips,
+  223passing files, full specs/trace/build pass. /tmp/refraction-gpu.log native Chrome158
+  NVIDIA/Pascal fallbackfalse verifies Fresnel/Snell/inside/critical/IOR1/eta² probes,
+  BALL/BOX opaque0 vs glass252, repeated captures and atomic rejection. Webapp build
+  passes (/tmp/refraction-webapp-build.log). /tmp/refraction-extension-*.log: package
+  24unit/25requirements, native glass-preview browser and isolated VSCode host pass.
+  /tmp/refraction-sample.log proves actual sample compile and archive/lock integrity.
+- Exact core task files: src/render/pathtracer/dielectric.ts(new),scene.ts,backend.ts,
+  shaders.ts,gloss-shaders.ts; scripts/refraction-browser.mjs(new);
+  test/conformance/pathtracer/refraction.test.ts(new),test/fixtures/models/glass.mdg(new);
+  spec/0370-smooth-refraction.md(new),0100,0200,0220,0290 cross-references; README.md,
+  this handover and generated spec/TRACEABILITY.md. Also wrapper SAMPLES entry and
+  trace-glass sample. No legacy/control-plane edits.
+- Core had extensive prior changes including untracked pathtracer directory. Leave
+  core uncommitted rather than stage prior work. Separate extension repo commits
+  verified bundle/lock/test/handover only. Next action: install rebuilt VSIX/reload,
+  choose ray tracing/6 interactions, open trace-glass. Medium stacks/roughness/caustics
+  are future milestones.
+
+### Earlier handover history — retained as historical context
+
+
+- Latest owner request: build the modular rollercoaster. Complete;
+  SPEC0360 Verified after independent spec/conformance review.
+
+### Latest continuation — modular rollercoaster (2026-11-30)
+
+- Added rollercoaster.mdg observer/moving car and rollercoaster-pov.mdg ride view,
+  both in webapp selector/direct URLs. Identical rule bodies guarded by tests;
+  only startshape/camera/target directives differ. No engine or legacy changes.
+-48 procedural pieces form an open course: departure, lift, crest/drop, wide left,
+  hills, banked right, four combined turn types, helix, slalom, brakes. Each piece
+  has16 half-unit steps, two12-sided radius.085 rails at x±.8, and4 capped
+  rectangular bars touching undersides after steps4/8/12/16 (192 total bars).
+  All9 primary piece types plus2 banking pieces are reusable continuation rules.
+- Shared FRAME course starts y4 at time0, then768 steps at24fps =>32seconds.
+  Geometry helpers undo/reapply symmetric half-turn steps; parent z0 restores
+  continuation context after isolated rail/bar helpers. POV samples same COURSE
+  with local y.8/z-.4 eye offset and no target. Moving car follows COURSE in
+  observer; hidden in POV. Open endpoints, uniform speed, no physics/closure or
+  collision/printability guarantees. Host orbit offsets can alter the ride view.
+- Evidence: /tmp/coaster-check.log full check869 tests/16optional skips,
+  222 passing files/all builds. Final focused4 tests /tmp/coaster-tests.log and
+  typecheck /tmp/coaster-types.log pass after added angle/tie placement/frustum
+  assertions. Independent joint errors<=2.85e-14 position /5.99e-16 quaternion;
+  endpoint clamping checked. No new orphan/untested requirement IDs.
+- Native Chrome158 NVIDIA/Pascal fallback=false /tmp/coaster-browser.log passes
+  both views, timeline seek and direct POV URL. Final observer camera frames full
+  course; native observer/start/8second screenshots in /tmp/rollercoaster-*-native.png
+  visually inspected. Wrapper build /tmp/coaster-web-build.log passes. README
+  explains construction, playback, editing and duration/maxiter adjustments.
+- Next action: select rollercoaster-pov.mdg and Play/scrub0..32seconds. No remaining
+  task questions. Future work: closed-circuit design, supports/station scenery,
+  collision analysis or timing curves. Keep shared rules identical in view files.
+- Repo state: extensive pre-existing modified/untracked work retained. No commit
+  or push (tracked files include unrelated prior work; wrapper outside core git
+  root). No legacy/control-plane edits. Avoid staging unrelated prior changes.
+
+### Latest continuation — explicit backslash rule chaining (2026-11-30)
+
+- Added backslash prefix on commands/rule calls/repeats, including repeat targets,
+  with optional continuation:boolean AST/IR metadata and structural validation.
+  Rejects dangling/doubled/declaration/transform/MATERIAL/block prefixes. Spans
+  include marker. JSON roundtrip and false/missing compatibility verified.
+- Added private lastFrame/adoptContinuation context. Each shape initializes from
+  input; marked items adopt prior executed exit; unmarked rule calls retain local
+  isolation. Carries position/orientation/scale/color/weights/material. Marked
+  repeat targets carry iteration exits before next repeat transform. Named-track,
+  contour and warp collectors isolate state. Inert track drawables do not publish.
+- BFS bodies with directly marked items execute whole subtrees synchronously DFS;
+  unrelated siblings keep FIFO. Limits/pruning/seed behavior retained. Explicit
+  animation CPU fallback; camera FRAME tracks and seek work. ALINETO endpoint
+  state is separate and unchanged. No implicit closure or new timing syntax.
+- Added continuation-track.mdg sample/selector/direct URL and README. Prototype
+  shows connected straight/left/right/up/down single-tube pieces (22.5deg bends).
+  Full two-rail rollercoaster/crossbars/POV assembly remains a future task.
+- Evidence: /tmp/continuation-check.log full check863 passed/16optional skips,
+  221 passing files/all builds. /tmp/continuation-tests.log final16 focused tests
+  (two added camera/seed regressions after full run); subsequent typecheck, lint,
+  spec-lint and traceability pass369 requirements/363covered (6old Draft gaps).
+  Wrapper build /tmp/continuation-web-build.log. Native Chrome158 NVIDIA/Pascal
+  fallback=false /tmp/continuation-browser.log passes selector/direct URL;
+  /tmp/continuation-track-native.png visually inspected after framing correction.
+- Next action: use PIECE then backslash PIECE, or3*{} backslash PIECE for chaining
+  repeated pieces. No open questions for this delivery. Legacy BFS global-context
+  ordering intentionally replaced by documented local DFS chain ordering.
+- Repo state: substantial pre-existing modified/untracked work retained. No commit
+  or push; wrapper outside core git root. No legacy/control-plane edits. Avoid
+  staging unrelated prior changes. Earlier handovers follow.
+
+### Latest continuation — knots sample and additive endpoints (2026-11-30)
+
+- Added webapp/public/samples/knots.mdg, selector/direct URL and README. Semantic
+  X/Y/Z/radius/step_size/steps/color controls and ten exact legacy frequency/steps
+  presets use identifier-safe names. Pentagonal profile has radial normals/CLOSE;
+  no caps, fonts or external assets. Explicit lights/camera and .08 uniform scale
+  frame the default model. All ten preset geometries are finite and distinct.
+- Critical finding: the earlier CPU-only feasibility probe missed ALINETO aliasing
+  LINETO. Native image was an overlapping ball. Approved SPEC0340 EVAL-R025 before
+  fixing evaluator: accumulated emitted endpoints across calls/iterator samples,
+  preserve local turtle advancement; reset NEWLINE/RESET, anchor MOVETO, retain
+  CPU execution. Renderer/geometry builder unchanged. New additive tests cover
+  crosscalls/local advancement/reset/anchor/actual iterator traversal. Existing
+  GEO-R020 fixture changes ALINETO z1 to z2 after MOVETO z-1 to keep its intended
+  nonzero segment; exact profile-count assertions retained under new semantics.
+- Independent knots_review approved spec and conformance. Focused suites pass4
+  tests, including all ten exact preset tuples/counts/full-geometry hashes and
+  seek1->0. Native Chrome158 NVIDIA/Pascal fallback=false passes selector, seven
+  controls, preset switching, direct URL; corrected /tmp/knots-native.png visually
+  inspected (looping tubular rosette with open center). Wrapper build passes.
+- Evidence: /tmp/knots-tests.log, /tmp/knots-browser.log,
+  /tmp/knots-web-build.log; final core check /tmp/knots-check.log.
+- Next action: select knots.mdg and choose Parameter preset; no open questions.
+  Self-intersections/open seam are intentional; no watertightness or exact legacy
+  image equivalence claimed. Duration does not progressively draw the model.
+- Repo state: substantial prior uncommitted/untracked work remains. No commit or
+  push; wrapper is outside core git root. No legacy/control-plane edits. Do not
+  bulk-stage pre-existing changes. Earlier handovers follow.
+
+### Latest continuation — two rail profiles (2026-11-30)
+
+- Added case-insensitive RAILWARP(lower,upper) {body} and UVRECT(x0,y0,x1,y1),
+  exact rule shadowing, AST/IR metadata, lowering and adversarial IR validation.
+- Added src/geometry/rail-warp.ts and same-pass isolated profile collectors.
+  Rails are open XY VERTEX sequences with strictly increasing existing u markers
+  from0 to1. Collect lower/upper/body in order with shared pass RNG/limits and DFS
+  helpers even in BFS. UVRECT precedes source emission; maps XY to u,v without
+  changing stored attributes. Parent transforms/attributes apply once afterward.
+- Mapping interpolates rails by u and source edges at rail knots/global k/128.
+  Preserves holes, interpolates attributes, regenerates outward normals (including
+  negative parent scale). Rejects folded/singular/nonplanar/intersecting output,
+  nested warps, CAP inside, missing bounds and u outside0..1. v may extrapolate.
+  Output uses existing compound profiles/caps/CPU seek; no renderer changes.
+- Added webapp two-rail-text.mdg sample, opt-in Bold loading/selector/direct URL,
+  README and spec/API cross-references. Native screenshot visually inspected.
+- Evidence: full npm run check /tmp/rail-check.log passes844 tests/16optional
+  skips and all builds. Focused final suite /tmp/rail-tests.log passes10 tagged
+  tests including one added seeded/attribute regression after full run. Native
+  /tmp/rail-browser.log Chrome158 NVIDIA/Pascal fallback=false passes selector/URL;
+  screenshot /tmp/two-rail-text-native.png. Wrapper build /tmp/rail-web-build.log.
+  Final spec lint/traceability pass362 requirements/356 covered (6old Draft gaps).
+- Next action: select two-rail-text.mdg; edit UVRECT and guide radii/points.
+  No open questions for planar delivery.3D rails, adaptive curvature tolerance,
+  automatic text metrics and explicit use of source u/v coordinates are future work.
+- Repo state: extensive prior modified/untracked work remains; wrapper outside core
+  git root. No commit made because existing tracked files contain unrelated prior
+  changes; do not bulk-stage them. No pushes or legacy/control-plane edits.
+
+### Latest continuation — circular text cutout (2026-11-30)
+
+- Added webapp/public/samples/text-cutout-circle.mdg and sample selector entry;
+  explicit selection/direct URL automatically loads Open Sans Bold with existing
+  stale-source/font protections. README documents construction and constraints.
+- MODEL cuts through a capped teal plaque. A clockwise128-point circle cancels
+  positive glyph outlines under nonzero fill; O/D counters remain solid islands.
+  Negative glyph scale with rz180 preserves readable XY placement and reverses
+  rotation-based glyph normals toward cavities. Geometry uses existing semantics;
+  touching/intersecting contours remain unsupported. No Boolean engine added.
+- SPEC0310 RND-R087 amended/approved before implementation under ADR0009 and
+  verified. New tagged CPU witness checks cap area, signed volume (including cavity
+  walls), finite/exterior normals and deterministic seek. Full npm run check:
+  835 passed,16 optional skips; wrapper strict typecheck/build passes. Native
+  Chrome158 NVIDIA/Pascal fallback=false passes selector and fresh-context direct
+  URL. Screenshot /tmp/text-cutout-circle-native.png visually inspected.
+- Evidence: /tmp/circle-cutout-check.log, /tmp/circle-cutout-web-build.log and
+  /tmp/circle-cutout-browser.log. Spec test map and traceability include new test.
+- Next action: select text-cutout-circle.mdg and orbit to see through openings.
+  No open questions for sample. General polygon subtraction and recessed engraving
+  remain future features. Font changes/longer text must keep contours disjoint and
+  strictly inside circle; text placement is authored for bundled Bold.
+- Repo state: core has extensive pre-existing modified/untracked work; wrapper
+  is outside its git root. No commits/pushes or legacy edits in this task. Retained
+  prior work; do not stage unrelated changes. Existing mandala handovers follow.
+
+### Latest continuation — stochastic canopy studies (2026-11-29)
+
+- Owner requested more complex stochastic procedural branching. Added complete
+  10-wild-canopy.mdg (ten roots) and11-feral-rosette.mdg (sixteen; recommended),
+  with1024-square native raster PNGs in webapp/public/samples/mandala.
+- Weighted seeded choices vary growth length/turn/lift, twigs, terminal topology,
+  curl geometry and palette. Three branching levels plus offset inner seedlings;
+  exactly ONE VERTEX statement per scene, rotated into the round tube profile.
+  No coordinate tables/new engine or DSL features. Continuations live inside each
+  selected growth rule so forks inherit grown endpoints (helper frame restoration
+  was caught visually and corrected before final captures).
+- Native Chrome158 NVIDIA/Pascal fallbackfalse; visually inspected both final
+  captures. Seek0 repeats exact STL bytes. Triangles10=174368;11=281576. Source/PNG
+  hashes and current preview source copies pass. check-stochastic.ts independently
+  verifies seed0 repeat and different command geometry for seeds1and7 on BOTH
+  scenes (/tmp/mandala-stochastic-seeds.log). Webapp geometry seed remains0; no
+  seed UI added. README explains variations, weights, seed scope and reproduction.
+- Webapp strict typecheck/build passes (/tmp/mandala-stochastic-build.log); extended
+  native selector smoke /tmp/mandala-stochastic-ui.log covers new entries. Existing
+  core source unchanged; earlier full-check evidence below. No legacy edits,
+  commits or pushes. Existing unrelated changes retained. Next owner action:
+  select mandala/11-feral-rosette.mdg and orbit, compare10for sparser layout.
+
+### Previous continuation — procedural branching mandalas (2026-11-29)
+
+- Owner corrected direction: avoid hardcoded vertex tables; generate geometry by
+  rules, rotations and nesting, with center-rooted branching. Complete artwork:
+  webapp/public/samples/mandala/08-rooted-spirals.mdg and09-branching-arabesque.mdg
+  with scene-only1024-square PNGs. Prefer09 (65lines). Both contain exactly ONE
+  VERTEX statement, rotated into round profiles; all branches use repeated LINETO
+  with turns/taper. No baked trajectory coordinates or new engine/spec/API feature.
+-08 retains same-handed darker scrolls;09 uses mirrored scrolls, paired branches,
+  eight radial roots and an offset inner seedling ring, subtle3Dbranch turns.
+  Source rule tree root/bough/branch/bud/scroll documents the construction. These
+  are overlapping capped tubes, not welded branching joints. Samples registered
+  in webapp selector; README explains editable angles, thickness, shrink factors.
+- Native Chrome158 NVIDIA/Pascal captures fallbackfalse, visual review of both
+  images and adjusted09 lighting completed. Exact STL bytes repeat after seek0;
+  triangles08=135648,09=132352. Source/PNG SHA hashes and current built preview
+  source copies verified. Webapp strict typecheck/build passes, log
+  /tmp/mandala-branching-build.log. Extended sample smoke log
+  /tmp/mandala-branching-ui.log. Core source unchanged; previous full check below.
+- No commit/push/legacy edits. Existing unrelated changes retained. Next owner
+  action: select mandala/09-branching-arabesque.mdg and orbit/view source.
+
+### Previous continuation — curved mandalas (2026-11-29)
+
+- Owner requested a second, smoother/curvier artistic series. Added complete
+  06-silken-orbits.mdg and 07-moonwater-lotus.mdg with 1024-square PNG captures
+  under webapp/public/samples/mandala. Recommended Moonwater Lotus: curved lens
+  petals, scalloped loops and raised center; Orbits emphasizes open oval loops.
+- Existing nested motif rules and angular track products only; no engine/spec/API
+  change. DSL uniform scaling necessitates locally sampled oval/lens contours.
+  Circular arcs have 32 steps per arc, ovals 96. Removed duplicate arc endpoints
+  after cap validator correctly rejected them. Deterministic STL after seek passes
+  for both captures; native Chrome158 NVIDIA/Pascal, fallback=false. Visually
+  inspected both PNGs. README and hash manifest updated; samples listed in app.
+- Webapp build passes (/tmp/mandala-curved-build.log); extended sample-selector
+  smoke covers both curved studies (/tmp/mandala-curved-ui.log). Prior core full
+  check evidence below; not rerun for this sample-only continuation. No commits,
+  publication or legacy edits. Existing unrelated working-tree changes retained.
+
+### Current work — mandala art studies (2026-11-29)
+
+- Original source inspired by owner mandala.webp's radial/angular organization,
+  not a replica or imported mesh. Eight complete .mdg programs and scene-only PNGs
+  in webapp/public/samples/mandala, with README, source/image hash manifest and
+  reproducible render/check utilities. Existing approved DSL only, no engine change.
+- 01-angular-seed: spare8/12-fold study;02-counterpoint adds12jade petals over
+  24plum blades/48teeth;03-astral-filigree denser/bright intermediate. Preferred
+  raster04-astral-relief adds scoped colors, raised petals tilted6degrees and dark
+  backing. Final material trace05 has gold/enamel-like palettes, corrected finite
+  fill light, front and angled views. Trace04 is retained as a rejected light study
+  (visible emitter) to show iteration. No source reference image redistributed.
+- Track products use rule PETALS * TWELVE and nested motifs/contours/CAP.12main
+  sectors,24offset counter-rotating blades,48rim scales,96beads,8fold heart. Includes
+  half-sector7.5degree offsets, opposing±42degree scales and angular six-point leaves.
+  Final geometry132748triangles (many BALL fallback triangles),6,637,484byte STL.
+  Capped individual overlapping solids, not a boolean-unioned print-ready promise.
+- First4native raster captures1024square. Trace04 original1024/128samples without
+  direct-shadow flag; final trace05 previews512/32samples,5interactions,seed0,
+  shadows, ordinary stochastic transport, photon/maps/targets off. Actual native
+  Chrome158 NVIDIA/Pascal, fallbackfalse. All8programs compile and exact STL bytes
+  repeat after seek0. Eight source/PNG hashes checked. Reviewed the rendered images
+  visually; final image removes the initial clipped softbox. Captures remain local.
+- Webapp catalog includes4raster studies plus materialtrace05. Trace auto-selection
+  now checks basename, preserving top-level behavior and enabling nested scenes.
+  Build /tmp/mandala-web-build.log passes; native smoke /tmp/mandala-ui-final.log
+  passes raster deep link, nested material auto backend switch and8sample convergence.
+  Renderer logs /tmp/mandala-render1.log, -raster-final.log, -final-path.log.
+- Core npm run check passes834tests/16optional skips (/tmp/mandala-core-check.log).
+  No new requirements/API/DSL/runtime feature or dependencies. Rendering utilities
+  and provenance describe current working-tree engine source, not a published build.
+- Owner next: choose mandala/04-astral-relief.mdg for quick orbiting, or
+  mandala/trace-05-astral-relief.mdg for materials. README explains angle/color handles.
+  Existing unrelated edits retained; no broad commit, push, legacy or engine source
+  edit. Samples/wrapper lie outside nested core Git; no new repository initialized.
+
+### Previous work — native H/L tints and shared shaders (2026-11-29)
+
+- SPEC0320 reviewed/approved under ADR0009 before source changes, now Verified;
+  plans/0320-native-color-tints.md. Owner confirmed H hue turns (H1 full cycle)
+  and L signed toward black/white (-1black,0identity,1white). u/v no longer tint;
+  neutral H/L preserves clamped RGB. All3native renderers evaluate linear-working
+  HSL after interpolation. Explicit material baseColor/emission unchanged.
+  No DSL/API/IR/GeometryBuffers shape or custom shader ABI change.
+- Shared CPU/GLSL/WGSL color-tints.ts uses stable delta+2*min(low,1-high) saturation,
+  bounded denominator and stable chroma for dark/bright float precision. Whole-turn
+  zero-L identity skips HSL work. Tracer binding7 has an owned H/L tail with144byte
+  physical min padding, no new binding/triangle stride/normal flag changes. Native
+  BALL weights, barycentric tinting and tinted centroid BVH summaries are covered.
+- Wrapper uses native shaders/unmodified geometry. Old shader modules are deprecated
+  forwarding aliases; CPU hue adapter and H>0.5 shading switch removed. Existing
+  tracer lighting adapter retained, no studio/global-light DSL redesign. Self-lit
+  color-tints.mdg demonstrates RGB hue turns and signed lightness. Old scene
+  appearances intentionally change; u values remain generic, no broad migration.
+- MODELER_TINT_BROWSER=1 npm run check passes836tests/14optional skips, including
+  both actual native GPU/wrapper witnesses: /tmp/native-tints-verified-check.log.
+  Numeric vectors, nonuniform interpolation, nearblack/white, analytic BALL,
+  material bypass, accepted capture snapshots and weight-only map/photon rebuilds
+  pass. Unchanged positions reuse the same packScene BVH object.
+- Broad native wrapper coverage validated across split runs: original sweep passed
+  most cases; ambiguous model/font file-button locator corrected without reducing
+  its focus assertion (/tmp/native-tints-focus-regression.log). Dense BVH tendrils
+  timeout prompted identity/cache-allocation optimization; original timeout then
+  passes (/tmp/native-tints-fast-browser.log, wall18.8s/prep2.37s). Combined long
+  commands exited without complete results; no claim of a single green sweep.
+  Fresh-browser stress runs all pass: -spheres64.log, -photon64.log,
+  -photon-metallic.log, -photon-green.log under /tmp/native-tints prefix. GUI batch
+  passes5/5: /tmp/native-tints-gui-final.log (editor/glossiness/font/local/bundled/
+  canvas sizing). All32browser case behaviors covered across those runs and the
+  core native tint witness. Final bundle /tmp/native-tints-web-final-build.log.
+- Actual native Chrome158 NVIDIA/Pascal, fallbackfalse. Screenshots inspected:
+  /tmp/native-hl-final-webgl2.png and -pathtracer.png; new sample uses front point
+  lights so tint semantics are clear. Texture custom-shader spike CPU/build/native
+  regression passes (/tmp/native-tints-texture-browser.log); its explicit optional
+  texture palette remains isolated from native u/v semantics.
+- Docs native guide and four raster tutorial reference images refreshed; final
+  explicit-material path-traced reference PNG byte-identical. Final docs checks
+  pass8tests/10DOCrequirements,19HTML/971links/57canonical entries and actual native
+  static-browser suite with no missing/external requests/page errors. Logs:
+  /tmp/native-tints-docs-renders-final.log, -docs-final-check.log,
+  -docs-final-browser.log. Download anchors fixed manifest/spec page-prefetch404.
+  Docs-only local commit0f367b8, repo clean, no publication/push.
+- Independent docs_spec_review approved spec/source/numerical/identity/algebra and
+  confirmed final conformance after core/native/docs evidence. No open question or
+  implementation blocker. Owner next: select color-tints.mdg and evaluate H/L;
+  studio/global lighting and raster surface materials remain separate next scopes.
+- Core has broad preexisting/untracked implementation work, including tracer;
+  avoid broad staging or partial core commits. Wrapper outside nested core Git.
+  Changes retained locally, no core history rewrite/push or legacy edit. Separate
+  modeler-vscode owns a pinned older engine bundle and was not rebuilt in this task.
+
+### Previous work — canvas-sized ray tracing (2026-11-29)
+
+- SPEC0190 additive RND088 reviewed/approved under ADR0009; plan
+  plans/0190-canvas-resolution.md. Wrapper-only options Canvas1x and Canvasnative
+  alongside fixed sizes,384default retained. Pure previewPixels helper and tagged
+  CPU/native witnesses. No engine API/DSL changes.
+- Accepted backing dimensions shown next to selector; PNG reads accepted canvas
+  width, including rejected resize recovery. Square framing retained. Auto path
+  tracing resize uses trailing200ms debounce; explicit selection/backend switching
+  cancels pending work. Equal dimensions skip renderer resize and accumulation reset.
+- DPR observation re-arms resolution media queries and supplements with250ms
+  value check (actual Chrome158 transition updated DPR/media matches without
+  effective callback). Detection feeds same debounce; teardown removes listeners,
+  interval, timeout and RAF. Raster RAF/export behavior retained.
+- Full corecheck830pass/14optional skips: /tmp/canvas-resolution-core.log.
+  Final wrapper build /tmp/canvas-resolution-build-final.log; native verification
+  /tmp/canvas-resolution-native-complete.log passes1/1 actual Chrome158 NVIDIA/
+  Pascal, fallbackfalse. Covers1x/native at DPR2/1, DPR-only resize, actual container
+  debounce, unchanged revision, PNG accepted dimensions, rejected size/export and
+  switching shared-support BALL scene between raster/tracer. Source/fallback
+  conformance review by docs_spec_review approved. Screenshot
+  /tmp/canvas-sized-ray-tracing.png inspected. First DPR callback failure motivated
+  fallback; tests wait for progress polling after resize and use shared-support
+  scene for raster switching, respecting explicit-material admission.
+- Next owner action: ray-tracing Resolution selector → Canvas1x/native. Native
+  density may greatly increase samples/pixels/memory. Fixed384 remains default.
+  No broad staging/commit or push; wrapper lies outside nested core Git repository,
+  existing unrelated work retained, legacy unchanged.
+
+### Previous work — bundled Open Sans and extruded text (2026-11-29)
+
+- SPEC0310 additive RND087/RND086 amendment reviewed/approved under ADR0009;
+  plan0310-bundled-fonts.md. Four original static TTFs in
+  webapp/public/fonts/open-sans: Regular, Italic, Bold, Condensed Regular.
+  Original OFL1.1 and attribution retained; verified byte-identical to downloaded
+  /mnt/c/Users/matti/Downloads/Open_Sans/static assets and parent OFL.txt.
+- Wrapper Bundled font selector binds local-font, lazy same-origin loading only
+  on explicit selection; ordinary startup still loads no font. Existing Open font
+  remains available and clears selector on successful local binding. Failed loads
+  keep accepted font. Generation guards cover newer font/source selection and
+  page disposal, including delayed sample-source request before auto font load.
+- New extruded-text.mdg renders capped "Open Sans" text with .4depth and explicit
+  lights, automatically binding Bold on selection or direct sample URL. Font
+  selector changes style on current document. No engine/GLYPHS API changes.
+- Core fullcheck829pass/13optional skips (/tmp/bundled-fonts-core-check.log).
+  New tagged CPU test loads all four real assets, checks license, distinct finite
+  geometry, extrusion and deterministic seek. Final sample CPU pass:
+  /tmp/bundled-fonts-cpu-verified.log. Wrapper build:
+  /tmp/bundled-fonts-web-verified.log. Native evidence:
+  /tmp/bundled-fonts-native-verified.log; final deterministic request-gated run
+  /tmp/bundled-fonts-native-gated.log passes2/2 (no short-status timing dependency).
+  Independent docs_spec_review approved conformance after fixing stale intent.
+- Owner next: run webapp, choose extruded-text.mdg and switch bundled styles.
+  Assets are modeling inputs, not UI fonts; no shaping/variable-axis changes.
+  Existing unrelated core edits retained; no broad staging/commit, push or legacy
+  edit. Wrapper is outside nested core Git repository.
+
+### Previous work — texture mapping spike (2026-11-29)
+
+- spikes/texture-mapping contains independently reviewed/approved then Verified
+  spike-local SPEC/PLAN, real WebGL2 custom-shader adapter and standalone UI.
+  No production source/API/DSL changes. Run npm run dev there: localhost:5177.
+- Local PNG/JPEG (16MiB encoded,4096px/16M decoded), original 2x2 reference,
+  quad and swept-profile models use actual engine u/v weights. Texture default
+  disables hue; optional hue combines both; texture-off matches unmodified raster
+  pixels exactly. Repeat/clamp, nearest/linear, scale/offset, orbit and scene PNG.
+- Per-fragment sampling, sRGB decode/linear lighting/encode, explicit image row
+  flip. Latest async selection wins; invalid load retains accepted image. CPU byte
+  ownership, replacement cleanup, context restore and disposal covered.
+- Four CPU tests, actual Chrome158 NVIDIA/Pascal pixel/file/PNG/context-loss/mobile
+  suite pass. Core fullcheck828pass/12optional skips; spike build/lint pass.
+  Independent docs_spec_review conformance approved. Evidence /tmp/texture-unit-final.log,
+  /tmp/texture-browser-final.log, /tmp/texture-core-check.log. Reference PNG and
+  results.json included; screenshots /tmp/texture-mapping-spike.png inspected.
+- Next: owner evaluates spike, then approve production resource/material design
+  and implement renderer-specific support. One scene-wide texture, no mipmaps/
+  alpha/generated mapping yet. BALL needs spherical UVs. WebGPU/path-tracer/BVH/
+  photon texture behavior remains future work, not claimed by this spike.
+  Adapter draws twice using public backend interface; no performance claims.
+  Existing unrelated core work preserved; no push/publication or legacy edits.
+
+### Previous work — documentation site and tutorials (2026-11-29)
+
+- New /projects/modeler.js/modeler-docs static Fumadocs/Next application; its own
+  SPEC-DOC-0001 Verified, DOC-R001..010 exact coverage. Guides, quickstart, API
+  overview, local search and 38-spec/18-ADR catalogue with exact source downloads.
+- Five orbital-badge chapters: shape, swept profile, local font, animation and
+  render/export. Complete downloadable mdg sources, original synthetic B/Q/space
+  font and actual-engine reference PNGs with source/font/image/engine hashes.
+  Final WebGPU path tracer image: 768x768,256samples,4interactions,t=.3,seed0,
+  photon off; native Chrome158 NVIDIA/Pascal capture ~9.56s. Builds need no GPU.
+- Eight docs tests and all10requirements pass; types/lint/static export pass:
+  19HTMLpages,967local links/assets,56exact catalogue source snapshots. Actual
+  static-only browser passes desktop/mobile, themes, keyboard/search and all five
+  tutorial navigation/image/source/font downloads; no errors/missing/external
+  requests. Independent docs_spec_review approved spec/amendment/conformance.
+  Evidence /tmp/modeler-docs-check-download-fix.log, -browser-final2.log,
+  -tutorial-render-final.log. Core fullcheck828pass/12optional skips:
+  /tmp/modeler-docs-engine-check.log.
+- Next owner action: npm run dev in modeler-docs, open localhost:3000/docs/tutorials/,
+  assess content and teaching pace. README/HANDOVER there document setup/settings.
+  No live GPU embeds, full generated API docs, deployment, remote or push. Local
+  initial docs commit only. Engine README documentation pointer and stale renderer
+  scope corrected; no runtime/API or legacy edits. Existing core changes retained.
+
+### Previous work — separate VS Code extension (2026-11-29)
+
+- New repository /projects/modeler.js/modeler-vscode (main), own Approved then
+  Verified SPEC-VSC-0001 and VSC requirement area/traceability. No engine source/API
+  change. Native .mdg editing, coded diagnostics, outline/definitions/completion,
+  worker-isolated side preview (WebGL2 +explicit WebGPU raster), animation, params,
+  fonts, STL/scene PNG. See its README/HANDOVER for usage/limits/evidence.
+- Bundles a pinned engine npm tarball from the current verified working tree;
+  sourceHEADalone does not identify prior uncommitted features. All runtime code
+  bundles into a standalone local modeler-vscode-0.1.0.vsix (~127KB),20entries.
+  No source checkout, npm, external CLI, Chrome or server needed after install.
+-15tagged extension unit/worker tests pass;10/10requirements covered. Independent
+  spec/conformance review approved after fixing renderer readiness, async stale
+  capture and font/current-source races. Node/browser workers bound CPU work;
+  trusted-workspace guards, CSP, versioned IPC and host-owned export save dialogs.
+- Actual VSCode1.123 under Xvfb/SwiftShader passes activation/language/preview;
+  isolated VSIX copy with no sibling source/node_modules passes too. Separate
+  Chrome158 NVIDIA/Pascal suite passes both backends/export/font/controls/errors/
+  deadline/restart/stale-capture tests. Logs /tmp/modeler-vscode-package-final2.log,
+  -packaged-host-final.log, -browser-final.log. Core fullcheck828/12optional skips
+  remains green (/tmp/modeler-vscode-engine-check.log). Screenshots inspected.
+- Owner next: install/evaluate the VSIX. Ray tracing and relative module resolution
+  explicitly deferred in this first release; font bindings are session-only.
+  VSCode selects its own GPU adapter. New repo has initial local commit; no remote,
+  push or publication. Core/legacy/Mantra source unchanged; unrelated work retained.
+
+### Previous work — local font resources and GLYPHS (2026-11-29)
+
+- Owner approval recorded in SPEC0300. SPEC0310 independently reviewed and approved
+  under ADR0009 before implementation; now Verified. Plan0310-font-resources.md.
+  Added GLYPHS("resource", "text" [, tolerance]) literal syntax, default.002em,
+  metadata lowering/IR validation, profile-only emission into compound contours.
+  Existing syntax and exact user rules named GLYPHS remain valid. Empty glyph
+  output with CAP emits zero geometry. Scoped GLYPHS/bare-vertex mixing fails;
+  non-profile glyph commands are inert. XY compound boundaries remain required.
+- Optional ModelerOptions/EvalOptions.fonts map accepts deterministic FontResource
+  outline callbacks. Compile snapshots names for seek; direct evaluate snapshots
+  at call entry. Unknown fonts/throwing callbacks/invalid output return GEO-E005.
+  Positions, normals, colors and weights use current profile frame. Normals average
+  outward XY edge normals after nonzero boundary classification. Maps are copied;
+  hosts must not mutate bound resource methods after loading.
+- Separate ./fonts entry exports loadFont(ArrayBuffer) result value. Typr0.3.7
+  pinned; no parser import in core entry. Input bytes copied,16MiB max, SFNT table
+  bounds checked, single-face TTF/OTF only. NFC +scalar mapping +pair kerning,
+  adaptive Q/C subdivision depth12,128scalar/8192point bounds. Spaces advance;
+  C0/DEL rejected. No shaping/bidi/variableaxes/colorfonts/WOFF/WOFF2/collections.
+  Parsing is synchronous on host; worker/timeouts remain future work.
+- Wrapper Open font binds local-font, shows filename/status, recompiles on success,
+  retains prior valid binding on failure. Opt-in glyph-profile.mdg sample; no
+  automatic font fetch/system enumeration/persistence/uploads. New controls live
+  in source pane to preserve mobile preview size. Runtime loader chunk48.7kB
+  min/15.5kB gzip, lazy loaded on picker use. Production ./fonts17.7kB gzip.
+- Twelve new CPU tests pass (synthetic original CFF fixture included): grammar/
+  shadowing, metadata, errors/snapshots, NFC/frames/attrs/normals, Q/C subdivision,
+  input limits/copy, B two-hole cap52triangles +signedvolume.55. Independent final
+  font_dsl_review conformance approved. Full npm run check828pass/12optional skips,
+  type/lint/spec/trace/build pass (/tmp/font-dsl-verified-check.log). Optional native
+  tagged RND086 passes (/tmp/font-dsl-browser-final.log). Final native NVIDIA3/3
+  layout/editor/picker checks pass12.5s (/tmp/font-wrapper-regression-final.log).
+  Wrapper build passes (/tmp/font-web-build-final2.log). Real NotoTTF/LomaCFF load
+  checks pass; inspected /tmp/glyph-profile-native.png (synthetic B with two holes).
+- Next: owner evaluates Open font +glyph-profile.mdg. No implementation blocker.
+  Future separate scope: async isolated parsing, shaping, richer font formats and
+  expression-based text. Font bindings need selecting again after reload.
+  Existing unrelated changes retained; no commits/pushes or legacy edits.
+
+### Previous work — compound contour DSL foundation (2026-11-29)
+
+- SPEC0300 approved under ADR0009 after independent contour_spec_review; now
+  Verified. Plan0300-compound-profiles.md. Added scoped CONTOUR { ... } blocks
+  to profile rules, independent VERTEX/CLOSE collection and profile-wide CAP.
+  Existing linerule/LINETO(NAME)/ALINETO(NAME) and bare single-loop rules retain
+  their old behavior. Existing exact custom rule names CONTOUR remain usable,
+  including forward references. Contour bodies are inert outside profile passes.
+- Optional LineProfile.contours stores points/closed per contour (legacy points
+  empty, closed=false). Validation and geometry reject malformed/mixed inputs.
+  Blocks isolate frame and PUSH/POP state, complete helpers DFS even in BFS,
+  preserve pass RNG and limits. Closed XY loops use nonzero winding; internal
+  non-boundaries emit no walls. Earcut3.0.2 supplies compound caps with holes and
+  islands; old profiles keep old triangulation. Attributes/materials/bones reuse
+  existing builders. No font parser production dependency added.
+- Nine tagged tests cover syntax/shadowing, BFS scopes, invalid scopes, limits,
+  IR tuples, open polylines, nonzero boundaries, touching/crossing/mixed errors,
+  hollow cap volume/counts, disconnected sections and additive attributes/bones.
+  Independent conformance review approved. Full npm run check: 816 pass/11 optional
+  skips; type/lint/spec/trace/build pass (/tmp/contour-check.log). Wrapper build
+  passes (/tmp/contour-web-build.log). Native Chrome158 NVIDIA/pascal regression
+  passes tendrils on both backends, 28.4s (/tmp/contour-native.log).
+- Usage documented in README and test/fixtures/models/compound-hollow.mdg.
+  Specs0010/0030/0100/0125/0126 link approved additive contract. IDs LANG024,
+  EVAL022, IR034, GEO027/028 covered. Initial IR allocation collision corrected
+  to034 in spec changelog; no behavior change. Legacy sources untouched.
+- Remaining at that handover (now completed above): production font binding and
+  GLYPHS. Not implemented or claimed by SPEC0300; currently font input remains
+  in the spike. Next create/review an approved spec for host-bound local bytes,
+  deterministic resource identity, parser/format limits, curve tolerance and
+  error behavior, then integrate the same compound representation. No URLs or
+  system font enumeration; complex shaping remains separate. Core whole-app
+  synchronous compilation must be considered when choosing font resource API.
+- Existing unrelated working-tree changes retained. No commits/pushes made;
+  nested modeler-v2 git is usable, but broad preexisting edits were not staged.
+
+### Previous work — compound line-profile spike
+
+- Extended spikes/font-outlines/ with compound-profile.mjs and profile/sweep UI.
+  Local glyphs or authored hollow square/two islands/legacy diamond can use
+  straight, twist, taper or bend frames; original extrusion remains available.
+  No production source, API, DSL or dependencies changed. Run npm run dev in the
+  spike package for localhost:5176. Downloaded fonts stay local.
+- Reuses production buildGeometry for contour walls and vertex attributes;
+  compound caps use the spike's nonzero contour classification and Earcut.
+  Preserves holes/disconnected components, endpoint caps, colors/weights,
+  materials and bones. Single-contour adapter delegates the complete legacy
+  profile to production and matches all buffers exactly. Generic cap triangle
+  ordering can differ. Fixed planar XY contours, positive uniform scales and
+  2..64 frames only; no bevels, topology changes, closed paths or global collision
+  solving. Production profiles remain single-contour.
+- Four compound CPU tests plus eight original font tests pass. O/B/i pass all
+  four sweep modes with independent closure/winding/volume checks; legacy buffer
+  equivalence and compound attributes pass. Native Chrome/NVIDIA checks pass
+  authored sources, 12 glyph/mode combinations, GPU hole pixels and JSON export;
+  original font browser regression passes too. No uploads. Independent
+  compound_review conformance approved; inspected /tmp/compound-profile-spike.png.
+- Full npm run check passes: 807 tests, 11 optional skips, with type/lint/specs/
+  traceability/build. Evidence: /tmp/compound-final-check.log,
+  /tmp/compound-all-tests.log, /tmp/compound-browser-final.log and
+  /tmp/compound-font-regression.log. Results/limits in spike README and
+  compound-results.json. Broad geometry-builder import grows shared worker to
+  48.0kB minified/16.9kB gzip; parser chunks unchanged. Production promotion should
+  extract shared profile/cap primitives and first approve a compound-profile spec.
+- Next: owner evaluates compound profiles and glyph sweeps. No implementation
+  blocker within spike scope. OS font fixtures are not bundled. Existing unrelated
+  working-tree changes retained; no commits or pushes made for this extension.
+
+### Previous work — local font outlines spike
+
+- Added spikes/font-outlines/, separate pinned npm package/lock: Typr0.3.7,
+  opentype.js1.3.4, Earcut3.0.2. No production dependency/API/spec/DSL/webapp change.
+  npm install +npm run dev there serves localhost5176. Local file picker reads
+  TTF/OTF/WOFF bytes; no upload or installed-font enumeration. Typr only TTF/OTF;
+  WOFF uses opentype; WOFF2/collections explicitly reject. Font/parser/geometry
+  work in disposable15s worker,16MiB file,128scalar/100kpoint/200ktriangle caps.
+- Adaptive quadratic/cubic flattening, nonzero nested contour classification,
+  Earcut caps +closed outward extrusion. Reject touching/overlapping/self-crossing
+  contours instead of guessing fills.2Doutline +WebGPU flat/extruded mesh/rotation,
+  tolerance/depth/text/parser controls, scenePNG and rawtriangleJSON exports.
+  NFC scalar mapping +pairkerning only; shaping/bidi/variableaxes/colorfonts/bevels
+  remain outside spike. PNG redraws before export to survive idle presentation.
+- Eight CPU cases pass, including actual OS NotoSansMonoTTF/LomaCFF and generated
+  WOFF, hole/island areas, curve convergence, closure/winding, intersections and
+  malformed formats. Native NVIDIA browsercheck passes both parsers/fonts, rendered
+  O-hole pixels, extrusion, idle-PNG pixels, JSON, empty/error/recovery and zero
+  network writes. Independent font_spike_review conformance approved. Inspected
+  /tmp/font-outlines-spike.png. Build/source lint and full rootcheck807/11optional
+  skips pass (/tmp/font-final-check.log); native /tmp/font-verified-browser.log.
+- Results in spikes/font-outlines/results.json/README: Typr46.2kB min/14.45kB gzip,
+  opentype173.5kB/50.27kB gzip, sharedworker/Earcut~5.4kB gzip, UI/GPU~3.2kB gzip.
+  Fonts extra. Both yield2944triangles/9holes for12scalar Noto sample; Loma2428.
+  Parse5.5..22.7ms, mesh14..24.3ms exploratory CPU wall, not benchmark guarantee.
+- Next: owner evaluates local fonts. Typr is smaller for tested TTF/OTF; production
+  promotion requires approved spec, portablefixtures, broaderfontcoverage and
+  shaping/overlap/WOFF2 decisions. Test fixtures use existing OS paths, not bundled
+  fonts. Existing unrelated working-tree changes retained; no commits/pushes here.
+
+### Previous work — GGX glossiness (2026-11-29)
+
+- SPEC0290/RND082..085 approved under ADR0009 after independent gloss_review,
+  now Verified. Plan0290-glossiness.md. Existing0..1 material glossiness is honored:
+  exact1 ideal branch, lower uses isotropic GGX with alpha=max(.001,(1-g)^2),
+  NDF normal sampling, Schlick(V.H), correlated SmithG2 and PDF-correct throughput.
+  Rough-q nonzero support includes F0zero dielectric reflection. Pure rough metals
+  receive direct LIGHT specular NEE; non-delta immediate emitter exclusion avoids
+  double counting. Rejected directions return zero without retry/clamp.
+-3vec4 GPU material packing carries glossiness. Photon/targeted caches and terminal
+  explicit-material normal maps require gloss1; rough chains disable broad ideal
+  suppression. Rough surfaces retain ordinary scattering. Default material.5
+  unchanged (now rough); existing intended ideal samples/fixtures explicitly1.
+  New trace-glossiness.mdg gold comparison; green tendrils has glossiness parameter
+  default1 plus metallicity. Existing raster/transmission behavior unchanged.
+- Independent raw GPU direction/PDF/throughput/D/G/F0zero/rejection and image tests
+  pass. All7native GPU suites pass153.8s,3focused wrapper cases pass plus final
+  comparison/tendrils control rerun23.4s. Full npm run check807passed/11optional
+  skips, specs/trace/type/lint/build pass; wrapper builds pass. All trace sample
+  syntax validated. /tmp/gloss-verified-check.log, -all-gpu-final.log, -gpu-final.log,
+  -web.log/-web-final.log. Inspected /tmp/glossiness-comparison.png and glossy green
+  capture. Rough images remain noisy at16samples. Independent conformance approved.
+- Next: owner evaluates glossiness/sample quality. No open implementation blocker.
+  Future refinements: VNDF sampling, MIS, multiscattering energy compensation.
+  Current view-Fresnel diffuse mixture approximation is documented; transmission
+  remains opaque. No legacy edits. .git empty/read-only; no commit possible.
+
+### Previous work — CodeMirror source editor
+
+- SPEC0280/RND079..081 independently reviewed/self-approved under ADR0009 before
+  code; now Verified. Plan0280-codemirror-editor.md. Added wrapper-only CodeMirror
+  packages/lockfile, source-editor.ts adapter and dsl-tokens.ts streaming tokenizer.
+  Div host/read-only value getter exposes full source for automation; CodeMirror
+  document is authoritative. No hidden textarea or library/editor API dependency.
+- Line numbers, dark syntax colors, comments/both quote types/parameters/numbers,
+  two-space brace indentation, history, brackets and search/replace. Tab navigates
+  focus; Ctrl/MetaEnter compiles in capture phase without CodeMirror inserting a
+  newline. Programmatic file/sample loads reset history/selection/scroll; loading
+  disables editing. pagehide retains editor for BFcache restoration.
+- Migrated wrapper browser interactions to actual contenteditable; full27native
+  NVIDIA UI cases pass, no skips228.4s (/tmp/cm-browser.log), including all previous
+  scenes/exports/animation/layout and editor tools. Tagged editor integration also
+  passes with strict unchanged-source compile witness (-integration-final.log).
+  Full check805passed/10optional skips (-final-check.log), type/lint/specs/trace/build
+  pass. Wrapper build passes; new source lint passes; dark theme screenshot inspected
+  /tmp/codemirror-editor.png. Independent editor_review conformance approved.
+- Next: owner may evaluate inline diagnostic markers/DSL completions separately;
+  both deferred. Existing compiler diagnostics panel stays. No open blocker.
+  Wrapper JS now~208KB gzip versus~78KB before editor (build-size tradeoff).
+  Legacy untouched; .git remains empty/read-only, no commit possible.
+
+### Previous work — green tendrils and planar mirrors
+
+- Added webapp/public/samples/trace-tendrils-mirrors.mdg, selector and README.
+  Green/gold procedural branches at preview density, diffuse floor/wall, finite
+  floor/rear mirrors (4triangles), spike studio LIGHT[-3,7,-4]/[60,56,50]/radius.5,
+  static authored camera. Branch metallicity parameter0..1/default0 retains palette
+  and geometry. Fixed normalization/seeded shape/camera differ from spike exactly;
+  this is documented. Existing original/metallic samples and quality defaults intact.
+- SPEC0260 RND070/073 amendment independently reviewed/approved under ADR0009
+  before implementation; plan0260-tendrils-mirrors-sample.md. CPU tagged witness
+  verifies materials/palette/geometry at0/.5/1, bounds/light/determinism. Native
+  NVIDIA wrapper passes normal maps/eight interactions/photons with1763deposits,
+  4targets atdefault; PNG/orbit/reset and metallicity1/>1000targets work.
+  Inspected scene-only /tmp/spike-green-tendrils-photons.png.8sample noise remains.
+- Full npm run check804passed/9optional skips, all new IDs existing/covered;
+  wrapper build and focused native case pass28.5s/no skips. Independent source
+  conformance approved. Evidence /tmp/green-check.log and-green-tendrils-browser.log.
+- Next: owner evaluates the new scene and metallicity; no open blocker. No legacy
+  edits or engine changes. .git empty/read-only; no commit possible.
+
+### Previous work — native NVIDIA browser default (2026-11-29)
+
+- Implemented SPEC0270/RND-R074..078 after independent spec review and ADR0009
+  approval; plan plans/0270-native-browser-harness.md. Shared scripts/browser-session
+  (.mjs/.d.mts) and native-chrome-launch.ps1 replace software launch duplication.
+- Default MODELER_BROWSER=native requires Windows Chrome/WSL PowerShell interop,
+  launches isolated headless Chrome with --force-high-performance-gpu, creates a
+  real default-adapter device and verifies nvidia/fallback=false. Logs browser
+  version and GPU identity. MODELER_BROWSER=swiftshader explicitly retains the
+  old software flags/CHROME_PATH. Native absence or wrong GPU fails, never silently
+  falls back. WINDOWS_CHROME_PATH and MODELER_POWERSHELL_PATH are documented.
+- Migrated webapp UI/export tests, sphere assessment, shared pathtracer spike
+  harness (and six production GPU suites), four library CLI browser fixtures.
+  Owned Windows download directory + GUID resolver preserve real STL/PNG byte
+  assertions. Keep Browser CDP download-override sessions alive until teardown:
+  detaching immediately cancels Windows downloads. Windows classic scrollbar
+  occupancy is included in layout viewport equality; overflow still fails.
+- Ownership: predetermined UUID profile enables premetadata failure cleanup;
+  exact Windows TEMP-parent/leaf guards, only owned process trees, bounded launch/
+  connect/probe/close, idempotent close and primary+cleanup error aggregation.
+  taskkill tolerates exited-child races; failed profile removal still errors.
+  Live injected probe failure propagated and removed its actual profile; explicit
+  software export smoke passes. Ten requirement-tagged harness unit tests pass.
+- Two early GPU runs hit intermittent instance-loss/no-adapter failures in
+  different suites, each of which passed separately. Final launcher retains a
+  verified device/page through browser teardown as a precaution against an idle
+  lifetime gap. Root cause remains a hypothesis; failures are never retried or
+  hidden. All six unchanged GPU suites subsequently pass in one run (91.2s,
+  /tmp/native-default-gpu-retained.log), including caustics and normal maps.
+- Objective complete; SPEC0270 is Verified. Independent source conformance and
+  lifetime-amendment reviews found no blockers. Final npm run check passes803
+  tests/9 existing optional skips, type/lint/specs/trace/build; all five new IDs
+  covered with no orphan tags (/tmp/native-default-complete-check.log).
+  Full native UI/export suite passes25/25, no skips,227.1s
+  (/tmp/native-default-webapp-final.log); six GPU suites pass91.2s
+  (/tmp/native-default-gpu-retained.log). Four native CLI checks pass
+  (/tmp/native-default-cli.log and-cli-recheck.log), wrapper build and7adapter
+  tests pass; explicit software STL/PNG smoke passes (-software.log).
+- Next: use the shared default harness for normal rendering work. Keep explicit
+  software mode for portable reference coverage. No open implementation blocker;
+  monitor native driver availability if the earlier lifetime error recurs.
+- Renderer/public API and app renderer controls are unchanged. No legacy edits.
+  .git remains empty/read-only, so no local commit is possible.
+
+### Previous work — native Chrome feasibility evaluation (2026-11-29)
+
+- Objective complete: isolated spike under spikes/native-chrome-evaluation/;
+  production harness/defaults untouched. README/report +results.json record methods,
+  comparison, compatibility work and limitations. No new requirements/sourceAPI.
+- WSL PowerShell interop and Playwright1.60 CDP localhost connection work. Chrome158
+  default selects IntelUHD630 even with high-performance requestAdapter hint.
+  --force-high-performance-gpu selects native NVIDIA1050TiMax-Q/pascal (fallbackfalse),
+  confirmed again on the actual production GPUDevice. No SwiftShader native flags,
+  no OS/personal-profile changes. Isolated headless browser profiles all cleaned.
+- Representative production renders:96² shadows16samples,64spheres+maps/photons16,
+  metallic tendrils+maps/photons8, eight interactions and16384photons/.2/depth4.
+  All nonempty, exact repeat captures within each backend AND across fresh browser
+  runs; camera/resize retain photon cache. Native webapp128/8 metallic scene passes:
+  18052targets/1758deposits/30normal clusters/.43MiB, no page errors,3.8swall.
+- Initial matched warm capture wall native/software: shadows11.5/1005.1ms;
+  spheres81.4/5611.9ms; tendrils83.3/5347.9ms. Exploratory, versions158vs148 differ;
+  later CPU-check-contended timings excluded. No universal speed/FPS claim.
+- Native physical probes pass: point/rectangle flux0.0657%error,1..4chains/Fresnel/
+  depth5 cutoff, actual GPU negative-cell/index vsflat, trace-loop zero-cache
+  replacement/unsupported/later diffuse/camera-prefix preservation. Existing browser
+  fixture clients reused. Subsequently all6 existing production GPU suites passed
+  unchanged on confirmedNVIDIA via evaluation-only ESM launch-helper redirect
+  (114.8s total,/tmp/native-eval-full-gpu.log), requiring owned-profile cleanup.
+  Full UI/export suite was not run natively.
+- Compatibility: Buffer file upload, routes, screenshots and download events work.
+  Native downloads explicitly saved inside owned Windows profile; actual bytes
+  verified through/mnt/c. Playwright artifact .path still points to Linux, requiring
+  a GUID/basename path adapter for readFile(await download.path()) tests or Windows
+  Node. Corrected Linux default-download control's reported path is readable.
+- Cross-driver images close but not identical: mean RGB byte errors.018/.130/.195,
+  rare maxima16/96/255. Sphere deposits2264NVIDIA/2171SwiftShader; tendrils1758/1759,
+  repeatable per backend. Investigate native assertions against physical oracles;
+  don't assume cross-GPU pixel hashes or weaken tests. See report for raw paths.
+- npm run check passes793tests/9optional skips, type/lint/specs/trace/build
+  (/tmp/native-eval-final-check.log). Report artifacts: /tmp/modeler-native-chrome-evaluation,
+  -probes and-final-evaluation; cleanup JSON confirms Windows profiles removed.
+- Next optional task: specify/implement a shared native CDP harness option +export
+  path resolver, assert selected GPU, run full native UI/export suite before
+  defaulting all local tests; the six GPU suites already pass. Keep software fallback/reference. No remaining evaluation blocker.
+- .git remains empty/read-only; no local commit possible. No legacy edits.
+
+### Previous work — metallic tendrils studio sample (2026-11-29)
+
+- Objective complete. Added webapp/public/samples/trace-metallic-tendrils.mdg and
+  selector entry. Pure silver metal tendrils, mirror floor and rear wall, tiled
+  diffuse side cards/floor, two finite LIGHTs, static authored camera. Existing
+  tendrils growth/profile copied unchanged; original animated green sample intact.
+  Preview scale0.25/minsize0.075, measuredmetal18048/planes4/diffuse482 triangles,
+  bounds[-1.4434,.0331,-1.9086]..[1.4128,3.9399,2.0249]; allstaticbone0.
+- SPEC0260 sample acceptance amendment independently reviewed by
+  metallic_sample_review and self-approved under ADR0009 before tests/code.
+  Existing RND-R070/073 scope, no new IDs/engine behavior. Test Plan names CPU
+  material/bounds witness and wrapper GPU sample case. Scene lighting adjusted
+  above direct frame after image inspection; reflected light glints remain.
+- Tests: missing-file CPU case failed before sample existed; final7wrapper CPU
+  cases pass (/tmp/metallic-cpu.log). Required GPU case passes29.2s/no skips,
+  128²/8samples/maps8/eight interactions/16384photons/radius.2/depth4, ordinary
+  recovery; /tmp/metallic-browser-final.log.30normal clusters,18052targets,
+  1759deposits, about0.43MiB photon cache; final bake2.15ssoftware diagnostic only.
+  Inspected /tmp/metallic-tendrils-photons.png and -ordinary.png. README documents
+  sample/configuration/preview density. No noise/speed/exact-spike-parity claim.
+- Full npm run check passes793tests/9optional skips, build/type/lint/specs/trace
+  (/tmp/metallic-check.log); wrapper build passes /tmp/metallic-build.log. Final
+  independent source conformance found no blockers; execution/image evidence done.
+- Next: owner evaluates sample with ordinary/targeted/photon modes and preferred
+  quality. Higher density/richer studio layouts are optional future work; no open
+  implementation blocker. Default quality/mode settings are retained on load.
+- .git metadata remains empty/read-only: no local commit possible. No legacy edits.
+
+### Previous work — caustic photon mapping (2026-11-29)
+
+- SPEC0260 independently reviewed by photon_review, self-approved under ADR0009
+  before implementation; RND-R069..073, now Verified after final GPU
+  regressions and independent conformance signoff. PublicAPI/0190/0250 cross-references;
+  requirement/task/test plan plans/0260-photon-mapping.md.
+- New photon-data.ts: area-CDF posed primitive targeting, no64target truncation,
+  identical CPU eligibility lookup for bake/ordinary suppression, deterministic
+  bucket/cell/launch order and cone radius gather.2R cells with exact integer
+  bounds; independent flat oracle. Explicit pure ideal mirrors only: nontransmissive
+  metallicity1 OR reflectivity1/metallicity0. Fractional metals remain ordinary.
+- New photon-shaders.ts + photons.ts: shared production intersections/Fresnel,
+  point/finite multi-LIGHT area-weighted launches, private fixed48byte slots,
+  <=4096 fenced threads/batch, GPU readback and CPU hash index, up to4specular
+  reflections before first diffuse deposit. Main shader gathers at first diffuse
+  contribution before optional normal-map termination, including mirror prefixes;
+  replaces covered finite-LIGHT paths even if cache is empty, preserves unsupported,
+  longer/later-diffuse/camera-only paths. Main reuses binding10, <=8storagebindings.
+- Backend immutable photonMapping options/defaultoff, getPhotonMappingStats(),
+  pending-progress barrier, world-key reuse for camera/size, geometry/pose/light
+  invalidation. Bake jobs own geometry/frame GPU snapshots before yielding;
+  captures pin old jobs. Only current job publishes; superseded unobserved work
+  stops at fences. Capture-after-upload starts preparation even without render.
+  Error scopes/compilation info, coded async failures, atomic publication/cleanup.
+- Webapp Mirror light adds Photon mapping; controls photon budget/radius/depth,
+  preparation indicator and final targets/deposits/memory/time. Targeted candidate/
+  broad suppression controls disabled because these are alternative estimators.
+  Existing defaults/samples retained. README/API docs explain smoothing/leakage,
+  pure-mirror scope and capture/cache behavior.
+- Source review fixes before final validation: sphere front-face rejection and
+  actual f32CDF probabilities; bake/ordinary membership unified for tiny BALLs/
+  transmissive/mixed mirrors; capture-after-upload; scratch write failure cleanup.
+  Latest photon_review finds no remaining source/conformance blocker.
+- Evidence: CPU7 photon cases pass (plus existing normal/target unit suites).
+  Full final npm run check793tests/9optional skips, 33specs/328IDs/322covered
+  (remaining6Draft), builds/type/lint/trace pass /tmp/photon-final-check.log.
+  Tagged actual GPU photon case passes52.5s /tmp/photon-canonical-gpu.log;
+  /tmp/photon-gpu.log has detailed oracle/probe results. Independent rectangle
+  flux error0.066%, finite-emitter integral error0.354%. Actual GPU checks cover
+  main consumption, deterministic capture, material/throughput/kernel/depth,
+  camera/size reuse, light/pose/upload invalidation, frozen old-light capture,
+  obsolete-job cancellation/disposal,1..4chains/Fresnel/depth5 rejection and
+  actual trace-loop zero replacement/unsupported/later-diffuse/pure-mirror prefix.
+- Final wrapper64sphere combined test passes31.1s/no skips
+  (/tmp/photon-final-web-test.log),58normal clusters,64targets,2171deposits from
+ 16384launches, about0.39MiB photon cache. /tmp/photon-spheres-web.png inspected:
+  light glints remain, smoothing/noise still visible; no firefly-free/speed claim.
+  Wrapper build/six adapter tests pass /tmp/photon-{final-web-build,adapter}.log.
+- Final /tmp/photon-all-gpu.log: all6 tracer GPU suites pass/no skips,273.9s
+  total; baseline46.8s/materials40.9s/lights46.7s/maps49.9s/targets59.3s/photons30.3s.
+  Photon case also checks actual GPU negative-cell/hash/depth/normal/plane gather
+  against an independent flat oracle. photon_review final signoff: ready Verified,
+  no blockers. SPEC0260 status/changelog and TRACEABILITY updated accordingly.
+- Objective complete. Next: owner evaluates photon radius/budget/depth on64balls
+  or authored ideal-mirror meshes. Optional future work: partial-mirror forwarding,
+  view-gather caching, more hardware/quality measurements. No unresolved blocker;
+  no default transport change and no unbiased/firefly-free/speed claim.
+- .git is empty/read-only here: no git status/commit available. No legacy edits.
+
+### Previous work —64 mirror-sphere sample and assessment (2026-11-29)
+
+- SPEC0250 comparison amendment independently reviewed by sphere_scene_review,
+  self-approved under ADR0009 before sample/diagnostic implementation. Existing
+  RND-R066..068 scope; no new engine behavior, APIs or requirement IDs.
+- Added webapp/public/samples/trace-mirror-spheres-64.mdg and sample selector entry:
+  exact spike8×8 centers/radius0.22/spacing0.57/z+0.35/camera/room colors, explicit
+  mirrors and finite radius0.5 LIGHT. Flat room tiled at0.5 (same bounds), because
+  original4triangles shared unsupported BALL leaves and produced zero maps.
+  Tiled room has58 clusters/134 occupied bins; all64 spheres are registry targets.
+- New wrapper browser test covers combined maps8/interactions8/candidates8/both
+  flags, positive clusters and64targets. Initial missing-sample test failed as
+  expected before implementation. First render wait hit default30s during shared
+  software-GPU load; the new test now allows180s completion within300s overall.
+- Reproducible webapp/test/mirror-spheres-assessment.mjs reads private float
+  accumulation using diagnostic COPY_SRC only; no shader/API changes. Matched
+ 128²/64samples/maps8/eight interactions, ordinary vs replacement vs broad
+  suppression,1candidate (production default), isolated seeds0/1 and full seed0.
+  Records mean,p99,p99.9,max,counts>1/10/100 and PNGs to /tmp/mirror-spheres-assessment.
+  Earlier8candidate diagnostic was stopped for software cost; spec records plan
+  adjustment before code, fixed candidates across targeted arms. No speed claim.
+- Verification already passed: full npm run check786tests/8optional skips,
+  type/lint/specs/traceability/library builds (/tmp/spheres-check.log); wrapper
+  build (/tmp/spheres-build.log) and6adapter tests (/tmp/spheres-adapter.log).
+- Completed9 matched captures (/tmp/spheres-assessment.log; process exit0):
+  indirect seed-mean p99.9 ordinary/replacement/suppression .900805/.589106/.267659;
+  mean luminance .0340566/.0340414/.0295355; worst1.10867/1.05416/.491259.
+  Suppression loses11.5–15.0% indirect mean per seed; no tested indirect pixel>10.
+  Fullseed0 all modes retain28pixels>10, peak23.4383; full-minus-indirect residual
+  differs by at most2.73e-7 per pixel. Viewed ordinary/replacement/suppression PNGs.
+  README documents methods/table/bias. sphere_scene_review independently confirmed
+  all9rows and per-pixel subtraction; no blockers.
+- Final standalone wrapper GPU case passes43.1s, no skips
+  (/tmp/spheres-web-test.log), inspected /tmp/mirror-spheres-64-web.png. Setup
+  seeds quality controls before loading to avoid redundant backend construction;
+  existing generic wrapper test still covers events. Final specs32/323IDs and
+  traceability pass (/tmp/spheres-{specs,trace}-final.log); no new orphan IDs.
+- Objective complete. Next: owner compares the sample and judges brightness vs
+  outliers; hardware/more seeds/high-sample reference or registry>64 are future
+  work, not implied results. No unresolved implementation question. Modes/defaults
+  unchanged; choose settings explicitly. Measured candidates1, UI validation8;
+  do not describe the measurement table as eight-candidate evidence.
+- Repo metadata .git is empty/read-only in this environment, so git status/commit
+  unavailable. Preserve unrelated workspace content and never edit legacy.
+
+### Previous work — reflection targets/replacement/suppression (2026-11-29)
+
+- SPEC0250 authored/independently reviewed and approved before code under ADR0009,
+  now Verified after reflection_targets_review conformance. RND-R065..068.
+  PublicAPI/0190/0240 specs cross-reference independent reflectionSampling options.
+  No DSL/IR/material syntax change or edit to existing bundled scenes.
+- New reflection-targets.ts builds a deterministic64-target registry: explicit
+  reflective t0 triangle plane groups and static native BALLs. Coplanar membership
+  uses per-primitive lookup (not broad ID ranges); rank sum(area*maxF0), then first
+  primitive. Canonical normal ties x/y/z; posed coordinate tolerance. World pose
+  math shared through triangleGeometry in scene.ts/normal-maps.ts.
+- Review caught conservative cancellation-padding tolerance inflation: refit now
+  optionally reports unpadded posed extent (including BALL bounds), keeping actual
+  BVH padding unchanged. Target prep reuses that extent; affine-cancellation
+  regression preserves two small planes despite large intermediate terms.
+- reflection-target-shaders.ts ports spike convex sphere solver/Jacobian and adds
+  plane virtual-emitter connections. Uses physical receiverD and actual mirrorF,
+  uniform target/light selection compensation, average over0/1/2/4/8 attempted
+  slots, no retry-until-success. Both legs validate actual geometry/emitters.
+  Review fixed connectionMirror to take proposal's exact origin; actual GPU
+  wrong-geometric-hemisphere/self-crossing probe covers it.
+- Shared ordinary/target Fresnel, reflection direction and emitterSphere/info
+  helpers avoid divergent shading. Before optional normal-map termination, add
+  separate reflected-light term; caches never bake radiance. Last-diffuse mirror
+  depth resets on every diffuse scatter, preserving camera mirror prefixes.
+- Targeted replacement suppresses ordinary finite-LIGHT one-mirror hits only for
+  supported registered pairs; optional suppressUntargeted/suppressChains default
+  true in targeted mode and deliberately remove unhandled/chained energy. Camera
+  mirror views and material-geometry emission stay unchanged. Candidates0 disables
+  all targeting/suppression and registry allocation. Point/tiny LIGHT and general
+  curved-mesh/multi-mirror connections are not supplied.
+- Registry uses owned binding10, minimal dummy when off; normals binding9 plus
+  ordinary buffers total8 storage bindings (WebGPU guaranteed minimum). Optional
+  caches staged atomically for pose/upload and privately copied by capture;
+  frame-only light/camera/sample changes reuse. getIndirectLightingStats now adds
+  reflectionTargets/CacheBytes/PreparationMs/Builds diagnostics.
+- Webapp adds Mirror light Ordinary/Targeted replacement, Candidates0/1/2/4/8,
+  Suppress untargeted/chains, Interactions3/4/6/8 and completion-only target stats.
+  New trace-mirror-targets.mdg has two planar panels and metallic BALL (3targets),
+  plus diffuse floor/box and spherical LIGHT. Initial malformed copied header
+  was caught by review and corrected; SSR compile returns no diagnostics and
+  registry3 before browser validation. README files document bias/limits.
+- Focused evidence:17 CPU tests pass (/tmp/reflection-target-unit.log: targets5,
+  normal5, baseline7). Canonical tagged actual GPU suite passes58.8s
+  (/tmp/reflection-target-canonical-gpu.log), including main path target signals,
+  planar123/sphere31/prefix230 in initial probe, budget0 ordinary equality,
+  multiple-light PDF compensation, visibility, pose/reuse/capture/rejection,
+  covered/untargeted/chains gates, actual diffuse->two mirrors->LIGHT suppression,
+  exact-origin crossing regression, and combined normal+target mode.
+- New focused wrapper integration passes57.3s (/tmp/reflection-target-web-browser.log):
+  registry3, budget options, suppression toggles, interactions, cache combination
+  and recovery to ordinary. Inspected /tmp/reflection-target-web.png at128/8.
+  Core typecheck/lint/library build, wrapper build/six adapter checks and spec/
+  traceability pass. Full npm run check/all test suites intentionally omitted
+  per owner; do not imply full-suite evidence for this delivery. No assertions,
+  traceability or existing-test thresholds weakened (new GPU/UI cases allow300s).
+- Preserve other dirty/untracked work. No legacy edits, commits or pushes.
+  Next: owner compares targeted lighting/energy loss; multi-target selection
+  distributions, curved-mesh or chained connections remain future experiments.
+
+### Previous work — BVH normal-map indirect lighting (2026-11-28)
+
+- SPEC0240 approved before code under ADR-0009, now Verified after independent
+  normal_map_production_review; RND-R060..064. PublicAPI/0190 cross-reference new
+  immutable indirectLighting options and typed getIndirectLightingStats().
+  Defaults remain stochastic; supplied object requires mode. Resolution4/8 for
+  bvh-normal-maps only; isolate bool available in either mode.
+- New src/render/pathtracer/normal-maps.ts: CPU posed triangle geometry/material
+  summaries, disjoint highest homogeneous BVH frontier <=64 primitives, sorted
+  IDs, two antipodal pyramid maps, area-weighted normal/color and dark bin area.
+  Per-node ranges avoid O(NlogN) ID lists. Native BALLs, nonzero reflection/metal/
+  transmission and emissive materials fall back; legacy or explicit r0 qualify.
+  Explicit r0 secondary summary is deliberately Lambertian (grazing Fresnel omitted).
+- One fixed80*N byte cache payload (64MiB cap) permits stable pose capacities.
+  Light/camera/seed/sample/capture changes never bake lighting or rebuild cache.
+  Geometry/material/pose changes rebuild; pose allocates replacement bounds/maps/
+  target and installs atomically. Capture owns private CPU-data copies/GPU buffers.
+  Auto-layout requires statically accessed binding9 even when overridefalse, so
+  default target binds a minimal144-byte dummy (documented spec amendment before
+  resource fix); real cache is opt-in. No import from spike into src.
+- Shared WGSL lightVisible reused by direct lighting/cache. At eligible exact hit
+  immediately after diffuse scatter, normalize sum(C*q*c)/(pi*sum(A*q)), runtime
+  point/spherical lights and full original visibility at exact y, throughput once,
+  terminate. Valid black stays black; invalid Z/unsupported/after-mirror fallback.
+  Isolation suppresses primary lighting/emission/environment until diffuse
+  continuation; pure stochastic shading remains default.
+- Webapp Indirect mode, Normal grid4/8, Indirect only checkbox, completion-only
+  cache preparation/memory/cluster readout. New trace-normal-maps.mdg explicitly
+  sets reflectivity0; existing explicit materials' default~.04 otherwise fall
+  back. Updated README docs and old stale tracer controls help text. No previous
+  bundled source edited; new comparison source only.
+- CPU normal-map tests5 pass: options, area/color and black/opposed bins, posed
+  area/zero slot, r0/reflective/emissive eligibility, subdivision-invariant unequal
+  mass [A4,C1,0,3], >64 bounded frontier and mixed leaves.
+- Actual GPU weighted scene passes (/tmp/normal-production-gpu-weighted.log):
+  flat-grey receiver throughput vs exact reference,4/8 cache reuse/pose rebuild,
+  rejection preservation/in-flight capture, mirror fallback, isolation; unequal
+  red/blue source areas prove main cache is consumed via known1:3 RGB ratio and
+  >10pixels different from exact sampling. Actual cachedLighting probe passes
+  separately (/tmp/normal-production-probe.log): black-valid w1, Z0 fallback w0,
+  RGB .25/.5/.75 without extra source albedo. The same probe is now appended to
+  the canonical optional GPU script; old weighted run preceded that append.
+- Independent conformance review found no code blockers; initially required a
+  main-render consumption witness, now resolved by weighted fixture and CPU/probe
+  evidence. Wrapper new integration test passes (/tmp/normal-production-web-browser.log):
+  both grids/isolation on boxes, full tendrils and recovery to stochastic. Inspected
+  /tmp/normal-production-boxes-8.png and /tmp/normal-production-tendrils.png.
+  Tendrils128/8 wall13.386s (source load/compile/refinement), CPU preparation1.639s,
+  cache34.72MiB,8192clusters on WSL software-WebGPU. Tiny8x8/16sample weighted probe
+  captures maps4/8=.772/.560s vs stochastic=.233/.087s; no speed/noise win claimed.
+- Final validation: npm run check passes781 tests/seven optional browser cases
+  skipped (/tmp/normal-production-final-check.log), including type/lint/specs/
+  traceability/build; all five CPU normal-map tests pass. Full canonical tagged
+  normal-map GPU test including appended edge probes passes92.1s
+  (/tmp/normal-production-canonical-gpu.log). All three prior actual GPU suites
+  pass (/tmp/normal-production-regressions.log): capture/bones/progression,
+  Fresnel/mirror/BALL, spherical lights. Default wrapper scene/orbit/PNG/STL/raster
+  recovery passes (/tmp/normal-production-web-regression.log); new maps controls/
+  boxes/tendrils comparison and six adapter cases pass; wrapper build passes.
+  Reviewed images; no quality or performance advantage claimed from8-sample
+  screenshots/software timings. Independent conformance blocker resolved by
+  weighted main-path witness; SPEC0240 Verified. Final metadata lint/traceability
+  passes after status update. Prefer sequential GPU/full-check runs for timings:
+  concurrent software compiler/CPU tests made regressions much slower (one old
+  case164.7s); no timeout thresholds or assertions were weakened.
+- Preserve dirty/untracked work. No legacy edits, commits or pushes. No glossy
+  shading, mirror normal bins, photon cache, suppression or denoising added.
+  Next: owner compares mode quality/performance; reflective-bin targeting and
+  compact storage are future experiments, not implicit work remaining.
+
+### Previous work — scale-based spherical lights (2026-11-28)
+
+- SPEC-0230 approved before code under ADR-0009, now Verified after independent
+  spherical_light_review; RND-R056..059. Related0030/0100/0115/0130/0190/0220
+  specs cross-reference the extension. No new DSL directive or backend option.
+- Optional radius on IR Light and RenderLight (host omission means point).
+  Evaluator emits abs(target.scale), retained animation samples abs(frame.scale).
+  Shared IR/frame validation rejects malformed/negative radius; frame snapshots
+  preserve it. Path tracer additionally caps radius at1e6. Raster snapshots accept
+  radius while existing shaders ignore size. Rule pruning unchanged.
+- GPU light positions reuse spare .w for radius: uniform/storage size unchanged.
+  Each eligible hit samples visible solid angle once per light with dimensions
+  5+2j/6+2j (mirror branch stays4). Power preserved at4*pi*I; Le=I/(pi*r²).
+  Positive radii<=1e-4 use point approximation. Radius part of frame key/capture.
+- Nearest emitter competes with geometry and camera far clipping. Primary or last
+  delta event adds outward Le; immediate diffuse emitter hit terminates with no
+  added emission, avoiding double counting. Geometry and other emitter spheres
+  occlude direct shadow rays; target sphere excluded. Outward-only interior exit
+  contributes zero, nearest equal-light hit follows array order, geometry wins ties.
+- Added tagged radius tests, updated existing exact light-record expectations to
+  include resolved radius (23 lighting/API cases pass). Retained regression now
+  spies evaluator and proves no calls on seek while matching reference radius.
+- Full npm run check passes (/tmp/lights-check.log):776 tests, six optional browser
+  tests skipped; lint/specs/traceability/build pass. Added expanded GPU script
+  scripts/spherical-lights-browser.mjs called by tagged optional browser test;
+  standalone actual GPU run passes (/tmp/lights-gpu.log), including numeric cone
+  vector, visibility/ties/interior/tiny radius, mirrored light, soft penumbra
+  0->134, fixed power, other-emitter shadow, exact1-vs3-hit diffuse accounting,
+  radius reset/capture isolation, determinism and invalid radii. Initial penumbra
+  fixture included indirect fill; corrected fixture to direct-only assertions.
+- Independent conformance review found no implementation blockers and cleared
+  expanded passing GPU evidence. Wrapper build/six adapter cases pass.
+- Final verification complete: /tmp/lights-gpu-regressions.log both existing
+  GPU suites pass (capture/refit/progression + material Fresnel/mirror/BALL);
+  /tmp/lights-web-browser.log all five required-WebGPU wrapper cases pass, no
+  skips, including comparison scene/orbit/exports/recovery, sphere colors and
+  tendrils preview/physical toggles. Inspected updated material comparison image
+  /tmp/modeler-trace-materials.mdg.png; eight-sample image has expected indirect
+  noise, including finite-light mirror paths. No suppression/denoising enabled.
+  SPEC0230 Verified; final spec/traceability/typecheck pass after metadata update.
+- README files document spherical DSL lights, point approximation and raster
+  behavior. No bundled .mdg source edits, legacy edits, commits or pushes.
+  Preserve all existing dirty/untracked work. Next: owner evaluates spherical
+  lighting; material glossiness/rough reflection remains the next planned milestone.
+
+### Previous work — production material reflection (2026-11-28)
+
+- SPEC-0220 authored before code, independently reviewed and self-approved under
+  ADR-0009, now Verified. RND-R053..055 cover Fresnel mixture, bounded mirror paths
+  and compact material packing. Cross-references in0190/0200/0100 supersede initial
+  reflection/metallicity deferral; no public option or DSL changes.
+- GPU material records still eight floats: spare w lanes hold reflectivity and
+  metallicity. Triangle/BALL material lookup shares Fresnel energy split:
+  f0=mix(r,baseColor,m), F=Schlick(f0,view cosine), D=(1-m)*(1-F)*baseColor.
+  Direct point illumination uses D/pi; path continuation samples a single mirror
+  or diffuse lobe with compensated throughput. No added continuation ray per hit.
+- Conformance review caught initial q=maxF losing nonzero diffuse at saturated
+  mixed-metal endpoints. Fixed spec-first with maxF/(maxF+maxD) and interior clamp
+  when both lobes nonzero, exact pure-lobe endpoints. Actual GPU regression covers
+  saturated colors, q0/1, branch weights, grazing response, back-facing triangle,
+  emissive reflection, two-mirror chain, budget cutoff, analytic colored-metal
+  sphere, deterministic repeat capture and legacy Lambertian environment response.
+- Wrapper adds trace-materials.mdg and selector entry: low-reflectivity dielectric,
+  partial mirror, mirror and gold metal on colored floor with large emissive cards.
+  README files document sharp reflection, point lights' zero visible area, three
+  webapp surface interactions and deferred glossiness/transmission/rough shading.
+- Evidence: full npm run check passes (/tmp/reflection-check.log): 773 passed,
+  five optional browser tests skipped; 310 requirements, no new untested IDs or
+  orphan tags. Required GPU run passes all ten focused pathtracer cases, no skips
+  (/tmp/reflection-gpu-full.log), including existing capture/refit/progression tests.
+  Wrapper build, scoped Biome and six adapter cases pass. Four existing webapp
+  ray-tracing cases pass in /tmp/reflection-web-browser.log; first case initially
+  loaded stale dist, then exposed invalid sample sx/sy notation. Corrected to
+  valid uniform scale, checked compile without diagnostics, rebuilt and reran
+  scene/orbit/export/recovery case successfully (/tmp/reflection-web-scene.log).
+  Inspected /tmp/modeler-trace-materials.mdg.png at128/8 (expected sampling noise).
+- No biased suppression/denoising or spike estimators promoted; no legacy changes,
+  commits or pushes. Preserve existing dirty/untracked work. Next: owner evaluates
+  comparison scene; follow-up is specifying glossiness/rough reflection, then
+  profiling/noise improvements before transmission/refraction.
+
+### Previous work — legacy distant-light compatibility (2026-11-28)
+
+- Wrapper-only fix. tendrils.mdg authors a camera-following light roughly 400
+  units from the model at power 1. Raster shaders ignore distance attenuation;
+  the physical tracer makes this nearly black. No engine or sample edits needed.
+- Default Lighting / Preview compatible adapts authored powers for legacy-only
+  geometry by pi * squared distance to geometry bounds center, capped to tracer
+  light limits with chroma preserved. Explicit-material scenes retain authored
+  powers. Existing absent-lightrule studio fallback stays intact; explicit empty
+  lightrule stays empty. Scene intensities opts out of both adaptations.
+- Store source frames separately so toggling lighting never compounds powers,
+  preserves camera, and restarts refinement. Bounds/material detection happens
+  only at tracer upload; no additional raster upload work.
+- Evidence: wrapper build/typecheck and scoped Biome pass; all six pure adapter
+  cases pass (/tmp/tendrils-light-unit.log). All five focused required-WebGPU
+  browser cases pass, no skips (/tmp/tendrils-light-browser.log), covering prior
+  material samples/orbit/exports/recovery, sphere/primitives, and full tendrils
+  with physical opt-out and deterministic restoration. Visually inspected
+  /tmp/trace-tendrils-lit.png at 128 resolution / 8 samples.
+- README documents the approximate compatibility policy and physical opt-out.
+  No engine/full-suite rerun, commits or pushes; existing dirty work preserved.
+  Next: owner compares tendrils in npm run dev using Preview compatible.
+
+### Previous work — legacy trace-preview lighting and hue (2026-11-28)
+
+- Wrapper-only adapter in webapp/src/tracer-adapter.ts. sphere.mdg has no lights;
+  raster sample shaders inject studio lights but tracer previously had none.
+  Added tracing-appropriate studio point lights only without an authored
+  lightrule. Public parser detects the directive at compile, not during playback;
+  explicit empty light rules (emissive room) still suppress fallback lighting.
+- Raster legacy u hue/H direct-RGB convention now applied to uploaded legacy
+  vertex colors and analytic BALL color metadata. Explicit material triangles
+  bypass tint; engine RGBA/weight arrays, material tables and STL stay unchanged.
+  Per-vertex approximation is documented for gradients; solid primitive groups
+  match authored hue. Lighting, highlights and tone mapping can still differ.
+- Added @modeler/language alias and four pure adapter checks, included through
+  npm run test:tracer-adapter in wrapper npm test. Unit tests use Vite SSR loader
+  and direct node:test execution (no Node TS flags/new dependencies required).
+- Wrapper build/typecheck/Biome pass. Four adapter cases pass. Required-WebGPU
+  focused browser run /tmp/trace-colors-browser.log passes all four trace cases:
+  existing material scenes, orbit/exports/startup/recovery plus lit legacy sphere
+  and green primitives. Inspected /tmp/trace-legacy-sphere.png and
+  /tmp/trace-legacy-primitives.png. No engine changes or full suite rerun.
+- Existing dirty work preserved; no commit/push. Next: owner compares visuals;
+  remaining brightness/specular differences reflect different lighting models.
+
+### Previous work — webapp ray-tracing integration (2026-11-28)
+
+- Wrapper-only change under webapp/, outside library spec lifecycle as documented
+  in wrapper README. No engine/shader behavior changed. Backend selector now has
+  Ray tracing (WebGPU), URL backend=pathtracer and optional sample=filename.
+  Wrapper forwards getCapabilities so MATERIAL data is admitted correctly.
+- Three new self-contained samples: trace-shadows.mdg (colored boxes/BALL/contact
+  shadows), trace-emission.mdg (colored room lit by an emissive ceiling, no point
+  lights), trace-balls.mdg (six static analytic diffuse BALLs on a floor).
+  Bundled trace samples auto-select pathtracer; custom files retain chosen backend.
+  Point-light powers account for inverse-square tracing. Fixed room transforms
+  to translate before scaling so floor/walls/ceiling form the intended enclosure.
+- Resolution128..1024 controls square backing buffer/PNG independently of CSS/DPR;
+  samples8..256 configures preview and capture. Sample changes recreate backend
+  and reset view; resolution/orbit reset refinement. Completed-sample progress
+  polls250ms, text writes only on changes, generation-guarded and cancelled on
+  switching/unload. Current baseColor/emission-only shading disclosed in UI/docs.
+- Focused real-WebGPU wrapper test passes with Playwright's installed Chromium:
+  material compilation, all scenes nonempty, mouse orbit changes image, progress,
+  128px PNG, nonempty STL and explicit raster recovery. Failure/URL preservation
+  test passes. Snap Chromium produced black screenshots/private download paths;
+  installed Playwright Chromium works; no product workaround added for Snap.
+- Wrapper build passes. Full18-case browser run with required WebGPU passed17
+  cases; the narrow-screen visibility regression was then fixed by the compact
+  selector label, wrapped header and hidden redundant mobile status. Final layout
+  recheck passes across viewport/DPR matrix (/tmp/webapp-tracer-layout-fixed.log).
+  The other17 cases, including all three trace tests, pass in
+  /tmp/webapp-tracer-final-tests.log; all three trace cases also pass in focused
+  /tmp/webapp-tracer-final-focused.log. Full suite was not repeated after the final
+  presentation-only label fix. No skips in these WebGPU-required runs.
+- Verified screenshots/exports and inspected scene images. CPU compiled all scenes
+  with material tables and native BALL counts1/1/6. Custom-file loading doesn't
+  auto-switch solely because a filename starts with trace-. README documents URL,
+  controls, material limits and test browser setup. No engine code/spec changes;
+  existing dirty work preserved; no commit/push.
+
+### Previous work — verified production diffuse path tracer (2026-11-28)
+
+- SPEC-0190 authoritative production amendment Verified; ADR0017 Accepted.
+  Existing historical proposals/experimental notes are superseded where they
+  conflict with the baseline. Companion0100/0130/0200 updated before implementation.
+- New ./render createWebGPUPathTracerBackend factory under src/render/pathtracer/
+  (backend/types/scene/bvh/shaders). Async ready injection, webgpu/path-traced,
+  shadows/progressive options, default64 preview/capture, three interactions,
+  configured seed/exposure/environment, injected scheduler and getProgress.
+  Reuses existing frame/geometry validation/snapshots and presentation shader.
+- Stackless BVH, exact static bone-zero BALLs replacing fallback ranges; triangle
+  vertices/normals transformed on GPU, CPU bounds refit without evaluator/source
+  geometry regeneration. Native BALL requires identity slot0; hosts needing
+  other BALL transforms can submit fallback-only triangle geometry. Affine bones,
+  bounded arithmetic and normalized finite invertible projection enforced.
+- Material table baseColor/two-sided emission shaded; remaining properties kept
+  but deliberately not shaded yet. Generic weights preserved, not interpreted in
+  this profile. Point-light Lambertian direct/indirect paths, optional shadows,
+  constant environment, exponential/sRGB output, opaque alpha. Mirror/photon/
+  hemisphere estimators remain in spike; raster defaults unchanged. No webapp UI
+  backend selector was requested or added.
+- Progress counts completed GPU work; obsolete revision callbacks ignored.
+  Captures own scene/target resources, yield every16 samples, snapshot frame and
+  preserve preview; disposal/loss cancels/rejects safely. Shared ignored invalid
+  resize and pre-upload frame semantics preserved; equal inputs reuse topology.
+- PASS /tmp/production-tracer-verified.log actual Chromium/SwiftShader: hash golden
+  vectors, red triangle/green BALL, GPU bone translation, indirect bounce1black/
+  bounce2red, direct shadows on/off, progress/reuse, capture replacement/history,
+  dispose-at-yield, tiny triangle, pre-upload frame, stale callback and resize.
+  Not a hardware performance benchmark. Tests use existing spike browser harness
+  only as development tooling; production src has no spike imports.
+- Independent spec/conformance review PASS; seven CPU tests pass. Final npm run
+  check PASS /tmp/production-tracer-final-check.log: 199 files/772 tests passed,
+  four optional integrations skipped. Production GPU integration explicitly run
+  separately. Type/lint/spec/traceability/ES+UMD+declaration builds all pass.
+- Existing dirty/untracked work preserved; no legacy edit, commit or push.
+  Next: optional webapp selection/integration, native GPU profiling, shading of
+  remaining material properties, then selective production estimator migration.
+
+### Previous work — verified material authoring and transport (2026-11-28)
+
+- SPEC-0200 Verified, all MAT-R001–016 covered by 21 new tests. Independent spec
+  review and conformance review PASS. Companion contracts 0010/0030/0040/0050/
+  0100/0130/0160 updated first. ADR-0018 retained. Scope: no shading implementation.
+- MATERIAL blocks accept basecolor/glossiness/reflectivity/metallicity/transmission/
+  ior/emission and numeric parameters. Absolute inherited/scoped assignments;
+  first-sample live RGB fallback, IOR-derived reflectivity unless overridden.
+  Existing RGBA/weights unchanged. Public MaterialPatch/SurfaceMaterial types.
+  MATERIAL declaration name reserved. AST material node lowers to existing IR
+  command kind + optional patch field; IR version1 unchanged, validators updated.
+- Geometry exact-interns resolved f64 records (finite f32 conversion required),
+  triangle Uint32 IDs with legacy sentinel0xffffffff; no table for legacy-only
+  output. First logical sample determines material before winding/packing.
+  BALL native/fallback IDs agree; lines/blends/isosurface/profile sides/caps carry
+  materials. Static materials survive retained BALL animation without reupload.
+- Shared table validation/snapshots detect reused mutations, invalid IDs/records,
+  bidirectional BALL range mismatch. Optional supportedMaterialModels capability;
+  old/undescribed/current built-ins reject valid explicit materials with RND-E006
+  before upload. Malformed direct-upload data uses RND-E008. CPU-first compiled
+  state/STL remains available. Material-only changes participate in input equality.
+- Track/profile material authoring and ignored nested command-body constructs
+  reject MAT-E004; no silent material animation. Textures/relative arithmetic and
+  shading stay deferred. Current spike is injected through Modeler and therefore
+  also rejects newly authored explicit materials until it declares support.
+- Full npm run check PASS /tmp/material-full-check.log: 198 test files/765 tests
+  passed, three optional browser tests skipped. Typecheck, Biome, spec lint,
+  traceability, ES/UMD/declaration builds pass. Focused 21 tests independently
+  rerun by reviewer. Metadata/traceability regenerated after Verified status.
+- Existing dirty/untracked work preserved. No legacy edits or commit/push. The
+  pre-existing mirrors-diagnostics JSON artifact was formatter-only normalized
+  to satisfy full lint; parsed JSON equality checked against saved original.
+- Next: separate renderer shading specification/integration for surface-v1;
+  preserve energy/path-partition semantics when supporting partial/glossy mirrors.
+
+### Previous work — accepted material architecture decision (2026-11-28)
+
+- ADR-0018 Accepted by owner: shared scene material table, one material reference
+  per triangle, immutable first logical vertex sample before winding/reordering.
+  Exact-equal records may share entries; deterministic construction, no approximate
+  merging. Legacy RGBA/weights unchanged; future textures may vary shading while
+  material reference remains uniform. Concrete layouts/generated sample ordering
+  remain follow-ups; no material implementation or final property-model approval.
+- Updated Draft SPEC-0200, removing proposed per-vertex material interpolation;
+  added MAT-R015/016 with acceptance criteria/planned tagged tests and Changelog.
+  Spec lint passes (28 specs, 307 IDs); whitespace checks pass. Documentation-only:
+  no runtime/tests changed or full suite run. Existing dirty work preserved.
+
+### Previous work — untargeted single-mirror light suppression (2026-11-28)
+
+- Owner-authorized spike note appended to docs/chained-mirror-light.md before
+  code. New default-off suppressUntargetedMirrors checkbox, distinct from existing
+  suppressMirrorChains. Effective only in non-additive normal-guided strategies.
+  Drops ordinary emitter hits after exactly one post-diffuse mirror, independent
+  of target coverage/success/budget; supported targeted lighting unchanged.
+  Camera-only, environment, diffuse-surface and chained paths unchanged. Enable
+  both flags to discard both ordinary single-mirror and chained emitter hits.
+  This loses energy for unregistered spheres; it does not expand target coverage.
+- Boolean validation, UI enable/disable/state, pipeline key/override wired; no
+  extra rays/storage/cache rebuild. Spike typecheck/Biome pass, no full suite.
+- PASS96 controlled cases across original/bounded loops in
+  /tmp/mirror-suppression-check.log: unsupported control, untargeted suppression,
+  zero-budget suppression and existing chain suppression. App64-BALL64x48/N32/B3/radius.5:
+  ordinary isolated RGB52.1778 →0 with new checkbox; off restores exact pixels.
+  Targeted N8 RGB7.60695 stays byte-identical. UI click/default and invalid boolean
+  rejection pass. Focused browser check complete; no full suite.
+- Preserve other dirty/untracked work. No production/legacy edit, commit or push.
+
+### Previous work — planar + analytic BALL specular connections (2026-11-28)
+
+- Design docs/specular-connections.md written before implementation. New opt-in
+  guidedEstimator=connections shares planar replacement, diagnostics, proposal
+  PDF/failed-sample normalization and path-family suppression. Default Additive
+  unchanged. Native BALL permits Additive/connections; planar control still
+  rejected. Eight typed targets in existing direction.w storage; no new buffer.
+- Planes use existing virtual-light helper. Exterior convex BALL connections use
+  24-step visible-arc bisection + three tangent Newton refinements; uniform emitter
+  surface sampling and analytic curvature Jacobian convert area to receiver solid
+  angle. Solve/Jacobian and visibility share the offset receiver. Exact first-hit
+  ID, reflection alignment, emitter facing and both segment visibility required.
+  Point/overlapping emitters, excess targets and curved meshes retain ordinary
+  paths. Single post-diffuse mirror scope; optional chain suppression remains lossy.
+- Focused GPU math: axial Jacobian1/289, finite differences within .01%, reflection
+  residual1.1e-6, inside/opposite endpoints rejected. Seven directed visibility
+  cases pass (visible, wrong target, two blockers, point/overlap emitter, backface).
+  Planar app results bit-identical; eight native BALL scene finite. CPU typed target
+  IDs/cap/preserved normals pass. tsc/Biome pass; no full suite. Logs under
+  /tmp/specular-connection-{check,regression}.log and /tmp/specular-visibility.log.
+- Final energy check PASS: BALL64x48/B3/radius.5, targeted1024/seed17 RGB37.9398
+  versus ordinary four seeds17–20/N1024 mean37.5291 (ratio1.01094; references
+  37.9167,39.3908,37.6075,35.2015). Ordinary matching isolated term0 under
+  replacement; budget0 beauty exactly equals one-bounce reference. Early energy
+  deficit was largely valid connections rejected by trig/ray-origin numerical
+  error, corrected by common offset origin and Newton refinement. Final regression
+  includes seven visibility/radiometric cases plus exact planar/eight-BALL app.
+  These runs use SwiftShader, not native performance measurements.
+- Preserve pre-existing dirty/untracked work. No production/legacy edits, spec
+  status changes, commit or push. Next: owner evaluates sphere strategy at budget1
+  or2 with existing targeted/ordinary diagnostics; curved triangle meshes and
+  mirror chains require further estimators.
+
+### Previous work — analytic BALL additive normal guides (2026-11-28)
+
+- Owner-requested isolated design docs/analytic-ball-normal-guides.md precedes
+  code. Additive strategy available on native scenes; planar replacement explicitly
+  rejected/disabled. UI chooses additive when entering guide mode on BALL input.
+  Diffuse normal-map and other unsupported native modes stay rejected.
+- Analytic mirror tag3 source gets one dedicated summary cluster and lookup entry;
+  tag2 diffuse balls excluded. 4096 deterministic antipodal equal-area directions
+  accumulate total4*pi*r² and oriented normal moments. Triangle summaries coexist.
+  Bounds/source IDs preserved; float/oct payload reused. No proxy/fallback triangles
+  traced, GPU intersection/radial normal path unchanged, no lighting bake.
+- PASS /tmp/normal-ball-check.log: app budget0 exact one-bounce reference, budget8
+  nonzero deterministic output, 4/8 grids, all storage representations, cache reuse,
+  API/UI planar-strategy restriction. Summary/config3248B. Existing native GPU
+  probes30cases per loop including both traversal strategies pass. CPU area/r²,
+  antipodes, mixed lookup IDs, diffuse exclusion, memory guard, material/triangle
+  histogram checks pass. Spike tsc/Biome/whitespace pass; no full suite.
+- /tmp/normal-ball-regression.log records bounded-loop native app and focused
+  triangle-guide checks. No native timing/curved-estimator correctness claim:
+  hit-centred proxy planes still approximate curved geometry; ordinary fireflies
+  remain possible. Existing dirty work preserved; no engine/legacy/DSL/spec status,
+  commit or push changes. Next: owner compares additive sphere diagnostics.
+
+### Previous work — optional chained-light suppression (2026-11-28)
+
+- Added suppressMirrorChains boolean/defaultfalse and checkbox in normal-guided
+  Replacement mode. Mode-restricted override SUPPRESS_MIRROR_CHAINS drops ordinary
+  emitter radiance after mirrorDepth>=2 since diffuse; no extra rays/storage/cache
+  rebuild. Camera prefixes don't count. Camera-only, single-mirror, environment
+  and paths ending at diffuse geometry preserve existing handling. Flag independent
+  of candidate success/budget (including0), deliberately loses energy.
+- New owner-authorized docs/chained-mirror-light.md precedes implementation:
+  explicit suppression scope and future bounded planar sequence estimator, known
+  length/sequence PDFs, virtual emitter order, all-segment validation and eventual
+  family partition. Future chained replacement remains proposed, not implemented.
+- /tmp/tendrils-chain-suppression.log: preview64x48/N64/B8/radius.5/seed17,
+  previously3 events in3 pixels →0 with flag; isolated retained chain energy0.
+  UI/cache/boolean validation and disabling restores exact3 events. Browser
+  diagnostic interception broadens classification only; renderer files are normal.
+- PASS36 controlled cases in /tmp/mirror-chain-suppression-fixtures.log: off on
+  original loop, on for both loops, preserving camera-only/single-mirror terms. Persisted replacement runner now includes suppressed
+  variant and UI/validation checks. Typecheck/Biome/whitespace and link checks;
+  no full suite/native benchmark/commit/push. Preserve pre-existing dirty work.
+- Next: owner tests checkbox; future mirror-sequence estimator must restore
+  discarded light with known selection probabilities, not success-based fallback.
+
+### Previous diagnosis — retained multi-mirror light (2026-11-28)
+
+- Preview64x48/N64/B3 vsB8/radius.5/seed17/replacementK1/two supported planes.
+  Browser-intercepted ordinary diagnostic condition mirrorDepth>1; production
+  suppression remains depth==1. AtB3 zero events, atB8 three events/three bright
+  pixels; isolated luminance sum1.9291, peaks.6782/.6412/.6097 near rows32–34.
+- Evidence /tmp/tendrils-long-mirrors.json and /tmp/diagnose-tendrils-long-mirrors.mjs.
+  No renderer changes/testsuite run; design note records result. One-mirror public
+  diagnostic excludes these retained paths. Camera-prefix mirrors alone are not
+  the issue: prefix→diffuse→one mirror→light is covered with enough interactions.
+- Next: discuss/plan ordered-pair replacement with known selection probability and
+  three-segment validation; preserve unsupported longer chains. No pair estimator
+  implemented or independently approved by this diagnosis. Dirty tree preserved;
+  no library/legacy/DSL changes, commit or push.
+
+### Previous work — planar replacement control (2026-11-28)
+
+- Added opt-in guidedEstimator replacement (UI Mirror lighting strategy →
+  Replacement · planar control); additive stays default. At every eligible diffuse
+  receiver, choose supported group uniformly1/M, reuse shared planarLightSample,
+  multiply byM/K and include failed attempts in denominator. No seed-hit trigger,
+  area/proximity/bin ranking. Budgets1/2/4/8 now sample repeatedly within groups.
+- CPU reuses planarMirrors, <=64mirrortriangles, up to8groups; grouping overflow
+  unsupported. Store planes/count in unused normalConfig direction.w lanes, no
+  new buffer/ABI size. Mode-specific cache key; light/budget edits reuse summary.
+  Existing bin controls/balance disabled in replacement. Table .xyz remains intact.
+- Suppression fixed by membership/budget/radius and exactly one mirror since
+  diffuse, independent of target success. Camera-only, unsupported, environment,
+  other diffuse and longer mirror paths retained. Ordinary diagnostics show only
+  retained one-mirror energy/events. Default denoise/diagnostic restrictions stay.
+- PASS /tmp/mirror-replacement-check.log app/reference: two supported panels,
+  covered ordinary zero, budget0 exact, K4 new proposals/reuses summary, point
+  fallback and UI. Shared all-group planar referenceRGB56.1382; K1=56.4098,
+  K4=56.6273, ratio1.00871 at64x48/N128/B3/radius.5/seed17.
+- PASS /tmp/mirror-replacement-partition.log: 12cases*3variants*2loops=72 controlled
+  GPU checks, forced target failure still suppresses, unsupported falls back,
+  full-energy residual retains camera-only and longer chains (not shown in
+  one-mirror diagnostic). Combined runner now includes these fixtures.
+- PASS /tmp/mirror-replacement-regression.log baseline84cases/loop +diagnostics
+  lifecycle/denoise/source accounting and same default hash9993c97d... . CPU table,
+  strategy, preserved normal lanes/IDs, tsc/Biome/whitespace pass. No full suite.
+- Matched128x96/N128/B3/radius.5 shows mirror speckles removed with global luminance
+  ratio1.000041. Comparison docs/analysis/mirror-replacement-2026-11-28.png inspected;
+  raw arrays in /tmp/mirror-replacement-analysis. Software GPU, no native timing
+  or arbitrary-curved-mirror correctness claim. New control deliberately planar.
+- No library/legacy/DSL/spec-status changes, commits or pushes; preserve dirty tree.
+  Next: owner compares opt-in replacement, then consider general proposal densities
+  for non-planar geometry. No required implementation work pending.
+
+### Previous analysis — colored-boxes mirror lighting (2026-11-28)
+
+- Matched 128x96/128samples/B3/radius.5/balance.5/map8x8/extent.4, seed17:
+  frequency, isolatedO/T, beauty0/1; seed18 isolatedO/T; seed17 target budget8.
+  Camera fixed, shadow rays/denoiseoff/reference caustics. No renderer changes.
+- 572 ordinary events in507pixels vs52,229 targeted in2668pixels;506 shared.
+  Targeted source smooth, ordinary source sparse bright specks. Linear luminance
+  O66.2642/T11.9840; seed18 O69.5994/T11.8588. Targeted/ordinary energy18.09%
+  (17.55% two seeds). Added fullimage energy.584%, reflection ROI2.602%.
+- Original outliers remain. Examplepixel119,59: ordinary.4111(2hits), target.0120
+  (30hits), beauty.5086→.5206. Budget8 bit-identical to1 (one eligible bin/panel).
+  Isolated target equals beauty1-beauty0 within3.13e-7. Source seed-change RMS
+  normalized to pair-mean RMS: O1.688/T.201, diagnostic only, not error proof.
+- Saved docs/analysis/mirrors-diagnostics-2026-11-28.{png,json}; comparison inspected,
+  same exposure×16 on isolated fields and frequency gain×8 explicitly labelled.
+  README/design note record findings. Raw arrays/scripts under /tmp/mirror-scene-
+  analysis and /tmp/analyze-colored-mirrors.mjs. All arrays finite, settings matched,
+  frequency bounded, energy identity and hashes checked. git diff whitespace pass.
+- Conclusion: finding directions now works; conditional weighting/overlap remains.
+  Do not simply remove ordinary term or globally scale guide; use existing planar
+  virtual-light estimator as next reference. Low-resolution two-seed/software-GPU
+  analysis, not converged ground truth or native performance evidence. No testsuite,
+  source/DSL/spec-status/legacy changes, commits or pushes for this analysis.
+
+### Previous work — reflected-light pixel views (2026-11-28)
+
+- Added normal-guide-only Mirror diagnostic view (Render default, Hit frequency,
+  Hit overlay, Isolated reflected light) and source (Both default, Ordinary,
+  Targeted). User-authorized design amendment precedes code. mirror-diagnostic
+  source wrapper tracks ordinary/targeted events and energy in private variables;
+  MIRROR_VIEW=0 specialization removes bookkeeping in normal rendering.
+- Classifies diffuse→one mirror→emitter only, excluding camera-only and longer
+  post-diffuse mirror chains. Targeted frequency is visible>0 boolean per image
+  sample, irrespective of candidate count. Red=ordinary, green=targeted, yellow
+  both across accumulated samples. Overlay=.25*beauty+.75*frequency; isolation
+  selects existing energy without reweighting. Guide remains additive/biased.
+- Reuses accumulation/preview schedule; no extra rays, buffers, atomics or timing
+  readbacks. Frequency presentation flag in final uniform slot .z bypasses HDR
+  tone mapping but retains sRGB encoding; other views use original display curve.
+  Switching views/sources restarts seeded sampling and reuses summaries. UI turns
+  denoise off for diagnostics; API rejects incompatible denoise atomically.
+  Diagnostic settings are ignored outside normal-guided. Return to Render reuses
+  source-independent normal pipeline; all default render modes remain available.
+- PASS /tmp/mirror-diagnostic-check.log: 84 actual GPU cases per loop, controlled
+  exact-energy one-/two-mirror and camera-only paths, all views/sources, frequency
+  cap and overlay; offscreen display [208,129,0] beauty vs [255,137,0] frequency.
+  App isolated-source additivity, targeted=beauty budget delta, ordinary budget
+  independence, frequency/no-diffuse fallback, cache reuse, UI/validation/denoise,
+  unchanged return-to-render hash pass. Scene64x48/32samples/radius1/seed17:
+  ordinary113 hit samples, targeted3202 hit samples; cache/config2352B unchanged.
+- PASS /tmp/mirror-diagnostic-regression.log: old normal-map66cases/loop, cleanup
+  and cache preservation. CPU enum validation, spike tsc, focused Biome and diff
+  whitespace pass. Full suite/native timing intentionally not run. Existing dirty
+  work preserved; no public API/DSL/spec-status/legacy changes, commit or push.
+- Next: owner uses frequency/isolated views to inspect fireflies; event counts do
+  not establish correct energy or solve overlapping estimators. No new work pending.
+
+### Previous work — expanded mirror candidate caps (2026-11-28)
+
+- Added budgets4/8 to UI and validation, retaining default1 and choices0/1/2.
+  Expanded shader ranked buffer to eight entries, bounded insertion with stable
+  ties; validates at most requested candidate count, including failures. No
+  repeated samples within a bin. Maximum extra traversals8/16 for caps4/8.
+- Design amended before code; CPU accepted-budget checks, GPU ranked-eight and
+  synthetic eight-eligible-bin blocked attempts test the increased capacity.
+  App lifecycle exercises UI4/8 and summary reuse. Existing area-weighted normal,
+  scoring/visibility and attempted-count normalization remain.
+- PASS /tmp/normal-guided-budgets-check.log:135 cases/loop for0/1/2/4/8,
+  all three storage forms, actual attempts at caps4/8, UI and summary reuse,
+  existing reference fingerprints and scene smoke. Final stable insertion shift
+  checked at budgets1/8 (54cases/loop) in /tmp/normal-guided-budgets-ranking.log,
+  including equal-score order after a higher candidate arrives and top8-of9.
+- CPU budget validation, spike tsc, focused Biome and whitespace pass. No full
+  suite/native benchmark. Preserve dirty tree; no commit/push/reset.
+
+### Previous work — area-weighted mirror-bin normals (2026-11-27)
+
+- Design amendment precedes code, owner-authorized spike only. CPU mirror summaries
+  accumulate area*(geometricUnitNormal+1)/2 per oriented bin instead of unused tint;
+  opposite sides negate normals. Dense/float retain moments; guide-only compact
+  normal24 uses signed oct12+12 in the same payload, sentinel 0x800800 for zero.
+  Coordinate axes exact; normalize moment at runtime, degenerate bin-centre fallback.
+  Diffuse RGB/radiance semantics unchanged. No source geometry, DSL, engine specs
+  or ray-cap/cutoff changes. Actual mirror tint still comes from validated hit.
+- PASS /tmp/normal-guided-moments-check.log: 81 cases per WGSL loop (162 total),
+  default-radius.5 lifecycle/scene renders, all storage formats, altered guide
+  moments vs actual normals, caps/blockers, zero-budget reference, cache/UI/denoise.
+  Exact planar representation hashes agree across formats. CPU unequal-area 1:3,
+  antipodes, tint independence, original bins, oct axes/sentinel and 1,000-direction
+  precision sweep pass; worst angle .05463deg. Spike tsc/Biome/whitespace pass.
+- /tmp/normal-guided-moments-acceptance.jsonl default scene64x48/32samples/B3/radius.5:
+  10,835 seeds, 3,581 attempts, 3,317 visible emitter hits. Matches exact-plane
+  control; old bin-centre mode had zero/2,947. Colored boxes addedRGBsum10.92444;
+  tendrils preview18392triangles/radius.5 adds5.00886 at8samples. Software GPU only;
+  extra light is still additive/biased, original fireflies remain possible.
+- Packed entry stays8bytes; cache/config sizes stay2352B boxes and75792B preview.
+  No lighting bake or new GPU readbacks. Focused original diffuse-map regression
+  recorded in /tmp/normal-guided-moments-regression.log. Full suite/native timing
+  intentionally not run. No commit/push/reset; preserve prior dirty work.
+- Next: owner compares visible result on native GPU. Correct estimator/path
+  partitioning remains separate from this direction-preservation experiment.
+
+### Previous diagnosis — ineffective default mirror candidates (2026-11-27)
+
+- Owner saw little change vs no extra rays. Diagnostic-only browser shader
+  interception counted stages, with no renderer/source changes. Mirrors scene,
+  64x48/32samples/B3/radius.5/budget1: 10,835 mirror seeds, 2,947 attempts, 2,713
+  actual mirror hits, ZERO emitter intersections. Distance gate rejected only
+  548/4,884 candidates reaching it (11.2%). Occlusion is not the final rejection.
+- 8x8 bin centres differ by 8.13deg from the scene's axis-aligned normals; 4x4
+  differs by18.43deg. Aim uses quantized plane, validation uses actual normal.
+  Exact seed-plane-normal control with all other settings/gates unchanged:
+  3,581 attempts, 3,317 visible emitter hits. This establishes a planar normal
+  mismatch, not a reason to loosen actual reflection/visibility validation.
+- /tmp/normal-guided-diagnosis.jsonl, /tmp/normal-guided-exact-control.jsonl and
+  /tmp/diagnose-normal-guided.mjs; recorded in design note. Earlier radius1
+  nonzero smoke test was insufficient evidence of effectiveness at default .5.
+  Balance/budget2 cannot help a cluster with only one receiver-facing normal bin.
+- Next: discuss preserving actual (e.g. area-weighted) normals inside bins; this
+  revises owner's earlier fixed-bin-normal choice. No renderer change made.
+  Software-GPU counts only; no full suite, native benchmark, commit or push.
+
+### Previous work — area/proximity candidate balance (2026-11-27)
+
+- Owner requested adjustable bin balance. Added guidedBalance in [0,1], default
+  .5, with UI options 0/.25/.5/.75/1. Streaming top-two selection replaces fixed
+  eligible-bin order; stable ties and unchanged budget (failed attempts consume).
+- Score mixes A/maxArea with 1/(1+distance/sqrt(maxArea/pi)); eligibility cutoff
+  stays unchanged. Common proximity scale keeps the proximity ranking independent
+  of per-bin area. Two bounded cheap scans; no extra validation traversals, sort,
+  spatial records or runtime counters.
+- Balance stored in guided-only config.more.z as f32 bits, updated via four-byte
+  uniform write. No cache invalidation or pipeline specialization. Baked mode's
+  original integer light-sample meaning is unchanged. Additive bias/noise remains.
+- Verification in /tmp/normal-guided-balance-check.log; CPU balance validation,
+  144 GPU cases plus lifecycle/scene smoke. /tmp/normal-guided-balance-ranking.log
+  separately verifies all three uniform values and stable top-two selection on
+  both loops (144 cases). Spike typecheck, focused Biome and whitespace pass.
+  No full suite/native benchmark.
+  Next: compare acceptance at balance extremes on native GPU; preserve dirty tree.
+
+### Previous work — bounded normal-guided mirrors (2026-11-27)
+
+- Added opt-in indirectMode normal-guided and guidedBudget 0/1/2, default 1.
+  Design updated before code with owner authorization, concrete weighting and
+  checks. Shader proposes planes from mirror-only BVH area bins, samples virtual
+  sphere using shared light sampler, checks distance <= sqrt(A/pi), then traces
+  actual geometry and actual geometric-normal reflection. Failed attempts consume
+  the cap; at most two full-scene traversals per candidate. No sorting or retries.
+- Captures pre-diffuse receiver/throughput; adds BSDF*cos*tint*virtual Le/PDF mean
+  over attempted candidates including failures. Omits seed/bin selection density
+  and overlaps ordinary mirror light: deliberate additive bias, not firefly cure.
+  Changed initial configured-budget denominator after testing showed unused slots
+  dimmed one-candidate clusters. Proposal records rationale before code revision.
+- Reuses NormalMaps ownership/cache/compact decoder; mirror filtering excludes
+  diffuse triangles in source nodes. Leaf fallback includes large panels and single
+  mirror triangles, without geometry subdivision or a separate BVH. No light bake.
+  Existing diffuse summaries/default path pipeline remain unchanged. UI restricts
+  mode to BVH/shadow rays/reference caustics and gathering; denoise supported.
+- PASS /tmp/normal-guided-final.log: 72 actual-WGSL cases per original/bounded loop
+  (144 total) across all storage formats; blockers on both segments, normal
+  mismatch, finite emitter/receiver weighting, failures cap, budget/bounce/point
+  fallbacks. App lifecycle checks budget-zero exact equivalence, determinism,
+  representation equality, light/sample/budget cache reuse, atomic validation,
+  batching, UI and denoise. Two scene smoke renders add nonzero guide lighting.
+- PASS /tmp/normal-guided-regression.log: old normal-map 66 cases/loop, resource
+  cleanup, baked/material lifecycle and original default image hash preserved.
+  Focused spike tsc, Biome, CPU normal data/material/storage/guide checks and
+  git diff whitespace pass. Full suite intentionally not run for this spike.
+- Tendrils smoke: 64x48, 8 samples, 18,392 triangles, two clusters/four panel
+  triangles, 75,792-byte summary/config; extra contribution is small. SwiftShader
+  evidence only: native performance, full-detail quality and firefly improvement
+  not established. Headless compositor screenshot was black despite finite,
+  nonzero radiance readback; do not present it as a verified visual artifact.
+- Next: owner compares opt-in mode with budget 0/1 on native GPU; inspect candidate
+  acceptance/quantized-normal sensitivity before more work. Preserve dirty tree;
+  production specs/DSL/legacy untouched. No commit/push/reset.
+
+### Previous work — normal-guided specular proposal (2026-11-27)
+
+- Added spikes/webgpu-pathtracer/docs/bvh-normal-guided-specular-proposals.md
+  and a spike README link. Defines notation, virtual emitter/plane intersection,
+  area-derived proximity heuristic, finite-emitter proposals and actual-geometry
+  validation. Explicitly separates proposed mirror summaries from current code.
+- Owner feedback now explicitly accepts a biased rendering prototype without a
+  full PDF derivation. Documents energy/overlap caveats and bounded fixed-order
+  candidate selection; ranking only becomes useful when allocating limited rays.
+  Existing pyramid normals and hit-centred planes selected; curved refinements
+  deferred. Focused planar comparisons replace broad scene/mode sweeps.
+- Next: select small ray budget, threshold and biased accumulation rule if
+  implementing the experiment. Renderer, formal
+  specs and tests unchanged. Markdown links/fences and git diff whitespace checked;
+  no GPU/full-suite runs for documentation. Existing dirty work preserved; no
+  commit/push/reset.
+
+### Previous work — mirror-normal design follow-up (2026-11-27)
+
+- Added proposed mirror extension near the top of the existing normal-distribution
+  design note and linked it from the spike README. Defines A/R/diffuse-colour/
+  mirror-tint sums, exact fully reflective R=A, specular directional evaluation,
+  fractional emitter coverage and unknown intra-bin normal distribution.
+- Records planar exact-normal preservation, filtering/visibility bias, positive
+  emitter-radius initial scope, mirror-only clusters, geometry/material-only prep,
+  unchanged render sample control and future storage implications. Explicitly
+  separates one-mirror emitter paths from residual exact transport to avoid
+  double counting or dropping environment/longer chains. Proposed only; no source,
+  formal spec status, DSL or tests changed. Documentation links/whitespace checked.
+- Next: owner review and a separate implementation scope/path-partition design if
+  proceeding. Preserve prior dirty work; no commit/push/reset. No GPU/full-suite
+  runs for this documentation-only edit.
+
+### Previous work — runtime-lit material normals (2026-11-26)
+
+- Added normalMapLighting material/baked, default material inside opt-in normal
+  mode. Source CPU histogram C=sumA*clamped materialColour and A, orientedgeonormal
+  bins/antipodal sides, constant/in-range colour subdivision tests. Material builder
+  returns persistent prefix only, no side/range/lighting bake buffers. Four fixed
+  barycentric material samples, no lighting. Configbit256 preserved by allformats.
+- Runtime exact-hit normalMapAtSurface samples spherical light once using existing
+  pixel/image-sample/bounce dims4/5, filters C by view/light cosine, uses actualhit
+  shadowoffset/fullBVH visibility and E/PDF/PI, throughput once. Denominator guard
+  precedes valid-black path. Mirror/delta/near/unmapped/direct behavior preserved;
+  materialmode stillone-diffuse-interreflection approximation with shared local
+  light/visibility. No mirrorfirefly claim. Baked comparison retainedexplicitly.
+- Geometry/mode/grid/extent control materialcache key; light/seed/shadows/image
+  samples/angle/baked-budget changes reuse it. Runtime sample1..1024 unchanged,
+  no frozen lightdirections/radiance/secondaryshadows. CPUcanonical aliases material
+  histogram (canonicalExtraCpuBytes0); datareadback counter delta0. No source/reduce
+  GPUdispatches. UI disables baked-budget inmaterial and explains render sampling.
+- Independent spec/static conformance approved. /tmp/normal-material-native.json
+  PASS66cases/loop +newmateriallifecycle; /tmp/normal-material-check.log PASSsame
+  plusoldbakedlifecycle/defaultfingerprint. Analytic point-hit/RGB-light lighting, per-bin cos,
+  colour/PI/throughput, actualshadow/disabledshadow, stochastic samplechanges,
+  denominator/emitter edgecases and sparseformats. Lightedits reuse, mode/gridgeo
+  invalidate, denoise/cachedprimary/camera/resolution anduploadcancellation pass.
+- Fixed GPUfixtures to pack only canonical prefix, not transient bake storage,
+  matching the strict normal-storage layout contract. No weakening of guard.
+- /tmp/normal-material-benchmark.json nativePascal256x192fullplanarmirrorscene,
+  2seeds/64,256,1024samples vs noisyindependent1024onebounce. Material CPU+upload
+  .34–.76s,firstcompile1.03s separately; bakedsource30.22–32.85s. Reused buildMs
+  is historical on same-grid rebake; do not add it twice. Material8 GPU .451/1.998/
+  8.290s,onebounce .313/1.446/6.311s,baked8 .349/1.570/7.145s. No throughputgain:
+  runtime lighting intentionally moves work to eachimage sample.
+- Material8 rRMSE1.9505→1.0528→.6624 and tails239/211→3/2→0/0 as budgets rise;
+  controls have samecounts, so convergence works without a separate mirror-firefly
+  fix. Threshold4xrefp99 is not all-visible-noise classification. Meanbrightness
+  ~.5%lowerthanonebounce atmatchedbudgets. Imagesinspected,1024lessgrainbutresidual
+  glints/patternsremain. Bias/limitedtwoseed/noisyreference caveats inREADME.
+- Materialhist canonicalCPU7.22/22.69MiB shares geometry backing, GPU3.03/3.32MiB
+  cache andnewprep scratch4/8. No source side/range/lighting scratch. Old benchmark
+  helpers now explicitly select baked comparison. New benchmark exposes sample
+  controls and reuse assertions; no frozen radiance/secondaryshadow snapshots.
+- Final focused checks PASS: spike typecheck, Biome186, speclint28/305, purematerial/
+  area/storage, oldsummary/denoise/chunks anddiffcheck. Native+software66cases/loop
+  andmaterial/bakedlifecycle PASS; cachedprimary witness uses active.8angle. Docs
+  distinguishmaterialcolour frombakedradiance. Fullsuite omittedperowner.
+- Preserve existing dirtywork; no commit/push/reset or core/API/productionstatus
+  changes. Fullsuite intentionally omittedperowner; relevant spikechecks only.
+
+### Previous work — compact normal-map storage (2026-11-26)
+
+- Added normalMapStorage dense/float/rgb8 control, default rgb8 inside the existing
+  opt-in normal-maps mode. Path-tracer defaults and source lighting algorithm stay
+  unchanged. Sparse float records20B; RGB8 records8B (RGB bytes+normal-bin ID and
+  exact f32 area).16Bcluster descriptors store entry offset/count,total area,HDR
+  scale. Preserve dark positive-area bins, ascending order and shared directions.
+- Bake/reduce stayf32. Read dense result once to CPUcanonical snapshot, packselected
+  representation and retain oneGPUcache. Format switches reuse lighting and only
+  repack/upload, no source rebake/datareadback. Distinct lighting/storage reuse,
+  occupancy/CPUcanonical bytes/repack timings/datareadbacks stats. Source versions,
+  camera and invalidation semantics retained. Added profileNormalMaps diagnostic
+  API for coherent/random accepted queries with consumed output and timestamps.
+- Spec notes preceded code, independently reviewed. RGB8 encodes meanF/A using
+  S=maxmean f32, sqrtcompanding and255steps; decode reconstructsF witharea. Reject
+  nonfinite/negative occupiedradiance or overflowedscale. Input/layout/budget checks,
+  old+staging+readback+new representation peak256MiB, device binding limits. Added
+  encompassing install finally to restore ready/idle and free buffers on warm
+  allocation failure/cancel while preserving old complete GPU/CPU cache.
+- /tmp/normal-storage-benchmark.json nativeNVIDIAPascal256x192/256samples,6rotating
+  format rounds, identicalcanonical bake oncepergrid.8gridGPUcache22.695→4.961
+  sparsefloat→3.317MiBrgb8 (~85%smaller). Avg13.59/128binsoccupied;4grid10.07/32.
+  Isolated524288lookups:8random59.343→8.815→3.768ms (15.7xrgb8);coherent2.687→
+  .786→.721ms. Fulltransport1291.551→1270.710→1273.561ms (~1.4%RGB8gain),4grid
+  whole differenceswithinnoise. Floatimage exactonthistestedGPU;RGB8rawindirect
+  rRMSE9.74e-6/9.54e-6 (about.001%)vsdense,meanbias<.00004%. No newfireflyclaim.
+- Densebake still29–30s/~24sGPU. Hostcanonical snapshots add7.22/22.69MiB (4/8),
+  andRGB8repackmedian20/42msCPU. Main benefit isGPUstorage/lookup, notwhole-source
+  speed or all-memory reduction. Syntheticlookup measures combine memory/loop
+  savings; do not label them physicalDRAMbandwidth measurements.
+- /tmp/normal-storage-native.json and /tmp/normal-storage-final-check.log PASS
+ 42cases/loop pluslifecycle: sparsefloat/rgb8weighted/constant/black decoding,
+  HDR/area purechecks, source bake/exactnearest/delta/throughput, warmformat failure/
+  cancel preservescache+phase, storageUI no-rebake, RGB8denoise/cachedshadows,
+  profilerchecksum, invalidsettings/nativeBALL, oldbaseline andsource-disposal.
+- Final focusedchecks PASS: spiketypecheck, Biome183files, speclint28/305, diff
+  and relevantpure normal/storage/summary/denoise/chunk checks. No fullsuiteperowner, no newIDs/core/
+  API/productionstatus changes. README/design notes nowcontainmethods/results.
+- Next: ownerevaluate storagecontrol. Sourceprebake is stilldominant; any source
+  representative-sampling optimization requires a new experiment. Preserve all
+  pre-existing dirtywork; no commit/push/reset.
+
+### Previous work — normal-distribution diffuse cache (2026-11-26)
+
+- Added opt-in normal-maps indirect mode, four quality controls, CPU disjoint BVH
+  frontier, antipodal 4x4/8x8 maps with integrated A + RGB F, GPU deterministic source
+  bake/reduction, compact transactional cache and one-bounce terminal hook. Exact
+  nearest hits/PDF/throughput remain shared; delta events/mixed/near/inside/unmapped
+  hits fall back. Native BALL and combined photon/planar estimators reject. Defaults
+  unchanged; no core/API/new IDs or production status changes.
+- Four source positions per triangle side use original interpolated normals/albedo,
+  existing spherical emitter/shadows and fixed primitive/position/side/seed indexing;
+  image/camera bits removed. Source-light budgets1/4/16(default4). Frontier selects
+  highest diffuse2..64tri node within extent.2/.4(default)/.8/1.6; angular limits
+  .2/.4/.8(default). Boxes needs1.6 (unsplit .9–1.4 faces); default zero-map fallback
+  is intentional. Dense tendrils maps about455k triangles/10.5k clusters at.4.
+- One packed storage cache fits base6+denoise1+normal1 binding budget. u32 lanes
+  retain sentinel metadata bits; float areas/RGB use explicit bitcasts. Peakpacked
+  old+newfull+newcompact cap256MiB/device binding limits, uniforms separate. Source
+  dispatch64side entries, reduction4096cells; shared bounded chunk scheduler, no
+  float atomics. Full staged buffers disposed on failure/cancel, committed cache
+  replaced only after completion. Camera/angle/samples reuse lighting; seed/light/
+  shadow/budget/source edits invalidate. Exposes memory/dispatch/readback/bake stats.
+- Design doc updated to record owner authorization/choices; SPEC0190 spike notes
+  preceded code and independent review approved amended deterministic frontier,
+  camera-independent bake, peak budget and scoped subdivision criteria. Reviewer
+  final static conformance approved; no correctness blockers.
+- /tmp/normal-final.json native NVIDIA Pascal PASS both28case actual-WGSL variants
+  plus UI/cache/invalid-settings/camera/resolution/active mapped denoise/cachedshadow/
+  unchanged baseline/nativeBALL/in-flight cancellation. Actual mapped-light hash
+  differs from matched one-bounce; Boxes1.6 maps3clusters22tris. Fixtures cover
+  weighted constant RGB, analytic source bake, throughput once, nearest blocker,
+  delta-event exact fallback, allocation failure preserves committed cache.
+- /tmp/normal-map-final-check.log SwiftShader PASS28cases/loop plus lifecycle,
+  including area scaling and original baseline fingerprint. Native final repeats
+  the same fixtures and active mapped denoise; no uncaptured validation errors.
+- /tmp/normal-benchmark.json native NVIDIA Pascal128x96 exploratory comparison,
+  64samples/two seeds vs noisy1024sample matching one-bounce, raw stable diffuse
+  records (filter output unused). Dense diffuse/mirror scenes map10565clusters /
+  455037triangles. Nonmirror rRMSE .11445→.11216(4)/.11223(8), meanbias about-.83/
+  -.87%. Planarmirror rRMSE2.03851→2.03828; outliers50/58 unchanged bothgrids,
+  maxima1.1936→1.1921;2176–2188stablepixels changed so cacheactuallyused.
+  Reflective tendrils:0clusters/0changedpixels, identical tails, exactfallback.
+  Conclusion: limited diffuse error improvement, no meaningful mirrorfirefly fix.
+- Dense bake29–30s wall/~24–25sGPU plusCPU build .5–1.8s/firstcompile. Persistent
+  cache7.22/22.70MiB (4/8); new stagedscratch47.37/93.80MiB; packed old/new overlap
+  reached116.49MiB. Source-warm timings too variable/limited for speedupclaim;
+  bake dominates single render. Rawtotal/indirect PNGs inspected and nearidentical
+  mirror specks remain. README/design notes record metrics/reference/bias/costs.
+- Final focused checks PASS: spike typecheck, Biome180files, speclint28/305,
+  diffcheck, normaldata/area/limits, olddiffusesummary, denoisesource and chunkchecks.
+  No newIDs/API/core/production-status changes; nofullsuiteperowner.
+- Test harness note: old polling cancellation check could miss phase handoff and
+  was superseded/aborted in its own isolated Chrome profile. Current test intercepts
+  source queue submission and disposes via microtask, restores prototype in finally.
+- Next: owner evaluate optionalmode. Before extending this, separately measure/
+  address mirror-mediated transport rather than increasing normal-map resolution.
+  Preprocessing representative sampling is another possible future cost experiment,
+  not implemented. No commits/push/reset; preserve all prior dirty work.
+
+### Previous work — hemisphere command chunks (2026-11-25)
+
+- Added default-on hemisphereBatching checkbox, serial adaptive1..8dispatch chunks,
+  starting1per phase and targeting20ms. Existing per-dispatch query/triangle caps
+  and shaders unchanged. Unique aligned parameter slots; ordered atlas render/reduce;
+  sum separate timestamp intervals, one completion/read per chunk, no reads profiling
+  off. Yield/check revision each enabled chunk; off retains16dispatch yield cadence.
+- Source and geometry caches ignore scheduling; view key includes flag for explicit
+  A/B view rebake. Source/map dispatch/submission/readback stats separate; existing
+  completedBatches remains logical dispatches. Fixed partial atlas allocation cleanup
+  (destroy color when subsequent depth allocation throws). No core/API/new IDs.
+- Owner-authorized SPEC0190 spike notes preceded code and independent review approved.
+  Native /tmp/chunks-check.json PASS14profile/projection/visibility combinations,
+  cold/warm source/view hashes, actual submissions/reads, UI/invalid/sample/isolate,
+  partial dimensions/cancellation cleanup. /tmp/chunks-fixture.json PASS both-loop
+  radiometry and both allocation-failure regressions. Frozen pre-change snapshot
+  /tmp/hemi-before-chunks.json vs current all7cold-source hashes exact:
+  /tmp/chunks-{frozen,current}.json. Pure scheduler checks PASS ordering/alignment,
+  BigInt timing intervals, bounded single-flight adaptation/cancellation.
+- Native source-profile-on /tmp/chunks-source.json PASS25logical source dispatches,
+  submits/reads25→9, exact hash. Independent final conformance approved no findings.
+- Sequential native dense256x192,pyramid/coarse/B8/original normals,same65536photons,
+ 3warm rebakes: ray8wall profilingoff2.901→.592s,on3.125→.691s;ray16off2.997→.981s,
+  on3.788→1.127s. Profiled rayGPU.314→.312s/.781→.776s; submits/reads768→97.
+  Raster wall off3.783→2.746s/4.925→2.918s,on3.549→2.435s/3.722→2.504s.
+  RasterGPU increased18–19%, so improvement is wall/host overhead, not kernel speed.
+  All paired hashes exact; no concurrent GPU verification. Artifacts
+  /tmp/chunks-benchmark.json profile:false rows ONLY; initial timing=off session
+  had no device timestamps, discard its profile:true rows. Corrected timestamp-on
+  /tmp/chunks-benchmark-profile.json PASS and helper now rejects missing reads.
+- Final focused checks PASS: spike typecheck, Biome172files, spec lint28/305,
+  git diff --check and pure scheduler checks. Full library suite intentionally not
+  run per owner. Production SPEC0190 stays Draft; no new requirement IDs/status.
+- Next: owner evaluate default-on batching in normal browser/hardware. Retain
+  current lighting/geometry approximations; further kernel changes need a new scope.
+- Prior PreparingWebGPU follow-up: owner supplied file://wsl.localhost/.../main.ts
+  dynamic import error. Use HTTP dev URL http://localhost:5175/spikes/webgpu-pathtracer/.
+  Earlier inline bootstrap/startup diagnostics remain; file URLs cannot serve Vite TS.
+- Preserve all pre-existing dirty work; no commit/push/reset. No full suite per owner.
+
+### Previous work — BVH-ray hemisphere visibility (2026-11-25)
+
+- Owner authorized ray queries instead of triangle projection. Added internal
+  hemisphereVisibility raster/rays(default raster), UI Pyramid visibility. Initial
+  rays requirespyramid8/16; otherUIprojectionsrestore raster,invalidAPIrejects.
+  NoClipfeaturedevicesfallbacktopyramid/rays whenselectinghemisphere; no raster
+  graphics/atlas createdinraymode. Existing raster/defaults/modules unchanged.
+- SPEC0190 notes precededimplementation; independent spec/staticconformance approved.
+  New hemisphere-rays.wgsl one64lane workgroup/receiver, fixed-weight quadrature,
+  deterministic shared reduction(no atomics), barriersoutsidevalid/lanepredicates.
+  Nearestprimaryray usesexistingpatchBVH,EPSradialnear,1e-6edgeallowance. Same
+  pyramidbasis/table,normal-side4EPSorigin,missENV,cachedside/material/sourcebanks.
+  Checked shader hooks cloneclosest/color andsharedphoton/isolate finalization,
+  leaving oldshaderstrings unchanged. Secondary primaryhit reusedifsameorigin,
+  otherwiseexistinghelper; samebudget/tint/emitterexclude, no newlightpathclasses.
+- Raycompute cachelazyphotonbool,groupno texture,4096Buniformsamepyramidtable,
+  no color/depth atlas. Source/BVH retainedacrossvisibility,viewkeyincludesrayonly;
+  samples/isolate reuseview. Outputstill32B/pixel; warm8scratch81920Bless. Capture
+  andfourcamera-center sharingunchanged; BALLstillselectedgeometrytessellation.
+- Initial4096querycap caused16x163072submits at256 vs768raster,raywall11.56sBoxes/
+  12.62stendrils. Measuredthenamendedbeforecode: querytiers16384<=20kpatches,
+  4096<=200k,512above,max64receivers. CPUhelperthresholdchecksPASS,16now64receivers/
+  batchand768submits. Kernelunchanged,all8savedPNGsbitexactafterbatchchange.
+- NativeNVIDIAPascal256x192/B8/isolate/16samples,originalnormalssampling4,3warm
+  rebakes,no concurrentverification: Boxes source28 GPU raster/rays8=.222/.080s,
+  16=.354/.214; wall3.024/2.924 and2.982/2.846. Densecoarseplanarmirrors+65536same
+  photons GPU8=2.263/.418s,16=2.316/.965; wall4.160/2.907 and4.338/3.188. Limited
+  adaptermedians,wait/readbackoverheaddominateswall,notuniversal/whole-rendercost.
+  Artifacts /tmp/hemi-ray-benchmark.json(+PNGlabels),initial -before-batching.json.
+- RayvsprojectionisolatedRGBdifference(notgroundtrutherror): Boxes8/.90%,16/.28%;
+  dense1.18%/.60%;zerobrightoutliers. Inspectednear-identicalimages;source/angular/
+  contactartifactsremain. Raysavoidclipping/seamguardbutfiniteintersectionprecision,
+  lowquadratureandcachedsource-lightingbiaspersist. No fullsource-denseGPUbenchmark.
+- /tmp/hemi-ray-final.{json,log} PASSbothloopsray64cases(environment,nearest,side,
+  samplealignedsharededge/overdispatch,floor/near,material/secondary,budget/photon/
+  map-only/invalidreceiver);oldraster72/6/12/14/bounds/source2/normal3/cleanup both.
+  Finalupdated-batchinglifecycle PASSlazy/noatlas/memory/cachereuse/deterministic
+  restore/UIinvalid+switch/source28/secondary/photon/activebakedispose. Featureoff
+  /tmp/hemi-ray-noclip.{json,log} PASSfallback/rejectraster/graphics[],beforebatch
+  tuning; kernelunchanged. Original62cases retained /tmp/hemi-ray-fixtures.json.
+- /tmp/hemi-ray-legacy-{frozen,current}.json exactoldmoduleSHA andRGBhashescube/fish.
+  GPUtimingsvariedevenidenticalcode(cube2.75->3.76s,fish1.75->1.62s); no causal
+  oldmodespeedclaim. Dual-servernavigationharnesstimeoutresolvedbyseparatesequential
+  processes; onlypassedartifactsusedforevidence. No GPUload fromotherchecks.
+- Focused Biome168/CPUgrid+batches/source/spec28/305/diffcheck pass; finaltypecheck
+  confirmedatclosure. No fullsuiteperowner; no core/API/newIDs/statuspromotion.
+  Spec0190remainsDraft. Allpreexistingdirtyworkpreserved,no commit/push/reset.
+  Nextowner-directed: tryrayvisibility; do not automaticallystartlightinginterpolation
+  orchangeprojectiondefault. Profilingwaits/sourcecachequalityarestillseparatecosts.
+
+### Previous work — source hemisphere geometry (2026-11-24)
+
+- Owner requested actual source geometry. Added Indirect geometry source option;
+  skipsBVHcollapse/subdivision, preserves source positions/winding/material and
+  averagedvertexcolor. Flat cachedlighting remains; originalnormalssamples optional.
+  BALL exception fixed224triangle tessellation, noextrasubdivision. UIlabels exception
+  anddisablesextent; extentcanonicalized0in sourcegeometrykey, so view/source caches
+  ignoreextent. Projection/mapresolution/defaults unchanged. SPEC0190 precededcode;
+  independent spec/staticconformance review. No core/API/newIDs/productionstatus.
+- Sourcebuilder skipsunusedsummaryarrays/calculation. Existingproxycap200k unchanged;
+  rendererpassesactual minGPUbufferlimits/240 capacityonlysource. Earlyinputcheck and
+  peremitguard(forBALLexpansion), no silenttruncation. Source-onlybatch limits target
+  5m submittedvertices (cube15,pyr12,fish6 pertriangle), min1receiver; verydensefull
+  source remains optin/expensive, notbenchmarkedonGPU. Oldshaders/batchingunchanged.
+- source-geometry-check PASS exactvtx/winding, varyingvertexRGBaveragebothmaterials,
+  flatnormals, nocolllapse/split,extentindependence,cancel,trianglecap,BALL224 +223cap
+  rejection. Existinghemisphere-data-check PASS clustering/subdivision/BALL/cancel.
+  Native /tmp/source-geometry.{json,log} PASS Boxes28source/diffusetriangles across
+  cube/fisheye/bounds/pyramid, finitepositiveisolateRGB,source/detailviewreuse,
+  disabledsourceextent, restoresmedium6784patches andenabledextent. Initialnative
+  test B4invalid was correctedB8, no implementation issue. No fulldensesourceGPUrun.
+- Focused lint166/typecheck/spec28/305/diffcheckPASS. Independent conformance
+  approved. Preserveallprior dirtywork; no commit/push/reset. No fullsuite
+  perowner. Nextowner-directed evaluate Source triangles and cachedlighting tradeoff.
+
+### Previous work — pyramidal hemisphere experiment (2026-11-24)
+
+- Owner authorized upper-octahedron alternative with performance emphasis. Added
+  projection “Pyramid · weighted hemisphere” / pyramid,8x8 or16x16. Four hardware-
+  clipped sign sectors share full square;3vertices/triangle,4instances/receiver;
+  implicit EPS/w depth. No quad/per-cell triangle tests or curve tessellation.
+  Fixed22.5deg tangentbasis consistent in projection/secondary reconstruction.
+- SPEC0190 experimental notes preceded code; independent spec/static conformance
+  approved. Shared hemisphere-projection.ts has projection union and CPU4096B
+  uniform grid:64/256unitdirections, weights z/|q|^4 normalizedPI,textureY inverted.
+  Midpointquadrature,not unbiased. Table scratch allocatedonlypyramid anddestroyed
+  aftermap; no per-pixel/cache/storage-binding expansion. Old WGSL file unchanged.
+- New hemisphere-pyramid.wgsl appendedonlypyramidmodules. Checked hook replaces
+  integrationloop only, reusing exact photon/isolate/budget finalization and cached
+  patchcolor fragment. Oldfragmentparams extra.y0 disablescirclemask forpyramid;
+  newreducer reads square directly. Graphics/reducer variants lazy/cache separate;
+  reducer keyedby photonbool, graphics reusedacrossphoton/isolate. Source/view keys
+  existingprojectioninvalidation. NativeBALL supported,sceneselectresetsindirect
+  mode, so explicitly selecthemisphere afterswitching asusual. Defaultsunchanged.
+- Native directedtests bothloops PASS72radiometry(incl24pyramid photon/budgets),
+  6legacyraster,12conservative,14pyramidfloor/near/behind/seam/two-color/depth,
+  source2/originalnormal3/bounds/clipping/allocation. CPU analyticgridPASS mapping,
+  normalization,symmetry,floorhalf,cosinemoment. /tmp/pyramid-fixtures.{json,log}.
+- Numericalfinding: sectorseams crosssamplecenters;1e-4*w overlapleftcracks;1e-3*w
+  passesordinary8/16fixtures. z/near staystrict; guard is angularapproximation.
+  Retainedextremescale diagnostics(finite output,notvisibilityguarantees): rawplane
+  extent1000/floorheight.001 yields+4.9%/-12.6%floorlight at8/16;extent100/near1e-7
+  leaks. Runtime diffuseproxies subdividedmaxedge.6; do not claim arbitraryscale
+  precision. SpecandREADMEdocumentlimitation; existingcoveragecases unchanged.
+- NativeNVIDIA Pascal256x192/B8/16spp,2warmbakes/case; no concurrentverification.
+  Fulltendrils+planarmirrors GPUmapseconds straight8=1.866,cube8=3.192,bounds8=3.174,
+  pyramid8=2.421,pyramid16=2.339; walls4.288/5.090/5.357/5.068/4.619. Pyramid is
+  slowerstraight, fastercube/boundsdense;16slightlyfaster8isvariance,notadvantage.
+  BoxesGPU.847/1.749/1.266/1.295/1.503; pyramid8 slightlyslowerbounds8here.
+  /tmp/pyramid-quality.{json,log}, full/isolatePNGsprefix. Coldphasesrecordedseparate.
+- QualityboxesRMSE4.894/4.712/4.609/4.706/4.566%against1024spppaths. Denseuses
+  same65536photoncache inreference/maps; globalerrors~.387%, brightemitterweights
+  metric strongly. Zerooutliersall. Inspectedimages:floorbaseimprovedvsstraight,
+  broadangular/contactartifacts andbrightnessdeficitremain. Defaultstraight8kept.
+- Nativefrozen/currentregression /tmp/pyramid-regression.{json,log}: oldGPUmodule
+  hashes andRGBSHAexactidentical. IdenticalshaderGPUtimingsstillvaried(cube4.76->
+  2.99s,fish2.12->1.59s), notanoptimizationclaim. Moduleidentitydemonstratesnewshader
+  codeexcludedfromoldpaths; descriptorsshowlazynewselection. Old source preserved.
+- /tmp/pyramid-lifecycle.{json,log} PASSsecondary48withrotatedbasis,graphicslazy1old
+  then1pyramid,source/viewreuse,isolate/photon/secondary/mapsize,BALL,extra4096Bpeak,
+  unchanged393216Bview at128x96,zero retainedscratch,activebakedisposal. Typecheck,
+  Biome164files,speclint28/305,diffcheckPASS. No fullsuiteperowner. No core/API/newIDs
+  orproductionstatuschange;spec0190Draft. Preserveallprior dirtywork; no commit/push/
+  reset. Nextowner-directed assessnewoptionalprojection/scale limits; do not start
+  additionaloptimization automatically or infer universalperformance superiority.
+
+### Previous work — hemisphere performance isolation (2026-11-24)
+
+- Owner reported old hemisphere modes slower after conservative coverage change.
+  Found eager compilation of both graphics variants and runtime coverage branches
+  in shared legacy vertex/fragment code. SPEC0190 experimental notes preceded fix;
+  independent spec and static conformance review approved. HEMI_COVERAGE overrides
+  both graphics stages: false for cube/straight, true for coverage. Old fragment
+  implicit depth unchanged. Graphics variants compiled lazily/cached by bool,
+  independently of photon/isolate compute variants; cache cleared on disposal.
+  Shared compute/source/view keys, defaults, geometry and transport unchanged.
+- Added hemisphere-isolation-client.mjs: audits actual GPUDevice pipeline
+  descriptors/counts, projection/photon/isolate graphics reuse, source-warm view
+  rebakes, sample/view reuse and exact radiance hashes. Legacy fixture stages now
+  explicitfalse, coverage explicittrue. Existing expected coverage/depth unchanged.
+- Native sequential3way diagnostic frozen prior/coverage-stripped/fixed: all hashes
+  identical per projection across4rebakes, sourcewarm, viewnotreused. Fixed counts
+  exactlyone old compile first, coverage onlyonselect; photon/isolate toggles no
+  duplicategraphics. /tmp/hemi-isolation-native.{json,log}. Wallmedians cube4.92->4.22s,
+  fisheye3.82->3.18s; strippedbaseline noisy/slower so no general speedup assertion.
+- Native reverseorder timestamp run fixedthenprior,2warm rebakes/projection:
+  GPUmap cube2.895->2.435s(-15.9%), fisheye1.905->1.420s(-25.4%); exacthashes also
+  match profiledoff. /tmp/hemi-isolation-gpu.{json,log}. Single adapter/run, host/
+  driver variance; compile duration also varied, testedcounts are reliable gate.
+  No other verification ran concurrently with either performance experiment.
+- Native focused specialization fixtures PASS bothloops:48reducer/6legacyraster/
+  12coverage/bounds/2source/3normal/cleanup/clipping each. Coverage lifecycle PASS
+  projection/source reuse, sample/view reuse, invalidreject and activebakedisposal.
+  /tmp/modeler-isolation-verify.{json,log}. Typecheck, Biome161files, spec28/305 and
+  diffcheck PASS. Independent final conformance approved; focused suite only.
+  No fullsuite per owner; no core/API/newIDs/production status change. All prior
+  dirtywork preserved; no commit/push/reset. Nextowner-directed: assess their scene
+  after reload; cached sample accumulation was not changed by this isolation fix.
+
+### Previous work — conservative fisheye coverage (2026-11-24)
+
+- Owner authorized avoiding straight fisheye triangle footprint loss without curve
+  tessellation. Added optional projection “Fisheye · conservative coverage” /
+  fisheye-bounds. Straight fisheye8 default and cube preserved. Sphere direction-cone
+  bounds form one quad/triangle/receiver, one-cell padding; inside-sphere full disk,
+  behind-sphere cull. Fragment reconstructs cosine-disk direction, tests that one
+  triangle, writes exact radial reverse depth. No scene traversal per cell. Source
+  lighting, source geometry, map cache layout, isolate/budget/photon rules unchanged.
+- SPEC0190 experimental notes preceded code; independent coverage review approved.
+  Separate fragment pipeline preserves original modes’ implicit depth/early tests.
+  Refactored shared triangle helper; native GPU exposed one missing shared-edge
+  cell in unchanged depth fixture. Local coverage alone allows1e-6 barycentric
+  tolerance, BVH/secondary passes0. Native fixture now passes exact expectations.
+- GPU fixtures:48reducer/6oldraster/12coverage cases, conservative GPU bounds,
+  2source/3normal/clipping/allocation. Floor heights.001/.05/.5 restore26/52cells at8
+  and104/208at16. Native /tmp/modeler-coverage-verify.{json,log} PASS incl full dense
+  tendrils-mirrors128x96 finitepositiveRGB, threeprojections/source reuse, sample/view
+  reuse, unknownprojection rejection, activeview disposal and zero retained scratch.
+- Native dense455052source triangles ->6214diffuse patches+4mirror proxies: coverage
+  setup3.687s vsstraight1.065s, single-run. Coverage improves projection correctness
+  but wider quad overdraw/local intersections cost substantially more on dense scene.
+- Native boxes256x192/16spp/B8 fixedcamera: inspected isolated images show brighter
+  lower-box contribution closer to cube; structured artifacts/contact bias remain.
+  Quality comparison /tmp/modeler-coverage-quality.{json,log}, PNGs sameprefix.
+  README records measured timings/RMSE, limitations and comparison instructions.
+- Both software loop modes pass final coverage fixtures, log
+  /tmp/coverage-final-gpu.log. Secondary48cases PASS native
+  /tmp/modeler-coverage-secondary.{json,log}; additional software secondary rerun
+  timed out at browser startup under concurrent verification, before assertions.
+  Earlier software secondary48PASS remains /tmp/coverage-secondary.log.
+  Independent final conformance review approves local
+  roundoff guard and native fixtures/cache/disposal. Spike lint/typecheck/spec-lint/
+  diffcheck pass; no fullsuite per owner.
+  Production spec0190 remains Draft, no core/API/newIDs. All preexisting dirtywork
+  preserved, including unrelated nativeBALL/core/spec/tests/usermisc. No commit,
+  push/reset; overlapping dirty prerequisites make isolation unsafe. Next owner-
+  directed: assess coverage quality versus cost; do not claim all darkening fixed.
+
+### Previous work — hemisphere map isolate view (2026-11-24)
+
+- Owner requested isolate view for map-light contribution. Added hemisphereIsolate
+  checkbox, defaultoff, enabled onlyfor hemisphere-maps. Shows integrated mapRGB
+  after receiveralbedo/PI and camera-prefix throughput/tint, excluding directlight,
+  environment/emitter camera images and separate receiver photoncaustics. Includes
+  sourcepatch illumination (including sourcephotons) and enabled planar secondary.
+  Missing/invalid/depthmismatched/budget-ineligible paths black. Raw disk visualization
+  is not this mode. Four actual cameraAA rays and center-map sharing unchanged.
+- SPEC0190 notes preceded code; independent spec/conformance approved. Store original
+  combined irradiance firstpixelbank and map-only irradiance secondbank, captured
+  before adding receiver photons. Initialize secondbankzero per receiver;32B/pixel
+  total now, no extra binding. Source/view keys exclude isolate; render pipeline
+  variants compiled/cached perbool and clearedondispose. Source/full output unchanged.
+- GPU knowncontributionfixtures16cases PASS full/mapRGB,albedo,prefix tint,env/mirror
+  env/visibleemitterblack,missing/nonzeromismatch/budget. Existing hemispherebothloops
+  48reducercases now assertsecondbank map-onlyexcludesphoton +zero invalid/budget,
+  with6raster,2oldsource,3originalnormal,clipping,allocationcleanup PASS. Logs
+  /tmp/hemi-isolate-{gpu-final,regression-final}.log. Native65x49 fisheye/cube isolate,
+ 32Boddindexing,finite/nonzeroRGB,subset fullchannels,cachereuse and exactfullpixel
+  restoration PASS /tmp/modeler-isolate-verify.{json,log}; nativeanalytic run12cases
+  predates extra4software emitter/mismatch cases. Latestnative recheckexcludesalpha
+  frompositiveRGBassertion; itslogendsPASS. No fullsuiteperownerpreference.
+- Typecheck/Biome159files/spec28/305/diffcheckPASS. READMEcurrentmemory32B updated,
+  operationalusage and exclusionsemantics documented. Scene-maps/hemisphere browser
+  bytechecks updated16->32; receiver48B guardstilldominates. No core/DSL/API/IDs or
+  production status changes. Preserveallpreexistingdirtywork,no commit/push/reset.
+- Next owner-directed: useisolate to inspectdarkregions/coarse selfocclusion. Isolate
+  doesn'trepairlighting; it separatescachecontribution fromdirect/receivercaustics.
+
+### Previous work — original-surface normal lighting (2026-11-24)
+
+- Owner authorized trying original/interpolated normals on unchanged coarse map
+  geometry. Added hemisphereOriginalNormals boolean/checkbox, defaultoff, four
+  original-surface source samples instead of one proxycentroid. This is cached
+  patch-lighting variant, not per-receiver normal G-buffer. SPEC0190 experimental
+  notes preceded code, independent spec/conformance review. No core/API/IDs/status.
+- Proxy topology/positions/color remain unchanged. Collapsed diffuse clusters use
+  deterministic equal-areaCDF four originaltrianglecentroids with normalized
+  interpolatedoriginalnormals. Single/subdivided patches use four interior bary
+  points and interpolated normals;BALL samples project toanalytic sphere. Shade
+  each sample individually then averageRGB. Original geom normals handle shadows;
+  shadingnormalfallbackgeom/hemispherealignment. Two-sided orientation aligned to
+  requestedproxyside; averagedalbedo retained. This is angular/areaapprox, no energy
+  conservation equivalence. CDFscan yields every4096nodes and checksrevision.
+- Source lighting and view rebuild on toggle; camera/projection/map/samples reuse
+  source afterbake. ExtraGPU sampledata temporary using lightingreceiverbinding1;
+  capture stillusespixelreceiverbuffer, no extraGPUbindings/normalmaps. CPU sample
+  table retainedwithgeometrycut. Originaloffdefault andotherexperiments unchanged.
+- CPU original-normals-check PASS unchangedproxies,4*.25weights,real provenance,
+  deterministicCDF,unit/interpolated/zerofallback/BALLradialnormals andCDFcancel.
+  Actual GPU sameposition/flatcos1/tilt.5/mixed.75 (notnormalizedmeannormal.866) and
+  backsidezero PASS bothloops, plus existing48reducer/raster/source/clip/alloc cases.
+  Evidence /tmp/original-normals-gpu-final.log; sourceCases metadata counts old2,
+  originalNormalCases3 addedafterthatlog without behaviorchange. Native source/view
+  invalidation/cache reuse,unchangedcounts,exactoffpixels andactivebakedisposalPASS
+  /tmp/modeler-original-verify.{json,log}.Typecheck/Biome156/spec28/305/diffcheckPASS.
+  Fullsuite excludedperowner. Prior geometry/secondaryCPU checks remain valid.
+- Nativefull diffuse tendrils+planarmirrors256x192,16spp/B8,fisheye16/coarse,
+  65kphotons/radius.2,secondaryoff: proxymean.2902416 ->original.2899651,
+  reference1024sppmean.300296. RMSE.7318%->.7405%,outliers0both. Sourcewall.80->2.47s;
+  visuallysubtle andslightlydarker, notbrightnessrecovery. Cubeoriginalmean.291709/
+  error.7301% butprojectionchanged. Allsingle-run timingsvariable. Originalstays
+  off; thisdoesn'truleoutbetterorientationaggregation orpertexel normalshading.
+  Metrics /tmp/modeler-original-quality.json; inspected -proxy/-original.png.
+- READMEusage/method/limitations/negativefinding recorded. Preserve allpreexisting
+  dirtycore/nativeBALL/spec/tests/usermisc; no commit/push/reset. Nextowner-directed,
+  investigatecoarsevisibility/sourceangularaggregation ormatchedpathscope; don't
+  claim normal hypothesis disproven by limited4sample implementation.
+
+### Previous work — optional planar secondary diffuse light (2026-11-24)
+
+- Owner authorized recovering hemisphere-map mirror-reflected cached diffuse/env
+  light. Added default-off hemisphereMirrors checkbox, supported planar-panel scenes
+  without reflective tendrils; requires mesh-photons, resets on scene change. Native
+  BALL mirrors/secondmirror stay black in this pass. Spec notes preceded code;
+  independent spec/conformance review approved. Spike-only,no core/API/new IDs.
+- Mark finite panel proxy corners using plane+triangle-containment tests/tint. Pack
+  proxy BVHnodes/indices into one extra buffer sharing patch lighting (<=8storage).
+  Raster negative-alpha mask identifies marked mirror cells; reducer traces proxy
+  firstleg, one planar reflection, then cached outgoing diffuse patch RGB or ENV.
+  Tint once. Reflected emitter before target is excluded (even zero photon estimate),
+  emitter behind diffuse target does not suppress target. B>=d+3; sourcebankmaxB-d-4.
+  Camera/full shadow/photon geometry unchanged. Geometry/normal/coverage/source-cache
+  approximations remain; no stochastic diffuse continuation or second mirror.
+- Toggle changes viewkey only, source/tree retained; samples reuse view. Tree counted
+  in sourceBytes and secondaryBytes. Review caught/fixed tree retained-buffer cleanup
+  exclusion. Tree survives prepared views and is destroyed on dispose; scratchclean.
+- CPU secondary-data-check PASS finite metadata/tint/coplanar outside/tree layout;
+  GPU secondary-fixtures48cases PASS prefix depths0/2,budgets2/3/5/8,tint/sourcebanks,
+  finite miss,env,secondmirror,emitter before/behind receiver target. Existing
+  hemisphere bothloops48reducer/raster/power/clip/allocationcleanupPASS. Evidence
+  /tmp/secondary-fixtures-final.log,/tmp/secondary-base-gpu.log. Native48fixtures,
+  toggle source reuse/view invalidation,sample reuse,exactoffpixels and active
+  disposal/treebytes0 PASS /tmp/modeler-secondary-verify.{json,log}.
+- Native NVIDIA diffusefulltendrils+planarmirrors256x192,16spp/B8,fisheye16/coarse,
+  65kphotons/radius.2: offmean.2902416,on.2905334,reference1024sppmean.300296;
+  relativeRGBRMSE.7318%->.7295%,outliers0both. Only~3%of missingmeanenergy recovered.
+  Mapwall3.56s->9.46s;single-run timingsvariable. Cubeonmean.292316,error.7327%,
+  but projection alsochanged. Inspected /tmp/modeler-secondary-quality-{base,
+  secondary}.png; metrics corresponding.json/log. Visualgain subtle,notnewdefault.
+- READMEusage/limitations/resultsupdated. Spike typecheck/Biome154files/spec28/305/
+  diffcheckPASS; fullsuiteexcludedperowner. Next owner-directed; this targeted
+  missingclass doesn'texplainmajority remainingdarkening. Preserve existingdirty
+  core/nativeBALL/spec/tests/user misc; no commit/push/reset.
+
+### Previous work — hemisphere maps across all built-in scenes (2026-11-24)
+
+- Owner requested other scenes. Removed hemisphere-only BALL/dense diffuse20k
+  guards; kept other experimental mode restrictions. Indirect builder now supports
+  homogeneous diffuse BVH clusters with area-weighted RGB/coherent patches or box
+  fallback, never mixing diffuse/mirror. NativeBALLs get deterministic8x16 outward
+  proxy spheres (224nondegenerate triangles before diffuse subdivision), bypass
+  collapse. Camera/shadow/photon analytic BALLs and fullgeometry remain unchanged.
+- UI enables maps across all17scenes, auto-selects Mesh photons for mirrors OR
+  mirrorBALLs, paths for ordinary diffuse. Scene changes still restore references.
+  One pixel-frequency map and existing photon/budget/cancellation caches preserved;
+  BALL construction yields/checks revision every4balls.200kproxy/device caps remain.
+- SPEC0190 experimental notes preceded code; independent spec/conformance approved.
+  No core/DSL/API/IDs/production status changes. CPUchecks PASS inclcolor weighting,
+  no material merge, BALL radius/center/color,224count,outward normals,cluster bounds,
+  prior determinism/cancel. Native NVIDIA fisheye8x8/64x48 rendered finite nonzero
+  images for all17scenes, verifies controls/auto mode,16Bpixelcache andscratchcleanup.
+  Full diffuse tendrils455048source ->6214diffuse patches;64BALL mirror crowd uses
+  14336mirror proxy triangles. Evidence /tmp/modeler-scene-maps.json and native.log;
+  scene-maps-client.mjs reproduces browsermatrix. Typecheck/lint/spec/diff checks
+  pass; no fullsuite perowner. Geometry/color/area proxy biases documented; no new
+  performance/accuracy claim from finite-render smoke matrix.
+- Native helper files from prior sessions absent; recreated isolated temporary
+  Chrome profile/CDP+Vite helper in/tmp, cleanupfinally completed. No unrelated
+  browser touched. Preserve preexistingdirty core/nativeBALL/spec/test/user misc.
+  No commit/push/reset. Next owner-directed, e.g. quality comparisons on diffuse
+  scenes; existing outputs deliberately approximate coarse diffuse geometry.
+
+### Previous work — pixel-frequency hemisphere maps (2026-11-23)
+
+- Owner requested no subpixel diffuse maps. Cube/fisheye now capture one pixel-center
+  receiver and share its cached indirect irradiance across four actual camera rays.
+  Camera direct lighting, geometry and mirror AA retain their own rays. CacheRGB+w
+  depth+1 (zero invalid),16B/pixel, receiver scratch48B/pixel; camera-prefix depth
+  mismatch skips indirect to preserve budget. Same-depth surface edges can leak/
+  darken and center misses omit indirect; no stochastic fallback or neighbor sharing.
+- SPEC0190 notes preceded code, independent review approved. Spike only, no new IDs/
+  core/API or production status. Checked center-camera helper separate from four-ray
+  render helper; pixel-only lookup. One capture layer,total=width*height. Source
+  lighting cache unchanged. Device preflights/cleanup fixture updated192->48.
+- CPU pixel-map-check hooks PASS; GPU bothloops48projection/photon/present/missing
+  receiver radiometry+explicitdepth markers,6raster budget,2sourcepower,clipwitness
+  and allocation cleanup PASS. Native fixture/cache reuse/cancellation and full
+  reflective scene rendering PASS. Artifacts /tmp/modeler-pixel-map-{fixtures,
+  browser,benchmark}.json, gpu-final.log,native.log. Typecheck/Biome148files,
+  spec lint28/305,diffcheck PASS. No fullsuite per owner preference.
+- Native128x96 full scene map batches768->192,cache786432->196608bytes. Map setup
+  cube8/16 2.09/2.08s,fisheye8/16 1.55/5.50s. Timingsvariable,no fixedspeedfactor
+  claim. Outliers0allcases;fisheye16mean.32331 vsprevious.32516 (~.57%lower),
+  finitepathreference.34944; additional pixel-frequency bias documented. README
+  currentbehavior updated; older four-map measurements labeled historical.
+- Existing dirty core/spec/nativeBALL/user misc preserved. No commit/push/reset.
+  Next owner-directed; pixel-frequency approximation is intentional, no subpixel
+  map fallback introduced. Prior per-hit/fisheye lifecycle remains unchanged.
+
+### Previous work — direct fisheye projection (2026-11-23)
+
+- Owner explicitly accepts straight projected triangle edges and one total8x8/16x16
+  hemisphere map, no adaptive subdivision. Added hemisphereProjection cube/fisheye,
+  selector, cube default/control. Experimental SPEC-0190 notes precede code;
+  independent spec/conformance review approved. Production Draft, no IDs/core/API.
+- Fisheye clips local triangle to z>=.0001 before normalization, emits <=2triangle
+  fan with straight disk edges; approximate interpolated near/max(distance,near)
+  radial reverse-Z. Out-of-disk discard; direct cosine-disk reduction. One tile per
+  receiver in8x8tile atlas vscube20x16, fivefold fewer scratch texels. Source lighting/
+  photons shared; projection invalidates only view. Same four camera positions,
+  photon budgets/path partition, bounded batches/cancellation as previous work.
+- Focused software GPU fixtures PASS bothloops:32projection/photon radiometry/bank
+  cases, fisheye all-behind/one/two crossings/through-origin finite vertex witnesses,
+  existing6raster/source-budget,2source-lighting and allocation cleanup. Native
+  fixtures PASS (16reducer cases predating expansion, plusfisheyewitnesses); native
+  actual raster/full455056triangle scene8/16map benchmark verifies finite output,
+  unchanged source cache acrossprojection/sizes and warm-view sample reuse. Logs
+  /tmp/modeler-fisheye-check-final.log, native.log and fixtures/benchmark.json.
+- Native NVIDIA Pascal128x96,16spp/B8/seed0: cube8map13.06s wall/11.25sGPU,
+  cube16 32.65/30.63s;fisheye8 14.52/11.29s, fisheye16 6.19/3.56s. Timingsvariable,
+  no consistent speedclaim (8didn'timprove). Mean16fish.32516 vscube.32837 (~1%
+  lower),finite1024sppreference.34944. RMSE1.23%vs1.17%;outliers0both. Warm64spp
+  257ms. Accepted straight coverage/depth errors may miss disk center for large
+  enclosing triangles; sourcecache/physical fullray geometry unchanged.
+- Spike typecheck/Biome147files/spec lint28specs305IDs/diffcheck pass. Fullsuite
+  skipped per owner; oldcube analytic controls retained. README documents usage,
+  approximation and comparison. Next owner-directed, possibly repeat timings or
+  inspect coverage; no tessellation silently added against owner preference.
+- Files changed hemisphere.wgsl/hemispheres.ts/main/index plusGPUfixtures,
+  fisheye-client.mjs anddocs. Preserve all prior dirty work; no commit/push/reset.
+
+### Previous work — per-hit hemisphere raster maps (2026-11-23)
+
+- Owner authorized replacing expensive stochastic diffuse continuation with coarse
+  per-pixel hemisphere maps and exploring geometry/lighting simplification. Added
+  optional hemisphere-maps indirect mode, default paths unchanged. SPEC-0190
+  experimental notes preceded code and received independent spec/conformance review;
+  production remains Draft, no new requirement IDs/core/DSL/API changes. Full
+  library suite intentionally excluded per owner; legacy and shadow atlas untouched.
+- New hemisphere-data.ts/source.ts/hemisphere.wgsl/hemispheres.ts plus CPU, actual
+  GPU fixtures and browser/benchmark clients. Full original geometry/BVH handles
+  camera/mirror/shadow/photon intersections. Indirect-only cut collapses mirror-
+  homogeneous clusters by largest AABB edge (.4/.2) into boxes or oriented rectangles
+  for normal coherence >=.9. Mixed-material nodes descend. Diffuse source surfaces
+  split to max edge .6/.3, cache flat-normal centroid lighting separately per side:
+  16 fixed light strata with full-BVH visibility, optional photon depth banks.
+- Each first diffuse receiver (including camera mirror prefix) rasterizes five
+  8/16-pixel cube faces in batches <=64, using hardware clip-distances and reverse-Z.
+  Integrate cosine-projected disk as PI*meanRGB, then receiver albedo/PI. Four fixed
+  2x2 camera positions match mesh reference. Persist only64B/pixel integrated RGB;
+  no stochastic diffuse fallback, no retained per-pixel hemisphere textures.
+  Receiver photons and photon-lit diffuse source patches represent disjoint path
+  classes; mirror proxy fragments black. Budget filters receiver banks B-d-2 and
+  source banks B-d-3. Further diffuse and mirror-reflected diffuse/environment paths
+  inside maps omitted initially. Finite quadrature/proxies/photon kernel are biased.
+- Controls: Indirect lighting -> Hemisphere maps; UI selects Mesh photons on mirror
+  scenes, shadow rays, denoise off. Recommended full reflective preset,128x96,
+  16x16,Oriented patches,Coarse.4,8interactions,65kphotons/radius.2. API callers
+  explicitly select mode pair. Photon gathering controls disabled (maps own view
+  cache); unsupported caustic/shadow choices disabled. NativeBALL, dense nonreflective
+  meshes>20k, other/isolated caustic modes, denoise excluded. Device-limit receiver
+  scratch rejects before resolution/settings mutation; scene change restores paths.
+- Source lighting reuses across camera/resolution/budget/map-size edits; view rebuilds
+  for those. Samples-only reuses both. Geometry/light/shadows/seed/photon generation/
+  simplification rebuild source. CPU hierarchy/subdivision yields and cancellation
+  checks bounded by processed counts. GPU fenced batches check revisions, no partial
+  source/view publish; scratch cleaned on cancellation, device rejection, disposal.
+  Stats report source/map CPU/GPU/wall, reuse, triangles/memory, setup phase/batches;
+  DOM profiling updates only after completion. Source world cache uses existing
+  photons.worldState() helper; generic photon gather/reference logic unchanged.
+- Focused CPU PASS: hemisphere-data-check material separation, real coherent mirror
+  2patch vs12bounds, opposed-normal fallback, bounds, subdivision, determinism and
+  initial/mid-subdivision cancellation; old photon-data-check PASS. Actual GPU PASS
+  both original/bounded loops in software Chromium and native NVIDIA:16 constant-HDR/
+  receiver-bank budget cases,6 real depth-occlusion/source-bank cases,2 cached direct
+  power/side cases, plus later-allocation rejection cleans earlier buffers. Final
+  software log /tmp/modeler-hemi-check-final.log. Native fixtures artifact
+  /tmp/modeler-hemi-native-fixtures.json. Independent conformance approved after
+  allocation/yield fixes, conditioned on cleanup fixture which now passes.
+- Native original/bounded browser checks PASS: finite output, defaults/control guards,
+  samples/world/view reuse, map/budget/camera invalidation, source-mode change,
+  active map cancellation with no partial publication, exact reference pixel
+  restoration after exit, active disposal. Evidence
+  /tmp/modeler-hemi-native-{checks,bounded-checks,disposal,bounded-disposal}.json,
+  /tmp/modeler-hemi-native-{final,verify}.log. Last verify rerun checks final UI scene
+  reset/guards and completed-phase telemetry fix; log ends PASS.
+- Native Chrome157/NVIDIA Pascal, full455056triangles,128x96,16spp/B8 against
+  independentseed1024spp finite reference: path outliers108/130, photon59/58,
+  coarse16 maps0/0. RelativeRGB RMSE6.12/6.92% ->3.79/3.49% ->1.17/1.15%.
+  Map mean .32837/.32858 vs reference .34944 (~6% darker). Report omitted-path,
+  geometry/lighting approximation and photon bias, not unbiased firefly elimination.
+  Medium recovered little mean (.32883) for far greater cost;8map mean .32789/error
+  1.20%. Coarse boxes nearly same quality. Full455056 ->4608diffuse+3245mirrorproxy
+  triangles (bounds3485); medium18432+9336. Source1.80MiB/view.75MiB; conservative
+  setup allocation estimate6.36MiB includes buffers becoming caches. Coarse setup/
+  render5.8–11.2s; medium19.5s; reused64spp249ms. Projection dominates GPU cost,
+  8map saved little. No end-to-end speed claim. Bench
+  /tmp/modeler-hemi-native-benchmark.json; inspected /tmp/modeler-hemi-native.png.
+- Giant eye-plane-crossing triangle fixture exposed SwiftShader side-face clipping
+  sensitivity; native passed the original stress case. Bounded complete-plane quads
+  pass on both. Documented adapter limitation; no general cross-adapter pixel parity
+  claim. Full shadow geometry and scene mirror panels remain exact on native.
+- Spike typecheck, Biome146files, spec lint28specs305IDs and whitespace checks pass;
+  trace.wgsl byte-identical to /tmp/modeler-hemisphere-baseline. Full suite skipped
+  per owner. Next owner-directed: recover omitted reflected-diffuse/multi-bounce
+  energy, or reduce redundant projection through culling/spatial reuse; don't claim
+  finer geometry alone resolves ~6% mean deficit. README documents usage/evidence.
+- Preserve extensive pre-existing dirty core/nativeBALL/spec/tests and user
+  misc/diagram-atlas.md. Task baseline /tmp/modeler-hemisphere-baseline. No commits,
+  push/reset/history changes; prerequisites overlap earlier uncommitted work. Owned
+  native Chrome profiles/Vite clean up in helper finally blocks. Broad software
+  scene smoke was stopped for cost; analytic software checks and native full-scene
+  checks are the verification evidence, not an uncompleted software render.
+
+### Previous work — scalable mesh photons with up to four reflections (2026-11-23)
+
+- Owner authorized the next photon experiment for full reflective tendrils and
+  planar mirrors. New Mesh reference/cache and isolated modes support every
+  nondegenerate reflective triangle/native mirror BALL, up to 1,000,000 targets;
+  full scene uses all 455,048 mirror targets. Old photon modes retain their cap.
+  Default path tracing, geometry, materials, legacy engine and atlas are unchanged.
+- SPEC-0190 experimental notes preceded implementation. Typed importance/uniform
+  CDF with float32 interval probabilities and GPU binary search avoids per-target
+  JS objects/linear GPU selection. CPU construction yields/cancels between chunks;
+  GPU bake fences every 1,024 launches. Retain the completed target table across
+  seed/photon-budget/gather-radius/index changes; geometry/light/radius invalidate.
+- World bake follows at most four consecutive ideal mirrors, multiplies each tint
+  once, deposits at first diffuse receiver, normalizes all four depth banks by
+  total launches. One buffer/binding, unchanged record size. Per-ray gather filters
+  depths by remaining camera budget. First-diffuse substitution suppresses exactly
+  the matching emitter paths; later diffuse and longer mirror chains stay traced.
+  Cached fixed 2×2 view remains 64 bytes/pixel and includes budget in its mesh key.
+- Focused CPU distribution/depth-bank tests PASS, including >1M actual rejection,
+  tiny/unequal weights, overlap, initial/mid-build cancellation. Directed actual GPU
+  energy/tint fixtures for 1–4 mirrors, depth-5 rejection, binary boundaries and
+  path-class/prefix/budget cases PASS. Earlier complete original/bounded browser
+  checks PASS, including index equivalence, cache reuse/invalidation and lifecycle.
+  Final software rerun reached both directed-fixture passes before its session
+  ended; do not claim that rerun completed. Final native retained-target run PASS:
+  new fixtures/browser checks, legacy photon energy/gather regression and active
+  bake replacement/disposal. Native checks verify target reuse after index edits.
+  Evidence /tmp/modeler-mesh-photon-{data,check,disposal}.log,
+  /tmp/modeler-mesh-photon-native-{fixtures,checks,legacy,disposal}.json and
+  /tmp/modeler-mesh-photon-native-final.log. Spike typecheck, Biome (139 files),
+  spec lint (28 specs/305 IDs) and whitespace passed; full library suite excluded
+  per owner preference. Independent design/implementation review completed before
+  the final target-retention amendment; that small amendment is self-reviewed.
+- Native NVIDIA Pascal/Chrome157, full256×192,16samples/8surfaces/denoiseoff:
+  outliers411/457→228/226 and relativeRGB RMSE5.72/6.16%→3.48/3.37% using65k,
+  radius.2 versus independentseed1024spp finite reference. 262k offered little
+  extra improvement. Isolated caustic mean1.5–3% lower at.2, .06–1.6% lower at.1;
+  spatialRMSE72–82% remains. Global energy agreement does not prove local accuracy.
+  Photon bias, finite reference noise, later diffuse/long-chain fireflies persist.
+- Target table6.94MiB; initial CPU build2.42s final run (earlier1.8s), subsequent
+  retained builds0–.1ms. World65k~.53–.59MiB, gathered view3MiB. Full setup/render
+  with retained targets~1.01–1.15s versus noisy paths~.17–.19s at16spp: quality
+  experiment, no overall speedup claim. Native benchmark/isolated evidence:
+  /tmp/modeler-mesh-photon-native-{benchmark,caustics}.json; inspected images
+  /tmp/modeler-mesh-photon-mesh-{paths,photons}.png.
+- Usage: Reflective tendrils full detail + planar mirrors; Mirror caustics → Mesh
+  1–4 reflection photon cache; gathering Cached fixed2×2; 8surfaces,65k,radius.2.
+  User now asks about remaining fireflies and suspects diffuse sampling. Next
+  advice should distinguish later-diffuse/long-chain stochastic paths from photon
+  density noise; diagnose contributions before adding regularization or extending
+  gathering beyond the first diffuse hit. No new experiment authorized yet.
+- Preserve extensive pre-existing dirty core/nativeBALL/spec/test work and user
+  misc/diagram-atlas.md. No commit/push/reset; task baseline remains
+  /tmp/modeler-mesh-photon-baseline. Native helpers use temporary owned Chrome
+  profiles/Vite and clean up. New mesh-photon-* modules/checks plus shared photon
+  transport/cache/view/UI/docs changes; no new production requirements or APIs.
+
+### Previous work — reflective tendrils with planar mirrors (2026-11-22)
+
+- Owner requested reflective planar mirrors and reflective tendrils scene. Added
+  tendrils-reflective[-preview] presets using existing tendril geometry and static
+  studio/panels, no BALL. Silvery perfect mirror(.95RGB) on only the source-model
+  triangle prefix; floor/back panels remain mirrors, studio surfaces diffuse.
+  Full455,044 model mirrors+4panel mirrors+8diffuse studio triangles=455,056total;
+  preview18,384+4+8=18,396. Original geometry/alpha/weights/normals/bones unchanged.
+- Initial native snapshot reflected mostly dark environment. Spec amended before
+  adding two ordinary diffuse side cards only to these scenes for contrast.
+  prepareStudio optional sideCards=false preserves original room prefix/default
+  outputs, normalization and camera target. No emission/shader/BSDF change.
+  Reflection remains faceted using existing geometric face normals; no gloss or
+  smooth-curvature claim. Mirror pixels remain excluded from diffuse denoising.
+- Scene entry selects paths/rays/8surfaces/indexed, synchronizes controls. Paths/
+  one-bounce, planar virtual-light/reference and unified stochastic reference views
+  supported. All estimated photons disabled/rejected due256target cap; no partial
+  mesh sampling. Map/proxy/probe modes disabled/rejected atomically. Ordinary
+  capabilities restore on exit. Panel solver groups only final4panel triangles
+  via validated firstTriangle suffix, retaining absolute indices and all model
+  triangles in full BVH. Default planar grouping remains unchanged.
+- SPEC-0190 experimental notes preceded code; independent design/code/card amendment
+  conformance approved. Spike-only,production remains Draft; no requirement IDs,
+  library/core/DSL/public API/shader changes. Legacy/atlas/user misc untouched.
+  No full library suite per owner. Preserve extensive dirty core/nativeBALL work.
+- CPU tests PASS: reflective-model-data-check.ts packed-range/RGB/material isolation,
+  unchanged source/attributes/studio/panels, bounds, analytic prefix rejection with
+  no partial mutation; old planar-data-check.ts default grouping/caps. Spike tsc,
+  Biome132files,spec lint28specs305IDs and whitespace checks pass. Trace WGSL
+  byte-identical to task baseline. Final side-card browser checks PASS both
+  original/bounded loops,including unchanged default-studio prefixes/card colors.
+- Final side-card preview original/bounded GPU tests PASS:205 primary mirror model
+  pixels,guideRGB.95/excludeddenoise,per-hit/cached panel difference0,counts/defaults,
+  atomic unsupported-mode guards,orbit,budget,scene reset/restored controls. Log
+  /tmp/modeler-reflective-tendrils-check.log. Final native side-card preview/full/panel checks PASS:
+  /tmp/modeler-reflective-tendrils-native-{checks,full,planar}.json and native.log.
+  Native full256x192/64samples/8surfaces/path tracing rendered finite nonzero data;
+  inspected /tmp/modeler-reflective-tendrils-full.png shows chrome/faceted branches
+  and floor/back reflections with clearer side-card contrast. Strong fireflies
+  remain on diffuse walls/floor and in reflections; no noise-reduction claim.
+- Usage: Reflective tendrils full detail+planar mirrors (or preview); path tracing,
+  8interactions automatically selected. Planar cached virtual light optional for
+  the2panels only; cannot cache the dense reflective tendril mesh with current
+  photon sampler. Next owner-directed; mesh-target sampling or smooth/rough mirror
+  materials would be separate experiments/specifications, not silently added.
+- Changes left uncommitted because overlapping core/nativeBALL prerequisites
+  predate task. Baseline /tmp/modeler-reflective-tendrils-baseline. Do not bundle
+  others' work or push/reset. Native helpers use owned isolated Chrome profiles/
+  Vite and clean up. New files: scene-materials.ts,reflective-model-data-check.ts,
+  reflective-tendrils-{check,client}.mjs; existing scene/controller/planar-range/docs
+  amended. Full suite intentionally skipped.
+
+### Previous work — unified planar/spherical photons (2026-11-22)
+
+- Owner authorized trying photon estimation for planar mirrors. Added opt-in
+  All mirrors photon/full-path and isolated contribution modes, preserving old
+  sphere-only photon and planar virtual-light controls; default paths unchanged.
+  Full/preview tendrils-mixed presets compose native mirror BALL plus existing
+  floor/back finite mirror panels. BALL appended before panels preserves ranges,
+  tags and counts (full455,052 mesh triangles+1analytic BALL,preview18,392+1).
+- SPEC-0190 experimental notes amended first; independent design/code conformance
+  approved. Spike-only, production Draft, no IDs/core/DSL/public API changes.
+  Legacy/atlas/user misc files untouched. Focused checks only per owner; no full
+  library suite. Preserve extensive pre-existing dirty core/nativeBALL work.
+- Uniform-area barycentric planar targets convert areaPDF to directionalPDF via
+  A*abs(n·-direction)/distance²; old sphere cone sampler retained. One normalized
+  shared target distribution (90%importance+10%uniform;all-edge-on uniform fallback),
+  total launch budget and world index. Finite triangle overlap guard, degenerate
+  rejection,256 total target cap. Each panel contributes2 triangle targets; each
+  ball1. No renormalization by accepted deposits; target first-hit visibility,
+  finite-emitter/point limit,tint,emitter stop and immediate-diffuse deposition.
+- Unified substitution only first diffuse->one tag1/tag3 mirror->emitter after any
+  ideal camera prefix; exact stochastic class suppression including zero cache,
+  correct albedo/pi/prefix tint/budget. Longer lighting chains and later diffuse
+  remain traced. Same first-diffuse traversal and fenced64x8x4 gathered view,
+  64B/pixel,<=8 storage buffers. Scope in world key invalidates gathered version.
+  All unified modes use fixed2x2 camera,per-hit/cached controls retained. UI supports
+  planar-only/mixed scenes and reports target kinds/only active estimator stats.
+- CPU targets/geometry checks PASS: normalizedCDF,degenerate/edge-on/overlap/caps,
+  composited material tags/fallback suppression,old sphere/index checks. Actual
+  native energy fixtures PASS (point finite-panel solid angle,finite emitter,
+  reversed/subdivided panels,first/second blocker,second mirror rejection,edge-on).
+  Directed native tests PASS both light-side shapes through planar/BALL prefixes,
+  tint,budget,zero,emitter stop,later diffuse and longer-mirror preservation.
+- Native browser PASS planar-only and mixedpreview: decomposition max6.5e-7,
+  flat/indexed<4.8e-8,cached/per-hit prefixes1/3/5 exact; scope invalidation,
+  budget1,reuse,denoise,one-bounce,odd65x49/14tiles,cancel/scene reset. Artifacts
+  /tmp/modeler-unified-photon-native-{fixtures,classes,checks}.json.
+- Original/bounded old sphere gather regression PASS (energy,index/cell boundaries,
+  gather/profile and cache lifecycle) /tmp/modeler-unified-photon-gather-regression.log.
+  New software original/bounded unified check PASS (8energy+16directed cases per
+  loop; planar-only/mixed browser decomposition/index/gather/reuse/lifecycle).
+  /tmp/modeler-unified-photon-check.log. Existing planar native regression PASS:
+  original/bounded directed fixtures,full browser checks,cancellation/disposal;
+  /tmp/modeler-unified-photon-native-planar-regression.{json,log}. Redundant slow
+  software planar run ended143 without a result and was superseded by the native
+  equivalent (not claimed PASS).
+  Spike tsc/Biome128files/spec lint28specs305IDs and
+  whitespace PASS. New test harness uses standard180s startup timeout; concurrent
+  software adapters initially exceeded30s. One test-only missing surface-budget
+  reset between scenes fixed. No renderer defect discovered by those setup failures.
+- Native Chrome157/NVIDIA Pascal,256x192,16samples/8surfaces,denoiseoff,independent
+  1024sample fixed-camera reference: mixed outliers199/189->87/82 and fullrelative
+  RGB RMSE3.850/3.713%->2.075/2.011%,65k launches/radius0.1,seeds0/1. Planar-only
+  photons70/69outliers vs193/189paths and71/69virtual;fullRMSE1.81/1.83% photons
+  vs1.79/1.80%virtual. Finite reference; threshold>4x reference and excess>0.5.
+- Critical limitation: planar-only photon isolated mean .003864/.003979 vs64-stratum
+  virtual reference .005946 (~33-35% reflected-energy deficit).262k photons still
+  ~33-34% deficit;radius0.2 ~41-43%. Isolated spatialRMSE78-79%->67% with262k.
+  Persistent deficit suggests radius/surface-filtering bias on thin/curved receivers,
+  not merely sparse launches. Global image/outlier gains do not imply local physical
+  accuracy. Keep virtual solver as stronger planar reference. No unbiased/speed claim.
+- Warm shaders,mixed65k/radius.1 world278-378mswall/9.9-12.1msGPU; view613-701mswall/
+  26.3-33.2msGPU,96tiles/3MiB. Reused64samples1.06s,both caches reused. Cold compile
+  extra. Metrics /tmp/modeler-unified-photon-native-benchmark.json; inspected images
+  /tmp/modeler-unified-photon-tendrils-{mirrors,mixed}-unified-{paths,photons}.png.
+  Raw benchmark includes retained inactive estimator snapshots; only active modes'
+  costs apply. Reporting helper now nulls inactive metrics; GPU results unchanged.
+- Usage: Tendrils full detail+planar&spherical mirrors; All mirrors photon cache;
+  Cached fixed2x2 gathering;8surfaces;65k/radius.1 initial. Planar virtual and old
+  sphere-only estimates remain separate selectable controls, not summed on top.
+  Next owner-directed: surface-aware/adaptive gather or hybrid planar virtual+
+  spherical photons to address bias; multi-mirror light transport separate scope.
+- Repo left uncommitted: overlapping uncommitted core/nativeBALL prerequisites
+  predate task; don't bundle others' work or push/reset. Baseline spike files
+  /tmp/modeler-unified-photon-baseline. Native helpers use owned temporary Chrome
+  profiles/Vite and clean up; no personal browser affected.
+
+### Previous work — tendrils with a spherical mirror (2026-11-22)
+
+- Owner accepted next experiment: diffuse tendrils with one native spherical
+  mirror, diffuse floor/back wall, no planar panels. Added tendrils-ball and
+  tendrils-ball-preview scene presets. Shared geometry builder constructs BALL;
+  append after studio normalization preserves original scale/camera target and
+  fallback metadata ranges. Final ball center[1.65,0.85,0.8],radius0.85 places it
+  beside/behind growth, with tendrils visible in its reflection. Static bone zero.
+- SPEC-0190 experimental notes amended before code; independent design and code
+  conformance approved. Spike-only exception, production remains Draft; no new
+  requirement IDs/core/DSL/public API changes. No full library suite per owner.
+  Preserve legacy/atlas/user misc files and pre-existing dirty work.
+- Spherical photon mode now replaces first diffuse->one analytic mirror BALL->
+  emitter after any ideal camera-side mirror prefix (previously primary only).
+  Add only when bounce+2<budget; apply receiver albedo/pi and prefix throughput
+  once; suppress exact matching stochastic emitter hit even with zero estimate.
+  Direct/ordinary sharp reflections, later diffuse and longer light-side mirror
+  paths remain traced. Reuses first-diffuse.wgsl for camera capture, including
+  emitter stop and8-surface bound. Denoise transforms transport before helpers.
+- PhotonGatherCache now uses existing generic view cache with64x8x4 tiled capture,
+  fenced submissions/revision checks/complete-only publication. Same64B/pixel,
+  3MiB at256x192,<=8 storage bindings with denoise. World cache remains camera
+  independent; view/world keys/lifecycle/profiling unchanged. Gather-only profiler
+  intentionally still profiles primary surfaces, excluding prefix traversal.
+- Focused checks PASS: new CPU append test (metadata,input preservation,fallback
+  suppression); eight directed actual WGSL cases (diffuse, planar/BALL prefixes,
+  tint,budget,zero estimate,emitter stop,later diffuse,longer mirror preservation),
+  both original/bounded loops. New scene path-class decomposition and same-pattern
+  per-hit/cached equality at1/2/3/5/8 samples, odd65x49/14tiles,denoise,reuse; all
+  differences zero. Native NVIDIA browser check also exact. Logs
+  /tmp/modeler-tendrils-ball-check.log and native-{fixtures,checks}.json.
+- Regressions PASS: existing photon-check (energy,decomposition,determinism,
+  invalidation,multi-sphere,lifecycle), photon-gather-check (indexed/flat,cache,
+  profiler,cancel/dispose), ball-check (analytic + original ray/circular hashes).
+  CPU photon/index checks, spike tsc, Biome122files,spec lint28specs/305IDs and
+  whitespace pass. Logs /tmp/modeler-tendrils-ball-{photon-regression,gather,
+  ball-regression,types,biome,spec}.log. No full suite.
+- Final native Chrome157/NVIDIA Pascal comparison: full455,048 mesh triangles+
+  one analytic BALL,256x192,16samples/8surfaces,denoiseoff,independent-seed321
+  1024sample fixed-camera reference. Paths outliers19/14 ->cached3/2; full RGB
+  relative RMSE21.835/18.810% ->6.098/5.150%,seeds0/1,65,536 launches,radius0.1.
+  Outlier=luminance>4x reference and excess>0.5. Mean isolated caustics
+  .000508/.000505 vsreference.000511, but spatial isolated relativeRMSE~97%:
+  finite rare-event reference remains noisy; mean agreement does not prove local
+  accuracy or unbiased lighting. Inspected final snapshots preserve tendrils in
+  spherical reflection and remove most speckles; ordinary diffuse grain remains.
+- Radius0.2/262,144 launches had marginal quality changes in this comparison.
+  Warm shaders,new65k world cache150-231mswall/12.6-14.8msGPU; first view473-521ms
+  wall/19.6-19.8msGPU,96tiles/3MiB. Cold compilation adds cost. Reused64samples
+  783ms,world/view both reused. No net speed claim. Final metrics
+  /tmp/modeler-tendrils-ball-native-benchmark.json; inspected final images
+  /tmp/modeler-tendrils-ball-{paths,photons}.png. Preliminary forward-sphere
+  metrics superseded; use final scene only.
+- Current usage: Tendrils full detail+spherical mirror, Photon cache approximate,
+  Cached fixed2x2 gathering,8 surfaces,65,536 launches,radius0.1 for sharper detail;
+  paths remain default. Larger0.2radius smooths/blurs,more photons cost setup.
+  Existing normal/plane filters do not test receiver connectivity or visibility;
+  thin/disconnected branches can lose energy or leak. Remaining path classes can
+  still produce fireflies. No net speed/unbiased-lighting claim.
+- Repo left uncommitted because overlapping uncommitted core/nativeBALL
+  prerequisites predate this task. Baseline spike snapshot
+  /tmp/modeler-tendrils-ball-baseline. Do not bundle others' work or push/reset.
+  Native helpers use only owned temporary Chrome profiles/Vite and clean up.
+  Next owner-directed; consider receiver-aware density/radius after inspecting
+  thin-branch bias, or later diffuse/multiple mirror paths as separate experiments.
+
+### Previous work — tendrils planar reflected light (2026-11-22)
+
+- Owner authorized choosing next experiment, planar initially and eventual curved
+  mirrors. Implemented opt-in planar virtual-light sampling and cached lighting
+  at first diffuse hit after ideal camera mirror prefix. SPEC-0190 experimental
+  notes amended before code; independent design/conformance approved after fixes.
+  Production stays Draft, no new IDs/core/DSL/public API changes. No full library
+  suite per owner's spike workflow. Legacy/atlas/user misc files untouched.
+- Select Tendrils · full detail + mirrors, Mirror caustics→Planar · cached virtual
+  light, initial4 light strata. Surface budget8 includes reflected lighting seen
+  through camera mirrors;3 applies to directly visible diffuse receivers. New
+  reduced-detail tendrils mirror preset emits18,392 triangles for software checks.
+  Per-hit and same-fixed-camera path-reference/isolated modes retained. Default
+  paths unchanged; planar scene changes reset the active mode to paths.
+- Exact replaced class: first diffuse after any ideal camera prefix ->one supported
+  planar mirror->emitter. Cache unattenuated E; apply receiver albedo/pi and traced
+  prefix throughput once. Suppress matching stochastic emitter term, even at zero
+  cache estimate. Eligibility bounce+2<budget; later diffuse/longer mirror-light
+  chains/direct/ordinary sharp reflections preserved. Up to8 camera surfaces;
+  emitter before diffuse terminates prefix. BALL camera-prefix fixture passes;
+  illumination solver remains planar (no curved virtual-light assumption).
+- planar-sample.wgsl shares virtual connection with old probe bake: reflected
+  receiver, real sphere-light cone, finite footprint and both BVH segments, mirror
+  tint. New solver always respects transport blockers; probe caller keeps its old
+  shadow-switch convention. Point/tiny virtual-light transport exists where random
+  emitter-hit reference cannot discover a delta source. Per-pixel/camera/plane/
+  seed Cranley-rotated4/16/64 strata independent of diffuse sample count; initial4.
+- planarMirrors extracts contiguous coplanar equal-material ranges, max32groups.
+  All3 vertices must agree with plane; red shallow-bend regression then fix.
+  Probe grouping and shader connection math factored/shared without changing its
+  old64-stratum/grazing logic or fingerprint85750b45... . Denoise instrumentation
+  applies only to transport before appending helpers (initial duplicate-hook
+  issue found/repaired before final tests).
+- ViewIrradianceCache generic class in view-irradiance-cache.ts now owns camera
+  storage/lifecycle and injected source/constants/entry. PhotonGatherCache is its
+  unchanged-profile wrapper. Planar tiled64×8 pixels×4 camera strata, one fenced
+  submission/tile and revision checks; immutable local uniforms across tiles,
+  publish only complete views. 64B/pixel (3MiB256×192,12MiB512×384), binding7,
+  <=8 storage buffers with denoise/device limits checked. Camera/size/geometry/
+  light/radius/seed/strata invalidate; samples/bounces/denoise/integrator reuse.
+  Budget1 skips expensive capture; readback rejects inactive budget. Optional
+  profiling entry avoids advertising an unsupported planar gather profiler.
+- Direct per-hit virtual comparisons guarded to<=128×96 and<=16strata to avoid
+  a full-frame dense-BVH watchdog bypass. High res/64strata require tiled cache.
+  Configure/resize reject before mutation, controls disable invalid choices.
+  Isolated views disable denoise. GPU setup/builds/bytes/tiles/reuse report on
+  completion; no per-sample measurement DOM updates.
+- Focused checks PASS: planar-data-check.ts grouping/noncontiguous/tint/bent/33group
+  limit; planar-check.mjs original/bounded:12 actual WGSL cases (analytic point
+  flux,2 blockers, footprint/backface/grazing, direct/prefix tint, budget/prefix
+  emitter termination and BALL prefix), path-class decomposition, same-camera
+  prefixes1/2/3/5, budget1, denoise, odd65×49/14tiles, cache reuse/invalidation,
+  atomic controls/resize, preview scene, active-tile cancellation/disposal.
+  /tmp/modeler-planar-browser-final.log and native equivalents
+  /tmp/modeler-planar-native-{checks.log,final-checks.json}. Independent reviewer
+  found no remaining blockers. CPU data checks for photons/index also pass.
+- Regressions PASS: old surface-probe17GPU energy/lookup/projection cases, control/
+  lifecycle original/bounded/hash85750... (/tmp/modeler-planar-probe-final.log);
+  photon-gather-check (generic cache extraction), ball-check including old ray/
+  circular hashes (/tmp/modeler-planar-{photon-gather-regression,ball-regression}.log).
+  Spike tsc, Biome116files, spec lint, whitespace checks pass. No full suite.
+- Native Chrome157/NVIDIA Pascal, full tendrils256×192,16diffuse samples/8 surfaces,
+  denoise off, independent-seed1024 fixed-camera reference: path outliers193/189
+  ->cached71/69; relative RGB RMSE3.84/3.78% ->1.79/1.80%. Threshold=luminance>4×ref
+  and excess>0.5. Finite reference, not ground truth; remaining paths still noisy.
+  Four/16/64 strata same outlier counts, nearly identical error. Warm seed1 wall
+  capture0.604/1.051/3.195s, GPU0.177/0.668/2.734s,96 submissions at256×192.
+  First4-stratum cold setup3.65s, shader compilation is substantial. Hence4default.
+  Sampling timings varied strongly (roughly10–135ms/sample in different phases),
+  no net speed/FPS claim. Warm reused64spp was0.89s. Cache3MiB at256×192.
+- Full tendrils per-hit/cached pixels identical at128×96/4strata. Inspected native
+  snapshots show fewer wall/branch/mirror-view speckles; remaining stochastic
+  contributions unchanged. Artifacts /tmp/modeler-planar-native-benchmark.json,
+  /tmp/modeler-planar-planar-{paths,cached}.png; helpers
+  /tmp/modeler-planar-native*.py/ps1 used only owned temporary Chrome profiles and
+  Vite server, cleaned. Budget sweep metrics in benchmark JSON, two seeds.
+- Next owner-directed. Curved/spherical light solver can reuse shared first-diffuse
+  prefix and generic cache (e.g.photon receiver query), but current spherical photon
+  mode intentionally keeps its old primary-diffuse-only scope/fingerprints. Other
+  candidates: later diffuse/multiple-mirror light paths, view-preparation/queue
+  overhead, more camera strata; separate future scopes. Do not expand silently.
+- Preserve dirty core/spec/test/nativeBALL/photon work. Baseline touched spike files
+  /tmp/modeler-planar-baseline. Changes left uncommitted because overlapping
+  uncommitted core/native-BALL prerequisites predate task; do not bundle others'
+  work or push/reset. No legacy edits/atlas resumption.
+
+### Previous work — photon gather performance (2026-11-22)
+
+- Owner authorized profiling/index/cached-gather experiment. SPEC-0190 isolated
+  notes amended first; independent design/conformance review approved after
+  fixing profiling query endpoint and rejecting inactive gathered-view reads.
+  Spike only, no core/DSL/public API edits or new requirement IDs; production
+  SPEC-0190 stays Draft. No full library suite per owner's spike workflow.
+- New Photon gathering choices: indexed per hit(default), flat per-hit reference,
+  fixed2×2 per-hit control and cached fixed2×2. Index groups photons contiguously
+  by exact cell inside each hash bucket; skip unrelated groups and reject radius
+  squared/normal before sqrt. Assigned integer cells/shared f32 inverse retained.
+  Summation reordering changes at most tiny rounding; estimator is unchanged.
+- Cached mode computes RGB irradiance for four fixed primary camera positions
+  once/view, then cycles sampleIndex%4, exactly one path/pixel/sample. Primary
+  mirrors/background/direct/other paths still trace. Fixed per-hit control and
+  full path reference also use the fixed pattern when selected, so comparisons
+  isolate reuse from sampling. No interpolation between surfaces. Partial
+  sample counts are prefix averages; more lighting samples add no camera points.
+- PhotonGatherCache in photon-gather.ts owns view buffers, pipeline/group cache,
+  capture/profiling/readback/lifecycle. Reuses existing binding7 for vec4×4/pixel,
+  64 bytes/pixel:12 MiB at512×384,48 MiB at1024×768. <=8 storage buffers with
+  denoise; device limits checked. World photons remain camera-independent.
+  Camera/size/world photon version invalidate gathered values; samples/bounces/
+  denoise/paths-vs-one-bounce reuse. Revision checks before publication and active
+  capture cancellation/disposal tested. Readback only allowed in active cached
+  photon modes. Main trace groups bind the correct view without per-batch rebuild.
+- window.spike.profilePhotonGather() awaits idle, snapshots uniforms, captures
+  primary hits once, then times8 gather-only passes using separate scratch.
+  It never writes live accumulation. GpuTimer resolveBatch takes LAST sample:
+  endpoint7/target8 is required (initial0/8 returned no timings; regression fixed).
+  Native supported timestamps asserted non-null; unsupported query-off stays null.
+  Final DOM report adds view bytes/builds/GPU setup/reuse only on completion.
+- Focused tests PASS: photon-data-check.ts, photon-gather-data-check.ts,
+  photon-gather-check.mjs original/bounded with forced-collision/±1.4 boundary
+  fixtures, flat/indexed and direct/cached same-camera comparisons, prefix1/2/3/5/8,
+  budget1, one-path counts, denoise,65×49 sizing, view/world invalidation and reuse,
+  inactive readback rejection, profile image isolation, active capture cancellation
+  and disposal. Native same cases both loops: /tmp/modeler-gather-native-checks.log
+  and /tmp/modeler-gather-native-final-checks.json. Software final log:
+  /tmp/modeler-gather-browser-verified.log. Independent reviewer found no blockers.
+- Existing photon-check.mjs PASS with new indexed default, including energy,
+  replaced-path decomposition, old cache lifecycle/disposal; ball-check.mjs PASS
+  native BALL and original ray/circular fingerprints. Logs
+  /tmp/modeler-gather-{photon-regression,ball-regression}.log. Spike tsc, Biome
+  (107 files), CPU data checks, spec lint and whitespace checks pass.
+- Native Chrome157/NVIDIA Pascal,256×192,65k photons,16 samples: flat/indexed/
+  cached GPU ms/sample single-ball3.28/2.43/0.72;8-ball2.90/2.10/0.61. Same-fixed-
+  camera direct controls2.16/1.95, so actual reuse about3×. Paired alternating
+  64-ball warm64-sample runs: flat1.89–2.31, indexed1.61–2.16, cached0.76–1.13;
+  fixed controls1.60–2.28. One short64-ball run unstable, hence repeated warm
+  comparisons rather than universal claims. Cached2–3× faster vs same-pattern
+  direct; camera setup cost/memory amortization must be included for view changes.
+- Raw native cached/fixed images identical for1/8/64, flat/indexed max difference
+  <=1.2e-7/channel. Single-ball16spp vs independent1024spp random reference:
+  relative RGB RMSE13.14% both random modes,7.27% both fixed modes (stratification
+  difference, not proof of asymptotic aliasing quality). Cached screenshot
+  inspected: sphere silhouette/glint/reflection present; primary sampling remains
+  limited to four strata. Results /tmp/modeler-gather-native-{benchmark,repeated}.json,
+  PNGs /tmp/modeler-gather-{reference,indexed,fixed,cached}.png; only owned temporary
+  Vite/Chrome profiles used and cleaned. Helpers /tmp/modeler-gather-native*.py/ps1.
+- Next owner-directed. Consider more camera patterns/sample budgets or world-space
+  irradiance interpolation if fixed4 AA is limiting; improve photon bake/readback
+  separately. Keep reference and same-pattern controls. Do not expand path class,
+  revive atlas or change core without spec scope.
+- Preserve pre-existing dirty core/spec/test and native BALL/photon work; baseline
+  current touched spike files before gather work: /tmp/modeler-photon-gather-baseline.
+  User misc/diagram-atlas.md untouched. Left uncommitted because changes overlap
+  uncommitted core/native-BALL dependencies; no push/reset/history changes.
+
+### Previous work — shared photon caustics (2026-11-22)
+
+- Owner authorized optional photon-caustics experiment and many-sphere scaling.
+  Spike-only implementation; SPEC-0190 isolated-proof-of-concept notes amended
+  before code, independent design/conformance review approved. Production spec
+  remains Draft, SPEC-0210 stays Verified, no new IDs/core/public API changes.
+- New Mirror caustics control: paths(default), photon cache, isolated path and
+  isolated photon caustics. Start65,536 launches/radius0.2, optional16,384/262,144
+  and radii0.1/0.4; programmatic integer budgets1..262144. New8/64 mirror-ball
+  presets, existing single-ball fixture preserved. Supports shadow rays and
+  paths/one-bounce, denoise in combined view; isolated views require denoise off.
+- Exact replaced path class: camera->primary diffuse->one tag3 analytic mirror
+  BALL->emitter. Add gathered contribution only for surface budget>=3, suppress
+  matching stochastic emitter hits even if cache estimate0. Preserve direct,
+  other indirect, primary mirrors and longer mirror chains. No sphere->sphere
+  photon chains yet. Direct-shadow toggle does not remove transport blockers.
+- GPU bake uses shared sphere/BVH intersection and fixed deterministic slots,
+  <=4096 launches/submission. Uniform emitter area, importance-mixed positive
+  target CDF and uniform solid-angle cone; correct Le*cos/(PDF*N) flux with
+  mirror tint. Selected target must be first hit, partitioning overlapping cones.
+  Radius<=EPSILON point convention; overlapping light/target and >256 targets
+  rejected. All launches (including rejects) normalize energy.
+- GPU deposits read back once/chunk, CPU deterministic hash/sort, compact shared
+  GPU cache.48-byte records, <=32768 hash buckets, no per-pixel/per-ball maps.
+  Normalized disk kernel, radius/normal/tangent-plane filtering. Stored assigned
+  cell coordinates + shared f32 inverse multiplier avoid CPU/GPU boundary loss;
+  ±1.4 regression failed before fix then CPU and actual GPU pass. Cache radius
+  biases/blurs; no between-receiver visibility check, possible light leakage.
+- Camera/resolution/samples/bounces/denoise reuse cache; geometry/light/light
+  radius/seed/shadow flag/budget/gather radius invalidate. Revision-safe final
+  publication, cancelled scratch freed; disposal during active GPU bake tested.
+  Stats separate emitted/deposits/targets, memory, bake GPU, readback incl.GPU
+  wait, CPU index, setup/compile and cache reuse. DOM only on completion.
+- Focused verification PASS: photon-data-check.ts; photon-check.mjs both loops,
+  five energy fixtures (point/finite/tiny/blocker/overlapping), hash collision/
+  kernel/plane/normal and ±boundary gathering, class decomposition error3.8e-7,
+  budget1 unchanged, repeated build image deterministic, cache reuse/invalidation,
+  replacement/disposal/denoise,8/64 scenes. Independent reviewer approved after
+  cell mismatch fixed. Logs /tmp/modeler-photon-{browser-complete,native-checks}.log
+  and /tmp/modeler-photon-native-final-checks.json. Native same tests both loops.
+- Existing ball-check.mjs PASS analytic fixtures/mirror lifecycle/default ray
+  and circular hashes; /tmp/modeler-photon-ball-regression.log. Spike tsc and
+  Biome(102 files), spec lint and diff whitespace PASS. No complete library suite
+  per owner's spike workflow; no src/test edits in this experiment.
+- Native Chrome157/NVIDIA Pascal256×192,16 samples/3 interactions, denoise off,
+  independent-seed1024-sample reference: outliers142→2 and132→0; whole RGB
+  relative RMSE15.78→8.66%,15.05→8.88%. Outlier=luminance>4×ref AND excess>0.5.
+  Whole mean0.20136ref vs0.20138/0.20147cache; isolated caustic mean0.004027ref
+  vs0.004032/0.004086. Finite-reference diagnostic, not ground truth. Maximum
+  whole-image positive error unchanged (primary reflections/other paths retained).
+  Inspected screenshots show wall/floor/red-box caustic speckles removed.
+- Quality tradeoff: ~0.43→2.2 ms/sample transport GPU(~5×), plus one-time
+  bake/readback/index. Default cache~0.61 MiB +~0.38 MiB GPU scratch; CPU launch
+  slots3 MiB plus indexing temporaries. Shared16k-total and2048-per-ball1/8/64
+  scaling measured;64-ball131072-launch cache~1.06 MiB. Bake GPU cheap relative
+  to readback/CPU setup; gather is the main runtime cost. No universal speed/
+  equal-time claim. Results /tmp/modeler-photon-native-benchmark.json; images
+  /tmp/modeler-photon-{paths,photons,path-only,photon-only}.png. Native helper
+  /tmp/modeler-photon-native-{checks-run.py,checks.ps1,run.py,ps1}; only owned
+  temporary Chrome profiles/Vite servers used and cleaned.
+- Next owner-directed. Possible followups: cache/interpolate gathered irradiance
+  or a gather pass independent of diffuse samples, improve boundary/visibility
+  bias, progressive photon refinement or multi-mirror chains. Do not silently
+  expand the currently isolated path class.
+- Preserve dirty core/spec/test tree from prior work and native BALL changes,
+  plus user misc/diagram-atlas.md. No legacy edits or atlas resumption. Baseline
+  four spike files before photon implementation: /tmp/modeler-photon-baseline.
+  Changes left uncommitted because overlapping uncommitted core/native-BALL
+  dependencies predate this experiment; do not bundle unrelated work or push.
+
+### Previous work — native BALL (2026-11-22)
+
+- Owner chose BALL and authorized implementation. SPEC-0210 extends core DSL,
+  evaluated IR, geometry/backend metadata, retained animation and export; related
+  language/IR/geometry/API/backend/animation/export specs amended first. Independent
+  spec and conformance reviewer found no remaining blockers after corrections.
+- BALL is radius1, current center and abs(uniform scale); valid zero emits nothing.
+  Case-insensitive rule names reserved; explicit isosurface BALL continues to
+  shadow built-in for existing fixtures. SPHERE remains user-definable. Legacy
+  modeler/ untouched. Generic color/weight/bone attributes retain existing meaning.
+- GeometryBuffers.primitives optionally carries pre-bone BallPrimitive center,
+  radius, attributes, bone and fallback range. Deterministic 16×32 outward closed
+  unit mesh has 960 triangles; raster/STL render it once. Native consumers replace
+  its range once. Root/render type exports added. Metadata validated/deep-copied
+  including sparse-list/tuple rejection and equal-upload comparison. Malformed
+  shared metadata uses existing RND-E008, not context-creation RND-E001.
+- Eligible positive uniform/rigid BALL leaves use retained bones. Zero-crossing
+  scale tracks fall back to evaluated geometry. Export bake strips analytic
+  metadata because arbitrary host matrices can make ellipsoids; STL recomputes
+  normals from posed vertices. No retained geometry rebuild added.
+- Spike consumes static bone-zero BALL as one tagged triangle-buffer slot and
+  exact sphere bounds in the shared BVH. Stable analytic roots, radial normals,
+  deterministic nearest/tie hits and any-hit visibility share the existing trace
+  loop/storage ABI; fallback intervals never traced twice. Mixed triangle scenes
+  retain their original bytes/fingerprints. prepareStudio and mirror panels retain
+  metadata; studio transforms centers/radii consistently.
+- New presets BALL · analytic mirror sphere and BALL · diffuse sphere (red box,
+  floor/back wall). Mirror assignment private to preset, no material DSL added.
+  Native balls explicitly restrict to shadow rays + paths/one-bounce + denoise;
+  map/proxy/probe options disabled/rejected. Curved mirrors are not representable
+  by existing planar virtual-emitter probes; shape-aware cache work is future.
+  Scene selection chooses rays/paths; same-scene resize preserves supported settings.
+- SPEC-0210 Verified. Final npm run check PASS, 744 tests plus three pre-existing
+  opt-in browser guards skipped; typecheck, Biome, spec lint, traceability and
+  ESM/UMD/declaration builds pass. All ten BALL IDs covered, no orphan tags.
+  /tmp/modeler-ball-full-final.log. Spike tsc and Biome (98 files) PASS.
+- Core tests: test/conformance/balls has 11 tagged tests for all ten new stable
+  requirement IDs, including numeric roots, topology, metadata, IR collisions,
+  retained/reference poses, fallback animation and STL deterministic seek.
+  Sparse metadata regression failed before Array.from fix. Initial core red log
+  /tmp/modeler-ball-core-red.log; focused final /tmp/modeler-ball-core-final.log.
+- Focused ball-check.mjs PASS on SwiftShader original/bounded loops: 15 directed
+  WGSL cases × BVH/brute per loop, mirror/diffuse scenes, denoise, mode rejection,
+  resize preservation, default ray/circular fingerprints and mirror fixtures.
+  Final log /tmp/modeler-ball-browser-final.log. Spike tsc/Biome pass.
+- Native Chrome157 / NVIDIA Pascal PASS same directed/scene/control checks for
+  both loop variants. Inspected 256×192 / 128-sample / 8-interaction mirror-ball
+  screenshot; smooth silhouette/reflection/emitter and shadow visible, residual
+  sampling grain expected. /tmp/modeler-ball-native-result.json,
+  /tmp/modeler-ball-native-final.log, /tmp/modeler-ball-native.png. No performance
+  claim. Only owned temporary browser profiles/Vite server started and cleaned.
+- Repository caution: core/spec/test tree was substantially dirty before this
+  task, including retained animation/camera/profile work. Preserve it and user
+  spikes/webgpu-pathtracer/misc/diagram-atlas.md. Pre-BALL-code snapshot is
+  /tmp/modeler-ball-baseline (spec planning had already begun). Changes left
+  uncommitted to avoid bundling overlapping pre-existing work; no push/reset.
+- Next work owner-directed. Optional future scope: sphere-aware cached shadows/
+  diffuse probes, material specification or analytic non-similarity transforms.
+  Current native spike remains static; production ray-tracer SPEC-0190 stays Draft.
+
+### Previous surface-probe work and owner-directed workflow (2026-11-22)
 
 - Completed owner-authorized surface-probe irradiance experiment, spike only.
   Independent spec/conformance reviews approve after mirror-group and grazing

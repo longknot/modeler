@@ -1,23 +1,25 @@
 ---
 id: SPEC-0070
 title: Animation and Timeline
-status: Deferred
+status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-12-04
 ---
 
 # SPEC-0070 — Animation and Timeline
 
 ## Summary
 
-**Status: `Deferred` (ADR-0005).** Animation is postponed until after the
-renderer milestone. In v1 the evaluator is static at `t = 0`; `duration` is
-parsed but not interpreted.
+Defines keyframe tracks and playback semantics: per-track constant rates,
+`FRAME` capture, sampling at `t`, `duration`, play/pause, `seek(t)`, progress
+callbacks, and the invariant that a scene is a deterministic function of time.
+The source language remains context-free: time is an evaluator/API input, never
+an implicit DSL variable.
 
-When implemented, this spec defines playback semantics: `duration`, play/pause,
-`seek(t)`, progress callbacks, and the invariant that a scene is a deterministic
-function of time.
+[SPEC-0160](0160-retained-animation-and-bones.md) defines the retained
+execution layer for these tracks, including hierarchical bones and a CPU
+deformation fallback. It preserves this spec's sampling semantics. The execution and timeline layers are Verified independently.
 
 ## Motivation
 
@@ -28,23 +30,29 @@ We make time an explicit input so seeking and playback agree exactly.
 
 **Goals**
 
+- Keyframe tracks generated from rule evaluation and composed with iterator
+  clauses.
+- Per-track constant rate; no implicit `t` in the DSL.
 - `seek(t)` reproduces playback-to-`t` output exactly.
 - Injected clock/scheduler; no wall-clock in pure modules.
 - Well-defined progress callbacks.
 
 **Non-goals**
 
-- Implementing playback in v1 (deferred; ADR-0005).
-- Property/tween animation; the scene defines its own time behavior.
-- Frame-rate smoothing or interpolation policy beyond the spec.
+- Property/tween authoring outside the DSL; rules emit the keyframes.
+- Frame-rate smoothing or interpolation beyond the specified sampling.
+- Blended GPU skinning. Single-bone rigid animation and retained track sampling
+  are defined by SPEC-0160; this spec continues to own sampling and timeline math.
 
 ## Terminology
 
 | Term | Meaning |
 | --- | --- |
-| `t` | Scene time in the scene's duration units. |
-| Duration | Total time span of the scene. |
+| `t` | Scene time in seconds. |
+| Duration | Total time span of the scene in seconds. |
 | Scheduler | Injected source of frame ticks/timestamps. |
+| Track | A rule used for keyframes; each has a constant rate. |
+| Keyframe | A `FRAME` snapshot captured while evaluating a track rule. |
 
 ## Requirements
 
@@ -58,10 +66,30 @@ We make time an explicit input so seeking and playback agree exactly.
   NOT alter evaluation.
 - **ANIM-R005** (SHOULD) Pause/resume SHOULD NOT change the timeline mapping; `t`
   SHOULD be derived from timestamps, not accumulated deltas.
+- **ANIM-R006** (MUST) A track rule MUST capture each `FRAME` in evaluation
+  order, processing its own iterator clauses and nested rule invocations while
+  ignoring non-`FRAME` drawables. Its rate is the rule `fps`, otherwise
+  `settings.fps`, otherwise `24`; frame `i` occurs at `i / rate`. Rates are
+  constant for the whole track.
+- **ANIM-R007** (MUST) Sampling a track at `t` MUST clamp to the first/last
+  frame and interpolate position, scale, color, and weight linearly, and
+  orientation by shortest-path unit-quaternion SLERP (SPEC0570). The result MUST be a pure function of the track,
+  `t`, and the evaluation seed/state.
+- **ANIM-R008** (MUST) Track generation MUST stop at `settings.maxiter`
+  (default `10000`). A track with no frames contributes no transform.
+- **ANIM-R009** (MUST) `FRAME` MUST apply its body transforms to the current
+  turtle frame, capture the resulting frame, and leave that frame current. It
+  emits no geometry.
 
 ## Grammar and Interface
 
 ```ts
+export interface Scheduler {
+  now(): number;
+  request(callback: (timestamp: number) => void): number;
+  cancel(handle: number): void;
+}
+
 export interface Timeline {
   play(): void;
   pause(): void;
@@ -72,6 +100,7 @@ export interface Timeline {
 export interface TimelineDeps {
   scheduler: Scheduler;
   duration: number;
+  onTick?: (t: number) => void;
   onProgress?: (current: number, total: number) => void;
 }
 export function createTimeline(deps: TimelineDeps): Timeline;
@@ -79,9 +108,21 @@ export function createTimeline(deps: TimelineDeps): Timeline;
 
 ## Semantics
 
-- `t` is clamped to `[0, duration]` unless a wrap mode is specified.
-- Seeking while paused updates `t` and marks the scene dirty for one render.
-- Progress is emitted on meaningful time changes, not every tick.
+- A track is a rule used by `:`/`*` clauses. Track frames are captured by
+  evaluating the rule, its iterator clauses, and nested rule invocations and
+  recording each `FRAME` after its body transforms. Non-`FRAME` drawables are
+  ignored entirely during track collection.
+- Frame times are `i / rate`, where `rate` is constant for the selected rule.
+- `t` is clamped to `[0, duration]`. With no duration, seeking is still allowed
+  but playback cannot start.
+- Seeking while paused updates `t` and requests one evaluation or retained-plan
+  sample and render under SPEC-0160.
+- Progress is emitted on meaningful time changes (`seek` and playback ticks),
+  not duplicate ticks.
+- Timeline callbacks are invoked from injected scheduler callbacks; the engine
+  never reads wall-clock time.
+- `onProgress` callback errors are caught and surfaced without stopping the
+  timeline.
 
 ## IR Mapping
 
@@ -91,7 +132,10 @@ Supplies `t` to `evaluate()` (`spec/0040-evaluator.md`); produces no IR itself.
 
 - `duration <= 0` → `ANIM-E001`.
 - Non-finite `seek` value → `ANIM-E002`.
+- Invalid track/frame quaternion (nonfinite or norm<=1e-12) → `ANIM-E004` (SPEC0570).
+- Known varying profile consumed under rigid geometry mode → `ANIM-E003` (SPEC0550).
 - Progress callback throwing MUST NOT break playback; the error is surfaced.
+- A track with no `FRAME` contributes no transform (not an error).
 
 ## Acceptance Criteria
 
@@ -103,17 +147,29 @@ Then both CommandStreams are identical
 Given a paused timeline
 When seek(2.0) is called
 Then time is 2.0 and exactly one render is requested
+
+Given a track with frames at 0, 1/30, and 2/30
+When it is sampled at 0.05
+Then the result interpolates between the second and third frames
+
+Given `rule R fps 30 { FRAME { x 1 } }`
+When frames are collected
+Then their timestamps are 0, 1/30, and 2/30
 ```
 
 ## Test Plan
 
 | Requirement | Test |
 | --- | --- |
-| ANIM-R001 | `test/conformance/animation/purity.test.ts` — `[ANIM-R001] ...` |
+| ANIM-R001 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R001] ...` |
 | ANIM-R002 | `test/conformance/animation/seek-determinism.test.ts` — `[ANIM-R002] ...` |
-| ANIM-R003 | `test/conformance/animation/clock.test.ts` — `[ANIM-R003] ...` |
-| ANIM-R004 | `test/conformance/animation/progress.test.ts` — `[ANIM-R004] ...` |
-| ANIM-R005 | `test/conformance/animation/pause-resume.test.ts` — `[ANIM-R005] ...` |
+| ANIM-R003 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R003] ...` |
+| ANIM-R004 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R004] ...` |
+| ANIM-R005 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R005] ...` |
+| ANIM-R006 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R006] ...` |
+| ANIM-R007 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R007] ...` |
+| ANIM-R008 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R008] ...` |
+| ANIM-R009 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R009] ...` |
 
 ## Parity Notes
 
@@ -127,5 +183,42 @@ testability/divergence.
 
 ## Changelog
 
+- 2026-11-18 — SPEC-0160 execution layer Verified with shared track sampling,
+  frame composition and camera resolution. Component-wise interpolation and
+  timeline behavior remain unchanged; direct seek and playback pose/export
+  determinism pass the new retained conformance cases.
+
+- 2026-11-18 — Companion clarification for SPEC-0160 implementation: retained
+  track/frame sampling may replace procedural reevaluation; the non-goal is
+  blended skinning, not the existing single-bone raster ABI. All interpolation,
+  timing and reference-evaluation requirements remain unchanged.
+
+- 2026-11-18 — Linked the planned SPEC-0160 retained/bone execution extension.
+  No current sampling requirement, interpolation or implementation claim changed.
+
+- 2026-11-18 — SPEC-0150 clarifies that sampled track position composes using
+  incoming caller scale before sampled scale is applied.
+
+- 2026-11-15 — Un-deferred for keyframe tracks and playback. Added
+  `ANIM-R006`–`ANIM-R009` for per-track constant rates, sampling, `maxiter`, and
+  `FRAME` capture;   timeline gains an injected `Scheduler` and `onTick` hook. Verified with
+  tagged timeline and track suites; `npm run check` is green.
 - 2026-11-15 — Set to `Deferred`; v1 evaluator is static at `t = 0` (ADR-0005).
 - 2026-11-15 — Created.
+
+## Rule animation mode foundation
+
+SPEC0550 adds optional rigid/dynamic rule metadata and a rigid root default.
+Dynamic geometry owners preserve animated-profile CPU deformation. Untagged or
+explicit rigid owners consuming known varying profiles return ANIM-E003;
+profile-only tagging is insufficient. Other conservative eligibility fallbacks
+remain. This supersedes unconditional unannotated profile-deformation acceptance.
+
+- 2026-12-04 — SPEC0550 approved foundation: rule-header mode after fps,
+  optional animationMode in AST/IR, inherited dynamic/explicit rigid reset,
+  whole-scene CPU routing and animated-profile consumer diagnostics. Existing
+  API signatures/IR version unchanged; broader rigid mesh retention deferred.
+
+- 2026-12-04 — SPEC0570 approved direction supersedes raw quaternion LERP:
+  unit orientations, independent scale, SLERP, shared1e-12 validity threshold
+  and normalization-on-consumption; schema and existing retention scope unchanged.

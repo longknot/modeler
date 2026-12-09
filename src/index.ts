@@ -10,6 +10,7 @@ export {
   type ParamMetadata,
   type ParamValue,
   type Params,
+  type Scheduler,
   type ShaderSources,
 } from './api/index.js';
 export {
@@ -22,3 +23,20 @@ export { ExportError } from './export/index.js';
 export { RenderError } from './render/index.js';
 
 export const VERSION = '0.1.0';
+
+export type { GeometryBuffers, AnalyticPrimitive, BallPrimitive } from './geometry/index.js';
+
+export type { MaterialPatch, SurfaceMaterial } from './materials/index.js';
+
+export type { FontResource, FontResources } from './fonts/types.js';
+
+export {
+  parseMesh,
+  snapshotMeshResources,
+  MeshError,
+  type MeshData,
+  type MeshFormat,
+  type MeshResources,
+  type MeshParseResult,
+  type MeshDiagnostic,
+} from './meshes/index.js';

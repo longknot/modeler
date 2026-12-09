@@ -10,5 +10,8 @@ export type {
   ParamMetadata,
   ParamValue,
   Params,
+  Scheduler,
   ShaderSources,
 } from './types.js';
+
+export type { FontResource, FontResources } from '../fonts/types.js';

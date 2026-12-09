@@ -31,7 +31,7 @@ describe('public api PNG export', () => {
     view.dispose();
   });
 
-  it('[API-R015] re-uploads and re-renders the compiled geometry', async () => {
+  it('[API-R015] re-renders accepted retained geometry without re-uploading', async () => {
     const backend = fakeBackend();
     const view = createModeler({ backend });
     expect(view.compile(TRIANGLE_SOURCE).ok).toBe(true);
@@ -39,7 +39,7 @@ describe('public api PNG export', () => {
     backend.state.renders.length = 0;
 
     await view.exportPNG(2, 2);
-    expect(backend.state.uploads).toHaveLength(1);
+    expect(backend.state.uploads).toHaveLength(0);
     expect(backend.state.renders).toHaveLength(2);
     const expected = cameraFrame(createDefaultCamera(), 1);
     expect(Array.from(backend.state.renders[0]?.viewProjection ?? [])).toEqual(

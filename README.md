@@ -1,112 +1,214 @@
-# modeler-v2
+# modeler.js
 
-A specification-driven rebuild of the `modeler.js` 3D modeling language as a
-modern JavaScript/TypeScript library (WebGL2).
+**Procedural 3D models, written as text.**
 
-The legacy implementation in `../modeler/` is a **read-only reference**. The new
-implementation lives here. Specs in [`spec/`](./spec) are the source of truth;
-code exists to satisfy approved specs.
+modeler.js is a JavaScript and TypeScript library for generating, animating, and
+rendering 3D scenes from a compact modeling language. Describe a shape once,
+repeat and transform it into a structure, then explore variations through
+parameters, animation, and seeded randomness.
 
-## Status
+Use it to build generative art, geometric patterns, procedural objects,
+animated mechanisms, typography, and interactive model configurators in the browser.
 
-Scaffold. No engine behavior is implemented yet. The first milestone is
-[`spec/0010-language-grammar.md`](./spec/0010-language-grammar.md).
+## Small descriptions, expressive models
 
-Scope decisions (ADR-0003): we target the `.mdg` **grammar**, not the legacy
-corpus. Existing models are reference-only; tests use purpose-built fixtures. The
-text preprocessor is **superseded** (ADR-0008); semantic parameters, presets,
-and modules are specified in `spec/0025-parameters-and-modules.md` (Draft).
+A model is a set of named rules. Rules can place shapes, draw geometry, call other
+rules, repeat patterns, and branch recursively. Local transforms let the same
+part become a petal, a branch, or a component in a larger assembly.
 
-v1 engine scope (ADR-0005): the evaluator is static at `t = 0`; transforms live
-in the IR; parameter metadata and animation are `Deferred`.
+This complete model arranges twelve spheres around a circle:
 
-Renderer/API scope (ADR-0006/0007): WebGL2 only, 32 bones, non-indexed geometry,
-built-in shaders with host override. The editor is a separate wrapper
-application, not part of the library package.
+```mdg
+param float radius = .18 [.05, .4]
+startshape FLOWER
 
-The [Rendering Backend Contract](spec/0130-rendering-backend-contract.md) and
-[ADR-0014](adr/0014-multiple-rendering-backends.md) separate technology from mode.
-WebGL2 implements the described raster profile. Existing injected backends may
-keep the six-method interface; capability discovery is optional for those hosts.
-WebGPU raster is available through the explicit asynchronous factory below.
-Shadows, ambient occlusion, and ray tracing remain future effects.
-
-```ts
-import { createWebGL2Backend } from 'modeler-v2/render';
-
-const backend = createWebGL2Backend(canvas, {
-  mode: 'raster', features: [], shaderLanguage: 'glsl-es-300',
-});
-backend.getCapabilities(); // webgl2, raster, no optional effects
-// Pass the ready instance to createModeler({ element: canvas, backend }).
+rule FLOWER {
+  R .95 G .55 B .2
+  12*{rz 30} BALL { x 1 s $radius }
+}
 ```
 
-Unsupported explicit modes/effects/languages throw `RND-E006`. Shared input and
-resize failures use `RND-E008`; existing shader, bone, and capture codes remain.
-Run the real WebGL2 contract integration after `npm run build`:
-`npm run test:render-contract` (or opt into the tagged Vitest case using
-`MODELER_RENDER_BROWSER=1`).
-The default test run explicitly skips this browser integration; a passing real
-browser run is required before marking the renderer verified.
+Change `radius` to explore the design without rewriting its structure. Larger
+models use the same building blocks: reusable rules, local coordinates, and
+compositions of simple operations.
 
-To use WebGPU, choose a fresh canvas before creating the modeler:
+## What you can create
 
-```ts
-import { createModeler } from 'modeler-v2';
-import { createWebGPUBackend } from 'modeler-v2/render';
+- **Patterns and organic structures.** Combine repetition, recursion, weighted
+  rule choices, and seeded randomness to generate families of related forms.
+- **Custom shapes and surfaces.** Build triangle geometry, sweep cross-sections
+  along paths, blend segments, and create smooth isosurface forms.
+- **Hollow profiles and lettering.** Use contours with holes or disconnected
+  islands, cap extrusions, add bevels, and turn local TTF/OTF glyph outlines into
+  profile geometry.
+- **Procedural and imported assemblies.** Place OBJ and ASCII or binary STL
+  meshes alongside generated geometry, using the same transforms and materials.
+- **Animated scenes.** Give parts, lights, and cameras keyframe tracks. Compose
+  nested motion for articulated assemblies, or regenerate changing geometry.
 
-const backend = await createWebGPUBackend(canvas);
-const view = createModeler({ element: canvas, backend });
+## One design, many variations
+
+Typed parameters expose numbers, switches, and choices to your application.
+Parameter metadata supplies defaults, ranges, and enum values so a host can
+build controls around a model. Named presets collect useful combinations;
+modules let you share definitions between models.
+
+Seeded generation makes variation repeatable. Seeking to the same animation time
+reproduces the same evaluated scene, making it practical to compare designs,
+capture specific poses, and export reproducible results.
+
+## Choose how the scene looks
+
+Use the default WebGL2 renderer for an interactive preview, choose WebGPU raster
+for environment-lit materials and image textures, or use WebGPU path tracing for
+progressively refined lighting and reflections.
+
+| Renderer | Main capabilities |
+| --- | --- |
+| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and custom GLSL shaders. |
+| WebGPU raster | Real-time rendering, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
+| WebGPU path tracer | Progressive rendering, soft shadows, indirect lighting, glossy and metallic reflections, smooth clear glass, HDR environments, and optional mirror-caustic photon mapping. |
+
+Author surface materials with base color, glossiness, reflectivity, metallicity,
+transmission, index of refraction, and emission. For example:
+
+```mdg
+rule SILVER_BALL {
+  MATERIAL { basecolor .95 .95 .95 glossiness 1 metallicity 1 }
+  BALL {}
+}
 ```
 
-The factory prepares its owned device and WGSL pipelines before resolving.
-`WebGPUBackendOptions.shader` accepts WGSL using the ABI in
-[SPEC-0140](spec/0140-renderer-webgpu.md); GLSL overrides remain WebGL2-specific.
-Backend selection is explicit. Device loss requires host replacement; the
-backend reports unavailable. WebGL2 remains the default. Concrete backends live
-in `src/render/webgl2.ts` and `src/render/webgpu.ts`; `index.ts` exports the API.
-After building, `npm run test:webgpu` runs real WebGPU conformance (explicit
-SKIP if no browser/adapter). `MODELER_WEBGPU_BROWSER=1` enables its Vitest case.
+Material support depends on the renderer. The WebGPU raster environment profile
+approximates reflections and glass from the panorama; path tracing can reflect
+scene geometry and trace refraction. Image textures currently require WebGPU
+raster and geometry with UVs. Glass supports smooth surfaces in air, with opaque
+shadow rays; nested media and full refractive caustics are outside its current scope.
 
-## Principles
+WebGPU requires a compatible browser and GPU. Backend selection is explicit,
+so your application controls which rendering experience it offers.
 
-- **Spec before code.** Only `Approved` requirements may be implemented.
-- **Traceability.** Every requirement (`AREA-RNNN`) has at least one test titled
-  `[AREA-RNNN] ...`.
-- **Determinism.** Seeded RNG and `seek()` reproduce identical output.
-- **Pure core.** No `Math.random()`, no direct DOM/GL/IO in engine modules;
-  host adapters own those.
+## Animate, explore, and export
 
-## Layout
+Play, pause, or seek directly to a time in seconds. Keyframe rotations interpolate
+smoothly, while eligible rigid assemblies keep their geometry on the GPU and
+update their poses during playback. Models with changing geometry use CPU
+reevaluation.
 
-```
-spec/        Specifications (source of truth) + generated TRACEABILITY.md
-adr/         Architecture Decision Records
-src/         Library source (language, ir, evaluator, geometry, render, ...)
-test/        Conformance tests, fixtures, parity
-scripts/     spec-lint, traceability, parity harness
-```
+Scene-authored cameras and targets work alongside orbit, pan, and zoom controls.
+Lights can follow rules and animation tracks, making lighting part of the design.
 
-## Commands
+Export the selected pose as **STL** or capture the scene as **PNG** at a requested
+resolution. PNG capture preserves the current scene time, and path-traced captures
+can use a separate sample budget from the interactive preview.
+
+## Add it to your application
+
+The library provides the modeling and rendering engine; your application supplies
+its interface. Use a canvas with the default renderer, or inject a rendering
+backend. TypeScript types and structured compilation diagnostics support editor
+and configurator integrations.
+
+Clone and build the library with Node.js 20 or newer:
 
 ```sh
-npm install
-npm run dev            # vite dev server
-npm run typecheck      # tsc --noEmit
-npm run lint           # biome check
-npm run lint:specs     # validate spec structure/metadata
-npm run traceability   # coverage report; fails on gaps
-npm test               # vitest
-npm run build          # vite library build + .d.ts
-npm run check          # typecheck + lint + specs + traceability + test
-npm run parity         # legacy parity harness (stub)
+git clone https://github.com/longknot/modeler.git
+cd modeler
+npm ci
+npm run build
 ```
 
-## Workflow
+From your application project, install that checkout as a local dependency:
 
-`/spec-new` → `/spec-review` → approve → `/plan` → `/implement` → `/verify`.
-See `../AGENTS.md` for the full contract.
+```sh
+npm install /path/to/modeler
+```
+
+Replace `/path/to/modeler` with the path to the built checkout. The package name
+is currently `modeler.js`, so imports use that name regardless of the repository
+folder name. These instructions install from source; no npm registry release is
+required.
+
+Add a canvas to your page:
+
+```html
+<canvas id="model"></canvas>
+```
+
+Then create a view and compile a model:
+
+```ts
+import { attachOrbitControls, createModeler } from 'modeler.js';
+
+const canvas = document.querySelector<HTMLCanvasElement>('#model')!;
+const view = createModeler({ element: canvas });
+view.resize(800, 600, window.devicePixelRatio);
+
+const result = view.compile(`
+  param float radius = .18 [.05, .4]
+  startshape FLOWER
+  rule FLOWER {
+    R .95 G .55 B .2
+    12*{rz 30} BALL { x 1 s $radius }
+  }
+`);
+
+if (!result.ok) {
+  console.error(result.diagnostics);
+} else {
+  view.setParams({ radius: .25 });
+}
+
+const detachControls = attachOrbitControls(view, canvas);
+
+// Release resources when the view is removed.
+// detachControls();
+// view.dispose();
+```
+
+To choose a WebGPU renderer, create its backend before creating the view. Use a
+fresh canvas when changing rendering technologies:
+
+```ts
+import { createModeler } from 'modeler.js';
+import { createWebGPUPathTracerBackend } from 'modeler.js/render';
+
+const backend = await createWebGPUPathTracerBackend(canvas, {
+  previewSamples: 64,
+  captureSamples: 128,
+  maxSurfaceInteractions: 6,
+});
+const view = createModeler({ backend });
+// Compile source, then use the same camera, playback, and export API.
+```
+
+For WebGPU raster, use `await createWebGPUBackend(canvas)` from the same entry
+point instead.
+
+## Bring your own assets
+
+Scene manifests package model source with named resources and display metadata.
+Resources can use relative URLs, absolute URLs, or embedded data, allowing a host
+to load a scene from a server, a local bundle, or its own storage system.
+
+- **Fonts:** load TTF/OTF files with `modeler.js/fonts` and use `GLYPHS` in profiles.
+- **Meshes:** decode OBJ/STL with `parseMesh`, bind them by name, and place them
+  with `MESH("Part")` in model source.
+- **Images:** supply decoded images to WebGPU raster and reference them in materials.
+- **Environments:** load Radiance HDR panoramas for WebGPU lighting and backgrounds.
+
+The `modeler.js/scene` entry point handles manifests and resource loading with a
+loader supplied by the host. Metadata can be inspected before loading assets or
+creating a renderer.
+
+## Working from source
+
+`npm run check` validates and builds the library independently of the separate
+webapp. Wrapper and shipped-sample checks run with `npm run check` in that
+application's checkout. With both checkouts present, library
+`npm run traceability:workspace` audits their combined requirement coverage.
+Optional native browser and GPU tests run separately from the default checks.
 
 ## License
 
-MPL-2.0. See [LICENSE](./LICENSE).
+[MPL-2.0](./LICENSE).

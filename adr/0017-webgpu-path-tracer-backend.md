@@ -1,6 +1,6 @@
 # 0017 — Separate WebGPU path-tracing implementation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-18
 - **Deciders:** owner, core
 - **Related specs:** SPEC-0130, SPEC-0140, SPEC-0160, SPEC-0180, SPEC-0190
@@ -13,7 +13,7 @@ invalidation/capture. WebGPU raster has a verified implementation. Tracing adds
 BVH traversal, bone-bound refits, stochastic transport and an independent preview
 scheduler; these are different responsibilities from the raster draw pipeline.
 
-## Proposed decision
+## Decision
 
 Expose a separate asynchronous createWebGPUPathTracerBackend factory returning
 the existing described RenderBackend interface plus tracer-specific progress.
@@ -50,3 +50,7 @@ conformance, image oracles, memory budget and performance measurements. Reusing
 geometry does not make BVH refit/traversal free, and changing images reset
 convergence. A future hardware-accelerated traversal path can replace internal
 mechanisms without changing the evaluated scene boundary.
+
+
+2026-11-28: accepted by owner for the SPEC-0190 production baseline, under
+`src/render/pathtracer/`. Experimental spike modes remain isolated.

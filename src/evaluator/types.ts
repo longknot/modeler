@@ -1,3 +1,4 @@
+import type { FontResources } from '../fonts/types.js';
 import type { CommandStream } from '../ir/index.js';
 
 export interface Rng {
@@ -11,6 +12,7 @@ export interface EvalLimits {
 }
 
 export interface EvalOptions {
+  readonly fonts?: FontResources;
   readonly params?: Readonly<Record<string, number | boolean | string>>;
   readonly seed: number;
   readonly t: number;

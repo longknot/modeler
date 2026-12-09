@@ -1,3 +1,4 @@
+import { cross, dot, lerpVec3, normalize, subtract } from '../math/vectors.js';
 import type {
   FieldBounds,
   IsoDiagnostic,
@@ -403,28 +404,6 @@ function centroid(points: readonly Vec3[]): Vec3 {
     z += point[2];
   }
   return [x / points.length, y / points.length, z / points.length];
-}
-
-function subtract(a: Vec3, b: Vec3): Vec3 {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-}
-
-function cross(a: Vec3, b: Vec3): Vec3 {
-  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-}
-
-function dot(a: Vec3, b: Vec3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function normalize(v: Vec3): Vec3 | null {
-  const size = Math.hypot(v[0], v[1], v[2]);
-  if (!Number.isFinite(size) || size === 0) return null;
-  return [v[0] / size, v[1] / size, v[2] / size];
-}
-
-function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
 function failure<T>(code: string, message: string): IsoResult<T> {

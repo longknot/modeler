@@ -4,7 +4,7 @@ title: Rule Evaluator
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-12-05
 ---
 
 # SPEC-0040 — Rule Evaluator
@@ -31,12 +31,15 @@ limits are explicit and testable without a renderer.
 - Explicit depth/stack limits as typed errors.
 - Execute the v1 turtle commands into `vertex`/`segment` IR commands and emit
   `isosurface` commands for defined isosurface names.
+- Expand legacy repeat expressions and iterator clauses, including keyframe
+  track attachment at the current `t`.
 
 **Non-goals**
 
 - Building geometry buffers, normals, winding, bones, or blending easing
   (`GEO`); the evaluator emits frames, `GEO` converts them to buffers.
-- Rendering (`RND`) and animation (`ANIM`).
+- Rendering (`RND`) and timeline playback (`ANIM`); the evaluator only samples
+  track rules at the supplied `t`.
 
 ## Terminology
 
@@ -53,6 +56,10 @@ limits are explicit and testable without a renderer.
 
 ## Requirements
 
+Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
+command, evaluated ball variant, optional analytic geometry metadata and portable
+fallback/retained-animation semantics supplement the contracts below.
+
 - **EVAL-R001** (MUST) Evaluation MUST be a pure function of
   `(scene, params, seed, t)`; identical inputs MUST produce an identical
   `CommandStream`. All selector state, hash state, and the injected RNG are
@@ -66,9 +73,10 @@ limits are explicit and testable without a renderer.
   the supplied seed) and MUST NOT use `Math.random()` or wall-clock time.
 - **EVAL-R005** (MUST) Exceeding the configured depth or stack limit MUST raise a
   typed error (`EVAL-E003`) naming the rule, never silently truncate.
-- **EVAL-R006** (MUST) In v1 the evaluator MUST operate statically at `t = 0`;
-  `duration` MAY be stored but MUST NOT change evaluation until `ANIM` lands
-  (ADR-0005). `t` MUST be accepted and MUST NOT change output.
+- **EVAL-R006** (MUST) Evaluation MUST accept a finite `t` and MUST use it only
+  to sample attached keyframe tracks. Scenes without track attachment MUST
+  remain independent of `t`. `duration` MAY be stored but MUST NOT bound or
+  otherwise change command generation.
 - **EVAL-R007** (MUST) `hash`/`autohash` MUST use the documented quantized
   spatial hash, and a zero total weight in a `weight` selection MUST produce
   `EVAL-E004` rather than a silent fallback or `NaN`.
@@ -89,7 +97,7 @@ limits are explicit and testable without a renderer.
   `n.toUpperCase()`; otherwise `EVAL-E006`. `POP` on an empty frame stack MUST
   produce `EVAL-E007`.
 - **EVAL-R010** (MUST) `evaluate` MUST return invalid scenes and options as
-  typed diagnostics (`EVAL-E001`–`EVAL-E008`) and MUST NOT throw for
+  typed diagnostics (`EVAL-E001`–`EVAL-E011`) and MUST NOT throw for
   user-supplied `SceneDef` or `EvalOptions` values. `EVAL-E008` covers
   structurally invalid input, invalid `evalmode`/`wrapmode` values, and
   otherwise unclassifiable evaluation failures.
@@ -103,6 +111,44 @@ limits are explicit and testable without a renderer.
   case-sensitive: `TREE` and `tree` are distinct rule names, and the same
   `SceneDef`/seed/`t` MUST always resolve each reference to the same rule
   group.
+- **EVAL-R013** (MUST) A repeat item MUST execute its target once before the
+  loop when `includeZero` is true, then execute its transform list followed by
+  the target `iterations` times. Each transform value is divided by `total`
+  before application; scale uses `pow(value, 1 / total)`. Frame changes made by
+  the target persist into the next iteration. `iterations > maxiter` is
+  `EVAL-E011`.
+- **EVAL-R014** (MUST) A rule's iterator clauses MUST be processed in source
+  order before its body. An `attach` clause applies the named track's frame at
+  the current iterator index when inside an `iterate` clause, otherwise at
+  `options.t`. An `iterate` clause executes the remaining clauses and body once
+  per track frame, each iteration starting from the pre-clause frame; it does
+  not emit geometry itself. Unknown iterator names are `EVAL-E006`.
+- **EVAL-R016** (MUST) When `settings.linerule` is non-null, the evaluator MUST
+  run an independent profile pass at `t` with its own RNG/selector/hash/frontier
+  state. It MUST collect `VERTEX` emissions as local profile points, apply
+  `CLOSE`/`CAP` markers, ignore geometry/light/camera output, and expose the
+  profile as `CommandStream.lineProfile`. `CAP` without `CLOSE` is `GEO-E005`;
+  an unknown line rule is `EVAL-E009`.
+- **EVAL-R017** (MUST) When any line profile is active—`settings.linerule` is
+  non-null or any IR `CommandInvocation` with a present `profile` exists in a
+  rule reachable from `settings.startshape` through command invocations, without
+  depending on what is emitted at `t` (`SPEC-0126`)—segment commands MUST carry a
+  monotonic non-negative `path` id.
+  `MOVETO`, `AMOVETO`, `NEWLINE`, and `RESET` start a new path; `PUSH`/`POP` and
+  ordinary transforms do not. With no active line profile, segments MUST NOT
+  carry `path`.
+- **EVAL-R015** (MUST) Evaluating a rule as a track MUST collect each `FRAME`
+  capture in evaluation order, processing the track rule's own iterator
+  clauses before its body and applying the same clause rules to nested rule
+  invocations. Only `FRAME` drawables contribute frames; all other drawables and
+  isosurfaces are ignored entirely, including their frame effects. A track's
+  rate is its rule `fps`, else `settings.fps`, else `24`; frame `i` is at
+  `i / rate`. At most `maxiter` frames are generated. Recursion beyond the
+  evaluator depth limit or a host-safe track depth cap of `1000` is
+  `EVAL-E003`; a recursive track cycle is also `EVAL-E003`. Sampling at `t`
+  clamps to the first/last frame and interpolates position, scale, color, and
+  weight linearly and orientation by shortest-path unit-quaternion SLERP (SPEC0570). Track generation and
+  sampling MUST be deterministic.
 
 ## Grammar and Interface
 
@@ -157,6 +203,16 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   same name; a group without a selector uses `weight`.
 - Every call to `evaluate` starts from fresh state: `rng.reset(options.seed)`,
   sequential cursors reset to `0`, and the spatial hash table is empty.
+- Selector state is **pass-local** (`ADR-0010`). Geometry, lights, and a future
+  scene camera each run as a separate pass with its own RNG stream reset from the
+  same seed, sequential cursors, hash/autohash tables, and depth/frontier state.
+  Passes MUST NOT affect each other's selections.
+- `sequential` is a stateful traversal selector: within one pass it depends on
+  invocation order. It is deterministic but not compositional. Auxiliary passes
+  SHOULD prefer `weight`, `hash`, `autohash`, or `depth`.
+- Track collection is available to any pass. The geometry pass uses geometry
+  state; light, camera, and target passes use their own pass-local state. Fully
+  independent track sampling across passes remains a separate decision.
 - Rule weights are read as declared. `weight` selection rejects negative or
   non-finite weights (`EVAL-E005`).
 - `sequential` ignores weights. Each selection returns the next rule in
@@ -200,7 +256,8 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   case-insensitive.
 - The invocation depth of the startshape rule is `0`; a child invoked from a
   body has depth `parent + 1`.
-- The frontier contains every scheduled-but-incomplete invocation. A call fails
+- The frontier contains every live, non-pruned scheduled-but-incomplete invocation
+  (SPEC-0150 EVAL-R020). A call fails
   with `EVAL-E003` when an invocation depth exceeds `limits.depth` or the
   frontier exceeds `limits.stack`. DFS expansion uses an explicit task stack so
   the documented default depth is reachable without relying on the host call
@@ -219,7 +276,8 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   (Hamilton quaternion `(x, y, z, w)`), scale `1`, colour `[0, 0, 0, 0]`, and
   weight `[0, 0, 0, 0]`.
 - `x`/`y`/`z` translate by the value along the frame's local axes (the offset is
-  rotated by the current orientation and added to the position).
+  multiplied by current signed frame.scale, rotated by the current orientation,
+  and added to position; SPEC-0150 EVAL-R019).
 - `rx`/`ry`/`rz` post-multiply the orientation by the corresponding local
   rotation quaternion. Transform values are canonical radians in the IR;
   `Transform.unit` is provenance only.
@@ -227,6 +285,52 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   `u`/`v`/`H`/`L` add to the weight components.
 - Transform items appear in source order and are applied in that order.
   Unrecognized transform keys are ignored for additive forward compatibility.
+
+### Repeats and iterator clauses
+
+- A repeat item executes its target shape `iterations` times. If
+  `includeZero` is true, the target executes once first with no repeat
+  transforms. On each loop iteration the repeat's transforms are applied in
+  source order to the current frame, with each value divided by `total`
+  (scale uses `pow(value, 1 / total)`), then the target executes. The target is
+  a shape, so it may contain transforms, commands, rule invocations, or another
+  repeat. Frame mutations from the target persist into the next iteration.
+- Repeat counts are already resolved integers (`IR-R022`/`IR-R025`). A count
+  above `maxiter` is `EVAL-E011`.
+- A rule's iterator clauses are applied before its body, in source order.
+  `attach` (`:`) samples the named track; `iterate` (`*`) expands the remaining
+  clauses and body once per track frame.
+- Inside an `iterate` expansion, `attach` samples the track frame at the current
+  iterator index, not at `t`; missing indices apply no transform. Outside an
+  iterate expansion, `attach` samples at `options.t`.
+- Each `iterate` iteration starts from a copy of the frame at the clause
+  boundary, applies that track frame, then processes remaining clauses and the
+  body. Body frame mutations do not leak into the next iteration. An empty
+  track produces no iterations. Iterator expansion uses the same depth and no
+  additional frontier entries.
+- Applying a track frame adds its local position after caller-scale multiplication and caller rotation, post-multiplies its
+  orientation, multiplies scale, and adds color and weight.
+
+### Keyframe tracks
+
+- Track rules are evaluated on demand from the rule group named by an iterator
+  clause. Their own iterator clauses and nested rule invocations are processed
+  before collecting `FRAME` snapshots. Ordinary drawables and isosurfaces in a
+  track rule produce no commands and do not change the track frame. Rule
+  recursion and repeat expansion still apply.
+- Recursive track collection is bounded by the evaluator depth limit, a
+  host-safe depth cap of `1000`, and a recursion-cycle check; violations are
+  `EVAL-E003`. `maxiter` bounds the number of collected frames.
+- A track's rate is the selected rule's `fps`, otherwise `settings.fps`,
+  otherwise `24`. Frame `i` has time `i / rate`. The selected rule's `fps`
+  governs the whole track.
+- At most `settings.maxiter` frames are generated (default `10000`). A track
+  with no `FRAME` has no frames; `attach` at `t` then applies no transform.
+- Sampling clamps to the first/last frame. Between frames, position, scale,
+  color, and weight are linearly interpolated; orientation is interpolated
+  by shortest-path unit-quaternion SLERP (SPEC0570). Sampling is pure and deterministic.
+- Track generation may consume selector/RNG state in evaluation order; the same
+  scene, seed, and `t` MUST produce the same tracks and command stream.
 
 ### Drawable commands
 
@@ -284,6 +388,11 @@ geometry is produced by `GEO`/`ISO` (`spec/0050`, `spec/0080`).
 - `POP` on an empty frame stack → `EVAL-E007`.
 - Structurally invalid `SceneDef`/`EvalOptions`, invalid `evalmode`/`wrapmode`,
   or an unclassifiable input failure → `EVAL-E008`.
+- An iterator clause naming an undeclared track rule → `EVAL-E006`.
+- Unknown `linerule`, explicit line profile, `lightrule`, `camerarule`, or
+  `cameratarget` rule name → `EVAL-E009`.
+- More than the supported number of lights → `EVAL-E010`.
+- A repeat iteration count above `settings.maxiter` → `EVAL-E011`.
 - Duplicate rule names are permitted (they form a rule group); declaration order
   is preserved. No `SceneDef` input throws.
 
@@ -314,9 +423,22 @@ Given a scene with a POP command before any PUSH
 When evaluate runs
 Then it returns EVAL-E007
 
-Given the same scene and seed
-When evaluate runs at different t values in v1
+Given a scene without iterator clauses and the same seed
+When evaluate runs at different t values
 Then both CommandStreams are identical
+
+Given `8/8*[rz 360] VERTEX{x 1}`
+When evaluate runs
+Then the body executes 9 times and the rotation advances by 45 degrees per
+iteration
+
+Given `rule S * PATH { VERTEX }` with a three-frame `PATH`
+When evaluate runs
+Then the body executes three times
+
+Given `rule S : PATH { VERTEX }` and a two-frame `PATH` at t between frames
+When evaluate runs
+Then the vertex receives the interpolated track transform
 
 Given a rule body that invokes another rule
 When evaluate runs
@@ -351,6 +473,11 @@ Then each reference resolves to the exactly matching group
 | EVAL-R010 | `test/conformance/evaluator/diagnostics.test.ts` — `[EVAL-R010] ...` |
 | EVAL-R011 | `test/conformance/evaluator/rule-invocations.test.ts` — `[EVAL-R011] ...` |
 | EVAL-R012 | `test/conformance/evaluator/rule-invocations.test.ts` — `[EVAL-R012] ...` |
+| EVAL-R013 | `test/conformance/evaluator/repeats.test.ts` — `[EVAL-R013] ...` |
+| EVAL-R014 | `test/conformance/evaluator/iterators.test.ts` — `[EVAL-R014] ...` |
+| EVAL-R015 | `test/conformance/evaluator/tracks.test.ts` — `[EVAL-R015] ...` |
+| EVAL-R016 | `test/conformance/evaluator/linerule.test.ts` — `[EVAL-R016] ...` |
+| EVAL-R017 | `test/conformance/evaluator/linerule-path.test.ts` — `[EVAL-R017] ...` |
 
 ## Parity Notes
 
@@ -379,7 +506,45 @@ Then each reference resolves to the exactly matching group
 - Rule-cache semantics across repeated evaluations with the same scene (not in
   v1).
 
+### Surface material authoring and transport
+
+SPEC-0200 defines scoped inherited material patches, absolute assignments and
+first-sample resolution at geometry generation. MATERIAL does not alter RGBA,
+weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
+in reachable track/profile definitions is explicitly rejected.
+
 ## Changelog
+
+- 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
+  remains a separate delivery. Existing material-free semantics are preserved.
+
+- 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
+  non-BALL layouts/behavior and raster/STL fallback compatibility.
+
+- 2026-11-18 — Corrected local translation/track composition to apply caller
+  scale and adopted minsize invocation pruning under SPEC-0150. Existing IDs
+  and hard resource guard obligations remain unchanged.
+
+- 2026-11-17 — Verified after implementing the `SPEC-0126` multiple line-profile amendments.
+
+- 2026-11-17 — Defined syntactic startshape reachability for path-id activation and scoped profile resolution to geometry-emitted segments.
+
+- 2026-11-16 — Moved to `In review` and generalized `EVAL-R017` path-id
+  activation to explicit profile selectors (`SPEC-0126`).
+
+- 2026-11-15 — Added independent line-profile pass (`EVAL-R016`) and
+  linerule-only path ids (`EVAL-R017`). Verified with tagged evaluator profile
+  and path tests; `npm run check` is green.
+
+- 2026-11-15 — Recorded `ADR-0010`: selector state is pass-local, `sequential`
+  is order-dependent within a pass, and auxiliary passes must not share
+  selector/RNG/hash/traversal state. No requirement meaning changed; track
+  collection remains part of the geometry pass for now.
+- 2026-11-15 — Added repeat expansion (`EVAL-R013`), iterator clauses
+  (`EVAL-R014`), and keyframe track collection/sampling (`EVAL-R015`).
+  `EVAL-R006` now uses `t` for attached tracks while leaving static scenes
+  time-independent. Added `EVAL-E011` for repeat-count overflow. Verified with
+  tagged repeat, iterator, and track suites; `npm run check` is green.
 
 - 2026-11-15 — Clarified `EVAL-R008`: parameter metadata/defaults/presets are
   bound during lowering (`SPEC-0025`, `IR-R020`); the evaluator's `params`
@@ -425,3 +590,60 @@ Then each reference resolves to the exactly matching group
 - 2026-11-15 — Encoded ADR-0005: static `t=0` v1, legacy hash constants,
   `EVAL-E004` for zero weight, params-as-opaque-map.
 - 2026-11-15 — Created.
+
+## Two rail profile evaluation
+
+Approved [SPEC-0330](0330-two-rail-profiles.md) adds scoped RAILWARP and
+UVRECT commands, metadata and planar profile deformation. Existing GLYPHS,
+contour and additive attribute behavior outside that scope remains unchanged.
+
+Changelog: 2026-11-30 — Approved additive SPEC-0330 integration under ADR-0009.
+
+## Additive endpoint amendment
+
+Approved SPEC0340 EVAL-R025 overrides ALINETO segment endpoint semantics above.
+Local turtle advancement remains unchanged; geometry endpoints accumulate across
+iterator invocations with NEWLINE/RESET/MOVETO controls.
+
+Changelog: 2026-11-30 — Approved additive endpoint correction under ADR-0009.
+
+## Explicit continuation amendment
+
+Approved SPEC0350 adds optional continuation:boolean on Command/Repeat metadata
+and backslash prefix syntax. It overrides unconditional call isolation only by
+explicit adoption of preceding exit state; BFS chains execute locally in DFS.
+
+Changelog: 2026-11-30 — Approved additive continuation contract under ADR-0009.
+
+## Rule animation mode foundation
+
+SPEC0550 adds optional rigid/dynamic rule metadata and a rigid root default.
+Dynamic geometry owners preserve animated-profile CPU deformation. Untagged or
+explicit rigid owners consuming known varying profiles return ANIM-E003;
+profile-only tagging is insufficient. Other conservative eligibility fallbacks
+remain. This supersedes unconditional unannotated profile-deformation acceptance.
+
+- 2026-12-04 — SPEC0550 approved foundation: rule-header mode after fps,
+  optional animationMode in AST/IR, inherited dynamic/explicit rigid reset,
+  whole-scene CPU routing and animated-profile consumer diagnostics. Existing
+  API signatures/IR version unchanged; broader rigid mesh retention deferred.
+
+- 2026-12-04 — SPEC0570 approved direction supersedes raw quaternion LERP:
+  unit orientations, independent scale, SLERP, shared1e-12 validity threshold
+  and normalization-on-consumption; schema and existing retention scope unchanged.
+
+
+### OBJ/STL mesh assets — SPEC0760
+
+SPEC0760 extends the approved contract with literal MESH("name") placements and
+serializable mesh frame/reference commands, bounded copied MeshData resources via
+ModelerOptions.meshes/GeometryOptions.meshes, and root mesh parser/snapshot/types.
+Mesh scenes use reference evaluation rather than retained plans. Geometry inherits
+existing transforms/bones/colors/materials and renderer capability rules. Scene
+resources add kind mesh with explicit obj/stl format; loadScene optionally returns
+meshes and eagerly validates declared meshes. Assets supports explicit mesh imports,
+previews, usage/copied references and portable saves. Old unmeshed records/behavior
+remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
+
+- 2026-12-05 — SPEC0760 companion amendment precedes mesh implementation; no legacy
+  changes or unrelated library/renderer API expansion.

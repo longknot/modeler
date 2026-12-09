@@ -1,3 +1,4 @@
+import { MATERIAL_PROPERTIES } from '../materials/index.js';
 import type {
   AxisName,
   Command,
@@ -6,12 +7,17 @@ import type {
   Import,
   IsoProperty,
   Isosurface,
+  Material,
+  NumberLiteral,
   Param,
   ParamAssignment,
   ParamLiteral,
+  ParamReference,
   Preset,
   Program,
+  Repeat,
   Rule,
+  RuleIterator,
   Selector,
   Shape,
   ShapeItem,
@@ -26,7 +32,11 @@ import { type Span, type Token, makeSpan } from './token.js';
 import { ANGLE_UNITS, DEFAULT_ANGLE_MODE, isAngleUnit, toRadians } from './units.js';
 
 export type ParseResult =
-  | { readonly ok: true; readonly ast: Program; readonly diagnostics: readonly [] }
+  | {
+      readonly ok: true;
+      readonly ast: Program;
+      readonly diagnostics: readonly [];
+    }
   | {
       readonly ok: false;
       readonly ast: null;
@@ -34,6 +44,8 @@ export type ParseResult =
     };
 
 const V1_COMMANDS: ReadonlySet<string> = new Set([
+  'BALL',
+  'MESH',
   'VERTEX',
   'LINETO',
   'SLINETO',
@@ -41,6 +53,14 @@ const V1_COMMANDS: ReadonlySet<string> = new Set([
   'MOVETO',
   'ALINETO',
   'AMOVETO',
+  'LIGHT',
+  'CLOSE',
+  'CAP',
+  'BEVEL',
+  'CONTOUR',
+  'GLYPHS',
+  'RAILWARP',
+  'UVRECT',
   'FRAME',
   'NEWLINE',
   'PUSH',
@@ -96,18 +116,27 @@ const DIRECTIVE_SPECS: ReadonlyMap<string, DirectiveSpec> = new Map([
   ['angle', { kind: 'identifier', min: 1, max: 1, allowed: ANGLE_UNITS }],
   ['background', { kind: 'number', min: 3, max: 4 }],
   ['camerarule', { kind: 'identifier', min: 1, max: 1 }],
+  ['cameratarget', { kind: 'identifier', min: 1, max: 1 }],
   ['cellsize', { kind: 'number', min: 1, max: 1, positive: true }],
   ['center', { kind: 'number', min: 0, max: 0 }],
   ['duration', { kind: 'number', min: 1, max: 1 }],
+  ['fps', { kind: 'number', min: 1, max: 1, positive: true }],
+  ['maxiter', { kind: 'number', min: 1, max: 1, integer: true, positive: true }],
   ['evalmode', { kind: 'identifier', min: 1, max: 1, allowed: new Set(['bfs', 'dfs']) }],
   ['hashsize', { kind: 'number', min: 1, max: 1, integer: true }],
   ['linerule', { kind: 'identifier', min: 1, max: 1 }],
+  ['lightrule', { kind: 'identifier', min: 1, max: 1 }],
   ['minsize', { kind: 'number', min: 1, max: 1 }],
   ['normal', { kind: 'number', min: 3, max: 3 }],
   ['startshape', { kind: 'identifier', min: 1, max: 1 }],
   [
     'wrapmode',
-    { kind: 'identifier', min: 1, max: 1, allowed: new Set(['none', 'repeat', 'clamp']) },
+    {
+      kind: 'identifier',
+      min: 1,
+      max: 1,
+      allowed: new Set(['none', 'repeat', 'clamp']),
+    },
   ],
 ]);
 
@@ -138,11 +167,26 @@ class Parser {
   private depth = 0;
   private readonly selectorNames = new Set<string>();
   private readonly isosurfaceNames = new Set<string>();
+  private readonly contourRuleNames = new Set<string>();
+  private lightRuleSeen = false;
+  private cameraTargetSeen = false;
 
   constructor(
     private readonly tokens: readonly Token[],
     private readonly sourceLength: number,
-  ) {}
+  ) {
+    for (let i = 0; i < tokens.length - 1; i++) {
+      const current = tokens[i];
+      const next = tokens[i + 1];
+      if (
+        current?.kind === 'identifier' &&
+        current.text === 'rule' &&
+        next?.kind === 'identifier' &&
+        ['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT', 'BEVEL'].includes(next.text.toUpperCase())
+      )
+        this.contourRuleNames.add(next.text);
+    }
+  }
 
   parseProgram(): Program {
     const statements: TopLevel[] = [];
@@ -333,7 +377,11 @@ class Parser {
     if (token.kind === 'identifier') {
       this.advance();
       if (token.text === 'true' || token.text === 'false') {
-        return { kind: 'boolean', value: token.text === 'true', span: token.span };
+        return {
+          kind: 'boolean',
+          value: token.text === 'true',
+          span: token.span,
+        };
       }
       return { kind: 'identifier', value: token.text, span: token.span };
     }
@@ -387,15 +435,27 @@ class Parser {
   private parseRule(): Rule {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
-    if (V1_COMMANDS.has(nameToken.text.toUpperCase())) {
+    if (nameToken.text.toUpperCase() === 'MATERIAL')
+      fail('MAT-E001', 'MATERIAL is reserved', nameToken.span);
+    if (
+      V1_COMMANDS.has(nameToken.text.toUpperCase()) &&
+      !['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT', 'BEVEL'].includes(nameToken.text.toUpperCase())
+    ) {
       fail(
         'LANG-E015',
         `Rule name "${nameToken.text}" collides with a built-in drawable`,
         nameToken.span,
       );
     }
-    if (this.isPunctuation(':') || this.isPunctuation('*')) {
-      fail('LANG-E009', 'Rule iterator clauses are deferred', this.peek().span);
+    const iterators: RuleIterator[] = [];
+    while (this.isPunctuation(':') || this.isPunctuation('*')) {
+      const modeToken = this.advance();
+      const iteratorName = this.expectIdentifier();
+      iterators.push({
+        name: iteratorName.text,
+        mode: modeToken.text === ':' ? 'attach' : 'iterate',
+        span: makeSpan(modeToken.span, iteratorName.span),
+      });
     }
 
     let weight = 1;
@@ -420,12 +480,47 @@ class Parser {
       if (parsed.kind === 'param') weightParam = parsed.name;
     }
 
+    let fps: number | null = null;
+    let fpsParam: string | undefined;
+    const fpsToken = this.peek();
+    if (fpsToken.kind === 'identifier' && fpsToken.text === 'fps') {
+      this.advance();
+      const parsed = this.parseNumericValue();
+      if (parsed.kind === 'param') {
+        fpsParam = parsed.name;
+      } else {
+        if (!Number.isFinite(parsed.value) || parsed.value <= 0) {
+          fail('LANG-E013', 'Rule fps must be a positive number', parsed.span);
+        }
+        fps = parsed.value;
+      }
+    }
+
+    let animationMode: 'rigid' | 'dynamic' | undefined;
+    const modeToken = this.peek();
+    if (
+      modeToken.kind === 'identifier' &&
+      (modeToken.text === 'rigid' || modeToken.text === 'dynamic')
+    ) {
+      animationMode = modeToken.text;
+      this.advance();
+    }
+    if (animationMode !== undefined && !this.isPunctuation('{'))
+      fail(
+        'LANG-E009',
+        'The animation mode must be the final rule header attribute',
+        this.peek().span,
+      );
     const body = this.parseShape();
     return {
+      ...(animationMode === undefined ? {} : { animationMode }),
       kind: 'rule',
       name: nameToken.text,
       weight,
+      iterators,
+      fps,
       ...(weightParam === undefined ? {} : { weightParam }),
+      ...(fpsParam === undefined ? {} : { fpsParam }),
       body,
       span: makeSpan(start.span, body.span),
     };
@@ -447,17 +542,29 @@ class Parser {
       if (token.kind === 'directive') {
         fail('LANG-E006', 'Preprocessor directives are deferred', token.span);
       }
-      if (token.kind === 'number') {
-        fail('LANG-E009', 'Deferred repeat expression', token.span);
+      if (this.isPunctuation('\\')) {
+        items.push(this.parseContinuedItem());
+        continue;
+      }
+      if (this.isRepeatStart()) {
+        items.push(this.parseRepeat());
+        continue;
       }
       if (token.kind !== 'identifier') {
         fail('LANG-E009', `Unexpected token "${token.text}"`, token.span);
+      }
+      if (token.text === 'fps' || token.text === 'rigid' || token.text === 'dynamic') {
+        fail('LANG-E009', `${token.text} is a rule attribute, not a shape transform`, token.span);
+      }
+      if (token.text.toUpperCase() === 'MATERIAL') {
+        items.push(this.parseMaterial());
+        continue;
       }
       if (V1_TRANSFORM_KEYS.has(token.text)) {
         items.push(this.parseTransform());
         continue;
       }
-      if (this.isosurfaceNames.has(token.text)) {
+      if (this.isosurfaceNames.has(token.text) || this.contourRuleNames.has(token.text)) {
         items.push(this.parseCommand(true));
         continue;
       }
@@ -471,6 +578,188 @@ class Parser {
     const close = this.advance();
     this.depth--;
     return { kind: 'shape', items, span: makeSpan(open.span, close.span) };
+  }
+
+  private parseContinuedItem(): Command | Repeat {
+    const marker = this.advance();
+    let item: Command | Repeat;
+    if (this.isRepeatStart()) item = this.parseRepeat();
+    else {
+      const t = this.peek();
+      if (
+        t.kind !== 'identifier' ||
+        V1_TRANSFORM_KEYS.has(t.text) ||
+        t.text.toUpperCase() === 'MATERIAL' ||
+        V1_DIRECTIVES.has(t.text.toLowerCase()) ||
+        ['rule', 'selector', 'param', 'preset', 'import', 'isosurface'].includes(
+          t.text.toLowerCase(),
+        )
+      )
+        fail('LANG-E009', 'Continuation requires a command or repeat', t.span);
+      item = this.parseCommand(
+        this.isosurfaceNames.has(t.text) ||
+          this.contourRuleNames.has(t.text) ||
+          !V1_COMMANDS.has(t.text.toUpperCase()),
+      );
+    }
+    return { ...item, continuation: true, span: makeSpan(marker.span, item.span) };
+  }
+
+  private isRepeatStart(): boolean {
+    const token = this.peek();
+    if (token.kind === 'number') return true;
+    if (this.isParamRefStart(token)) return true;
+    if (token.kind === 'punctuation' && token.text === '/') return true;
+    if (token.kind === 'punctuation' && (token.text === '+' || token.text === '-')) {
+      return this.peekAhead(1)?.kind === 'number';
+    }
+    return false;
+  }
+
+  private parseRepeat(): Repeat {
+    const start = this.peek();
+    let count: number | null = null;
+    let countParam: string | undefined;
+    let total = 1;
+    let totalParam: string | undefined;
+    let totalSpecified = false;
+
+    if (!this.isPunctuation('/')) {
+      const parsed = this.parseNumericValue();
+      if (parsed.kind === 'param') countParam = parsed.name;
+      else count = parsed.value;
+    }
+    if (this.isPunctuation('/')) {
+      totalSpecified = true;
+      this.advance();
+      const parsed = this.parseNumericValue();
+      if (parsed.kind === 'param') totalParam = parsed.name;
+      else total = parsed.value;
+    }
+    if (count === null && countParam === undefined && !totalSpecified) {
+      fail('LANG-E013', 'Repeat requires a count or total', start.span);
+    }
+
+    if (!this.isPunctuation('*')) {
+      fail('LANG-E009', 'Repeat expression requires *', this.peek().span);
+    }
+    this.advance();
+    let includeZero = false;
+    let closeText: '}' | ']';
+    if (this.isPunctuation('[')) {
+      this.advance();
+      includeZero = true;
+      closeText = ']';
+    } else if (this.isPunctuation('{')) {
+      this.advance();
+      closeText = '}';
+    } else {
+      fail(
+        'LANG-E014',
+        'Repeat requires a transform list delimited by { } or [ ]',
+        this.peek().span,
+      );
+    }
+
+    const transforms: Transform[] = [];
+    while (!this.isPunctuation(closeText)) {
+      const token = this.peek();
+      if (token.kind === 'eof') {
+        fail('LANG-E001', 'Unterminated repeat transform list', token.span);
+      }
+      if (token.text.toUpperCase() === 'MATERIAL')
+        fail('MAT-E004', 'MATERIAL is not a repeat transform', token.span);
+      if (token.kind !== 'identifier' || !V1_TRANSFORM_KEYS.has(token.text)) {
+        fail('LANG-E009', 'Repeat transform list accepts transforms only', token.span);
+      }
+      transforms.push(this.parseTransform());
+    }
+    this.expectPunctuation(closeText);
+
+    let body: Shape;
+    if (this.isPunctuation('{')) {
+      body = this.parseShape();
+    } else if (this.isPunctuation('\\')) {
+      const inner = this.parseContinuedItem();
+      body = { kind: 'shape', items: [inner], span: inner.span };
+    } else if (this.isRepeatStart()) {
+      const inner = this.parseRepeat();
+      body = { kind: 'shape', items: [inner], span: inner.span };
+    } else {
+      const token = this.peek();
+      if (token.kind !== 'identifier') {
+        fail('LANG-E009', `Unexpected repeat target "${token.text}"`, token.span);
+      }
+      if (token.text === 'fps' || token.text === 'rigid' || token.text === 'dynamic') {
+        fail('LANG-E009', `${token.text} is not a repeat target`, token.span);
+      }
+      if (V1_TRANSFORM_KEYS.has(token.text)) {
+        fail('LANG-E009', `Transform "${token.text}" is not a repeat target`, token.span);
+      }
+      const preserve =
+        this.isosurfaceNames.has(token.text) ||
+        this.contourRuleNames.has(token.text) ||
+        !V1_COMMANDS.has(token.text.toUpperCase());
+      const command = this.parseCommand(preserve);
+      body = { kind: 'shape', items: [command], span: command.span };
+    }
+
+    return {
+      kind: 'repeat',
+      count,
+      total,
+      ...(countParam === undefined ? {} : { countParam }),
+      ...(totalParam === undefined ? {} : { totalParam }),
+      includeZero,
+      transforms,
+      body,
+      span: makeSpan(start.span, body.span),
+    };
+  }
+
+  private parseMaterial(): Material {
+    const start = this.advance();
+    this.expectPunctuation('{');
+    const properties: Material['properties'][number][] = [];
+    const seen = new Set<string>();
+    while (!this.isPunctuation('}')) {
+      const key = this.expectIdentifier();
+      if (!Object.hasOwn(MATERIAL_PROPERTIES, key.text))
+        fail('MAT-E001', `Unknown material property ${key.text}`, key.span);
+      const arity = MATERIAL_PROPERTIES[key.text as keyof typeof MATERIAL_PROPERTIES];
+      if (arity === undefined || seen.has(key.text))
+        fail('MAT-E001', `Unknown or duplicate material property "${key.text}"`, key.span);
+      seen.add(key.text);
+      if (['texture', 'wrap', 'filter'].includes(key.text)) {
+        const value = this.advance();
+        if (value.kind !== 'string' || typeof value.value !== 'string')
+          fail('MAT-E001', 'Expected material string literal', value.span);
+        properties.push({
+          name: key.text,
+          values: [],
+          text: value.value,
+          span: makeSpan(key.span, value.span),
+        });
+        continue;
+      }
+      const values: (NumberLiteral | ParamReference)[] = [];
+      for (let i = 0; i < arity; i++) {
+        if (['uvscale', 'uvoffset'].includes(key.text) && this.isPunctuation('}'))
+          fail('MAT-E001', 'Missing UV component', this.peek().span);
+        const n = this.parseNumericValue();
+        values.push(n.kind === 'param' ? { kind: 'paramref', name: n.name, span: n.span } : n);
+      }
+      properties.push({
+        name: key.text,
+        values,
+        span: makeSpan(key.span, values[values.length - 1]?.span ?? key.span),
+      });
+    }
+    return {
+      kind: 'material',
+      properties,
+      span: makeSpan(start.span, this.advance().span),
+    };
   }
 
   private parseTransform(): Transform {
@@ -545,16 +834,185 @@ class Parser {
       fail('LANG-E009', `Unknown command "${nameToken.text}"`, nameToken.span);
     }
 
-    let body: Shape | null = null;
+    if (!preserveName && name === 'BEVEL') {
+      this.expectPunctuation('{');
+      const values: Record<string, number> = {};
+      const seen = new Set<string>();
+      let permissive: boolean | undefined;
+      let edgecollapse: boolean | undefined;
+      while (!this.isPunctuation('}')) {
+        const key = this.expectIdentifier();
+        if (
+          !['width', 'depth', 'segments', 'permissive', 'miterlimit', 'edgecollapse'].includes(
+            key.text,
+          ) ||
+          seen.has(key.text)
+        )
+          fail('LANG-E009', 'Invalid BEVEL property', key.span);
+        seen.add(key.text);
+        if (key.text === 'permissive' || key.text === 'edgecollapse') {
+          const value = this.expectIdentifier();
+          if (value.text !== 'true' && value.text !== 'false')
+            fail('LANG-E009', `${key.text} requires true/false`, value.span);
+          if (key.text === 'permissive') permissive = value.text === 'true';
+          else edgecollapse = value.text === 'true';
+        } else values[key.text] = this.parseSignedNumber().value;
+      }
+      const end = this.expectPunctuation('}');
+      const width = values.width;
+      const depth = values.depth ?? width;
+      const segments = values.segments ?? 1;
+      const miterlimit = values.miterlimit;
+      if (miterlimit !== undefined && (!Number.isFinite(miterlimit) || miterlimit < 1))
+        fail('LANG-E009', 'Invalid miterlimit', nameToken.span);
+      if (
+        width === undefined ||
+        depth === undefined ||
+        !Number.isFinite(width) ||
+        !Number.isFinite(depth) ||
+        width <= 0 ||
+        depth <= 0 ||
+        !Number.isInteger(segments) ||
+        segments < 1 ||
+        segments > 32
+      )
+        fail('LANG-E009', 'Invalid BEVEL dimensions', nameToken.span);
+      return {
+        kind: 'command',
+        name,
+        body: null,
+        bevel: {
+          width,
+          depth,
+          segments,
+          ...(permissive === undefined ? {} : { permissive }),
+          ...(edgecollapse === undefined ? {} : { edgecollapse }),
+          ...(miterlimit === undefined ? {} : { miterlimit }),
+        },
+        span: makeSpan(nameToken.span, end.span),
+      };
+    }
+    if (!preserveName && name === 'RAILWARP') {
+      this.expectPunctuation('(');
+      const lower = this.expectIdentifier().text;
+      this.expectPunctuation(',');
+      const upper = this.expectIdentifier().text;
+      this.expectPunctuation(')');
+      if (!this.isPunctuation('{')) fail('LANG-E009', 'RAILWARP requires a body', nameToken.span);
+      const body = this.parseShape();
+      return {
+        kind: 'command',
+        name,
+        body,
+        rails: { lower, upper },
+        span: makeSpan(nameToken.span, body.span),
+      };
+    }
+    if (!preserveName && name === 'UVRECT') {
+      this.expectPunctuation('(');
+      const values: number[] = [];
+      for (let i = 0; i < 4; i++) {
+        if (i) this.expectPunctuation(',');
+        values.push(this.parseSignedNumber().value);
+      }
+      const end = this.expectPunctuation(')');
+      const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = values;
+      if (!values.every(Number.isFinite) || x1 <= x0 || y1 <= y0 || this.isPunctuation('{'))
+        fail('LANG-E009', 'Invalid UVRECT', nameToken.span);
+      return {
+        kind: 'command',
+        name,
+        body: null,
+        uvrect: [x0, y0, x1, y1],
+        span: makeSpan(nameToken.span, end.span),
+      };
+    }
+    if (!preserveName && name === 'MESH') {
+      this.expectPunctuation('(');
+      const resource = this.advance();
+      if (
+        resource.kind !== 'string' ||
+        typeof resource.value !== 'string' ||
+        !resource.value.length ||
+        resource.value.length > 256
+      )
+        fail('LANG-E009', 'MESH requires a nonempty resource name <=256 characters', resource.span);
+      const close = this.expectPunctuation(')');
+      const body = this.isPunctuation('{') ? this.parseShape() : null;
+      return {
+        kind: 'command',
+        name,
+        mesh: resource.value,
+        body,
+        span: makeSpan(nameToken.span, body?.span ?? close.span),
+      };
+    }
+    if (!preserveName && name === 'GLYPHS') {
+      this.expectPunctuation('(');
+      const font = this.advance();
+      if (font.kind !== 'string' || typeof font.value !== 'string' || !font.value.length)
+        fail('LANG-E009', 'GLYPHS requires a resource string', font.span);
+      this.expectPunctuation(',');
+      const text = this.advance();
+      if (text.kind !== 'string' || typeof text.value !== 'string')
+        fail('LANG-E009', 'GLYPHS requires a text string', text.span);
+      let tolerance = 0.002;
+      if (this.isPunctuation(',')) {
+        this.advance();
+        const t = this.advance();
+        if (
+          t.kind !== 'number' ||
+          typeof t.value !== 'number' ||
+          !Number.isFinite(t.value) ||
+          t.value <= 0
+        )
+          fail('LANG-E009', 'Invalid glyph tolerance', t.span);
+        tolerance = t.value;
+      }
+      const close = this.expectPunctuation(')');
+      if (this.isPunctuation('{'))
+        fail('LANG-E009', 'GLYPHS does not accept a body', this.peek().span);
+      return {
+        kind: 'command',
+        name,
+        body: null,
+        glyphs: { font: font.value, text: text.value, tolerance },
+        span: makeSpan(nameToken.span, close.span),
+      };
+    }
+    let profile: string | undefined;
     let end = nameToken.span;
+    if (this.isPunctuation('(')) {
+      if (preserveName || (name !== 'LINETO' && name !== 'ALINETO')) {
+        fail(
+          'LANG-E009',
+          'Line profile selectors are only valid on LINETO and ALINETO',
+          this.peek().span,
+        );
+      }
+      this.advance();
+      if (this.isPunctuation(')')) {
+        fail('LANG-E014', 'Line profile selector requires a rule name', this.peek().span);
+      }
+      const profileToken = this.expectIdentifier();
+      const close = this.expectPunctuation(')');
+      profile = profileToken.text;
+      end = close.span;
+    }
+
+    let body: Shape | null = null;
     if (this.isPunctuation('{')) {
       body = this.parseShape();
       end = body.span;
+    }
+    if (!preserveName && name === 'CONTOUR' && body === null) {
+      fail('LANG-E009', 'CONTOUR requires a body', nameToken.span);
     }
     return {
       kind: 'command',
       name,
       body,
+      ...(profile === undefined ? {} : { profile }),
       span: makeSpan(nameToken.span, end),
     };
   }
@@ -562,6 +1020,8 @@ class Parser {
   private parseSelector(): Selector {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
+    if (nameToken.text.toUpperCase() === 'MATERIAL')
+      fail('MAT-E001', 'MATERIAL is reserved', nameToken.span);
     if (this.selectorNames.has(nameToken.text)) {
       fail('LANG-E011', `Duplicate selector "${nameToken.text}"`, nameToken.span);
     }
@@ -600,6 +1060,8 @@ class Parser {
   private parseIsosurface(): Isosurface {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
+    if (nameToken.text.toUpperCase() === 'MATERIAL')
+      fail('MAT-E001', 'MATERIAL is reserved', nameToken.span);
     this.isosurfaceNames.add(nameToken.text);
     this.expectPunctuation('{');
     this.depth++;
@@ -668,6 +1130,18 @@ class Parser {
     const start = this.advance();
     const name = start.text;
     if (name === 'uniform') return this.parseUniformDirective(start);
+    if (name === 'lightrule') {
+      if (this.lightRuleSeen) {
+        fail('LANG-E011', 'Duplicate lightrule declaration', start.span);
+      }
+      this.lightRuleSeen = true;
+    }
+    if (name === 'cameratarget') {
+      if (this.cameraTargetSeen) {
+        fail('LANG-E011', 'Duplicate cameratarget declaration', start.span);
+      }
+      this.cameraTargetSeen = true;
+    }
 
     const spec = DIRECTIVE_SPECS.get(name);
     if (spec === undefined) {
@@ -889,7 +1363,10 @@ class Parser {
     }
   }
 
-  private parsePropertyNumber(label: string): { readonly value: number; readonly span: Span } {
+  private parsePropertyNumber(label: string): {
+    readonly value: number;
+    readonly span: Span;
+  } {
     const token = this.peek();
     if (token.kind === 'directive') {
       fail('LANG-E006', 'Preprocessor directives are deferred', token.span);

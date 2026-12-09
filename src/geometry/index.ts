@@ -1,20 +1,44 @@
-import type { CommandStream, IsosurfaceDef, Quat, Vec3, Vec4 } from '../ir/index.js';
+import type {
+  CommandStream,
+  IsosurfaceDef,
+  LineProfile,
+  LineProfilePoint,
+  Quat,
+  Vec3,
+  Vec4,
+} from '../ir/index.js';
 import { definitionField, marchingCubes } from '../isosurfaces/index.js';
 import type { IsosurfaceMesh } from '../isosurfaces/index.js';
+import {
+  LEGACY_MATERIAL_ID,
+  type MaterialPatch,
+  type SurfaceMaterial,
+  resolveMaterial,
+  validateMaterialPatch,
+} from '../materials/index.js';
+import { normalizeQuat, rotateVector } from '../math/quaternions.js';
 import {
   EPSILON,
   addScaled,
   cross,
+  dot,
   length,
   lerp,
   lerpVec3,
   lerpVec4,
   normalize,
-  normalizeQuat,
-  rotateVector,
-  smoothstep,
   subtract,
-} from './math.js';
+} from '../math/vectors.js';
+import { type MeshData, MeshError, snapshotMeshResources } from '../meshes/index.js';
+import { BALL_TRIANGLES, ballMesh } from './ball-mesh.js';
+import { validateBevelShell } from './bevel-shell.js';
+import { bevelRings } from './bevel.js';
+import { compoundBevelRings } from './compound-bevel.js';
+import { compoundProfile } from './compound-profile.js';
+import { edgeCollapseBevel } from './edge-collapse-bevel.js';
+import { smoothstep } from './math.js';
+import type { AnalyticPrimitive } from './primitives.js';
+import { quantizedCapTriangles } from './quantized-cap.js';
 import type {
   GeometryBuffers,
   GeometryDiagnostic,
@@ -29,8 +53,10 @@ export type {
   GeometryResult,
 } from './types.js';
 export { smoothstep } from './math.js';
+export type { AnalyticPrimitive, BallPrimitive } from './primitives.js';
 
-export const BONE_CAP = 32;
+import { BONE_CAP } from './constants.js';
+export { BONE_CAP } from './constants.js';
 export const SEGMENT_WIDTH = 1;
 export const BLEND_STEPS = 8;
 export const ZERO_LENGTH_EPSILON = EPSILON;
@@ -53,7 +79,18 @@ function fail(code: string, message: string, commandIndex?: number): never {
   );
 }
 
+interface PathInfo {
+  first: number;
+  last: number;
+  profiled: boolean;
+  profileKey: string | null | undefined;
+  mixed: boolean;
+}
+
+type PathMap = Map<number, PathInfo>;
+
 interface BuildFrame {
+  readonly material?: MaterialPatch;
   readonly position: Vec3;
   readonly orientation: Quat;
   readonly scale: number;
@@ -63,11 +100,17 @@ interface BuildFrame {
 }
 
 class Builder {
+  private readonly materialTable: SurfaceMaterial[] = [];
+  private readonly materialIds: number[] = [];
+  private readonly materialKeys = new Map<string, number>();
+  private materialSeen = false;
+
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
   private readonly weights: number[] = [];
   private readonly bones: number[] = [];
+  private readonly primitives: AnalyticPrimitive[] = [];
 
   emit(
     position: Vec3,
@@ -76,7 +119,25 @@ class Builder {
     weight: Vec4,
     bone: number,
     commandIndex: number,
+    material?: MaterialPatch,
   ): void {
+    if (material !== undefined) this.materialSeen = true;
+    if (this.positions.length % 12 === 0) {
+      let id = LEGACY_MATERIAL_ID;
+      if (material !== undefined) {
+        const resolved = resolveMaterial(material, color);
+        const key = JSON.stringify(resolved);
+        const existing = this.materialKeys.get(key);
+        if (existing !== undefined) id = existing;
+        else {
+          id = this.materialTable.length;
+          if (id >= LEGACY_MATERIAL_ID) fail('MAT-E003', 'Material table exhausted', commandIndex);
+          this.materialTable.push(resolved);
+          this.materialKeys.set(key, id);
+        }
+      }
+      this.materialIds.push(id);
+    }
     assertFloat32(position, commandIndex, 'position');
     assertFloat32(normal, commandIndex, 'normal');
     assertFloat32(color, commandIndex, 'colour');
@@ -88,13 +149,117 @@ class Builder {
     this.bones.push(bone);
   }
 
+  mesh(frame: BuildFrame, mesh: MeshData, index: number): void {
+    if (this.positions.length % 12 !== 0)
+      fail('GEO-E001', 'MESH requires complete preceding triangle triples', index);
+    if (frame.material?.texture && !mesh.uvs)
+      throw new MeshError('MSH-E004', 'Textured mesh requires supplied OBJ UV coordinates');
+    if (frame.scale === 0) return;
+    const order = frame.scale < 0 ? [0, 2, 1] : [0, 1, 2];
+    for (let triangle = 0; triangle < mesh.positions.length / 9; triangle++)
+      for (const corner of order) {
+        const vertex = triangle * 3 + corner;
+        const offset = vertex * 3;
+        const local: Vec3 = [
+          mesh.positions[offset] ?? 0,
+          mesh.positions[offset + 1] ?? 0,
+          mesh.positions[offset + 2] ?? 0,
+        ];
+        const point = rotateVector(frame.orientation, multiplyVec3(local, frame.scale));
+        const normal = transformNormal(
+          frame.orientation,
+          [mesh.normals[offset] ?? 0, mesh.normals[offset + 1] ?? 0, mesh.normals[offset + 2] ?? 0],
+          Math.sign(frame.scale),
+          index,
+        );
+        this.emit(
+          [
+            point[0] + frame.position[0],
+            point[1] + frame.position[1],
+            point[2] + frame.position[2],
+          ],
+          normal,
+          frame.color,
+          [
+            (mesh.uvs?.[vertex * 2] ?? 0) + frame.weight[0],
+            (mesh.uvs?.[vertex * 2 + 1] ?? 0) + frame.weight[1],
+            frame.weight[2],
+            frame.weight[3],
+          ],
+          frame.bone,
+          index,
+          frame.material,
+        );
+      }
+  }
+
+  ball(frame: BuildFrame, index: number): void {
+    assertFloat32(
+      [...frame.position, ...frame.color, ...frame.weight, frame.scale],
+      index,
+      'BALL attributes',
+    );
+    const orientation = frame.orientation;
+    const radius = Math.abs(frame.scale);
+    if (radius === 0) return;
+    if (Math.fround(radius) === 0) fail('GEO-E003', 'BALL radius underflows Float32', index);
+    assertFloat32(
+      frame.position.flatMap((v) => [v - radius, v + radius]),
+      index,
+      'BALL bounds',
+    );
+    if (this.positions.length % 12 !== 0)
+      fail('GEO-E001', 'BALL requires complete preceding triangle triples', index);
+    const firstTriangle = this.positions.length / 12;
+    for (const local of ballMesh()) {
+      const n = rotateVector(orientation, local);
+      const position: Vec3 = [
+        frame.position[0] + n[0] * radius,
+        frame.position[1] + n[1] * radius,
+        frame.position[2] + n[2] * radius,
+      ];
+      this.emit(position, n, frame.color, frame.weight, frame.bone, index, frame.material);
+    }
+    this.primitives.push({
+      kind: 'ball',
+      center: [...frame.position],
+      radius,
+      color: [...frame.color],
+      weight: [...frame.weight],
+      bone: frame.bone,
+      ...(frame.material === undefined
+        ? {}
+        : { materialId: this.materialIds[firstTriangle] as number }),
+      firstTriangle,
+      triangleCount: BALL_TRIANGLES,
+    });
+  }
+
+  bevelCheckpoint(): number {
+    return this.positions.length;
+  }
+
+  validateBevelSince(start: number, index: number): void {
+    try {
+      validateBevelShell(this.positions, start);
+    } catch (error) {
+      fail('GEO-E005', error instanceof Error ? error.message : 'Invalid bevel shell', index);
+    }
+  }
+
   finish(): GeometryBuffers {
+    if (this.materialSeen && this.positions.length % 12 !== 0)
+      fail('MAT-E003', 'Material geometry requires complete triangle triples');
     return {
+      ...(this.materialTable.length
+        ? { materials: this.materialTable, materialIds: Uint32Array.from(this.materialIds) }
+        : {}),
       positions: Float32Array.from(this.positions),
       normals: Float32Array.from(this.normals),
       colors: Float32Array.from(this.colors),
       weights: Float32Array.from(this.weights),
       bones: Uint16Array.from(this.bones),
+      ...(this.primitives.length ? { primitives: this.primitives } : {}),
     };
   }
 }
@@ -111,6 +276,12 @@ export function buildGeometry(stream: CommandStream, options?: GeometryOptions):
   try {
     return { ok: true, buffers: build(stream as unknown, options), diagnostics: [] };
   } catch (error) {
+    if (error instanceof MeshError)
+      return {
+        ok: false,
+        buffers: null,
+        diagnostics: [{ code: error.code, message: error.message }],
+      };
     if (error instanceof GeometryFailure) {
       return { ok: false, buffers: null, diagnostics: [error.diagnostic] };
     }
@@ -134,10 +305,35 @@ function build(input: unknown, options: GeometryOptions | undefined): GeometryBu
   }
   const commands = stream.commands as readonly unknown[];
   const builder = new Builder();
+  const meshes = options?.meshes === undefined ? undefined : snapshotMeshResources(options.meshes);
+  let meshTriangles = 0;
+  const defaultProfile = readLineProfile(stream.lineProfile);
+  const profiles = readLineProfiles(stream.lineProfiles);
+  const paths =
+    defaultProfile === null && profiles.size === 0 && !hasProfileSelector(commands)
+      ? null
+      : collectPathInfo(commands, defaultProfile, profiles);
   const isosurfaces: IsosurfaceCache = { definitions: null, meshes: new Map() };
   commands.forEach((command, index) => {
     const record = asRecord(command, `commands[${index}]`);
     const kind = record.kind;
+    if (kind === 'mesh') {
+      const name = record.name;
+      if (typeof name !== 'string' || !meshes || !Object.hasOwn(meshes, name))
+        throw new MeshError('MSH-E003', `Unknown mesh resource ${String(name)}`);
+      const mesh = meshes[name];
+      if (!mesh) throw new MeshError('MSH-E003', `Unknown mesh ${name}`);
+      const frame = readFrame(record.frame, index);
+      meshTriangles += frame.scale === 0 ? 0 : mesh.positions.length / 9;
+      if (meshTriangles > 200000)
+        throw new MeshError('MSH-E002', 'Expanded mesh triangle budget exceeded');
+      builder.mesh(frame, mesh, index);
+      return;
+    }
+    if (kind === 'ball') {
+      builder.ball(readFrame(record.frame, index), index);
+      return;
+    }
     if (kind === 'isosurface') {
       const name = record.name;
       if (typeof name !== 'string') {
@@ -155,7 +351,19 @@ function build(input: unknown, options: GeometryOptions | undefined): GeometryBu
     if (kind === 'segment') {
       const from = readFrame(record.from, index);
       const to = readFrame(record.to, index);
-      emitSegment(builder, from, to, readSegmentCommand(record, index), index);
+      const commandName = readSegmentName(record, index);
+      emitSegment(
+        builder,
+        from,
+        to,
+        commandName,
+        readPath(record.path, index),
+        readProfileName(record.profile, index),
+        defaultProfile,
+        profiles,
+        paths,
+        index,
+      );
       return;
     }
     fail('GEO-E001', `Unknown command kind "${String(kind)}"`, index);
@@ -176,10 +384,7 @@ function emitIsosurface(
   options: GeometryOptions | undefined,
   cache: IsosurfaceCache,
 ): void {
-  const orientation = normalizeQuat(frame.orientation);
-  if (orientation === null) {
-    fail('GEO-E003', 'Degenerate frame orientation', commandIndex);
-  }
+  const orientation = frame.orientation;
   if (cache.definitions === null) {
     cache.definitions = indexIsosurfaces(options);
   }
@@ -268,9 +473,9 @@ function emitIsosurface(
       [p1, p2] = [p2, p1];
       [n1, n2] = [n2, n1];
     }
-    builder.emit(p0, n0, frame.color, frame.weight, frame.bone, commandIndex);
-    builder.emit(p1, n1, frame.color, frame.weight, frame.bone, commandIndex);
-    builder.emit(p2, n2, frame.color, frame.weight, frame.bone, commandIndex);
+    builder.emit(p0, n0, frame.color, frame.weight, frame.bone, commandIndex, frame.material);
+    builder.emit(p1, n1, frame.color, frame.weight, frame.bone, commandIndex, frame.material);
+    builder.emit(p2, n2, frame.color, frame.weight, frame.bone, commandIndex, frame.material);
   }
 }
 
@@ -306,7 +511,7 @@ function transformNormal(
     normal[1] / scale,
     normal[2] / scale,
   ]);
-  const normalized = normalize(rotated);
+  const normalized = normalize(rotated, EPSILON);
   if (normalized === null) {
     fail('GEO-E003', 'Degenerate isosurface normal', commandIndex);
   }
@@ -318,50 +523,298 @@ function multiplyVec3(v: Vec3, scale: number): Vec3 {
 }
 
 function emitVertex(builder: Builder, frame: BuildFrame, index: number): void {
-  const orientation = normalizeQuat(frame.orientation);
-  if (orientation === null) {
-    fail('GEO-E003', 'Degenerate frame orientation', index);
-  }
-  const normal = normalize(rotateVector(orientation, [0, 0, 1]));
+  const orientation = frame.orientation;
+  const normal = normalize(rotateVector(orientation, [0, 0, 1]), EPSILON);
   if (normal === null) {
     fail('GEO-E003', 'Degenerate vertex normal', index);
   }
-  builder.emit(frame.position, normal, frame.color, frame.weight, frame.bone, index);
+  builder.emit(
+    frame.position,
+    normal,
+    frame.color,
+    frame.weight,
+    frame.bone,
+    index,
+    frame.material,
+  );
 }
 
 type SegmentMode = 'straight' | 'blend';
+
+function readLineProfile(value: unknown, label = 'lineProfile'): LineProfile | null {
+  if (value === undefined) return null;
+  const profile = asRecord(value, label);
+  const points = asArray(profile.points, `${label}.points`).map((point, index) =>
+    readLineProfilePoint(point, index, label),
+  );
+  const closed = asBooleanValue(profile.closed, `${label}.closed`);
+  const cap = asBooleanValue(profile.cap, `${label}.cap`);
+  let bevel: LineProfile['bevel'];
+  if (profile.bevel !== undefined) {
+    const b = asRecord(profile.bevel, label);
+    for (const key of ['width', 'depth', 'segments'])
+      if (typeof b[key] !== 'number' || !Number.isFinite(b[key]))
+        fail('GEO-E005', 'Invalid bevel metadata');
+    if (
+      (b.width as number) <= 0 ||
+      (b.depth as number) <= 0 ||
+      !Number.isInteger(b.segments) ||
+      (b.segments as number) < 1 ||
+      (b.segments as number) > 32
+    )
+      fail('GEO-E005', 'Invalid bevel dimensions');
+    if (b.edgecollapse !== undefined && typeof b.edgecollapse !== 'boolean')
+      fail('GEO-E005', 'Invalid bevel edgecollapse flag');
+    if (b.permissive !== undefined && typeof b.permissive !== 'boolean')
+      fail('GEO-E005', 'Invalid bevel permissive flag');
+    if (
+      b.miterlimit !== undefined &&
+      (typeof b.miterlimit !== 'number' || !Number.isFinite(b.miterlimit) || b.miterlimit < 1)
+    )
+      fail('GEO-E005', 'Invalid miterlimit');
+    bevel = {
+      ...(b.miterlimit === undefined ? {} : { miterlimit: b.miterlimit as number }),
+      width: b.width as number,
+      depth: b.depth as number,
+      segments: b.segments as number,
+      ...(b.permissive === undefined ? {} : { permissive: b.permissive as boolean }),
+      ...(b.edgecollapse === undefined ? {} : { edgecollapse: b.edgecollapse as boolean }),
+    };
+    if (profile.contours === undefined) return { points, closed, cap, bevel };
+  }
+  if (profile.contours !== undefined) {
+    if (points.length || closed) fail('GEO-E005', 'Invalid compound profile representation');
+    const contours = asArray(profile.contours, `${label}.contours`).map((entry, i) => {
+      const c = asRecord(entry, `${label}.contours[${i}]`);
+      return {
+        points: asArray(c.points, label).map((p, j) => readLineProfilePoint(p, j, label)),
+        closed: asBooleanValue(c.closed, label),
+      };
+    });
+    if (cap && (!contours.length || contours.some((c) => !c.closed || c.points.length < 3)))
+      fail('GEO-E005', 'Compound CAP requires closed contours');
+    if (contours.some((c) => c.closed)) {
+      try {
+        return {
+          points,
+          closed,
+          cap,
+          contours: compoundProfile(contours).contours,
+          ...(bevel ? { bevel } : {}),
+        };
+      } catch (error) {
+        fail('GEO-E005', error instanceof Error ? error.message : 'Invalid compound profile');
+      }
+    }
+    return { points, closed, cap, contours, ...(bevel ? { bevel } : {}) };
+  }
+  if (cap && !closed) fail('GEO-E005', 'CAP requires a closed line profile');
+  return { points, closed, cap };
+}
+
+function readLineProfiles(value: unknown): Map<string, LineProfile> {
+  const profiles = new Map<string, LineProfile>();
+  if (value === undefined) return profiles;
+  const record = asRecord(value, 'lineProfiles');
+  for (const [name, entry] of Object.entries(record)) {
+    if (name.length === 0) fail('GEO-E005', 'Line profile names must be non-empty');
+    const profile = readLineProfile(entry, `lineProfiles.${name}`);
+    if (profile !== null) profiles.set(name, profile);
+  }
+  return profiles;
+}
+
+function readLineProfilePoint(value: unknown, index: number, label: string): LineProfilePoint {
+  const point = asRecord(value, `${label}.points[${index}]`);
+  return {
+    position: readProfileTuple(point.position, 3, index, 'position', label) as unknown as Vec3,
+    normal: readProfileTuple(point.normal, 3, index, 'normal', label) as unknown as Vec3,
+    color: readProfileTuple(point.color, 4, index, 'color', label) as unknown as Vec4,
+    weight: readProfileTuple(point.weight, 4, index, 'weight', label) as unknown as Vec4,
+  };
+}
+
+function readProfileTuple(
+  value: unknown,
+  size: number,
+  index: number,
+  field: string,
+  label: string,
+): readonly number[] {
+  if (!Array.isArray(value) || value.length !== size) {
+    fail('GEO-E005', `${label}.${field} must have ${size} numbers`, index);
+  }
+  const result = value.map((entry) => {
+    if (typeof entry !== 'number' || !Number.isFinite(entry)) {
+      fail('GEO-E005', `${label}.${field} must be finite`, index);
+    }
+    return entry;
+  });
+  return result;
+}
+
+function asBooleanValue(value: unknown, what: string): boolean {
+  if (typeof value !== 'boolean') fail('GEO-E001', `${what} must be a boolean`);
+  return value;
+}
+
+function readPath(value: unknown, index: number): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    fail('GEO-E006', 'segment.path must be a non-negative integer', index);
+  }
+  return value;
+}
+
+function readProfileName(value: unknown, index: number): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.length === 0) {
+    fail('GEO-E005', 'segment.profile must be a non-empty string', index);
+  }
+  return value;
+}
+
+function hasProfileSelector(commands: readonly unknown[]): boolean {
+  for (let index = 0; index < commands.length; index++) {
+    const record = asRecord(commands[index], `commands[${index}]`);
+    if (record.kind === 'segment' && record.profile !== undefined) return true;
+  }
+  return false;
+}
+
+function readSegmentName(record: Record<string, unknown>, index: number): string | undefined {
+  const value = record.command;
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    fail('GEO-E001', 'segment.command must be a string', index);
+  }
+  const name = value.toUpperCase();
+  if (name === 'BLENDTO' || STRAIGHT_COMMANDS.has(name)) return name;
+  fail('GEO-E002', `Unknown segment command "${value}"`, index);
+}
+
+function collectPathInfo(
+  commands: readonly unknown[],
+  defaultProfile: LineProfile | null,
+  profiles: Map<string, LineProfile>,
+): PathMap {
+  const paths: PathMap = new Map();
+  let last = -1;
+  const seen = new Set<number>();
+  let missingPath = false;
+
+  commands.forEach((value, index) => {
+    const record = asRecord(value, `commands[${index}]`);
+    if (record.kind !== 'segment') return;
+    const path = readPath(record.path, index);
+    const selector = readProfileName(record.profile, index);
+    if (selector !== undefined && !profiles.has(selector)) {
+      fail('GEO-E005', `Unknown line profile "${selector}"`, index);
+    }
+    const name = readSegmentName(record, index);
+    if (name !== undefined && name !== 'LINETO' && name !== 'ALINETO' && selector !== undefined) {
+      fail('GEO-E005', 'Line profile selectors are only valid on LINETO and ALINETO', index);
+    }
+    const profile = selector === undefined ? defaultProfile : (profiles.get(selector) ?? null);
+    const profileKey = selector ?? (profile === null ? undefined : null);
+    const profiled = (name === 'LINETO' || name === 'ALINETO') && profile !== null;
+    if (path === undefined) {
+      if (profiled && profile.cap) missingPath = true;
+      return;
+    }
+    if (path < last || (seen.has(path) && path !== last)) {
+      fail('GEO-E006', 'segment paths must be monotonic and may not reappear', index);
+    }
+    const existing = paths.get(path);
+    if (existing === undefined) {
+      paths.set(path, {
+        first: index,
+        last: index,
+        profiled,
+        profileKey: profiled ? profileKey : undefined,
+        mixed: false,
+      });
+      seen.add(path);
+    } else {
+      existing.last = index;
+      existing.profiled = existing.profiled && profiled;
+      if (profiled) {
+        if (existing.profileKey === undefined) {
+          existing.profileKey = profileKey;
+        } else if (existing.profileKey !== profileKey) {
+          existing.mixed = true;
+        }
+      }
+    }
+    last = path;
+  });
+
+  if (missingPath) {
+    fail('GEO-E006', 'CAP requires explicit segment path ids');
+  }
+  return paths;
+}
+
+function readSegmentMode(name: string | undefined): SegmentMode {
+  return name === 'BLENDTO' ? 'blend' : 'straight';
+}
 
 function emitSegment(
   builder: Builder,
   from: BuildFrame,
   to: BuildFrame,
-  mode: SegmentMode,
+  commandName: string | undefined,
+  path: number | undefined,
+  profileName: string | undefined,
+  defaultProfile: LineProfile | null,
+  profiles: Map<string, LineProfile>,
+  paths: PathMap | null,
   index: number,
 ): void {
+  const mode = readSegmentMode(commandName);
   const delta = subtract(to.position, from.position);
   const distance = length(delta);
   if (!Number.isFinite(distance)) {
     fail('GEO-E003', 'Non-finite segment coordinate', index);
   }
-  if (distance <= ZERO_LENGTH_EPSILON) return;
+  if (distance <= ZERO_LENGTH_EPSILON) {
+    const candidate = profileName === undefined ? defaultProfile : profiles.get(profileName);
+    if (candidate?.bevel) fail('GEO-E005', 'Zero-length bevel extrusion', index);
+    return;
+  }
 
-  const direction = normalize(delta);
+  const canProfile = commandName === 'LINETO' || commandName === 'ALINETO';
+  if (
+    !canProfile &&
+    (profileName === undefined ? defaultProfile : profiles.get(profileName))?.bevel
+  )
+    fail('GEO-E005', 'BEVEL requires LINETO/ALINETO', index);
+  if (profileName !== undefined && !canProfile) {
+    fail('GEO-E005', 'Line profile selectors are only valid on LINETO and ALINETO', index);
+  }
+  const profile = profileName === undefined ? defaultProfile : (profiles.get(profileName) ?? null);
+  if (profileName !== undefined && profile === null) {
+    fail('GEO-E005', `Unknown line profile "${profileName}"`, index);
+  }
+  if (profile !== null && canProfile) {
+    emitProfileSegment(builder, from, to, profile, paths, path, index);
+    return;
+  }
+
+  const direction = normalize(delta, EPSILON);
   if (direction === null) {
     fail('GEO-E003', 'Degenerate segment direction', index);
   }
-  const orientation = normalizeQuat(from.orientation);
-  if (orientation === null) {
-    fail('GEO-E003', 'Degenerate frame orientation', index);
-  }
+  const orientation = from.orientation;
 
-  let side = normalize(cross(rotateVector(orientation, [0, 0, 1]), direction));
+  let side = normalize(cross(rotateVector(orientation, [0, 0, 1]), direction), EPSILON);
   if (side === null) {
-    side = normalize(cross(rotateVector(orientation, [1, 0, 0]), direction));
+    side = normalize(cross(rotateVector(orientation, [1, 0, 0]), direction), EPSILON);
   }
   if (side === null) {
     fail('GEO-E003', 'Degenerate segment side vector', index);
   }
-  const normal = normalize(cross(direction, side));
+  const normal = normalize(cross(direction, side), EPSILON);
   if (normal === null) {
     fail('GEO-E003', 'Degenerate segment normal', index);
   }
@@ -371,6 +824,516 @@ function emitSegment(
     return;
   }
   emitQuad(builder, from, to, side, normal, index);
+}
+
+interface ProfileVertex {
+  readonly material?: MaterialPatch;
+  readonly position: Vec3;
+  readonly normal: Vec3;
+  readonly color: Vec4;
+  readonly weight: Vec4;
+  readonly bone: number;
+}
+
+function emitProfileSegment(
+  builder: Builder,
+  from: BuildFrame,
+  to: BuildFrame,
+  profile: LineProfile,
+  paths: PathMap | null,
+  path: number | undefined,
+  index: number,
+): void {
+  if (profile.bevel) {
+    if (
+      profile.bevel.edgecollapse &&
+      (profile.bevel.permissive || profile.bevel.miterlimit !== undefined)
+    )
+      fail('GEO-E005', 'edgecollapse cannot combine with permissive or miterlimit', index);
+    if (profile.bevel.miterlimit !== undefined && !profile.bevel.permissive)
+      fail('GEO-E005', 'miterlimit requires permissive true', index);
+    const info = path === undefined ? undefined : paths?.get(path);
+    const qFrom = from.orientation;
+    const qTo = to.orientation;
+    const axis = rotateVector(qFrom, [0, 0, 1]);
+    const delta = subtract(to.position, from.position);
+    const distance = length(delta);
+    if (
+      !info ||
+      info.mixed ||
+      info.first !== info.last ||
+      !info.profiled ||
+      from.scale <= 0 ||
+      from.scale !== to.scale ||
+      Math.abs(qFrom.reduce((sum, v, i) => sum + v * (qTo[i] ?? 0), 0)) < 1 - 1e-10 ||
+      dot(axis, delta) / distance < 1 - 1e-10 ||
+      from.bone !== to.bone ||
+      JSON.stringify(from.material) !== JSON.stringify(to.material) ||
+      from.color.some((v, i) => v !== to.color[i]) ||
+      from.weight.some((v, i) => v !== to.weight[i])
+    )
+      fail('GEO-E005', 'Unsupported bevel sweep', index);
+    const stitch = (rings: ReturnType<typeof bevelRings>, eventPatch = false): void => {
+      for (let k = 0; k < rings.length - 1; k++) {
+        const lower = rings[k] as readonly LineProfilePoint[];
+        const upper = rings[k + 1] as readonly LineProfilePoint[];
+        for (let i = 0; i < lower.length; i++) {
+          const j = (i + 1) % lower.length;
+          const vertex = (p: LineProfilePoint) =>
+            profileVertex(
+              from,
+              !eventPatch && k === profile.bevel?.segments
+                ? { ...p, normal: normalize([p.normal[0], p.normal[1], 0]) ?? [1, 0, 0] }
+                : p,
+              index,
+            );
+          const a = vertex(lower[i] as LineProfilePoint);
+          const b = vertex(upper[i] as LineProfilePoint);
+          const c = vertex(upper[j] as LineProfilePoint);
+          const d = vertex(lower[j] as LineProfilePoint);
+          const triangle = (a: ProfileVertex, b: ProfileVertex, c: ProfileVertex) => {
+            // Match the final buffer representation when detecting event degeneracy.
+            const rounded = (p: Vec3): Vec3 =>
+              eventPatch ? [Math.fround(p[0]), Math.fround(p[1]), Math.fround(p[2])] : p;
+            const origin = rounded(a.position);
+            const ab = subtract(rounded(b.position), origin);
+            const ac = subtract(rounded(c.position), origin);
+            if (eventPatch && length(cross(ab, ac)) <= 1e-12 * Math.max(dot(ab, ab), dot(ac, ac)))
+              return;
+            emitProfileTriangle(builder, a, b, c, index);
+          };
+          triangle(a, b, c);
+          triangle(a, c, d);
+        }
+      }
+    };
+    if (profile.contours || profile.bevel.permissive || profile.bevel.edgecollapse) {
+      if (!profile.contours && (!profile.closed || !profile.cap))
+        fail('GEO-E005', 'BEVEL requires closed capped contours');
+      const compound = profile.contours
+        ? profile
+        : {
+            ...profile,
+            points: [],
+            closed: false,
+            contours: [{ points: profile.points, closed: true }],
+          };
+      let prepared: ReturnType<typeof compoundBevelRings> | ReturnType<typeof edgeCollapseBevel>;
+      try {
+        prepared = profile.bevel.edgecollapse
+          ? edgeCollapseBevel(compound, distance / from.scale)
+          : compoundBevelRings(compound, distance / from.scale);
+      } catch (error) {
+        fail('GEO-E005', error instanceof Error ? error.message : 'Invalid compound bevel', index);
+      }
+      const checkpoint = builder.bevelCheckpoint();
+      if ('patches' in prepared) {
+        for (const patch of prepared.patches) stitch(patch, true);
+      } else for (const rings of prepared.contourRings) stitch(rings);
+      const cap: ProfileCap = { normal: [0, 0, 1], triangles: prepared.caps.triangles };
+      const top = prepared.caps.points.map((p) => ({
+        ...p,
+        position: [p.position[0], p.position[1], distance / from.scale] as Vec3,
+      }));
+      const direction = normalize(delta) ?? [0, 0, 1];
+      const refinedCap = (points: readonly LineProfilePoint[]): ProfileCap => {
+        if (!profile.bevel?.edgecollapse) return cap;
+        try {
+          return {
+            ...cap,
+            triangles: quantizedCapTriangles(
+              points.map((p) => profileVertex(from, p, index).position),
+              cap.triangles,
+            ),
+          };
+        } catch (error) {
+          fail('GEO-E005', error instanceof Error ? error.message : 'Invalid quantized cap', index);
+        }
+      };
+      emitProfileCap(
+        builder,
+        from,
+        prepared.caps.points,
+        refinedCap(prepared.caps.points),
+        direction,
+        true,
+        index,
+      );
+      emitProfileCap(builder, from, top, refinedCap(top), direction, false, index);
+      if (profile.bevel.edgecollapse) builder.validateBevelSince(checkpoint, index);
+      return;
+    }
+    let rings: ReturnType<typeof bevelRings>;
+    try {
+      rings = bevelRings(profile, distance / from.scale);
+    } catch (error) {
+      fail('GEO-E005', error instanceof Error ? error.message : 'Invalid bevel', index);
+    }
+    stitch(rings);
+    const bottom = rings[0] as readonly LineProfilePoint[];
+    const top = rings[rings.length - 1] as readonly LineProfilePoint[];
+    const direction = normalize(delta) ?? [0, 0, 1];
+    emitProfileCap(
+      builder,
+      from,
+      bottom,
+      triangulateProfile(bottom, index),
+      direction,
+      true,
+      index,
+    );
+    emitProfileCap(builder, from, top, triangulateProfile(top, index), direction, false, index);
+    return;
+  }
+  if (profile.contours !== undefined) {
+    for (const contour of profile.contours)
+      emitProfileSegment(
+        builder,
+        from,
+        to,
+        {
+          ...contour,
+          points: contour.closed ? [...contour.points].reverse() : contour.points,
+          cap: false,
+        },
+        paths,
+        path,
+        index,
+      );
+    if (!profile.cap || path === undefined || paths === null) return;
+    const info = paths.get(path);
+    if (!info || !info.profiled || info.mixed) return;
+    const direction = normalize(subtract(to.position, from.position), EPSILON);
+    if (!direction) return;
+    let prepared: ReturnType<typeof compoundProfile>;
+    try {
+      prepared = compoundProfile(profile.contours);
+    } catch (error) {
+      fail('GEO-E005', error instanceof Error ? error.message : 'Invalid compound caps');
+    }
+    const cap: ProfileCap = { normal: [0, 0, 1], triangles: prepared.triangles };
+    if (info.first === index)
+      emitProfileCap(builder, from, prepared.points, cap, direction, true, index);
+    if (info.last === index)
+      emitProfileCap(builder, to, prepared.points, cap, direction, false, index);
+    return;
+  }
+  const points = profile.points;
+  if (points.length < 2) return;
+  const fromPoints = points.map((point) => profileVertex(from, point, index));
+  const toPoints = points.map((point) => profileVertex(to, point, index));
+  const edges = profile.closed ? points.length : points.length - 1;
+
+  for (let edge = 0; edge < edges; edge++) {
+    const next = (edge + 1) % points.length;
+    const a = fromPoints[edge];
+    const b = toPoints[edge];
+    const c = toPoints[next];
+    const d = fromPoints[next];
+    if (a === undefined || b === undefined || c === undefined || d === undefined) continue;
+    emitProfileTriangle(builder, a, b, c, index);
+    emitProfileTriangle(builder, a, c, d, index);
+  }
+
+  if (!profile.cap || !profile.closed || path === undefined || paths === null) return;
+  const info = paths.get(path);
+  if (info === undefined || !info.profiled || info.mixed) return;
+  const pathDirection = normalize(subtract(to.position, from.position), EPSILON);
+  if (pathDirection === null) return;
+  const cap = triangulateProfile(points, index);
+  if (info.first === index) emitProfileCap(builder, from, points, cap, pathDirection, true, index);
+  if (info.last === index) emitProfileCap(builder, to, points, cap, pathDirection, false, index);
+}
+
+function emitProfileTriangle(
+  builder: Builder,
+  a: ProfileVertex,
+  b: ProfileVertex,
+  c: ProfileVertex,
+  index: number,
+): void {
+  const geometric = normalize(
+    cross(subtract(b.position, a.position), subtract(c.position, a.position)),
+    EPSILON,
+  );
+  const storedNormals: Vec3 = [
+    a.normal[0] + b.normal[0] + c.normal[0],
+    a.normal[1] + b.normal[1] + c.normal[1],
+    a.normal[2] + b.normal[2] + c.normal[2],
+  ];
+  const second = geometric !== null && dot(geometric, storedNormals) < 0 ? c : b;
+  const third = second === b ? c : b;
+  builder.emit(a.position, a.normal, a.color, a.weight, a.bone, index, a.material);
+  builder.emit(
+    second.position,
+    second.normal,
+    second.color,
+    second.weight,
+    second.bone,
+    index,
+    second.material,
+  );
+  builder.emit(
+    third.position,
+    third.normal,
+    third.color,
+    third.weight,
+    third.bone,
+    index,
+    third.material,
+  );
+}
+
+function profileVertex(frame: BuildFrame, point: LineProfilePoint, index: number): ProfileVertex {
+  const orientation = frame.orientation;
+  const local = multiplyVec3(point.position, frame.scale);
+  const rotated = rotateVector(orientation, local);
+  const normal = normalize(rotateVector(orientation, point.normal), EPSILON);
+  if (normal === null) {
+    fail('GEO-E005', 'Line profile has a degenerate normal', index);
+  }
+  return {
+    position: [
+      frame.position[0] + rotated[0],
+      frame.position[1] + rotated[1],
+      frame.position[2] + rotated[2],
+    ],
+    normal,
+    color: addVec4(frame.color, point.color),
+    weight: addVec4(frame.weight, point.weight),
+    bone: frame.bone,
+    ...(frame.material === undefined ? {} : { material: frame.material }),
+  };
+}
+
+interface ProfileCap {
+  readonly triangles: readonly (readonly [number, number, number])[];
+  readonly normal: Vec3;
+}
+
+function emitProfileCap(
+  builder: Builder,
+  frame: BuildFrame,
+  points: readonly LineProfilePoint[],
+  cap: ProfileCap,
+  pathDirection: Vec3,
+  start: boolean,
+  index: number,
+): void {
+  if (points.length < 3) return;
+  const orientation = frame.orientation;
+  const worldNormal = normalize(rotateVector(orientation, cap.normal), EPSILON);
+  if (worldNormal === null) {
+    fail('GEO-E005', 'Line profile cap has a degenerate normal', index);
+  }
+  const directionSign = dot(worldNormal, pathDirection) < 0 ? -1 : 1;
+  const normal: Vec3 = scaleVec3(worldNormal, start ? -directionSign : directionSign);
+  const vertices = points.map((point) => profileVertex(frame, point, index));
+
+  for (const triangle of cap.triangles) {
+    const a = vertices[triangle[0]];
+    let b = vertices[triangle[1]];
+    let c = vertices[triangle[2]];
+    if (a === undefined || b === undefined || c === undefined) continue;
+    const triangleNormal = normalize(
+      cross(subtract(b.position, a.position), subtract(c.position, a.position)),
+      EPSILON,
+    );
+    if (triangleNormal !== null && dot(triangleNormal, normal) < 0) {
+      [b, c] = [c, b];
+    }
+    builder.emit(a.position, normal, a.color, a.weight, a.bone, index, a.material);
+    builder.emit(b.position, normal, b.color, b.weight, b.bone, index, b.material);
+    builder.emit(c.position, normal, c.color, c.weight, c.bone, index, c.material);
+  }
+}
+
+function triangulateProfile(points: readonly LineProfilePoint[], index: number): ProfileCap {
+  if (points.length < 3) return { triangles: [], normal: [0, 0, 1] };
+  const positions = points.map((point) => point.position);
+  const normal = polygonNormal(positions, index);
+  checkPlanar(positions, normal, index);
+  const projected = projectPolygon(positions, normal);
+  if (projected.length < 3) return { triangles: [], normal };
+  checkSimple(projected, index);
+  const area = signedArea(projected);
+  if (!Number.isFinite(area) || Math.abs(area) <= EPSILON) {
+    fail('GEO-E005', 'Line profile cap polygon is degenerate', index);
+  }
+  const order =
+    area < 0 ? [...Array(projected.length).keys()].reverse() : [...Array(projected.length).keys()];
+  const triangles: Array<readonly [number, number, number]> = [];
+  const polygon = [...order];
+  while (polygon.length > 3) {
+    let clipped = false;
+    for (let i = 0; i < polygon.length; i++) {
+      const prev = polygon[(i + polygon.length - 1) % polygon.length] as number;
+      const curr = polygon[i] as number;
+      const next = polygon[(i + 1) % polygon.length] as number;
+      if (!isEar(projected, polygon, prev, curr, next)) continue;
+      triangles.push([prev, curr, next]);
+      polygon.splice(i, 1);
+      clipped = true;
+      break;
+    }
+    if (!clipped) {
+      fail('GEO-E005', 'Line profile cap polygon is self-intersecting or degenerate', index);
+    }
+  }
+  if (polygon.length === 3) {
+    const [a, b, c] = polygon as [number, number, number];
+    if (!isConvex(projected, a, b, c)) {
+      fail('GEO-E005', 'Line profile cap polygon has invalid winding', index);
+    }
+    triangles.push([a, b, c]);
+  }
+  return { triangles, normal };
+}
+
+function polygonNormal(points: readonly Vec3[], index: number): Vec3 {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    if (a === undefined || b === undefined) continue;
+    x += (a[1] - b[1]) * (a[2] + b[2]);
+    y += (a[2] - b[2]) * (a[0] + b[0]);
+    z += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  const normal = normalize([x, y, z], EPSILON);
+  if (normal === null) {
+    fail('GEO-E005', 'Line profile cap polygon has no normal', index);
+  }
+  return normal;
+}
+
+function checkPlanar(points: readonly Vec3[], normal: Vec3, index: number): void {
+  const origin = points[0];
+  if (origin === undefined) return;
+  for (const point of points) {
+    const offset = subtract(point, origin);
+    if (Math.abs(dot(offset, normal)) > 1e-6) {
+      fail('GEO-E005', 'Line profile cap polygon is not planar', index);
+    }
+  }
+}
+
+function projectPolygon(points: readonly Vec3[], normal: Vec3): Vec3[] {
+  const ax = Math.abs(normal[0]);
+  const ay = Math.abs(normal[1]);
+  const az = Math.abs(normal[2]);
+  return points.map((point) =>
+    ax >= ay && ax >= az
+      ? [point[1], point[2], 0]
+      : ay >= ax && ay >= az
+        ? [point[2], point[0], 0]
+        : [point[0], point[1], 0],
+  );
+}
+
+function checkSimple(points: readonly Vec3[], index: number): void {
+  const count = points.length;
+  for (let edge = 0; edge < count; edge++) {
+    const a = points[edge];
+    const b = points[(edge + 1) % count];
+    if (a === undefined || b === undefined) continue;
+    for (let other = edge + 1; other < count; other++) {
+      if (other === (edge + 1) % count || (other + 1) % count === edge) continue;
+      const c = points[other];
+      const d = points[(other + 1) % count];
+      if (c === undefined || d === undefined) continue;
+      if (segmentsIntersect(a, b, c, d)) {
+        fail('GEO-E005', 'Line profile cap polygon is self-intersecting', index);
+      }
+    }
+  }
+}
+
+function segmentsIntersect(a: Vec3, b: Vec3, c: Vec3, d: Vec3): boolean {
+  const abC = cross2(a, b, c);
+  const abD = cross2(a, b, d);
+  const cdA = cross2(c, d, a);
+  const cdB = cross2(c, d, b);
+  if (
+    ((abC > EPSILON && abD < -EPSILON) || (abC < -EPSILON && abD > EPSILON)) &&
+    ((cdA > EPSILON && cdB < -EPSILON) || (cdA < -EPSILON && cdB > EPSILON))
+  ) {
+    return true;
+  }
+  if (Math.abs(abC) <= EPSILON && onSegment(a, c, b)) return true;
+  if (Math.abs(abD) <= EPSILON && onSegment(a, d, b)) return true;
+  if (Math.abs(cdA) <= EPSILON && onSegment(c, a, d)) return true;
+  if (Math.abs(cdB) <= EPSILON && onSegment(c, b, d)) return true;
+  return false;
+}
+
+function cross2(a: Vec3, b: Vec3, c: Vec3): number {
+  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+}
+
+function onSegment(a: Vec3, point: Vec3, b: Vec3): boolean {
+  return (
+    point[0] >= Math.min(a[0], b[0]) - EPSILON &&
+    point[0] <= Math.max(a[0], b[0]) + EPSILON &&
+    point[1] >= Math.min(a[1], b[1]) - EPSILON &&
+    point[1] <= Math.max(a[1], b[1]) + EPSILON
+  );
+}
+
+function signedArea(points: readonly Vec3[]): number {
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    if (a === undefined || b === undefined) continue;
+    area += a[0] * b[1] - b[0] * a[1];
+  }
+  return area / 2;
+}
+
+function isEar(
+  points: readonly Vec3[],
+  polygon: readonly number[],
+  prev: number,
+  curr: number,
+  next: number,
+): boolean {
+  if (!isConvex(points, prev, curr, next)) return false;
+  const a = points[prev];
+  const b = points[curr];
+  const c = points[next];
+  if (a === undefined || b === undefined || c === undefined) return false;
+  for (const index of polygon) {
+    if (index === prev || index === curr || index === next) continue;
+    const p = points[index];
+    if (p !== undefined && pointInTriangle(p, a, b, c)) return false;
+  }
+  return true;
+}
+
+function isConvex(points: readonly Vec3[], a: number, b: number, c: number): boolean {
+  const pa = points[a];
+  const pb = points[b];
+  const pc = points[c];
+  if (pa === undefined || pb === undefined || pc === undefined) return false;
+  return (pb[0] - pa[0]) * (pc[1] - pb[1]) - (pb[1] - pa[1]) * (pc[0] - pb[0]) > EPSILON;
+}
+
+function pointInTriangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3): boolean {
+  const cross1 = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+  const cross2 = (c[0] - b[0]) * (p[1] - b[1]) - (c[1] - b[1]) * (p[0] - b[0]);
+  const cross3 = (a[0] - c[0]) * (p[1] - c[1]) - (a[1] - c[1]) * (p[0] - c[0]);
+  return cross1 >= -EPSILON && cross2 >= -EPSILON && cross3 >= -EPSILON;
+}
+
+function addVec4(a: Vec4, b: Vec4): Vec4 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]];
+}
+
+function scaleVec3(v: Vec3, scale: number): Vec3 {
+  return [v[0] * scale, v[1] * scale, v[2] * scale];
 }
 
 function emitQuad(
@@ -388,13 +1351,13 @@ function emitQuad(
   const bMinus = addScaled(to.position, side, -toHalfWidth);
   const bPlus = addScaled(to.position, side, toHalfWidth);
 
-  builder.emit(aMinus, normal, from.color, from.weight, from.bone, index);
-  builder.emit(bMinus, normal, to.color, to.weight, to.bone, index);
-  builder.emit(bPlus, normal, to.color, to.weight, to.bone, index);
+  builder.emit(aMinus, normal, from.color, from.weight, from.bone, index, from.material);
+  builder.emit(bMinus, normal, to.color, to.weight, to.bone, index, to.material);
+  builder.emit(bPlus, normal, to.color, to.weight, to.bone, index, to.material);
 
-  builder.emit(aMinus, normal, from.color, from.weight, from.bone, index);
-  builder.emit(bPlus, normal, to.color, to.weight, to.bone, index);
-  builder.emit(aPlus, normal, from.color, from.weight, from.bone, index);
+  builder.emit(aMinus, normal, from.color, from.weight, from.bone, index, from.material);
+  builder.emit(bPlus, normal, to.color, to.weight, to.bone, index, to.material);
+  builder.emit(aPlus, normal, from.color, from.weight, from.bone, index, from.material);
 }
 
 function emitBlend(
@@ -421,19 +1384,10 @@ function blendFrame(from: BuildFrame, to: BuildFrame, t: number): BuildFrame {
     color: lerpVec4(from.color, to.color, eased),
     weight: lerpVec4(from.weight, to.weight, eased),
     bone: eased < 0.5 ? from.bone : to.bone,
+    ...((t < 1 ? from.material : to.material) === undefined
+      ? {}
+      : { material: (t < 1 ? from.material : to.material) as MaterialPatch }),
   };
-}
-
-function readSegmentCommand(record: Record<string, unknown>, index: number): SegmentMode {
-  const value = record.command;
-  if (value === undefined) return 'straight';
-  if (typeof value !== 'string') {
-    fail('GEO-E001', 'segment.command must be a string', index);
-  }
-  const name = value.toUpperCase();
-  if (name === 'BLENDTO') return 'blend';
-  if (STRAIGHT_COMMANDS.has(name)) return 'straight';
-  fail('GEO-E002', `Unknown segment command "${value}"`, index);
 }
 
 function readFrame(value: unknown, index: number): BuildFrame {
@@ -446,7 +1400,16 @@ function readFrame(value: unknown, index: number): BuildFrame {
     color: readVec4(frame.color, index, 'color'),
     weight: readVec4(frame.weight, index, 'weight'),
     bone,
+    ...(frame.material === undefined ? {} : { material: readMaterial(frame.material, index) }),
   };
+}
+
+function readMaterial(value: unknown, index: number): MaterialPatch {
+  try {
+    return validateMaterialPatch(value);
+  } catch (error) {
+    fail('MAT-E002', error instanceof Error ? error.message : 'Invalid material', index);
+  }
 }
 
 function readBone(value: unknown, index: number): number {
@@ -489,13 +1452,20 @@ function readVec4(value: unknown, index: number, field: string): Vec4 {
 }
 
 function readQuat(value: unknown, index: number): Quat {
-  return readVec4(value, index, 'orientation');
+  const orientation = normalizeQuat(readVec4(value, index, 'orientation'));
+  if (!orientation) fail('GEO-E003', 'Invalid frame orientation', index);
+  return orientation;
 }
 
 function readTuple(value: unknown, size: number, index: number, field: string): readonly unknown[] {
   if (!Array.isArray(value) || value.length !== size) {
     fail('GEO-E001', `Frame.${field} must be an array of ${size} numbers`, index);
   }
+  return value;
+}
+
+function asArray(value: unknown, what: string): readonly unknown[] {
+  if (!Array.isArray(value)) fail('GEO-E001', `${what} must be an array`);
   return value;
 }
 

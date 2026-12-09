@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { browsers, dist, runBrowser, startServer } from './browser-harness.js';
+import { browsers, dist, runBrowserPage, startServer } from './browser-harness.js';
 
 const SHAPES = [
   'startshape SCENE',
@@ -115,24 +115,8 @@ async function main(): Promise<void> {
 
   const server = await startServer(harnessHtml());
   try {
-    const run = await runBrowser(executable, [
-      '--headless=new',
-      '--no-sandbox',
-      '--disable-gpu-sandbox',
-      '--use-angle=swiftshader',
-      '--enable-unsafe-swiftshader',
-      '--disable-dev-shm-usage',
-      '--virtual-time-budget=15000',
-      '--dump-dom',
-      server.url,
-    ]);
-    const match = /<pre id="out">([^<]*)<\/pre>/.exec(run.stdout);
-    if (match === null) {
-      throw new Error(
-        `no harness output (exit ${run.status}); stdout: ${run.stdout.slice(-1000)}; stderr: ${run.stderr.slice(-500)}`,
-      );
-    }
-    const output = JSON.parse(match[1] ?? '{}') as {
+    const text = await runBrowserPage(executable, server.url);
+    const output = JSON.parse(text) as {
       readonly error?: string;
       readonly shapes?: PixelStats;
       readonly sphere?: PixelStats;

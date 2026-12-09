@@ -1,0 +1,5 @@
+startshape REPEATS
+
+rule REPEATS {
+  8/8*[rz 360] VERTEX{x 1}
+}
