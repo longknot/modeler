@@ -12,12 +12,13 @@ updated: 2026-12-09
 ## Summary
 
 Prepare the separate playground repository for checked builds and GitHub Pages
-hosting at /modeler-playground/, retaining local development at /.
+hosting at either a custom-domain root or /modeler-playground/ using the same build.
 
 ## Motivation
 
-Runtime requests currently assume the domain root. The playground also needs the
-library's source, specs and test tooling in a sibling checkout during CI.
+The fixed /modeler-playground/ build prefix causes JavaScript404s on custom-domain
+roots. Relative build/runtime asset references let one artifact serve either
+mount. The playground also needs sibling library source/spec/test tooling in CI.
 
 ## Goals and Non-goals
 
@@ -27,26 +28,35 @@ package renaming, dependency decoupling or renderer changes.
 
 ## Terminology
 
-Pages build means GITHUB_PAGES=true. Library means longknot/modeler checked out
-as modeler-v2; playground means longknot/modeler-playground checked out as webapp.
+Portable build means document-relative assets with Vite base ./, mounted at / or
+/modeler-playground/. Library means longknot/modeler checked out as modeler-v2;
+playground means longknot/modeler-playground checked out as webapp.
 
 ## Requirements
 
-- **RND-R174** (MUST) Playground builds MUST use /modeler-playground/ when GITHUB_PAGES=true and / otherwise. Gallery catalogs, sample manifests (including query-selected samples), bundled fonts and icon assets MUST resolve beneath that base. Manifest-relative source, mesh, image, font and environment dependencies MUST retain their existing response-URL resolution. Existing local root loading and query links MUST remain functional.
-- **GOV-R005** (MUST) The playground MUST supply a GitHub Actions validation job for main pushes, pull requests and manual runs that checks out both repositories under the required sibling names, installs each lockfile with Node 24 using Actions with a Node 24 JavaScript runtime, runs both full checks and combined traceability, builds the Pages artifact and verifies its prefixed asset loading. Default checks MUST not require native GPU/browser execution; the explicit Pages browser smoke MAY use software rendering.
+- **RND-R174** (MUST) Playground builds MUST use document-relative entrypoint assets (Vite base ./). The identical dist artifact MUST load at both / and /modeler-playground/, including query-selected samples. Gallery catalogs, sample manifests, bundled fonts and icon assets MUST resolve beneath the actual document mount. Manifest-relative source, mesh, image, font and environment dependencies MUST retain their existing response-URL resolution. Local root loading MUST remain functional.
+- **GOV-R005** (MUST) The playground MUST supply a GitHub Actions validation job on ubuntu-24.04 for main pushes, pull requests and manual runs that checks out both repositories under the required sibling names, installs each lockfile with Node 24 using Actions with a Node 24 JavaScript runtime, runs both full checks and combined traceability, builds one portable Pages artifact and verifies that same artifact at both / and /modeler-playground/. Default checks MUST not require native GPU/browser execution; the explicit Pages browser smoke MAY use software rendering.
 - **GOV-R006** (MUST) Pages deployment MUST depend on a successful validation/build job, run only for main pushes or main manual runs, publish only the uploaded webapp/dist artifact, and use the github-pages environment with pages:write and id-token:write confined to the deployment job.
 - **GOV-R007** (MUST) The workflow's library checkout revision MUST default to main and accept the MODELER_REF repository variable for a pinned commit/tag.
 - **GOV-R008** (MUST) Playground setup documentation MUST describe the sibling checkout layout, library-first publication, installation and checks, Pages enablement, library revision pinning and local production preview.
 
 ## Grammar and Interface
 
-No library API changes. GITHUB_PAGES=true selects the Pages build base; other
-values keep /. Runtime bundled-resource paths use Vite's import.meta.env.BASE_URL.
+No library API changes. Vite base is ./ for ordinary and deployment builds;
+GITHUB_PAGES no longer selects a deployment prefix. Runtime bundled-resource paths
+use Vite's import.meta.env.BASE_URL (./), resolved by the browser against the
+current document URL. The playground uses query parameters, not path-based routing.
+npm run test:pages checks both supported mounts by default; optional positional
+paths restrict the smoke run to those mounts.
 MODELER_REF is an optional GitHub repository variable selecting the library ref.
 
 ## Semantics
 
-The build remains static and includes public assets. Relative scene dependencies
+The build remains static and includes public assets. Generated HTML JavaScript
+and CSS entry URLs are relative to the document; CSS-managed public URLs are
+relative to their built stylesheet. No domain name or repository prefix is baked
+into the artifact. Browser runtime bundled requests remain relative; query strings
+do not change their document-directory resolution. Relative scene dependencies
 are resolved against the fetched manifest URL. Tests exercise root and prefixed
 URLs, and a production smoke check validates built HTML/CSS/JS and actual bundled
 manifest/resource fetches under the prefix without native GPU requirements.
@@ -54,6 +64,11 @@ Minimum smoke coverage includes the catalog, query-selected manifest/source,
 bundled font selection, icon font, and representative mesh/image/HDR dependencies.
 Explicit browser smoke uses the existing launcher with MODELER_BROWSER=swiftshader
 in Linux CI; it does not claim native hardware conformance.
+The browser-bearing validation job pins the x64 ubuntu-24.04 runner supported by
+the locked Playwright 1.60.0 browser/dependency tables. It MUST NOT use the floating
+ubuntu-latest alias or override Playwright host detection to claim compatibility.
+The deployment-only job and standalone library workflow do not install Chromium;
+this runner constraint applies only to the playground validation job.
 The library CI and playground CI use Node 24 for build/test commands. Local
 .nvmrc files select 24 and both development dependency sets use @types/node version ^24.
 Use checkout@v6, setup-node@v6, configure-pages@v6, deploy-pages@v5 and
@@ -62,8 +77,12 @@ or insecure-runtime override is required. The library's existing engine minimum
 and browser API compatibility are unchanged; this amendment selects the development
 and CI toolchain rather than introducing new Node APIs into engine code.
 
-CI builds pull requests but never deploys them. The Pages artifact is rebuilt with
-the Pages base after ordinary checks. Local development defaults remain unchanged.
+CI builds pull requests but never deploys them. The Pages build has no
+GITHUB_PAGES flag or per-domain base variable. The smoke command serves the same
+unchanged dist directory under two strict mount points in sequence and exercises
+actual browser loading at each; it must not rebuild between mounts. Existing
+main-only deployment and permission scopes remain intact. Local development
+continues at /. GitHub custom-domain DNS/settings remain host-owned.
 
 ## IR Mapping
 
@@ -80,8 +99,9 @@ or matching tooling can fail traceability; publish coordinated library changes f
 
 ## Acceptance Criteria
 
-Given a root build and a Pages build, when bundled assets are loaded, then URLs
-stay within the respective base and manifest-relative dependencies load correctly.
+Given one built artifact, when it is served at / and /modeler-playground/ with
+query-selected models, then its JavaScript, styles, icons, gallery, fonts and
+manifest-relative dependencies load within each mount without rebuilding.
 Given a pull request or non-main manual run, when CI completes, then deployment
 is ineligible. Given a main push/manual run, deployment requires the checked
 Pages artifact and uses only the deployment job's Pages permissions.
@@ -90,8 +110,8 @@ Pages artifact and uses only the deployment job's Pages permissions.
 
 | Requirement | Test |
 | --- | --- |
-| RND-R174 | webapp/test/conformance/deployment/pages.test.ts — base-aware requests and built-asset smoke coverage; webapp/scripts/check-pages.mjs validates the built site under the Pages prefix |
-| GOV-R005 | webapp/test/conformance/deployment/pages.test.ts — parsed workflow triggers, sibling checkouts, Node24 action/toolchain declarations in both repositories, installs, checks and smoke/artifact build steps |
+| RND-R174 | webapp/test/conformance/deployment/pages.test.ts — relative Vite base, root/project document URL resolution (including queries), and built-asset smoke coverage; webapp/scripts/check-pages.mjs validates the same built site at root and project mounts |
+| GOV-R005 | webapp/test/conformance/deployment/pages.test.ts — parsed workflow triggers, sibling checkouts, Node24 action/toolchain declarations in both repositories, ubuntu-24.04 validation runner and no host overrides, installs, checks and smoke/artifact build steps |
 | GOV-R006 | same file — deployment dependency, main-only gate, artifact destination, environment and permission scope |
 | GOV-R007 | same file — configurable library revision with main default |
 | GOV-R008 | same file — documented reproducible checkout, checks, Pages configuration and preview commands |
@@ -121,3 +141,15 @@ None.
 - 2026-12-09 — Node24 amendment approved under ADR-0009 after independent spec review and authoring self-review. It separates action execution runtime from project Node selection, preserves the library engine floor and existing acceptance gates, and maps both repositories to tagged tooling tests plus actual Node24 verification. Official tagged action manifests confirm Node24, including upload-pages-artifact v5 delegating to upload-artifact v7.0.0.
 
 - 2026-12-09 — Node24 amendment Verified after independent conformance PASS, eight focused Node24 regressions, and actual Node24.23.0 full checks: library1029pass17optional skips; playground191pass17optional skips plus four tracer-adapter cases. Production software smoke passes at / and /modeler-playground/ (127manifests/265builtURLs each); both builds and declarations pass. Local validation used an isolated Node24 executable; no remote CI/deployment or user-shell changes were performed.
+
+- 2026-12-09 — Proposed runner amendment before implementation: owner reported ubuntu-latest moved to26.04, which the locked Playwright1.60 browser/dependency tables reject. Pin the browser-bearing validation job to ubuntu-24.04 and protect it in GOV-R005 workflow evidence; keep Node24, browser version, install command and smoke gates unchanged.
+
+- 2026-12-09 — Runner amendment approved under ADR-0009 after independent spec review and authoring self-review: the exact supported runner, unchanged install/smoke gates and no-override rule are observable in tagged workflow tests. Official versioned Playwright1.60 source and installed tables confirm24.04 compatibility; no dependency or rendering behavior changes are required.
+
+- 2026-12-09 — Runner amendment Verified after independent conformance PASS, eight focused regressions, both Node24.23.0 full checks (library1029pass17optional skips; playground191pass17optional skips plus four tracer-adapter cases), accepted Playwright install/dependency dry-run, and real prefixed software smoke on Ubuntu24.04.3 (127manifests/265URLs). Hosted GitHub execution remains owner-triggered; no apt installation or host-detection override was performed locally.
+
+- 2026-12-09 — Proposed owner-requested custom-domain fix before implementation. After switching domains, hardcoded /modeler-playground/ caused script404s; follow-up requested relative paths. Select portable ./ assets and verify the same artifact at root and project mounts, preserving existing manifest URL resolution, Node24, runner pin and deployment gates. No DNS or remote configuration changes.
+
+- 2026-12-09 — Relative-assets amendment approved under ADR-0009 after independent spec review and authoring self-review: ./ assets, query-based document resolution and unchanged-artifact two-mount smoke are observable acceptance criteria; no remote/DNS changes or open design questions.
+
+- 2026-12-09 — Relative deployment amendment Verified after independent conformance PASS,19focused pass1existinggatedskip, full library1029pass17optional skips and standalone playground191pass17optional skips plus four tracer-adapter cases. The same built files pass software browser smoke at / and /modeler-playground/ (126manifests/263URLs each); complete before/after dist SHA maps match. Initial concurrent local validation hit five5second timeouts; unchanged tests/limits pass in the isolated full playground run. No remote deployment or DNS changes.

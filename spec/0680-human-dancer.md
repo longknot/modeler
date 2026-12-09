@@ -1,14 +1,20 @@
 ---
 id: SPEC-0680
 title: Human Dancer Scene
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 ## Summary
-Add a fairly realistic, clothed adult human performing a relaxed dance.
+Superseded by the owner's 2026-12-09 gallery retirement decision recorded in
+SPEC-0660. Human Dancer is no longer shipped, selectable, generated or required
+as a public sample. The original requirements below are historical; their stable
+IDs remain, exempt from active coverage. SPEC-0690 retains its original skirt
+comparison thresholds against an immutable captured vertex-count baseline.
+
+Historical scope: add a fairly realistic, clothed adult human performing a relaxed dance.
 
 ## Motivation
 Owner requests a human model able to dance, following the Christmas character.
@@ -75,3 +81,9 @@ None. A clothed adult with a relaxed groove is the initial interpretation.
 - 2026-12-05 — Verified: final full npm run check exits0,1140pass/27existing optional skips,257passing files/eight skipped; static/spec/trace and ESM/UMD/types builds pass. Trace487IDs/481covered, six pre-existing Draft gaps. Independent conformance PASS; final native browser gallery/direct-load/seek/playback and visual review pass. Evidence /tmp/dancer-core-check-final.log, /tmp/dancer-browser-final.log and /tmp/human-dancer-*.png.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-09 — Owner explicitly requested complete removal after deleting public source/manifest in playground commit7e52ccd. Superseded by SPEC0660 retirement scope; remove only this sample's selector/catalog/provenance, authoring generator and four dedicated tests. Preserve stable IDs and historical requirements, ownership records and active skirt anatomy/motion/absolute and relative vertex limits.
+
+- 2026-12-09 — Retirement amendment approved under ADR-0009 after explicit owner instruction, independent spec review and authoring self-review. Stable retired IDs/ownership remain; no active Skirt Dancer thresholds, geometry assertions, animation or native gates change. Independent review confirmed the historical source SHA; six captured counts are29688 at0,.5,2,4,6,8.
+
+- 2026-12-09 — Retirement verified: no public files, selector/catalog/provenance or authoring-generator entry remains. Dedicated historical tests removed under the approved scope; ownership and all three stable IDs retained as Superseded. Active gallery and Skirt assertions, full checks and both production mount smoke tests pass.

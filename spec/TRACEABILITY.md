@@ -229,8 +229,8 @@
 | GEO-R062 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/bone-tables.test.ts`<br>`modeler-v2/test/conformance/balls/native-ball.test.ts` |
 | GEO-R063 | 0670-christmas-tree-scene.md | Verified | webapp | External ownership; not audited |
 | GEO-R064 | 0670-christmas-tree-scene.md | Verified | webapp | External ownership; not audited |
-| GEO-R065 | 0680-human-dancer.md | Verified | webapp | External ownership; not audited |
-| GEO-R066 | 0680-human-dancer.md | Verified | webapp | External ownership; not audited |
+| GEO-R065 | 0680-human-dancer.md | Superseded | webapp | External ownership; not audited |
+| GEO-R066 | 0680-human-dancer.md | Superseded | webapp | External ownership; not audited |
 | GEO-R067 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
 | GEO-R068 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
 | GEO-R069 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
@@ -516,7 +516,7 @@
 | RND-R142 | 0660-webapp-scene-gallery.md | Verified | webapp | External ownership; not audited |
 | RND-R143 | 0660-webapp-scene-gallery.md | Verified | webapp | External ownership; not audited |
 | RND-R144 | 0670-christmas-tree-scene.md | Verified | webapp | External ownership; not audited |
-| RND-R145 | 0680-human-dancer.md | Verified | webapp | External ownership; not audited |
+| RND-R145 | 0680-human-dancer.md | Superseded | webapp | External ownership; not audited |
 | RND-R146 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
 | RND-R147 | 0700-webapp-icon-toolbar.md | Verified | webapp | External ownership; not audited |
 | RND-R148 | 0700-webapp-icon-toolbar.md | Verified | webapp | External ownership; not audited |

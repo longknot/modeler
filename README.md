@@ -10,6 +10,9 @@ parameters, animation, and seeded randomness.
 Use it to build generative art, geometric patterns, procedural objects,
 animated mechanisms, typography, and interactive model configurators in the browser.
 
+[Try the playground](https://modeler.longknot.com/) ·
+[Read the documentation](https://longknot.github.io/modeler-docs/)
+
 ## Small descriptions, expressive models
 
 A model is a set of named rules. Rules can place shapes, draw geometry, call other

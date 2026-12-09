@@ -4,7 +4,7 @@ title: Searchable Webapp Scene Gallery
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 # SPEC-0660 — Searchable Webapp Scene Gallery
@@ -58,6 +58,11 @@ sample IDs are centralized in one host module. Flat historical trace-* IDs resol
 to the existing pathtracer folder in both selector and gallery, preserving URLs.
 
 ## Semantics
+
+Owner-retired Human Dancer is excluded from selectable samples, catalog,
+provenance and public files; its authoring generator and dedicated retired
+conformance suite are removed. SPEC0680 is historical/Superseded. Skirt Dancer
+remains active; its historical comparison uses the immutable witness in SPEC0690.
 
 SPEC0700 permits icon-only visual labels for these native actions while retaining
 Editor/Gallery accessible names, descriptive tooltips and pressed/hidden semantics.
@@ -267,3 +272,9 @@ can build on this metadata later.
 - 2026-12-05 — Synchronize gallery index with owner-updated selectable list excluding glyph-profile.mdg; retain model/manifest/provenance and RND-R139 equality assertions.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-09 — Owner-approved Human Dancer retirement follows deletion commit7e52ccd: reconcile selectable/catalog/provenance membership, remove its generator and retired tests, and preserve the active Skirt Dancer vertex comparison using a captured six-pose witness. RND-R139 gallery evidence explicitly checks absence; no active geometry/animation thresholds or native gates are weakened.
+
+- 2026-12-09 — Retirement amendment approved under ADR-0009 after explicit owner instruction, independent spec review and authoring self-review. Stable retired IDs/ownership remain; no active Skirt Dancer thresholds, geometry assertions, animation or native gates change. Independent review confirmed the historical source SHA; six captured counts are29688 at0,.5,2,4,6,8.
+
+- 2026-12-09 — Retirement reconciliation Verified after independent conformance PASS, focused gallery/Skirt regressions and full playground check191pass17existingoptional skips plus four tracer-adapter cases. Gallery ships126valid entries and excludes Human Dancer; all Skirt assertions and historical29688-vertex comparator limits remain. Full library gate passes and combined traceability covers532active of541IDs with nineSuperseded exemptions.
