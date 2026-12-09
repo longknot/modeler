@@ -109,7 +109,7 @@ its interface. Use a canvas with the default renderer, or inject a rendering
 backend. TypeScript types and structured compilation diagnostics support editor
 and configurator integrations.
 
-Clone and build the library with Node.js 20 or newer:
+Clone and build the library with Node.js 24, matching `.nvmrc` and CI:
 
 ```sh
 git clone https://github.com/longknot/modeler.git

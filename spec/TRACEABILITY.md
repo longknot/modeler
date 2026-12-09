@@ -240,6 +240,10 @@
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R004 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
+| GOV-R005 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
+| GOV-R006 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
+| GOV-R007 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
+| GOV-R008 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | IR-R001 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/serialization.test.ts` |
 | IR-R002 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/separation.test.ts` |
 | IR-R003 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/additive-fields.test.ts`<br>`modeler-v2/test/conformance/ir/param-values.test.ts`<br>`modeler-v2/test/conformance/ir/roundtrip.test.ts` |
@@ -541,3 +545,4 @@
 | RND-R171 | 0750-assets-panel-usability.md | Verified | webapp | External ownership; not audited |
 | RND-R172 | 0770-fantasy-scenes.md | Verified | webapp | External ownership; not audited |
 | RND-R173 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
+| RND-R174 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
