@@ -4,7 +4,7 @@ title: Webapp Codicon Toolbar
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-09
 ---
 
 # SPEC-0700 — Webapp Codicon Toolbar
@@ -34,7 +34,7 @@ Ready means the local font successfully loaded through the browser font-loading 
 ## Requirements
 
 - **RND-R147** (MUST) The wrapper MUST bundle a pinned Codicon font and attribution locally, show symbols only after successful font loading, and retain visible text labels if loading fails or the font-loading API is unavailable.
-- **RND-R148** (MUST) Icon actions MUST retain native accessible names/tooltips, disabled/pressed states and existing actions; STL/PNG format labels MUST remain visible.
+- **RND-R148** (MUST) Icon actions MUST retain native accessible names/tooltips, disabled/pressed states and existing actions; STL/PNG format labels MUST remain visible. A toolbar GitHub link MUST use codicon-github (U+EA84), accessible name/title GitHub and visible GitHub text fallback, and open https://github.com/longknot/modeler in a new tab with noopener noreferrer. It MUST precede the rightmost Actions trigger and retain the same responsive hit areas and focus styling.
 - **RND-R149** (MUST) The playback control MUST synchronize its play/pause glyph, accessible name, tooltip and fallback label through playback, pause, completion and source/timeline resets without replacing its button/icon nodes.
 - **RND-R150** (MUST) The icon toolbar MUST retain keyboard focus/activation, usable desktop/mobile/short-screen layouts and at least40px desktop/44px narrow-screen hit areas, without horizontal page overflow or changing scene/editor state merely when the font becomes ready.
 
@@ -58,6 +58,7 @@ applies to the menu/Parameters triggers and remaining icon-only actions.
 | Reset view | debug-restart | none | Reset view |
 | Play/Pause | play/debug-pause | none | Play/Pause |
 | Actions menu (SPEC0710) | menu | none | Actions |
+| GitHub | github | none | GitHub |
 | Scene parameters (SPEC0710) | settings | none | Parameters |
 
 ## Semantics
@@ -115,6 +116,8 @@ areas and focus remain usable with no horizontal overflow.
 
 ## Test Plan
 
+External-link amendment: `../webapp/scripts/check-pages.mjs` verifies the built toolbar/menu at both deployment mounts, exact native link attributes and popup activation, keyboard/dismissal, responsive targets and blocked-font mobile fallback. Existing tagged owner tests remain in the table below.
+
 | Requirement | Test |
 | --- | --- |
 | RND-R147 | ../webapp/test/conformance/browser-harness/icon-toolbar.test.ts — pinned asset/licenses/codepoints and gated native font-success/failure/no-API witness |
@@ -156,3 +159,13 @@ None for this trial. Further icon choices can be adjusted after owner feedback.
 - 2026-12-05 — Owner-requested SPEC0710 relocates Compile/exports into an Actions menu with full labels, adds local menu/settings glyphs and a scene Parameters toggle. Font fallback/accessibility/playback contracts remain; affected native tests open the real menu before actions.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-09 — Owner-requested external navigation amendment approved under ADR0009 after authoring self-review: RND-R148 specifies a local GitHub glyph/link with fallback, accessible name, exact destination and new-tab behavior. Existing responsiveness/state requirements remain. Verify local font outline plus real built toolbar at both deployment mounts.
+
+- 2026-12-09 — External navigation amendment Implemented then Verified after
+  independent spec/code/final-layout conformance review PASS. Full library and
+  webapp checks pass; same production artifact passes both deployment mounts with
+  exact URLs/new-tab activation, keyboard/menu, responsive and blocked-font checks.
+  Native toolbar/menu/fallback tests pass5/0skip; final compact-layout native
+  toolbar rerun passes1/0skip. Stable IDs/ownership and all active geometry/export
+  assertions retained. Evidence in IMPLEMENTATION_STATUS.md; no remote writes.

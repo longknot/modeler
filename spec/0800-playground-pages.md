@@ -4,7 +4,7 @@ title: Playground GitHub CI and Pages Deployment
 status: Verified
 owners: [webapp]
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # SPEC-0800 — Playground GitHub CI and Pages Deployment
@@ -39,6 +39,8 @@ playground means longknot/modeler-playground checked out as webapp.
 - **GOV-R006** (MUST) Pages deployment MUST depend on a successful validation/build job, run only for main pushes or main manual runs, publish only the uploaded webapp/dist artifact, and use the github-pages environment with pages:write and id-token:write confined to the deployment job.
 - **GOV-R007** (MUST) The workflow's library checkout revision MUST default to main and accept the MODELER_REF repository variable for a pinned commit/tag.
 - **GOV-R008** (MUST) Playground setup documentation MUST describe the sibling checkout layout, library-first publication, installation and checks, Pages enablement, library revision pinning and local production preview.
+
+- **GOV-R009** (MUST) After building the playground and before smoke verification/upload, Pages CI MUST copy the checked library revision's dist/modeler.umd.cjs unchanged to webapp/dist/lib/modeler.umd.js and its dist/modeler.umd.cjs.map to webapp/dist/lib/modeler.umd.cjs.map. At both supported mounts the smoke MUST fetch both assets successfully, verify a JavaScript content type for the bundle, load it as a classic script in an isolated browser page without playground imports, verify Modeler.createModeler, compile an isolated minimal model, observe rendered geometry pixels through WebGL2 and dispose the view. Documentation MUST describe the endpoint, classic-script API, mutable revision semantics and equivalent local copy commands.
 
 ## Grammar and Interface
 
@@ -99,6 +101,13 @@ or matching tooling can fail traceability; publish coordinated library changes f
 
 ## Acceptance Criteria
 
+Given the checked library build, when Pages is prepared, then lib/modeler.umd.js
+and its referenced source map are included before verification and upload.
+Given either supported mount, when an isolated page loads the classic script,
+then Modeler.createModeler compiles and renders geometry without playground imports.
+This validates local software browser loading; it does not claim live publication,
+cross-origin policy compatibility in a consuming host, or native GPU conformance.
+
 Given one built artifact, when it is served at / and /modeler-playground/ with
 query-selected models, then its JavaScript, styles, icons, gallery, fonts and
 manifest-relative dependencies load within each mount without rebuilding.
@@ -115,6 +124,7 @@ Pages artifact and uses only the deployment job's Pages permissions.
 | GOV-R006 | same file — deployment dependency, main-only gate, artifact destination, environment and permission scope |
 | GOV-R007 | same file — configurable library revision with main default |
 | GOV-R008 | same file — documented reproducible checkout, checks, Pages configuration and preview commands |
+| GOV-R009 | webapp/test/conformance/deployment/pages.test.ts — copy paths/order and documented endpoint; webapp/scripts/check-pages.mjs — real HTTP bundle/map checks and isolated classic-script compile/render at both mounts |
 
 ## Parity Notes
 
@@ -153,3 +163,11 @@ None.
 - 2026-12-09 — Relative-assets amendment approved under ADR-0009 after independent spec review and authoring self-review: ./ assets, query-based document resolution and unchanged-artifact two-mount smoke are observable acceptance criteria; no remote/DNS changes or open design questions.
 
 - 2026-12-09 — Relative deployment amendment Verified after independent conformance PASS,19focused pass1existinggatedskip, full library1029pass17optional skips and standalone playground191pass17optional skips plus four tracer-adapter cases. The same built files pass software browser smoke at / and /modeler-playground/ (126manifests/263URLs each); complete before/after dist SHA maps match. Initial concurrent local validation hit five5second timeouts; unchanged tests/limits pass in the isolated full playground run. No remote deployment or DNS changes.
+
+- 2026-12-10 — Standalone UMD publication amendment approved under ADR-0009 after authoring/spec checklist self-review: reuse the existing checked bundle without API changes, preserve its map filename, and require isolated classic-script compile/render evidence at both mounts before upload. Stable GOV-R009 has an explicit webapp ownership/test plan; local publication does not establish consuming-host policy compatibility. Independent review precedes implementation.
+
+- 2026-12-10 — Independent spec-reviewer approved GOV-R009 with no blockers; require geometry pixels distinct from clear color and label software rendering evidence explicitly.
+
+- 2026-12-10 — GOV-R009 Implemented after two tagged tests failed before code and all13 deployment tests passed afterward. CI copies bundle/map before smoke/upload; strict smoke checks exact bytes and isolated classic-script WebGL2 compile/render with disposal. Independent conformance review found no implementation gaps; full checks and positive two-mount smoke remain required before Verified.
+
+- 2026-12-10 — GOV-R009 Verified after independent conformance review and Node24.24.0 full checks: library1029pass17existing skips; webapp193pass17existing skips plus4tracer-adapter passes. The exact parsed workflow copy step prepared one artifact; software Chromium148 smoke passed at / and /modeler-playground/, each126manifests265URLs, including byte-identical bundle/map, JavaScript MIME, isolated classic-script compile/render, visible orange geometry, GL_NO_ERROR and disposal. Combined traceability covers533active of542IDs with nineSuperseded exemptions. No live publication, consuming-host policy compatibility or native GPU conformance is claimed.

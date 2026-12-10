@@ -43,3 +43,13 @@ Observe tagged red before code; build once and exercise both strict production
 mounts, run full checks/traceability, independent conformance, then Verified.
 Separate baseline issue: owner commit7e52ccd deleted Human Dancer files but left
 catalog/source selectors/conformance references; owner explicitly chose complete removal. Supersede SPEC0680 and reconcile gallery membership; preserve Skirt Dancer limits against an immutable captured six-pose witness. Do not silently restore or skip missing assets to make checks pass.
+
+## Standalone UMD publication — 2026-12-10
+
+GOV-R009: add tagged workflow copy-path/order and endpoint documentation tests,
+observe red, then copy the checked UMD and original-named map after the Pages
+build. Extend strict two-mount smoke to fetch both and check JavaScript MIME,
+then load the classic script in an isolated page, compile a minimal model,
+assert visible geometry pixels and dispose. Document mutable endpoint and local
+copy commands. Run both full checks, combined traceability and two-mount software
+smoke; independent spec/conformance review before Verified. No remote writes.

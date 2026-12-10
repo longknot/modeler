@@ -13,3 +13,8 @@
    icon/editor/pane/action regressions, production build and full npm run check.
 6. Independent conformance, responsive screenshot/public-share inspection, settle
    specs/traceability/handover. Preserve unrelated work and repository boundaries.
+
+## External navigation amendment — 2026-12-09
+
+- RND-R151: Add native Documentation menu anchor; extend enabled-item discovery, click dismissal and Space activation while preserving native Enter. Extend production smoke and existing native menu test for pointer/Enter/Space, wrap/Escape focus, Save scene invalid-source behavior and Documentation availability during loading.
+- Verify full webapp check, identical-artifact Pages smoke at both mounts, targeted native toolbar/menu/fallback tests, library full check and combined owner audit. No external website fetch or remote publication is required.

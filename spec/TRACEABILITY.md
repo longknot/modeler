@@ -244,6 +244,7 @@
 | GOV-R006 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | GOV-R007 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | GOV-R008 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
+| GOV-R009 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | IR-R001 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/serialization.test.ts` |
 | IR-R002 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/separation.test.ts` |
 | IR-R003 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/additive-fields.test.ts`<br>`modeler-v2/test/conformance/ir/param-values.test.ts`<br>`modeler-v2/test/conformance/ir/roundtrip.test.ts` |
