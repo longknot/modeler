@@ -3,7 +3,15 @@
   "version": "0.1.1",
   "description": "Specification-driven rebuild of the modeler.js 3D modeling language (TypeScript, WebGL2).",
   "license": "MPL-2.0",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/longknot/modeler.git"
+  },
+  "homepage": "https://longknot.github.io/modeler-docs/",
+  "bugs": { "url": "https://github.com/longknot/modeler/issues" },
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "jsdelivr": "./dist/modeler.umd.js",
+  "unpkg": "./dist/modeler.umd.js",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -36,7 +44,9 @@
   "files": ["dist"],
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json && node scripts/prepare-package.mjs",
+    "prepack": "npm run build",
+    "test:package": "node scripts/verify-package.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

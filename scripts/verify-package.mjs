@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { launchTestBrowser } from './browser-session.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+const workspace = await mkdtemp(join(tmpdir(), 'modeler-npm-release-'));
+const artifacts = join(workspace, 'artifacts');
+const consumer = join(workspace, 'consumer');
+await mkdir(artifacts);
+await mkdir(consumer);
+assert.ok(process.env.npm_execpath, 'Run via npm run test:package');
+const npm = (args, cwd) =>
+  execFileSync(process.execPath, [process.env.npm_execpath, ...args], {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    env: {
+      ...process.env,
+      NODE_PATH: '',
+      npm_config_cache: join(tmpdir(), 'modeler-release-npm-cache'),
+    },
+  });
+// prepack intentionally executes: this verifies the normal release lifecycle.
+const output = npm(['pack', '--json', '--pack-destination', artifacts], root);
+const jsonStart = output.lastIndexOf('\n[');
+const [packed] = JSON.parse(jsonStart < 0 ? output : output.slice(jsonStart + 1));
+const tarball = join(artifacts, packed.filename);
+const sha256 = createHash('sha256')
+  .update(await readFile(tarball))
+  .digest('hex');
+console.log(`[API-R036] Tarball: ${tarball}\nSHA256: ${sha256}`);
+assert.equal(packed.name, pkg.name);
+assert.equal(packed.version, pkg.version);
+const paths = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).trim().split('\n');
+for (const path of paths) {
+  assert.ok(!path.split('/').includes('..'), `Unsafe archive path: ${path}`);
+  assert.match(
+    path,
+    /^package\/(?:dist\/|package\.json$|README\.md$|LICENSE$)/,
+    `Unexpected archive file: ${path}`,
+  );
+}
+for (const path of [
+  'README.md',
+  'LICENSE',
+  'dist/THIRD_PARTY_NOTICES.txt',
+  'dist/modeler.umd.js',
+  'dist/modeler.umd.cjs',
+  'dist/modeler.umd.cjs.map',
+  ...Object.values(pkg.exports)
+    .flatMap((entry) => [entry.import, `${entry.import}.map`, entry.types, `${entry.types}.map`])
+    .map((path) => path.replace(/^\.\//, '')),
+]) {
+  assert.ok(paths.includes(`package/${path}`), `Missing packed file: ${path}`);
+}
+console.log(
+  '[API-R035] Archive contains all entrypoints, browser assets, declarations, maps and licenses.',
+);
+await writeFile(join(consumer, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+npm(
+  [
+    'install',
+    tarball,
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+    '--registry=https://registry.npmjs.org/',
+  ],
+  consumer,
+);
+const installed = join(consumer, 'node_modules/@longknot/modeler');
+assert.equal((await lstat(installed)).isSymbolicLink(), false);
+assert.equal(await realpath(installed), installed);
+const actual = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'));
+assert.equal(actual.name, pkg.name);
+assert.equal(actual.version, pkg.version);
+assert.equal(actual.private === true, false);
+assert.deepEqual(actual.publishConfig, {
+  access: 'public',
+  registry: 'https://registry.npmjs.org/',
+});
+console.log('[API-R034] Installed public-registry metadata and version match.');
+const importTest = `
+import assert from 'node:assert/strict';
+import {VERSION, createModeler, attachOrbitControls} from '@longknot/modeler';
+import {parse} from '@longknot/modeler/language';
+import {createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend} from '@longknot/modeler/render';
+import {parseSceneManifest} from '@longknot/modeler/scene';
+import {loadFont} from '@longknot/modeler/fonts';
+assert.equal(VERSION, ${JSON.stringify(pkg.version)});
+for (const fn of [createModeler,attachOrbitControls,parse,createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend,parseSceneManifest,loadFont]) assert.equal(typeof fn,'function');
+assert.equal(parse('startshape S\\nrule S { BALL { s .2 } }').ok,true);
+assert.equal(parse('rule {').ok,false);
+console.log('All five ESM entrypoints and valid/malformed parsing passed.');
+`;
+await writeFile(join(consumer, 'imports.mjs'), importTest);
+console.log(
+  execFileSync(process.execPath, ['imports.mjs'], {
+    cwd: consumer,
+    encoding: 'utf8',
+    env: { ...process.env, NODE_PATH: '' },
+  }).trim(),
+);
+const types = `
+import { VERSION, createModeler, attachOrbitControls, type ModelerView } from '@longknot/modeler';
+import { parse } from '@longknot/modeler/language';
+import { createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend } from '@longknot/modeler/render';
+import { parseSceneManifest } from '@longknot/modeler/scene';
+import { loadFont, type FontResource } from '@longknot/modeler/fonts';
+const version: string = VERSION;
+declare const canvas: HTMLCanvasElement;
+const view: ModelerView = createModeler({ element: canvas });
+const detach: () => void = attachOrbitControls(view, canvas);
+const font: FontResource = { outline: () => [] };
+void [version,view,detach,font,parse(''),parseSceneManifest('{}'),loadFont(new ArrayBuffer(0)),createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend];
+`;
+await writeFile(join(consumer, 'consumer.ts'), types);
+for (const mode of ['NodeNext', 'Bundler']) {
+  const config = {
+    compilerOptions: {
+      target: 'ES2022',
+      module: mode === 'NodeNext' ? mode : 'ESNext',
+      moduleResolution: mode,
+      lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+      types: [],
+      strict: true,
+      skipLibCheck: false,
+      noEmit: true,
+    },
+    files: ['consumer.ts'],
+  };
+  await writeFile(join(consumer, 'tsconfig.json'), JSON.stringify(config));
+  try {
+    execFileSync(
+      process.execPath,
+      [join(root, 'node_modules/typescript/bin/tsc'), '-p', consumer],
+      { cwd: consumer, encoding: 'utf8' },
+    );
+  } catch (error) {
+    process.stderr.write(error.stdout ?? '');
+    throw error;
+  }
+  console.log(`[API-R036] Strict ${mode} consumer types passed (types:[], skipLibCheck:false).`);
+}
+const assets = new Map([
+  ['/modeler.umd.js', ['text/javascript', await readFile(join(installed, 'dist/modeler.umd.js'))]],
+  [
+    '/modeler.umd.cjs.map',
+    ['application/json', await readFile(join(installed, 'dist/modeler.umd.cjs.map'))],
+  ],
+  [
+    '/',
+    [
+      'text/html',
+      '<canvas width="128" height="128"></canvas><script src="./modeler.umd.js"></script>',
+    ],
+  ],
+]);
+const server = createServer((request, response) => {
+  const asset = assets.get(request.url);
+  response.writeHead(asset ? 200 : 404, { 'content-type': asset?.[0] ?? 'text/plain' });
+  response.end(asset?.[1] ?? 'Not found');
+});
+let session;
+try {
+  await new Promise((accept, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', accept);
+  });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const response = await fetch(`${origin}/modeler.umd.js`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /javascript/);
+  session = await launchTestBrowser({
+    environment: { ...process.env, MODELER_BROWSER: 'swiftshader' },
+  });
+  const page = await session.browser.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(origin);
+  const result = await page.evaluate(() => {
+    const canvas = document.querySelector('canvas');
+    const view = Modeler.createModeler({ element: canvas });
+    try {
+      const compiled = view.compile(`startshape S
+rule S {
+  LINETO { x .5 y .5 R 1 G .4 B .1 }
+  LINETO { x .5 y -.5 R 1 G .4 B .1 }
+  LINETO { x -.5 y -.5 R 1 G .4 B .1 }
+  LINETO { x -.5 y .5 R 1 G .4 B .1 }
+  LINETO { x .5 y .5 R 1 G .4 B .1 }
+}`);
+      if (!compiled.ok) throw Error(JSON.stringify(compiled.diagnostics));
+      const gl = canvas.getContext('webgl2');
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let colored = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 30 && pixels[i] > pixels[i + 1] * 1.5 && pixels[i] > pixels[i + 2] * 2)
+          colored++;
+      }
+      return { version: Modeler.VERSION, colored, error: gl.getError() };
+    } finally {
+      view.dispose();
+    }
+  });
+  assert.equal(result.version, pkg.version);
+  assert.ok(result.colored > 20, `No visible geometry: ${JSON.stringify(result)}`);
+  assert.equal(result.error, 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    `[API-R036] Installed classic UMD compiled/rendered ${result.colored} colored pixels; disposed; GL_NO_ERROR (software browser).`,
+  );
+  console.log(`VERIFIED ${tarball}\nSHA256 ${sha256}`);
+} finally {
+  try {
+    await session?.close();
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}

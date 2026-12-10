@@ -212,6 +212,58 @@ application's checkout. With both checkouts present, library
 `npm run traceability:workspace` audits their combined requirement coverage.
 Optional native browser and GPU tests run separately from the default checks.
 
+## npm release preparation
+
+The package is configured as `@longknot/modeler` for public publication to
+`https://registry.npmjs.org/`. Registry availability begins after the owner
+publishes a release; the local-checkout installation instructions below work now.
+
+From the library checkout with Node.js 24 and dependencies installed:
+
+```sh
+npm run check
+npm run test:package
+```
+
+`test:package` uses `npm pack` (whose prepack hook builds fresh files), audits the
+archive, and installs the resulting tarball into a new temporary npm project
+with lifecycle scripts disabled. The install downloads declared dependencies
+from the public npm registry. It checks all five public ESM entrypoints and
+valid/malformed parsing, compiles a consumer with strict TypeScript in NodeNext
+and Bundler modes, and renders the installed UMD asset in software Chromium.
+The browser check needs Playwright Chromium installed (`npx playwright install
+chromium`); it uses software rendering explicitly and does not establish native
+GPU or ChatGPT preview compatibility. A system `tar` command is also required.
+
+Successful verification prints `VERIFIED`, the retained tarball's absolute path
+and its SHA256. The tarball and consumer project remain in the system temporary
+directory for inspection. You can also inspect packaging with `npm pack --dry-run`.
+The archive includes README, LICENSE, ESM chunks, declarations and source maps,
+plus `dist/THIRD_PARTY_NOTICES.txt` containing full bundled dependency licenses.
+It excludes repository tests, tooling and node_modules.
+
+For browser/CDN use, `dist/modeler.umd.js` is the classic-script companion exposing
+`Modeler`. Its existing `modeler.umd.cjs.map` reference is retained; the original
+`.cjs` file also remains available. The `jsdelivr` and `unpkg` metadata select the
+`.js` companion. For example, after version 0.1.1 is published, its explicit URL is:
+
+```text
+https://cdn.jsdelivr.net/npm/@longknot/modeler@0.1.1/dist/modeler.umd.js
+```
+
+After reviewing the artifact, the owner can authenticate to npm and publish the
+exact verified tarball (substitute its actual path):
+
+```sh
+npm login --registry=https://registry.npmjs.org/
+npm publish /absolute/path/longknot-modeler-0.1.1.tgz --access public --registry=https://registry.npmjs.org/
+```
+
+Verification performs no publication. Confirm npm account/scope permissions,
+2FA and name/version availability at the release step. Later releases can use
+npm trusted publishing from GitHub Actions. Source-checkout builds and playground
+Pages distribution remain independent of registry publication.
+
 ## License
 
 [MPL-2.0](./LICENSE).

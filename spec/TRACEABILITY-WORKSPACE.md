@@ -83,6 +83,9 @@
 | API-R031 | 0620-environment-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/environment.test.ts` |
 | API-R032 | 0660-webapp-scene-gallery.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/gallery.test.ts` |
 | API-R033 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/esm.test.ts` |
+| API-R034 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
+| API-R035 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
+| API-R036 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |

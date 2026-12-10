@@ -1,0 +1,103 @@
+---
+id: SPEC-0810
+title: npm Release Package Preparation
+status: Verified
+owners: [core]
+created: 2026-12-10
+updated: 2026-12-10
+---
+
+# npm Release Package Preparation
+
+## Summary
+
+Prepare @longknot/modeler0.1.1 for public npm distribution and verify its actual
+packed consumer surface before an owner performs publication.
+
+## Motivation
+
+Source-checkout checks do not prove an npm tarball contains all runtime files,
+declarations, browser assets and license notices needed by independent consumers.
+
+## Goals and Non-goals
+
+Provide public-registry metadata, fresh build packaging, CDN-friendly UMD and
+independent tarball verification. No registry publication, authentication changes,
+release tags, remote writes, distribution branches or plugin URL changes.
+
+## Terminology
+
+The artifact is the npm tarball from this checkout. Consumer means a fresh
+temporary directory with no sibling checkout or access to library node_modules
+through project resolution. Test tooling may be supplied by this repository.
+
+## Requirements
+
+- **API-R034** (MUST) The manifest MUST retain @longknot/modeler0.1.1 identity/version, permit publication (private omitted or false), set publishConfig access public and registry https://registry.npmjs.org/, and declare library repository, documentation homepage and issue-tracker URLs. A prepack hook MUST build fresh distribution files. Preparation commands MUST NOT publish or authenticate.
+- **API-R035** (MUST) A library build MUST retain dist/modeler.umd.cjs and its map, add a byte-identical dist/modeler.umd.js companion using the existing .cjs.map reference, and generate dist/THIRD_PARTY_NOTICES.txt containing the installed bundled earcut and @fredli74/typr versions and full license texts. jsdelivr and unpkg metadata MUST select the .js companion. Package contents MUST include ESM chunks, declarations, maps, README and project LICENSE without source tests, tooling or node_modules.
+- **API-R036** (MUST) An explicit test:package command MUST create a tarball and install it as a copied dependency into an independent temporary npm project with lifecycle scripts disabled. It MUST verify public root and four subpath ESM imports, VERSION, malformed/valid parsing, and strict consumer TypeScript compilation (skipLibCheck false) in both NodeNext and Bundler resolution without relying on library dev types. It MUST inspect archive paths and metadata, serve the installed .js UMD with JavaScript MIME to a software browser, compile an isolated model, observe geometry pixels distinct from clear color, and dispose the view. Failures MUST return nonzero; the tarball path and SHA256 MUST be reported for review. The verified artifact MUST be retained, and temporary servers/browser handles closed on success or failure.
+
+## Grammar and Interface
+
+No public API or DSL changes. SPEC0100 defines exports and version consistency.
+Built .js UMD is a classic script exposing Modeler; ESM remains the npm API.
+Any declaration dependencies revealed by strict consumer checking must be made
+available through the package rather than hidden by skipLibCheck or ambient dev
+types. Such packaging fixes must preserve API signatures and engine behavior.
+
+## Semantics
+
+Keep files:[dist] and the existing explicit export map. npm automatically includes
+README and LICENSE. The prepack build includes companion generation and notices.
+The consumer install may download declared runtime dependencies from the public
+registry; it must not link to the source checkout. Tooling (TypeScript/Playwright)
+may run from the source checkout, but module/type resolution starts at the copied
+consumer source and installed package. Browser verification uses explicit software
+rendering and never claims live CDN or ChatGPT compatibility.
+
+## IR Mapping
+
+No IR changes. Outputs are package metadata, built files, a tarball, installed
+consumer imports/types and browser pixels.
+
+## Errors and Edge Cases
+
+Missing build/license files, bad archive paths, missing declarations, npm install,
+consumer compile and browser failures stop verification. All server/browser
+resources are released in finally. Existing .cjs consumers remain supported.
+Automatic builds do not need a browser; test:package explicitly requires a
+Playwright Chromium installation. Publication remains an owner release operation.
+
+## Acceptance Criteria
+
+Given a clean build, when npm pack runs, then it rebuilds and includes the browser
+companion, notices, README/LICENSE, declarations and all ESM dependencies.
+Given the tarball installed outside the repository, when consumer verification
+runs, then all five imports and both strict TypeScript modes work and the served
+UMD compiles/renders visible geometry with no GL error. Any failure exits nonzero.
+
+## Test Plan
+
+| Requirement | Evidence |
+| --- | --- |
+| API-R034 | test/conformance/api/npm-package.test.ts — metadata and lifecycle contract |
+| API-R035 | same file — actual companion/notices generation into temporary dist; test:package inspects packed files |
+| API-R036 | same file — explicit verification command contract; scripts/verify-package.mjs executes real install/import/type/browser assertions with reported artifact/hash |
+
+## Parity Notes
+
+No legacy edits. Existing library/playground .cjs paths are preserved.
+
+## Open Questions
+
+None blocking preparation. npm authentication, name/version availability and
+actual publication are confirmed at the subsequent owner release step.
+
+## Changelog
+
+- 2026-12-10 — Approved under ADR-0009 after authoring/checklist self-review for owner-requested remaining npm preparation: explicit package contents, independent consumer checks and browser rendering, preserved .cjs compatibility and no publication. Independent review precedes implementation.
+
+- 2026-12-10 — Independent spec-reviewer approved without blockers. Consumer verification explicitly disables ambient types and library-check suppression, asserts copied installation, and reports concrete install/import/type/browser assertions.
+
+- 2026-12-10 — Implemented after tagged metadata/command regressions failed before code; ordinary sandbox blocked the helper subprocess, and focused3pass was verified with child-process permission. Public manifest metadata, prepack build, byte-identical .js companion, installed full dependency license notices and independent consumer verifier are implemented. No declaration fixes or dependency changes were needed.
+- 2026-12-10 — Verified after independent conformance PASS, Node24.24.0 full npm run check exit0 (1033pass17existing optional skips; types/lint/spec/trace/ES+UMD/declarations green), and final test:package exit0. Actual copied install passes five ESM imports/valid+malformed parsing, strict NodeNext/Bundler compilation with types:[] and skipLibCheck:false, archive maps/licenses and installed UMD rendering63coloredpixels with GL_NO_ERROR/disposal on software Chromium148. Final artifact /tmp/modeler-npm-release-GzIi4a/artifacts/longknot-modeler-0.1.1.tgz; SHA256 e6c4422b963b9fd85b4fb8a2a8e29236bceaf2742c8df240d8d2668f2c45ae51 independently recomputed by reviewer. No npm publication, authentication, tags or remote writes.

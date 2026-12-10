@@ -5,6 +5,19 @@
 
 ## Handover
 
+### npm release package preparation — 2026-12-10
+
+- Objective: owner requested remaining preparation for @longknot/modeler0.1.1 npm publication. Actual publication remains the subsequent owner release action.
+- Completed: removed private:true; added repository/homepage/bugs and explicit public registry/access metadata; jsdelivr/unpkg select dist/modeler.umd.js. Build retains original .cjs/map, adds byte-identical .js companion with original map reference and generated full earcut/Typr license notices. prepack builds fresh files. README documents packaging, browser/consumer prerequisites and publishing the exact verified tarball; .tgz outputs ignored. No runtime source, public export, version or dependency changes.
+- Verification tooling: npm run test:package creates and audits a tarball, copies it through npm install --ignore-scripts into a fresh temporary consumer, checks package metadata, all5ESM imports and valid/malformed parsing, then compiles strict consumer types in NodeNext/Bundler (types:[], skipLibCheck:false). It serves the installed UMD as JavaScript to explicit software Chromium and asserts visible colored geometry, GL_NO_ERROR and disposal. Browser/server cleanup uses finally; artifact/hash and consumer are retained. TypeScript/Playwright tooling comes from the library, while consumer dependency/type resolution stays isolated.
+- Governance: SPEC0810 API-R034–036 approved under ADR0009 after self-review and independent spec review, then Verified after independent conformance PASS. Plan0810 maps requirements to tagged metadata/helper tests and actual consumer assertions. No declaration fixes or dependency graph changes were necessary. Initial sandbox subprocess restriction was resolved with authorized verification access.
+- Evidence: /tmp/modeler-npm-red.log records initial failing metadata/command tests and sandbox subprocess EPERM; /tmp/modeler-npm-focused.log passes3tests. /tmp/modeler-npm-check.log exit0 on Node24.24.0:1033pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green. /tmp/modeler-npm-consumer-final.log exit0: final archive/map/licenses/copy-install/imports/stricttypes and63coloredpixels GL_NO_ERROR on software Chromium148. Independent reviewer recomputed matching artifact SHA256. Local/workspace coverage refreshed after final metadata.
+- Verified artifact: /tmp/modeler-npm-release-GzIi4a/artifacts/longknot-modeler-0.1.1.tgz; SHA256 e6c4422b963b9fd85b4fb8a2a8e29236bceaf2742c8df240d8d2668f2c45ae51. Temporary files can be removed by the OS; retain/copy this exact artifact for publication or rerun verification to regenerate and review a new hash.
+- Next: owner confirms npm scope/package permissions, 2FA and version availability, logs into https://registry.npmjs.org/ and publishes the exact verified tarball. Then verify registry/CDN availability and update the plugin to the exact npm-version CDN URL. npm trusted publishing/CI release automation can follow separately. No open questions block preparation; actual npm/CDN/ChatGPT behavior is not established by local software evidence.
+- Repo state: library clean at start; changes scoped to packaging/docs/spec/plan/tests/generated coverage/handover. Preserve existing .cjs consumers. No webapp/plugin/legacy/loop-control edits, release tags, authentication changes, pushes or registry mutations. Local verified commit only.
+
+## Historical handovers
+
 ### Library version0.1.1 — 2026-12-10
 
 - Objective: owner requested @longknot/modeler version0.1.1.
@@ -12,8 +25,6 @@
 - Governance: SPEC0100 API-R001 amended/approved under ADR0009 after self-review and independent spec review; independent conformance review found no gaps. Plan in plans/0100-release-version.md. Extended the existing tagged smoke test to enforce runtime/manifest/lockfile synchronization, preserving its semantic-version assertion.
 - Evidence: /tmp/modeler-version-red.log catches a deliberately partial manifest-only bump; /tmp/modeler-version-focused.log passes1test after all four values are updated. /tmp/modeler-version-check.log exit0 on Node24.24.0:1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green. Actual built ESM import and isolated UMD evaluation both assert VERSION0.1.1. Final spec metadata/traceability refreshed after Verified.
 - Next: owner can review the local version-bump commit. npm release preparation and publication remain separate; this package is still private. No open questions. Working tree was clean at start; changes confined to library version fields, smoke assertion, spec/plan/handover. No webapp/plugin/legacy/loop-control edits, release tags, pushes or registry mutations. Local verified commit only.
-
-## Historical handovers
 
 ### Scoped npm package identity — 2026-12-10
 
