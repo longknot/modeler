@@ -87,7 +87,7 @@ fallback/retained-animation semantics supplement the contracts below.
 
 - **API-R033** (MUST) The library package identity MUST be `@longknot/modeler` in package.json and both root-name fields of package-lock.json. README installation guidance and root/subpath import examples MUST use this scoped identity. The checkout directory name and UMD global `Modeler` remain independent of the npm identity. This rename does not change version, publication privacy, exports or runtime behavior.
 
-- **API-R001** (MUST) The package MUST export a `VERSION` string.
+- **API-R001** (MUST) The package MUST export a `VERSION` string matching package.json.version and package-lock.json.version and package-lock.json.packages[""].version. Release version changes MUST keep these four values synchronized.
 - **API-R002** (MUST) `createModeler(options)` MUST return a `ModelerView` bound
   to a host canvas or an injected `RenderBackend`, with an explicit idempotent
   `dispose()`.
@@ -649,6 +649,11 @@ Given no DOM at import time
 When the package is imported in Node
 Then no DOM/WebGL access occurs
 
+Given a library release
+When its version values are inspected
+Then runtime VERSION, package.json.version, package-lock.json.version and
+package-lock.json.packages[""].version are equal
+
 Given the library manifest, lockfile and README
 When the package identity and consumer imports are inspected
 Then package.json.name, package-lock.json.name and packages[""].name are
@@ -1195,3 +1200,9 @@ remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
 - 2026-12-10 — Independent spec-reviewer approved API-R033 without blockers; added explicit manifest/lockfile/README acceptance criteria. Tagged test failed for the old modeler-v2 identity before renaming.
 
 - 2026-12-10 — Scoped identity amendment Implemented then Verified: tagged packaging regression red before rename, focused2pass, independent conformance review found no gaps, full Node24.24.0 npm run check exit0 (1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green). Built root and all four public subpaths import by @longknot/modeler; npm pack --dry-run reports longknot-modeler-0.1.0.tgz. Manifest/lockfile differ only in name; version0.1.0, private:true, exports and dependency graph are preserved. No registry publication or remote writes.
+
+- 2026-12-10 — Approved API-R001 version-consistency amendment under ADR-0009 after authoring/spec checklist self-review: owner requested release version0.1.1; runtime VERSION and manifest/lockfile root versions must agree. Identity, dependencies and privacy remain independent. Existing smoke test will verify synchronization; full check/build and independent review precede Verified.
+
+- 2026-12-10 — Independent spec-reviewer approved version synchronization without blockers; explicit lockfile paths and acceptance example added. Tagged smoke test catches deliberately mismatched runtime/package versions before all four values are updated to0.1.1.
+
+- 2026-12-10 — Version0.1.1 amendment Implemented then Verified: focused smoke passes after recorded mismatch failure; independent conformance review found no gaps; full Node24.24.0 npm run check exit0 (1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green). Built ESM VERSION and UMD Modeler.VERSION both report0.1.1. No dependency, identity, privacy, tagging or publication changes.

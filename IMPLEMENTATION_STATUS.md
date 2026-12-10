@@ -5,6 +5,16 @@
 
 ## Handover
 
+### Library version0.1.1 — 2026-12-10
+
+- Objective: owner requested @longknot/modeler version0.1.1.
+- Completed: package.json.version, package-lock.json.version, package-lock.json.packages[""].version and src/index.ts VERSION now agree on0.1.1. Parsed manifest/lockfile comparison confirms only version fields changed; dependency versions, private:true, scoped identity, public exports and bundle filenames are preserved. Other projects retain their independent versions.
+- Governance: SPEC0100 API-R001 amended/approved under ADR0009 after self-review and independent spec review; independent conformance review found no gaps. Plan in plans/0100-release-version.md. Extended the existing tagged smoke test to enforce runtime/manifest/lockfile synchronization, preserving its semantic-version assertion.
+- Evidence: /tmp/modeler-version-red.log catches a deliberately partial manifest-only bump; /tmp/modeler-version-focused.log passes1test after all four values are updated. /tmp/modeler-version-check.log exit0 on Node24.24.0:1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green. Actual built ESM import and isolated UMD evaluation both assert VERSION0.1.1. Final spec metadata/traceability refreshed after Verified.
+- Next: owner can review the local version-bump commit. npm release preparation and publication remain separate; this package is still private. No open questions. Working tree was clean at start; changes confined to library version fields, smoke assertion, spec/plan/handover. No webapp/plugin/legacy/loop-control edits, release tags, pushes or registry mutations. Local verified commit only.
+
+## Historical handovers
+
 ### Scoped npm package identity — 2026-12-10
 
 - Objective: owner registered the longknot npm scope and requested package identity @longknot/modeler. Narrow rename only; npm release preparation/publication remains separate.
@@ -13,8 +23,6 @@
 - Evidence: /tmp/modeler-scope-check.log exit0 on Node24.24.0:1030pass17existing optional skips; types/lint/spec/trace/ES+UMD/declarations green. Actual Node imports succeed for @longknot/modeler and /language, /render, /scene, /fonts. npm pack --dry-run JSON (/tmp/modeler-scope-pack.json) reports @longknot/modeler0.1.0 and longknot-modeler-0.1.0.tgz with245files. No tarball publication occurred. Final lint and local/workspace coverage refreshed after Verified metadata.
 - Next: owner can review the local rename commit. For npm publishing, separately prepare release metadata, privacy/publish configuration, browser-friendly artifact and tarball consumer verification; publishing requires an explicit release action. Plugin CDN selection remains a separate task.
 - Repository state/decisions: library was clean at start; changes scoped to library manifest/lockfile/docs/spec/plan/test/handover/generated coverage. No runtime source, wrapper, plugin, legacy or loop-control edits. No open questions; local verified commit only, no pushes or registry mutations.
-
-## Historical handovers
 
 ### Standalone UMD in Pages artifact — 2026-12-10
 
