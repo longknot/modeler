@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-05
+updated: 2026-12-10
 ---
 
 # SPEC-0100 — Public API
@@ -84,6 +84,8 @@ All geometry/animation semantics and non-capacity safeguards remain unchanged.
 Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
 command, evaluated ball variant, optional analytic geometry metadata and portable
 fallback/retained-animation semantics supplement the contracts below.
+
+- **API-R033** (MUST) The library package identity MUST be `@longknot/modeler` in package.json and both root-name fields of package-lock.json. README installation guidance and root/subpath import examples MUST use this scoped identity. The checkout directory name and UMD global `Modeler` remain independent of the npm identity. This rename does not change version, publication privacy, exports or runtime behavior.
 
 - **API-R001** (MUST) The package MUST export a `VERSION` string.
 - **API-R002** (MUST) `createModeler(options)` MUST return a `ModelerView` bound
@@ -470,6 +472,10 @@ rotation tuple; current-view interaction has no pitch limit.
 
 ### Diagnostics and packaging
 
+The package identity is `@longknot/modeler`. Local-checkout installation resolves
+imports through that name; the directory can still be modeler-v2 or modeler.
+Registry publication is a separate release operation.
+
 - `Diagnostic` carries only `code` and `message` in v1; the projection is lossy
   and drops source spans, IR paths, evaluator rule names, and geometry command
   indices. Codes are the originating area codes, including `LANG-E###`,
@@ -643,6 +649,11 @@ Given no DOM at import time
 When the package is imported in Node
 Then no DOM/WebGL access occurs
 
+Given the library manifest, lockfile and README
+When the package identity and consumer imports are inspected
+Then package.json.name, package-lock.json.name and packages[""].name are
+@longknot/modeler, and README root/subpath imports use that identity
+
 Given the published package manifest
 When exports are inspected
 Then only root, ./language, and ./render subpaths exist, and no editor or
@@ -658,6 +669,7 @@ CommonJS-only entry point is present
 | API-R003 | `test/conformance/api/params.test.ts` — `[API-R003] ...` |
 | API-R004 | `test/conformance/api/playback-export.test.ts` — `[API-R004] ...` |
 | API-R005 | `test/conformance/api/post-dispose.test.ts` — `[API-R005] ...` |
+| API-R033 | `test/conformance/api/esm.test.ts` — scoped manifest/lockfile identity and README import examples |
 | API-R006 | `test/conformance/api/esm.test.ts` — `[API-R006] ...` |
 | API-R007 | `test/conformance/api/params-v1.test.ts` — `[API-R007] ...` |
 | API-R008 | `test/conformance/api/compile-result.test.ts` — `[API-R008] ...` |
@@ -1177,3 +1189,9 @@ remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
 
 - 2026-12-05 — SPEC0760 companion amendment precedes mesh implementation; no legacy
   changes or unrelated library/renderer API expansion.
+
+- 2026-12-10 — Scoped identity amendment approved under ADR-0009 after authoring/spec checklist self-review: owner registered the longknot npm scope and requested @longknot/modeler. API-R033 covers manifest/lockfile/consumer documentation consistency; no publication, privacy/version/export or runtime changes. Independent review precedes implementation.
+
+- 2026-12-10 — Independent spec-reviewer approved API-R033 without blockers; added explicit manifest/lockfile/README acceptance criteria. Tagged test failed for the old modeler-v2 identity before renaming.
+
+- 2026-12-10 — Scoped identity amendment Implemented then Verified: tagged packaging regression red before rename, focused2pass, independent conformance review found no gaps, full Node24.24.0 npm run check exit0 (1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green). Built root and all four public subpaths import by @longknot/modeler; npm pack --dry-run reports longknot-modeler-0.1.0.tgz. Manifest/lockfile differ only in name; version0.1.0, private:true, exports and dependency graph are preserved. No registry publication or remote writes.

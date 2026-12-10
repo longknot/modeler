@@ -128,7 +128,7 @@ npm install /path/to/modeler
 ```
 
 Replace `/path/to/modeler` with the path to the built checkout. The package name
-is currently `modeler.js`, so imports use that name regardless of the repository
+is `@longknot/modeler`, so imports use that name regardless of the repository
 folder name. These instructions install from source; no npm registry release is
 required.
 
@@ -141,7 +141,7 @@ Add a canvas to your page:
 Then create a view and compile a model:
 
 ```ts
-import { attachOrbitControls, createModeler } from 'modeler.js';
+import { attachOrbitControls, createModeler } from '@longknot/modeler';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#model')!;
 const view = createModeler({ element: canvas });
@@ -173,8 +173,8 @@ To choose a WebGPU renderer, create its backend before creating the view. Use a
 fresh canvas when changing rendering technologies:
 
 ```ts
-import { createModeler } from 'modeler.js';
-import { createWebGPUPathTracerBackend } from 'modeler.js/render';
+import { createModeler } from '@longknot/modeler';
+import { createWebGPUPathTracerBackend } from '@longknot/modeler/render';
 
 const backend = await createWebGPUPathTracerBackend(canvas, {
   previewSamples: 64,
@@ -194,13 +194,13 @@ Scene manifests package model source with named resources and display metadata.
 Resources can use relative URLs, absolute URLs, or embedded data, allowing a host
 to load a scene from a server, a local bundle, or its own storage system.
 
-- **Fonts:** load TTF/OTF files with `modeler.js/fonts` and use `GLYPHS` in profiles.
+- **Fonts:** load TTF/OTF files with `@longknot/modeler/fonts` and use `GLYPHS` in profiles.
 - **Meshes:** decode OBJ/STL with `parseMesh`, bind them by name, and place them
   with `MESH("Part")` in model source.
 - **Images:** supply decoded images to WebGPU raster and reference them in materials.
 - **Environments:** load Radiance HDR panoramas for WebGPU lighting and backgrounds.
 
-The `modeler.js/scene` entry point handles manifests and resource loading with a
+The `@longknot/modeler/scene` entry point handles manifests and resource loading with a
 loader supplied by the host. Metadata can be inspected before loading assets or
 creating a renderer.
 

@@ -26,3 +26,20 @@ describe('public api packaging', () => {
     }
   });
 });
+
+it('[API-R033] keeps scoped package identity consistent with lockfile and consumer imports', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
+  const lock = JSON.parse(
+    readFileSync(new URL('../../../package-lock.json', import.meta.url), 'utf8'),
+  );
+  expect(pkg.name).toBe('@longknot/modeler');
+  expect(lock.name).toBe(pkg.name);
+  expect(lock.packages[''].name).toBe(pkg.name);
+  const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8');
+  const imports = [...readme.matchAll(/from ['"]([^'"]+)['"]/g)].map((match) => match[1]);
+  expect(imports.length).toBeGreaterThan(0);
+  for (const name of imports) {
+    expect(name === pkg.name || name?.startsWith(`${pkg.name}/`), name).toBe(true);
+  }
+  expect(readme).toContain(`is \`${pkg.name}\``);
+});

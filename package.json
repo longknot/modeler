@@ -1,5 +1,5 @@
 {
-  "name": "modeler-v2",
+  "name": "@longknot/modeler",
   "version": "0.1.0",
   "description": "Specification-driven rebuild of the modeler.js 3D modeling language (TypeScript, WebGL2).",
   "license": "MPL-2.0",

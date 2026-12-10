@@ -5,6 +5,17 @@
 
 ## Handover
 
+### Scoped npm package identity — 2026-12-10
+
+- Objective: owner registered the longknot npm scope and requested package identity @longknot/modeler. Narrow rename only; npm release preparation/publication remains separate.
+- Completed: package.json and both root-name fields of package-lock.json now use @longknot/modeler. README local-checkout installation guidance and root/render/fonts/scene references use the scoped identity. Folder name, browser global, version0.1.0, private:true, exports and all dependencies are unchanged; parsed before/after manifests confirm identity-only changes.
+- Governance: SPEC0100 API-R033 approved under ADR0009 after authoring self-review and independent spec review; independent conformance review found no gaps. Requirement/test plan in plans/0100-scoped-package-identity.md. Tagged regression failed old name before implementation, then focused2pass (/tmp/modeler-scope-red.log and /tmp/modeler-scope-focused.log).
+- Evidence: /tmp/modeler-scope-check.log exit0 on Node24.24.0:1030pass17existing optional skips; types/lint/spec/trace/ES+UMD/declarations green. Actual Node imports succeed for @longknot/modeler and /language, /render, /scene, /fonts. npm pack --dry-run JSON (/tmp/modeler-scope-pack.json) reports @longknot/modeler0.1.0 and longknot-modeler-0.1.0.tgz with245files. No tarball publication occurred. Final lint and local/workspace coverage refreshed after Verified metadata.
+- Next: owner can review the local rename commit. For npm publishing, separately prepare release metadata, privacy/publish configuration, browser-friendly artifact and tarball consumer verification; publishing requires an explicit release action. Plugin CDN selection remains a separate task.
+- Repository state/decisions: library was clean at start; changes scoped to library manifest/lockfile/docs/spec/plan/test/handover/generated coverage. No runtime source, wrapper, plugin, legacy or loop-control edits. No open questions; local verified commit only, no pushes or registry mutations.
+
+## Historical handovers
+
 ### Standalone UMD in Pages artifact — 2026-12-10
 
 - Objective: owner requested the reviewed standalone Modeler bundle publication update to the webapp. SPEC0800 GOV-R009 was approved under ADR0009 after authoring self-review and independent spec-reviewer approval; registered as webapp-owned and mapped in plan0800. Independent conformance review found no implementation gaps.
@@ -13,8 +24,6 @@
 - Evidence: /tmp/modeler-umd-red.log, /tmp/modeler-umd-focused.log, /tmp/modeler-umd-smoke-red.log. Node24.24.0 full /tmp/modeler-umd-library-check.log exit0:1029pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green. /tmp/modeler-umd-webapp-check.log exit0:193pass17existing optional skips plus4tracer-adapter passes, build/test-types/trace green. /tmp/modeler-umd-pages-smoke.log exit0: same artifact at / and /modeler-playground/,126manifests265URLs each, standalone UMD compile/render and existing gallery/query/font/icon/link checks pass using explicit swiftshader Chromium148. Combined traceability533active of542IDs; nineSuperseded exemptions, no missing owner evidence or orphan tags.
 - Next: publish coordinated library spec/ownership/tooling changes first (advance MODELER_REF if pinned), then webapp workflow/tests/docs, and start a fresh main Pages workflow run. After deployment, verify https://modeler.longknot.com/lib/modeler.umd.js from the actual consuming application. Local software evidence does not establish that application's CSP/CORS policy, live publication or native GPU conformance.
 - Decisions/open questions: retain existing UMD generation/name/global and source-map reference; separate deployment copy rather than changing playground imports or ordinary build. No open questions. Sandbox blocked localhost/tsx IPC; authorized verification reran with local IPC/browser access. No remote writes, dependency changes, legacy edits or loop-control edits. Preserve pre-existing library handover/SPEC0700/SPEC0710/plan changes; webapp was clean at start. Agent performed no commits/pushes. During verification the webapp advanced to owner commit25cbc1b containing the implementation; final Verified traceability regeneration remains unstaged there. Library specification/ownership/plan/evidence changes remain uncommitted alongside the preserved baseline documentation work.
-
-## Historical handovers
 
 ### Playground GitHub and Documentation links — 2026-12-09
 
