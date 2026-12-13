@@ -4,12 +4,18 @@ title: Retained Animation and Hierarchical Bones
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-04
+updated: 2026-12-13
 ---
 
 # SPEC-0160 — Retained Animation and Hierarchical Bones
 
 ## Summary
+
+SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
+Only explicit dynamic constructions may rebuild geometry; unsupported rigid
+retention returns ANIM-E005. Mixed raster scenes use optional uploadParts;
+incapable backends return ANIM-E006. Preserve prior source/output guarantees
+under explicit dynamic where the approved authoring contract now requires it.
 
 Separate animation sampling from procedural mesh generation. Retain geometry
 for camera/light animation and eligible hierarchical `:` transforms; preserve
@@ -550,3 +556,5 @@ numeric/palette exclusions remain. No public layout or renderer ABI changes.
 
 - 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
   Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
+
+- 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.

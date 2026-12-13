@@ -112,3 +112,13 @@ export class ManualScheduler implements Scheduler {
     callback?.(this.time);
   }
 }
+
+/** SPEC0820: oracle/fallback tests explicitly opt their owning root into rebuilding. */
+export function withDynamicRoot(source: string): string {
+  const name = source.match(/\bstartshape\s+(\w+)/)?.[1];
+  if (!name) throw Error('missing startshape for dynamic test fixture');
+  return source.replace(
+    new RegExp(`(\\brule\\s+${name}\\b[^{}]*)(\\{)`, 'g'),
+    (_all, header: string) => `${header.replace(/\b(?:rigid|dynamic)\b/g, '')} dynamic {`,
+  );
+}

@@ -5,6 +5,7 @@ import * as geometry from '../../../src/geometry/index.js';
 import { createModeler } from '../../../src/index.js';
 import type { RenderFrame } from '../../../src/render/index.js';
 import { fakeBackend } from '../api/helpers.js';
+import { withDynamicRoot } from './retained-helpers.js';
 import { ManualScheduler, expectReference, posed, reference } from './retained-helpers.js';
 
 const GROUPS = readFileSync(
@@ -111,7 +112,7 @@ it.each(['FRAME {s 1.2}', 'FRAME {R .2}'])(
       'OBJECT {}',
       `rule OBJECT : UNSAFE { TRI {} }\nrule UNSAFE fps 1 {FRAME {} ${middle} FRAME {${middle.includes('rz') ? 'rz -60' : middle.includes('s') ? 's .8333333333333334' : 'R -.2'}}}`,
     );
-    const { view, backend, buffers } = compile(source);
+    const { view, backend, buffers } = compile(withDynamicRoot(source));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.5);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -125,7 +126,7 @@ it.each([
   'rule OBJECT : MOVE { VERTEX {} VERTEX {x .4} LINETO {z .3} VERTEX {y .3} }\nrule S { OBJECT {} }',
 ])('[ANIM-R033] rejects cross-scope or interleaved triangle triples: %s', (rules) => {
   const source = `startshape S\nduration 2\n${MOVE}\n${rules}`;
-  const { view, backend, buffers } = compile(source);
+  const { view, backend, buffers } = compile(withDynamicRoot(source));
   expect(new Set(buffers.bones)).toEqual(new Set([0]));
   view.seek(0.5);
   expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -138,7 +139,7 @@ it('[ANIM-R033] preserves explicit dynamic, large-cancellation and palette-overf
     basic('OBJECT {}', 'rule OBJECT : MOVE {TRI {x 10000000000000000 x -10000000000000000}}'),
     basic('32*{x .01} OBJECT {}', 'rule OBJECT : MOVE {TRI {}}'),
   ]) {
-    const { view, backend, buffers } = compile(source);
+    const { view, backend, buffers } = compile(withDynamicRoot(source));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.5);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -156,7 +157,7 @@ it('[ANIM-R032] [ANIM-R033] shares the 31-slot budget with independently rotatin
   expect(a.backend.state.renders.at(-1)?.bones).toHaveLength(32);
   expect(a.backend.state.uploads).toHaveLength(1);
   a.view.dispose();
-  const b = compile(root.replace('30*', '31*'));
+  const b = compile(withDynamicRoot(root.replace('30*', '31*')));
   expect(new Set(b.buffers.bones)).toEqual(new Set([0]));
   b.view.dispose();
 });
@@ -169,7 +170,7 @@ it('[ANIM-R033] preserves quantized edge-collapse bevels and cross-root cap path
       'rule OBJECT : MOVE {LINETO(P) {z .3}}\nrule P { VERTEX {x -.1 y -.1} VERTEX {x .1 y -.1} VERTEX {x .1 y .1} VERTEX {x -.1 y .1} CLOSE CAP }',
     ),
   ]) {
-    const { view, backend, buffers } = compile(source);
+    const { view, backend, buffers } = compile(withDynamicRoot(source));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.5);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -185,7 +186,7 @@ it('[ANIM-R033] keeps near-tangent cap direction and face-winding predicates on 
     'rule OBJECT : MOVE {MOVETO {} LINETO(P) {z 1}}\nrule P {VERTEX {x -.1 ry 90} VERTEX {x .1 ry 90}}',
   );
   for (const source of [cap, tangent]) {
-    const { view, backend, buffers } = compile(source);
+    const { view, backend, buffers } = compile(withDynamicRoot(source));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.5);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -224,7 +225,7 @@ it.each([
 it('[ANIM-R032] keeps distinct matrix semantics for a group and leaf sharing an attachment', () => {
   const source = basic('OBJECT {rz 37 s .5}', 'rule OBJECT : MOVE {TRI {} BALL {}}');
   const { view, backend, buffers } = compile(source);
-  expect(new Set(buffers.bones)).toEqual(new Set([1, 2]));
+  expect(new Set(buffers.bones)).toEqual(new Set([1]));
   view.seek(0.375);
   expectReference(posed(buffers, lastFrame(backend.state.renders)), reference(source, 0.375));
   expect(backend.state.uploads).toHaveLength(1);
@@ -240,7 +241,7 @@ it('[ANIM-R033] isolates otherwise eligible profile paths across roots', () => {
   const admitted = compile(separate);
   expect(new Set(admitted.buffers.bones)).toEqual(new Set([1, 2]));
   admitted.view.dispose();
-  const rejected = compile(source);
+  const rejected = compile(withDynamicRoot(source));
   expect(new Set(rejected.buffers.bones)).toEqual(new Set([0]));
   rejected.view.seek(0.375);
   expect(rejected.backend.state.uploads.at(-1)).toEqual(reference(source, 0.375));
@@ -280,7 +281,7 @@ it.each(['FRAME {s 1.2}', 'FRAME {u .2}'])(
       'PARENT {}',
       `rule PARENT : UNSAFE {CHILD {}}\nrule CHILD : MOVE {TRI {}}\nrule UNSAFE fps 1 {FRAME {} ${middle} FRAME {${middle.includes('rz') ? 'rz -60' : middle.includes('s') ? 's .8333333333333334' : 'u -.2'}}}`,
     );
-    const { view, backend, buffers } = compile(source);
+    const { view, backend, buffers } = compile(withDynamicRoot(source));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.375);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.375));

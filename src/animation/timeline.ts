@@ -27,8 +27,15 @@ export function createTimeline(deps: TimelineDeps): Timeline {
 
   const update = (value: number): void => {
     if (value === time) return;
+    try {
+      deps.onTick?.(value);
+    } catch (error) {
+      playing = false;
+      if (handle !== null) deps.scheduler.cancel(handle);
+      handle = null;
+      throw error;
+    }
     time = value;
-    deps.onTick?.(value);
     emit(value);
   };
 
@@ -50,11 +57,7 @@ export function createTimeline(deps: TimelineDeps): Timeline {
   return {
     play() {
       if (playing) return;
-      if (time >= deps.duration) {
-        time = 0;
-        deps.onTick?.(0);
-        emit(0);
-      }
+      if (time >= deps.duration) update(0);
       playing = true;
       base = deps.scheduler.now() - time * 1000;
       schedule();
@@ -72,10 +75,8 @@ export function createTimeline(deps: TimelineDeps): Timeline {
       }
       const next = clamp(value);
       if (next === time) return;
-      time = next;
+      update(next);
       if (playing) base = deps.scheduler.now() - next * 1000;
-      deps.onTick?.(next);
-      emit(next);
     },
     get playing() {
       return playing;

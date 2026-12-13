@@ -94,9 +94,13 @@ so your application controls which rendering experience it offers.
 ## Animate, explore, and export
 
 Play, pause, or seek directly to a time in seconds. Keyframe rotations interpolate
-smoothly, while eligible rigid assemblies keep their geometry on the GPU and
-update their poses during playback. Models with changing geometry use CPU
-reevaluation.
+smoothly. Geometry is retained by default: rigid assemblies update bone poses
+without rebuilding or uploading their meshes. Mark constructions `dynamic` when
+their geometry must change over time. Mixed scenes retain rigid meshes and
+rebuild only dynamic parts on WebGL2 and WebGPU raster. Unsupported rigid
+dependencies report `ANIM-E005`; backends without mixed-part submission report
+`ANIM-E006`. Separate articulated meshes can follow connected bones; a single
+triangle or sweep spanning independent motion roots is unsupported.
 
 Scene-authored cameras and targets work alongside orbit, pan, and zoom controls.
 Lights can follow rules and animation tracks, making lighting part of the design.

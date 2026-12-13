@@ -1475,3 +1475,5 @@ function asRecord(value: unknown, what: string): Record<string, unknown> {
   }
   return value as Record<string, unknown>;
 }
+
+export { joinGeometry } from './join.js';

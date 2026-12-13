@@ -1,6 +1,7 @@
 import { cameraFromSample, resolveCameraTarget, targetFromSample } from '../evaluator/camera.js';
 import { rootFrame } from '../evaluator/frame.js';
 import type { EvaluationRecording } from '../evaluator/recording.js';
+import type { GeometryBuffers, GeometryOptions } from '../geometry/index.js';
 import type { CameraPose, CommandStream, Frame, Light, SceneDef } from '../ir/index.js';
 import { ProgramAnalysis, finiteBounds, maxScale, minScale, trackBounds } from './analysis.js';
 import { cameraTargetIsSafe } from './camera-proof.js';
@@ -10,12 +11,13 @@ import { localizeRigidGroups } from './rigid-groups.js';
 import { sampleTrack } from './tracks.js';
 
 export interface PlanSample {
+  readonly parts?: readonly GeometryBuffers[];
   readonly bones: readonly Float32Array[];
   readonly lights: readonly Light[];
   readonly camera: CameraPose | null;
 }
 
-/** Private compiler output shared by all backends. Null means reference fallback. */
+/** Private retained compiler output shared by all backends. Failure is diagnosed by the strict compiler. */
 export interface AnimationPlan {
   readonly kind: 'uniform' | 'bones';
   sample(t: number): PlanSample;
@@ -26,8 +28,9 @@ export function createAnimationPlan(
   stream: CommandStream,
   recording: EvaluationRecording,
   maxBones = 32,
+  options: GeometryOptions = {},
 ): { readonly stream: CommandStream; readonly plan: AnimationPlan } | null {
-  if (!recording.eligible) return null;
+  if (!recording.eligible || recording.hasDynamic) return null;
   const analysis = new ProgramAnalysis();
   const bindings = new Map<FrameProgram, number>();
   const outputs: FrameProgram[] = [];
@@ -39,12 +42,18 @@ export function createAnimationPlan(
     if (!finiteBounds(bounds) || (minScale(bounds) <= cutoff && maxScale(bounds) > cutoff))
       return null;
   }
-  const localized = localizeRigidGroups(stream, recording, analysis, (root) => {
-    if (outputs.length >= maxBones - 1) return null;
-    outputs.push(root);
-    bindingKinds.push('rigid');
-    return outputs.length;
-  });
+  const localized = localizeRigidGroups(
+    stream,
+    recording,
+    analysis,
+    (root) => {
+      if (outputs.length >= maxBones - 1) return null;
+      outputs.push(root);
+      bindingKinds.push('rigid');
+      return outputs.length;
+    },
+    options,
+  );
   if (localized === null) return null;
   for (const command of localized) {
     if (command.kind === 'segment') {

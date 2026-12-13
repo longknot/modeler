@@ -76,7 +76,7 @@ describe('per-compile geometry reuse', () => {
       startshape S
       duration 1
       fps 1
-      rule S : SHIFT { LINETO { z 1 } }
+      rule S : SHIFT dynamic { LINETO { z 1 } }
       rule SHIFT { FRAME {} FRAME { x 1 } }
     `;
     const backend = fakeBackend();
@@ -124,7 +124,7 @@ describe('per-compile geometry reuse', () => {
       startshape S
       duration 1
       fps 1
-      rule S : SIGN { LINETO { z 1 } }
+      rule S : SIGN dynamic { LINETO { z 1 } }
       rule SIGN { FRAME { s -0 } FRAME { s -1 } }
     `;
     const backend = fakeBackend();
@@ -172,7 +172,7 @@ describe('per-compile geometry reuse', () => {
       startshape S
       duration 1
       fps 1
-      rule S : SCALE { LINETO { z 1 } }
+      rule S : SCALE dynamic { LINETO { z 1 } }
       rule SCALE { FRAME {} FRAME { s 1e308 } }
     `;
     const backend = fakeBackend();
@@ -180,7 +180,7 @@ describe('per-compile geometry reuse', () => {
     expect(view.compile(source).ok).toBe(true);
     const initial = latest(backend);
     const stl = view.exportSTL();
-    expectModelerError(() => view.seek(1), 'API-E004');
+    expectModelerError(() => view.seek(1), 'GEO-E003');
     expect(view.exportSTL()).toEqual(stl);
     view.seek(0);
     expect(latest(backend)).toBe(initial);

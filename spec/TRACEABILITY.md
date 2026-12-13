@@ -50,6 +50,10 @@
 | ANIM-R043 | 0600-nested-bone-scenes.md | Verified | webapp | External ownership; not audited |
 | ANIM-R044 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
 | ANIM-R045 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
+| ANIM-R046 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
+| ANIM-R047 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
+| ANIM-R048 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
+| ANIM-R049 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |
@@ -86,6 +90,7 @@
 | API-R034 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
 | API-R035 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
 | API-R036 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
+| API-R037 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts`<br>`modeler-v2/test/conformance/render-contract/partitions.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -551,3 +556,4 @@
 | RND-R172 | 0770-fantasy-scenes.md | Verified | webapp | External ownership; not audited |
 | RND-R173 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
 | RND-R174 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
+| RND-R175 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/partitions.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |

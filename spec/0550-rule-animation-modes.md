@@ -4,12 +4,18 @@ title: Rule Animation Modes Foundation
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-13
 ---
 
 # SPEC-0550 — Rule Animation Modes Foundation
 
 ## Summary
+
+SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
+Only explicit dynamic constructions may rebuild geometry; unsupported rigid
+retention returns ANIM-E005. Mixed raster scenes use optional uploadParts;
+incapable backends return ANIM-E006. Preserve prior source/output guarantees
+under explicit dynamic where the approved authoring contract now requires it.
 
 Introduce explicit dynamic constructions with a rigid default, without yet
 extending retained triangle groups or the existing bone palette.
@@ -160,3 +166,5 @@ None for this foundation; broad rigidity certification is deliberately separate.
   sampling remains valid and cannot collapse. No mode or palette changes.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.

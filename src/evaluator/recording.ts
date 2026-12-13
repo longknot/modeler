@@ -7,6 +7,10 @@ import type { MutableFrame } from './frame.js';
 /** One recording belongs to one evaluation, including its isolated passes. */
 export class EvaluationRecording {
   eligible = true;
+  hasDynamic = false;
+  timeDependentGeometry = false;
+  readonly dynamicFrames = new WeakSet<Frame>();
+  readonly dynamicBoundaries: number[] = [];
   readonly frames = new WeakMap<Frame, FrameProgram>();
   readonly lights: FrameProgram[] = [];
   readonly guards: FrameProgram[] = [];
@@ -15,8 +19,16 @@ export class EvaluationRecording {
 
   freeze(frame: MutableFrame): Frame {
     const frozen = freezeFrame(frame);
+    if (frame.animationMode === 'dynamic') this.dynamicFrames.add(frozen);
     if (frame.program !== undefined) this.frames.set(frozen, frame.program);
     return frozen;
+  }
+
+  forRigidPlan(): EvaluationRecording {
+    const copy = Object.assign(new EvaluationRecording(), this);
+    copy.hasDynamic = false;
+    if (!copy.timeDependentGeometry) copy.eligible = true;
+    return copy;
   }
 
   light(frame: MutableFrame): void {

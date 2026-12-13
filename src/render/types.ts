@@ -72,6 +72,8 @@ export interface RenderBackend {
   getCapabilities?(): BackendCapabilities;
   resize(width: number, height: number, dpr: number): void;
   upload(buffers: GeometryBuffers): void;
+  /** Optional ordered immutable parts. Changed contents require a new outer object. */
+  uploadParts?(parts: readonly GeometryBuffers[]): void;
   render(frame: RenderFrame): void;
   isAvailable(): boolean;
   capturePixels(width: number, height: number): Promise<Uint8Array>;

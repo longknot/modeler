@@ -6,6 +6,7 @@ import { createModeler } from '../../../src/index.js';
 import type { RenderFrame } from '../../../src/render/index.js';
 import { bones, packScene, refit } from '../../../src/render/pathtracer/scene.js';
 import { fakeBackend } from '../api/helpers.js';
+import { withDynamicRoot } from './retained-helpers.js';
 import { ManualScheduler, expectReference, posed, reference } from './retained-helpers.js';
 
 const RIGID = readFileSync(
@@ -133,7 +134,7 @@ it('[ANIM-R040] samples poses with no evaluator, geometry or mesh reads and pres
 it('[ANIM-R038] [ANIM-R039] keeps rigid group and full-pose leaf scaling distinct under one animated root', () => {
   const text = source('OBJECT {rz 30 rx 20 s .6}', 'rule OBJECT : TURN {TRI {} BALL {}}');
   const { view, backend, buffers } = compile(text);
-  expect(new Set(buffers.bones)).toEqual(new Set([1, 2]));
+  expect(new Set(buffers.bones)).toEqual(new Set([1]));
   view.seek(0.375);
   expectReference(posed(buffers, last(backend.state.renders)), reference(text, 0.375));
   expect(backend.state.uploads).toHaveLength(1);
@@ -143,7 +144,7 @@ it('[ANIM-R038] [ANIM-R039] keeps rigid group and full-pose leaf scaling distinc
 it('[ANIM-R039] retains 31 rotating groups and falls back at 32 actual bindings', () => {
   for (const count of [31, 32]) {
     const text = source(`${count}*{x .01} OBJECT {}`, 'rule OBJECT : TURN {TRI {s .1}}');
-    const { view, backend, buffers } = compile(text);
+    const { view, backend, buffers } = compile(count === 32 ? withDynamicRoot(text) : text);
     view.seek(0.375);
     if (count === 31) {
       expect(last(backend.state.renders).bones).toHaveLength(32);
@@ -164,7 +165,7 @@ it.each(['FRAME {s 1.2}', 'FRAME {R .2}', 'FRAME {u .2}'])(
       'PARENT {}',
       `rule PARENT : UNSAFE {CHILD {}}\nrule CHILD : TURN {TRI {}}\nrule UNSAFE fps 1 {FRAME {} ${middle} FRAME {${middle.includes('s ') ? 's .8333333333333334' : middle.includes('R ') ? 'R -.2' : 'u -.2'}}}`,
     );
-    const { view, backend, buffers } = compile(text);
+    const { view, backend, buffers } = compile(withDynamicRoot(text));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.375);
     expect(backend.state.uploads.at(-1)).toEqual(reference(text, 0.375));
@@ -179,7 +180,7 @@ it('[ANIM-R039] preserves explicit dynamic, cancellation, reflected scale and qu
     source('OBJECT {s -1}', 'rule OBJECT : TURN {TRI {}}'),
     RIGID.replace(' R .03 u .1', '').replace('segments 3', 'segments 3 edgecollapse true'),
   ]) {
-    const { view, backend, buffers } = compile(text);
+    const { view, backend, buffers } = compile(withDynamicRoot(text));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.375);
     expect(backend.state.uploads.at(-1)).toEqual(reference(text, 0.375));
@@ -225,7 +226,7 @@ it('[ANIM-R039] keeps cross-root paths and interleaved triples on the CPU under 
       'rule OBJECT : TURN {VERTEX {} LINETO(P) {z .3} VERTEX {x .4} VERTEX {y .3}}\nrule P {VERTEX {x .1} VERTEX {y .1}}',
     ),
   ]) {
-    const { view, backend, buffers } = compile(text);
+    const { view, backend, buffers } = compile(withDynamicRoot(text));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(0.375);
     expect(backend.state.uploads.at(-1)).toEqual(reference(text, 0.375));
@@ -243,7 +244,7 @@ it('[ANIM-R039] preserves animated size pruning and tangent-normal winding fallb
     'rule OBJECT : TURN {MOVETO {} LINETO(P) {z 1}}\nrule P {VERTEX {x -.1 ry 90} VERTEX {x .1 ry 90}}',
   );
   for (const text of [pruned, tangent]) {
-    const { view, backend, buffers } = compile(text);
+    const { view, backend, buffers } = compile(withDynamicRoot(text));
     expect(new Set(buffers.bones)).toEqual(new Set([0]));
     view.seek(1);
     expect(backend.state.uploads.at(-1)).toEqual(reference(text, 1));
@@ -333,7 +334,7 @@ it('[ANIM-R039] includes reassociation roundoff at the Float32 admission boundar
   expect(8 * 2 ** -24 * (19.9 + 0.07152 + 1)).toBeLessThanOrEqual(1e-5);
   for (const size of [0.07151, 0.07152]) {
     const text = `startshape S\nduration 1\nrule S {OBJECT {x 19.9}}\nrule OBJECT : T {VERTEX {} VERTEX {x ${size}} VERTEX {y ${size}}}\nrule T fps 1 {FRAME {} FRAME {rz 90}}`;
-    const { view, backend, buffers } = compile(text);
+    const { view, backend, buffers } = compile(size === 0.07151 ? text : withDynamicRoot(text));
     view.seek(0.4);
     if (size === 0.07151) {
       expect(new Set(buffers.bones)).toEqual(new Set([1]));

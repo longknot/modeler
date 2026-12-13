@@ -36,7 +36,7 @@ const ANIMATED_SOURCE = `
   duration 1
   fps 10
   maxiter 10
-  rule S : PATH { VERTEX }
+  rule S : PATH dynamic { VERTEX }
   rule PATH { 2/2*{x 1} FRAME{} }
 `;
 

@@ -5,6 +5,18 @@
 
 ## Handover
 
+### Strict retained geometry — 2026-12-14
+
+- Objective: enforce the owner's rule that geometry rebuilds only under explicit dynamic ownership, while retaining articulated rigid meshes and mixed-scene siblings.
+- Completed: strict compiler admission with ANIM-E005 instead of implicit rigid fallback; common-root static taper/twist/profile/BALL baking; separate absolute bindings for hierarchical moving pieces; mixed ordered rigid/dynamic partitions; optional RenderBackend.uploadParts on WebGL2 and WebGPU raster; transactional resource adoption and coherent pose/time/progress on update failures. Only dynamic meshes rebuild or replace GPU resources. STL bakes current parts; capture shares ordered depth. WebGL recovery preserves parent dimensions; WebGPU uses one parent device-loss subscription.
+- Governance: SPEC0820 ANIM-R046–049, RND-R175 and API-R037 approved under ADR0009 after independent spec review, then Implemented and Verified after independent conformance review. Companion fallback contracts explicitly superseded before code. Existing reference tests now explicitly mark CPU-rebuilding fixtures dynamic; output/numeric tolerances remain. Root animation-timeline guidance also reflects the strict rule.
+- Evidence: /tmp/modeler-strict-check.log exit0: 1051 tests pass, 17 existing optional skips; types/lint/spec/traceability, ESM/UMD/declarations pass. Aster fixture has 500,352 triangles / 1,501,056 vertices, one moving binding and zero evaluator/build/vertex uploads across post-compile seeks. /tmp/modeler-strict-browser-final.log exit0: native Chromium159 NVIDIA/Pascal fallback=false, WebGL2 + WebGPU mixed captures across shuffled seeks, shared depth, equal-depth draw order and deterministic STL. Final spec/local-coverage checks pass in /tmp/modeler-strict-final-metadata.log. Its additional workspace-wide audit fails for pre-existing externally owned webapp RND-R096/R097 (SPEC0360); the overall workspace audit is not green and those sample-contract gaps remain outside this engine task. Independent reviewer corrected and rechecked pruning/selector provenance, empty path boundaries, extent precision, additive endpoints, collector annotations and device lifecycle.
+- Decisions/limits: dynamic permits rebuilding but does not force it. Mixed evaluation may traverse the reference grammar, but never builds/scans retained meshes. Mixed graphs with unproven shared selection state (multiple rule alternatives, hash/autohash/HASH) or rigid resets nested under dynamic owners diagnose conservatively. Cross-root connected sweeps/triangles and smooth blended skinning remain unsupported; physically meeting separate articulated meshes are supported. Path tracer/custom backends without uploadParts reject mixed scenes with ANIM-E006, including empty dynamic boundaries. Source-stage animation failures now preserve original coded errors instead of the former API-E004 wrapper.
+- Next: owner can review/release the library changes; the plugin's @latest CDN URL receives them only after a new npm publication. No version bump, publication, push or release tag performed. No open questions block the implementation.
+- Repo state/cautions: preserve pre-existing owner gallery edits in SPEC0660 and this file; they remain outside the engine commit. The pre-existing owner gallery handover remains intact in the working tree outside this commit. No legacy, webapp, plugin or loop-control files were edited for this change; no claim that unrelated owner webapp/sample acceptance failures are resolved.
+
+## Historical handovers
+
 ### npm release package preparation — 2026-12-10
 
 - Objective: owner requested remaining preparation for @longknot/modeler0.1.1 npm publication. Actual publication remains the subsequent owner release action.
@@ -15,8 +27,6 @@
 - Verified artifact: /tmp/modeler-npm-release-GzIi4a/artifacts/longknot-modeler-0.1.1.tgz; SHA256 e6c4422b963b9fd85b4fb8a2a8e29236bceaf2742c8df240d8d2668f2c45ae51. Temporary files can be removed by the OS; retain/copy this exact artifact for publication or rerun verification to regenerate and review a new hash.
 - Next: owner confirms npm scope/package permissions, 2FA and version availability, logs into https://registry.npmjs.org/ and publishes the exact verified tarball. Then verify registry/CDN availability and update the plugin to the exact npm-version CDN URL. npm trusted publishing/CI release automation can follow separately. No open questions block preparation; actual npm/CDN/ChatGPT behavior is not established by local software evidence.
 - Repo state: library clean at start; changes scoped to packaging/docs/spec/plan/tests/generated coverage/handover. Preserve existing .cjs consumers. No webapp/plugin/legacy/loop-control edits, release tags, authentication changes, pushes or registry mutations. Local verified commit only.
-
-## Historical handovers
 
 ### Library version0.1.1 — 2026-12-10
 

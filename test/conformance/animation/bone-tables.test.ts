@@ -7,6 +7,7 @@ import * as geometry from '../../../src/geometry/index.js';
 import { createModeler } from '../../../src/index.js';
 import { boneCapacity, packedBones, storageBoneCapacity } from '../../../src/render/bones.js';
 import { fakeBackend } from '../api/helpers.js';
+import { withDynamicRoot } from './retained-helpers.js';
 import { expectReference, posed, reference } from './retained-helpers.js';
 
 const source = (count: number) =>
@@ -91,7 +92,7 @@ it('[ANIM-R041] falls back above actual capacity and preserves the unknown-custo
     const b = backend(cap);
     const view = createModeler({ backend: b });
     const text = source(count);
-    expect(view.compile(text).ok).toBe(true);
+    expect(view.compile(retained ? text : withDynamicRoot(text)).ok).toBe(true);
     view.seek(0.375);
     if (retained) expect(b.state.uploads).toHaveLength(1);
     else {

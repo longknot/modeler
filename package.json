@@ -8,8 +8,13 @@
     "url": "git+https://github.com/longknot/modeler.git"
   },
   "homepage": "https://longknot.github.io/modeler-docs/",
-  "bugs": { "url": "https://github.com/longknot/modeler/issues" },
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "bugs": {
+    "url": "https://github.com/longknot/modeler/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "jsdelivr": "./dist/modeler.umd.js",
   "unpkg": "./dist/modeler.umd.js",
   "type": "module",
@@ -60,7 +65,8 @@
     "test:render-contract": "tsx scripts/render-contract-browser.ts",
     "test:webgpu": "tsx scripts/webgpu-browser.ts",
     "check": "npm run typecheck && npm run lint && npm run lint:specs && npm run traceability && npm run test && npm run build",
-    "traceability:workspace": "tsx scripts/traceability.ts --workspace"
+    "traceability:workspace": "tsx scripts/traceability.ts --workspace",
+    "test:strict-animation": "tsx scripts/strict-animation-browser.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

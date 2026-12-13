@@ -4,12 +4,18 @@ title: Retained Rigid Rotation Groups
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-13
 ---
 
 # SPEC-0580 — Retained Rigid Rotation Groups
 
 ## Summary
+
+SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
+Only explicit dynamic constructions may rebuild geometry; unsupported rigid
+retention returns ANIM-E005. Mixed raster scenes use optional uploadParts;
+incapable backends return ANIM-E006. Preserve prior source/output guarantees
+under explicit dynamic where the approved authoring contract now requires it.
 
 Extend SPEC0560 groups to rigid rotation and translation, using SPEC0570 unit
 quaternions and the existing shared bone ABI.
@@ -204,3 +210,5 @@ Positive uniform-scale group admission and larger palettes remain future tasks.
   Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.

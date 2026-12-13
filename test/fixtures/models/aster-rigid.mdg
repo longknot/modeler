@@ -1,0 +1,81 @@
+// Aster | twelve radial trees on the vertices of an icosahedron
+startshape ASTER
+duration 30
+fps 24
+maxiter 400
+minsize .001
+lightrule STUDIO
+
+rule ASTER { TURN { rx 12 rz 9 } }
+rule TURN : ROTATION { CRYSTAL { ry 14 rx 8 } }
+rule ROTATION fps 12 { FRAME {} 360*{ry 1} FRAME {} }
+
+rule CRYSTAL {
+  BALL { s .29 R .98 G .53 B .12 }
+  TREE {}
+  TREE { ry 180 }
+  5*{rz 72} TREE { ry 63.435 }
+  5*{rz 72} TREE { rz 36 ry 116.565 }
+}
+
+// Four orders of growth. Each whorl advances by half a petal.
+rule TREE {
+  SHAFT { R .09 G .42 B .82 }
+  BUD { z 1 }
+  5*{rz 72} BOUGH { z .96 ry 48 s .47 }
+}
+rule BOUGH {
+  SHAFT { R .05 G .73 B .81 }
+  BUD { z 1 }
+  5*{rz 72} SPRIG { z .96 rz 36 ry 52 s .46 }
+}
+rule SPRIG {
+  SHAFT { R .27 G .94 B .78 }
+  BUD { z 1 }
+  5*{rz 72} NEEDLE { z .96 rz 36 ry 54 s .45 }
+}
+rule NEEDLE {
+  SHAFT { R .99 G .73 B .27 }
+  POINT { z .95 R 1 G .88 B .53 }
+}
+
+rule SECTION {
+  6*{rz 60} VERTEX { x .095 ry 90 }
+  CLOSE CAP
+}
+rule SHAFT {
+  MOVETO {}
+  LINETO(SECTION) { z .19 s 1.45 }
+  LINETO(SECTION) { z .4 rz 30 s .62 }
+  LINETO(SECTION) { z .256 s .68 }
+}
+rule BUD {
+  BALL { s .118 R .99 G .57 B .14 }
+  POINT { z .05 R .65 G .98 B 1 }
+}
+rule POINT {
+  MOVETO {}
+  LINETO(SECTION) { z .11 s 1.35 }
+  LINETO(SECTION) { z .23 s .035 }
+}
+
+rule STUDIO {
+  KEY {}
+  FILL {}
+  RIM {}
+}
+
+rule KEY {
+  R 1 G .95 B .85
+  LIGHT { x 3 y 4 z 5 }
+}
+
+rule FILL {
+  R .4 G .5 B .7
+  LIGHT { x -4 y 2 z 3 }
+}
+
+rule RIM {
+  R .7 G .8 B 1
+  LIGHT { x 0 y 3 z -5 }
+}

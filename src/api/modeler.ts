@@ -1,7 +1,8 @@
 import { bakePose } from '../animation/bake.js';
 import { type Scheduler, type Timeline, createTimeline } from '../animation/index.js';
-import { type AnimationPlan, createAnimationPlan } from '../animation/plan.js';
+import type { AnimationPlan } from '../animation/plan.js';
 import { IDENTITY_MATRIX } from '../animation/program.js';
+import { compileAnimationGeometry, whollyDynamic } from '../animation/strict.js';
 import {
   type CameraView,
   cameraFrame,
@@ -12,9 +13,9 @@ import {
   sceneCameraFrame,
   zoomCamera,
 } from '../camera/index.js';
-import { evaluate, evaluateForAnimation } from '../evaluator/index.js';
+import { evaluateForAnimation } from '../evaluator/index.js';
 import { exportPNG as encodePng, exportSTL as encodeStl } from '../export/index.js';
-import { buildGeometry } from '../geometry/index.js';
+import { buildGeometry, joinGeometry } from '../geometry/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { CameraPose, CommandStream, SceneDef } from '../ir/index.js';
 import {
@@ -55,6 +56,7 @@ interface CompiledState {
   readonly meshes: MeshResources;
   readonly fonts: FontResources;
   readonly plan: AnimationPlan | null;
+  readonly parts?: readonly GeometryBuffers[];
   readonly bones: readonly Float32Array[];
   readonly scene: SceneDef;
   readonly buffers: GeometryBuffers;
@@ -160,6 +162,7 @@ class ModelerViewImpl implements ModelerView {
   private injectedAspect = 1;
   private params: Params;
   private compiled: CompiledState | null = null;
+  private uploadedParts: readonly GeometryBuffers[] | null = null;
   private uploadedBuffers: GeometryBuffers | null = null;
   private timeline: Timeline | null = null;
   private disposed = false;
@@ -237,28 +240,34 @@ class ModelerViewImpl implements ModelerView {
       this.clearCompiled();
       failure('API-E004', error instanceof Error ? error.message : 'Invalid backend capacity');
     }
-    const planned = createAnimationPlan(
-      lowered.document.scene,
-      evaluated.stream,
-      recorded.recording,
-      maxBones,
-    );
-    const plan = planned?.plan ?? null;
-    const geometry = buildGeometry(planned?.stream ?? evaluated.stream, {
-      isosurfaces: lowered.document.scene.settings.isosurfaces,
-      meshes,
-    });
-    if (!geometry.ok) {
+    let animation: ReturnType<typeof compileAnimationGeometry>;
+    try {
+      animation = compileAnimationGeometry(
+        lowered.document.scene,
+        evaluated.stream,
+        recorded.recording,
+        { isosurfaces: lowered.document.scene.settings.isosurfaces, meshes },
+        { params: this.params, seed: 0, t: 0, rng: this.rng, fonts },
+        maxBones,
+        typeof this.backend.uploadParts === 'function',
+      );
+    } catch (error) {
       this.clearCompiled();
-      return { ok: false, diagnostics: toDiagnostics(geometry.diagnostics) };
+      if (error instanceof ModelerError)
+        return { ok: false, diagnostics: [{ code: error.code, message: error.message }] };
+      throw error;
     }
+    const plan = animation.plan;
+    const geometry = { buffers: animation.buffers };
 
     this.stopTimeline();
     this.uploadedBuffers = null;
+    this.uploadedParts = null;
     this.compiled = {
       meshes,
       fonts,
       plan,
+      ...(animation.parts ? { parts: animation.parts } : {}),
       bones: plan?.sample(0).bones ?? [new Float32Array(IDENTITY_MATRIX)],
       scene: lowered.document.scene,
       buffers: geometry.buffers,
@@ -391,6 +400,8 @@ class ModelerViewImpl implements ModelerView {
     if (compiled === null) {
       failure('API-E004', 'No compiled scene is available for export');
     }
+    if (compiled.parts)
+      return encodeStl(joinGeometry(compiled.parts.map((part) => bakePose(part, compiled.bones))));
     return encodeStl(
       compiled.plan?.kind === 'bones'
         ? bakePose(compiled.buffers, compiled.bones)
@@ -425,6 +436,7 @@ class ModelerViewImpl implements ModelerView {
     this.progressCallbacks.clear();
     this.compiled = null;
     this.uploadedBuffers = null;
+    this.uploadedParts = null;
     try {
       this.backend.dispose();
     } catch {
@@ -440,8 +452,8 @@ class ModelerViewImpl implements ModelerView {
     return this.injectedAspect;
   }
 
-  private frame(aspect = this.aspect()): RenderFrame {
-    const sceneCamera = this.compiled?.camera ?? null;
+  private frame(aspect = this.aspect(), compiled = this.compiled): RenderFrame {
+    const sceneCamera = compiled?.camera ?? null;
     const camera =
       sceneCamera === null
         ? cameraFrame(this.camera, aspect)
@@ -449,10 +461,8 @@ class ModelerViewImpl implements ModelerView {
     return {
       viewProjection: camera.viewProjection,
       cameraPosition: camera.cameraPosition,
-      bones: this.compiled?.bones ?? [new Float32Array(IDENTITY_MATRIX)],
-      ...(this.compiled !== null && this.compiled.lights.length > 0
-        ? { lights: this.compiled.lights }
-        : {}),
+      bones: compiled?.bones ?? [new Float32Array(IDENTITY_MATRIX)],
+      ...(compiled !== null && compiled.lights.length > 0 ? { lights: compiled.lights } : {}),
     };
   }
 
@@ -463,6 +473,16 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private ensureUploaded(force = false): void {
+    if (this.compiled?.parts) {
+      if (this.uploadedParts !== this.compiled.parts) {
+        if (!this.backend.uploadParts) failure('ANIM-E006', 'Backend cannot submit geometry parts');
+        for (const part of this.compiled.parts)
+          assertMaterialSupport(part, this.backend.getCapabilities?.());
+        this.backend.uploadParts(this.compiled.parts);
+        this.uploadedParts = this.compiled.parts;
+      }
+      return;
+    }
     const buffers = this.compiled?.buffers;
     if (buffers === undefined) return;
     if (force || buffers !== this.uploadedBuffers) {
@@ -497,30 +517,74 @@ class ModelerViewImpl implements ModelerView {
     }
   }
 
+  private submitSample(next: CompiledState, previous: CompiledState): void {
+    if (this.backend.isAvailable()) {
+      try {
+        if (next.parts) {
+          if (!this.backend.uploadParts)
+            failure('ANIM-E006', 'Backend cannot submit geometry parts');
+          if (this.uploadedParts !== next.parts) {
+            const previousParts = new Set(this.uploadedParts ?? []);
+            for (const part of next.parts)
+              if (!previousParts.has(part))
+                assertMaterialSupport(part, this.backend.getCapabilities?.());
+            this.backend.uploadParts(next.parts);
+          }
+        } else if (this.uploadedBuffers !== next.buffers) {
+          assertMaterialSupport(next.buffers, this.backend.getCapabilities?.());
+          this.backend.upload(next.buffers);
+        }
+        this.backend.render(this.frame(this.aspect(), next));
+      } catch (error) {
+        try {
+          if (previous.parts) this.backend.uploadParts?.(previous.parts);
+          else this.backend.upload(previous.buffers);
+          this.backend.render(this.frame(this.aspect(), previous));
+        } catch {
+          /* An unavailable device may prevent pixel recovery. */
+        }
+        if (error instanceof ModelerError) throw error;
+        const code = (error as { readonly code?: unknown })?.code;
+        failure(
+          typeof code === 'string' && /^[A-Z]+-E[0-9]+$/.test(code) ? code : 'API-E004',
+          error instanceof Error ? error.message : 'Animation submission failed',
+        );
+      }
+      this.uploadedParts = next.parts ?? null;
+      this.uploadedBuffers = next.parts ? null : next.buffers;
+    } else {
+      this.uploadedParts = null;
+      this.uploadedBuffers = null;
+    }
+    this.compiled = next;
+  }
+
   private evaluateAt(t: number): void {
     const compiled = this.compiled;
     if (compiled === null) return;
     if (compiled.plan !== null) {
       try {
-        this.compiled = { ...compiled, ...compiled.plan.sample(t) };
+        this.submitSample({ ...compiled, ...compiled.plan.sample(t) }, compiled);
       } catch (error) {
+        if (error instanceof ModelerError) throw error;
         failure('API-E004', error instanceof Error ? error.message : 'Animation sampling failed');
       }
-      this.renderCamera();
       return;
     }
-    const fonts = compiled.fonts;
-    const evaluated = evaluate(compiled.scene, {
+    const recorded = evaluateForAnimation(compiled.scene, {
       params: this.params,
       seed: 0,
       t,
       rng: this.rng,
-      fonts,
+      fonts: compiled.fonts,
     });
+    const evaluated = recorded.result;
     if (!evaluated.ok) {
       const diagnostic = evaluated.diagnostics[0];
-      failure('API-E004', diagnostic?.message ?? 'Evaluation failed');
+      failure(diagnostic?.code ?? 'API-E004', diagnostic?.message ?? 'Evaluation failed');
     }
+    if (!whollyDynamic(evaluated.stream, recorded.recording))
+      failure('ANIM-E005', 'Rigid geometry appeared inside an explicit dynamic-only plan');
     const geometryKey = geometryInputKey(evaluated.stream);
     let buffers = compiled.buffers;
     if (geometryKey !== compiled.geometryKey) {
@@ -528,23 +592,23 @@ class ModelerViewImpl implements ModelerView {
         isosurfaces: compiled.scene.settings.isosurfaces,
         meshes: compiled.meshes,
       });
-      if (!geometry.ok) {
-        const diagnostic = geometry.diagnostics[0];
-        failure('API-E004', diagnostic?.message ?? 'Geometry build failed');
-      }
+      if (!geometry.ok)
+        failure(
+          geometry.diagnostics[0]?.code ?? 'API-E004',
+          geometry.diagnostics[0]?.message ?? 'Geometry build failed',
+        );
       buffers = geometry.buffers;
     }
-    this.compiled = {
-      ...compiled,
-      buffers,
-      geometryKey,
-      lights: evaluated.stream.lights ?? [],
-      camera: evaluated.stream.camera ?? null,
-    };
-    if (this.backend.isAvailable()) {
-      this.ensureUploaded(true);
-      this.backend.render(this.frame());
-    }
+    this.submitSample(
+      {
+        ...compiled,
+        buffers,
+        geometryKey,
+        lights: evaluated.stream.lights ?? [],
+        camera: evaluated.stream.camera ?? null,
+      },
+      compiled,
+    );
   }
 
   private emitProgress(current: number, total: number): void {
@@ -564,6 +628,7 @@ class ModelerViewImpl implements ModelerView {
     this.stopTimeline();
     this.compiled = null;
     this.uploadedBuffers = null;
+    this.uploadedParts = null;
   }
 }
 

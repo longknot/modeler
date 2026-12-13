@@ -167,7 +167,7 @@ it('[MSH-R006] samples DSL mesh placement animation deterministically without re
   const view = createModeler({ backend, meshes: { Panel: imported() } });
   expect(
     view.compile(
-      'duration 1\nstartshape S\nrule S : MOVE {R .8 MESH("Panel")}\nrule MOVE fps 1 {FRAME {} FRAME {x 2}}',
+      'duration 1\nstartshape S\nrule S : MOVE dynamic {R .8 MESH("Panel")}\nrule MOVE fps 1 {FRAME {} FRAME {x 2}}',
     ).ok,
   ).toBe(true);
   const original = view.exportSTL();

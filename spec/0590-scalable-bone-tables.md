@@ -4,12 +4,18 @@ title: Scalable Bone Tables
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-13
 ---
 
 # SPEC-0590 — Scalable Bone Tables
 
 ## Summary
+
+SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
+Only explicit dynamic constructions may rebuild geometry; unsupported rigid
+retention returns ANIM-E005. Mixed raster scenes use optional uploadParts;
+incapable backends return ANIM-E006. Preserve prior source/output guarantees
+under explicit dynamic where the approved authoring contract now requires it.
 
 Replace fixed built-in 32-matrix uniforms with device-bounded bone tables,
 retaining Uint16 indices and capacity-aware CPU fallback.
@@ -217,3 +223,5 @@ None blocking. Dirty-range pose updates and GPU BVH refit remain later work.
   oracles), /tmp/tables-tints-regression.log and /tmp/tables-direct-oracles.log
   (reflection/glass paths). Settled lint passes. All five new requirements are
   covered;66 specs/451 IDs/445 covered, six pre-existing Draft gaps unchanged.
+
+- 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.

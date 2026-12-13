@@ -98,6 +98,8 @@ class WebGPUBackend implements DescribedRenderBackend {
   private readonly resources = new Set<Resource>();
   private buffers: GPUBuffer[] = [];
   private geometry: GeometryBuffers | null = null;
+  private parts: readonly WebGPUBackend[] | null = null;
+  private partSources = new Map<GeometryBuffers, WebGPUBackend>();
   private frame: RenderFrame | null = null;
   private target: Target | null = null;
   private width: number;
@@ -123,13 +125,18 @@ class WebGPUBackend implements DescribedRenderBackend {
     private readonly context: GPUCanvasContext,
     private readonly device: GPUDevice,
     private readonly environment: AcceptedEnvironmentMap | undefined,
-    images: TextureImages | undefined,
+    private readonly images: TextureImages | undefined,
+    private readonly isPart = false,
   ) {
     this.textures = images === undefined ? undefined : new WebGPUTextures(device, images);
     this.width = canvas.width;
     this.height = canvas.height;
-    device.lost.then(this.onError, this.onError);
-    device.addEventListener('uncapturederror', this.onError);
+    // A pending device.lost promise must not retain every retired dynamic part.
+    // The parent owns availability and device events for the shared device.
+    if (!isPart) {
+      device.lost.then(this.onError, this.onError);
+      device.addEventListener('uncapturederror', this.onError);
+    }
   }
   async initialize(shader: string): Promise<void> {
     const device = this.device;
@@ -288,7 +295,9 @@ class WebGPUBackend implements DescribedRenderBackend {
     };
   }
   isAvailable(): boolean {
-    return this.available && !this.disposed;
+    return (
+      this.available && !this.disposed && (this.parts?.every((part) => part.isAvailable()) ?? true)
+    );
   }
   resize(width: number, height: number, dpr: number): void {
     if (!this.isAvailable()) return;
@@ -355,11 +364,58 @@ class WebGPUBackend implements DescribedRenderBackend {
       throw new RenderError('RND-E008', `Upload failed: ${String(error)}`);
     }
     for (const buffer of this.buffers) this.release(buffer);
+    this.clearParts();
     this.buffers = created;
     if (texturePlan) this.textures?.commit(texturePlan);
     this.geometry = snapshot;
     this.geometryBoneCount = requiredBones(snapshot.bones);
   }
+  uploadParts(parts: readonly GeometryBuffers[]): void {
+    if (!this.isAvailable()) return;
+    if (!Array.isArray(parts)) throw new RenderError('RND-E008', 'Expected geometry parts array');
+    const next = new Map<GeometryBuffers, WebGPUBackend>();
+    try {
+      for (const source of parts) {
+        if (next.has(source)) continue;
+        let part = this.partSources.get(source);
+        if (!part) {
+          part = new WebGPUBackend(
+            this.canvas,
+            this.context,
+            this.device,
+            this.environment,
+            this.images,
+            true,
+          );
+          // Parts share immutable pipelines and frame uniforms, but own vertex/material resources.
+          part.pipeline = this.pipeline;
+          part.group = this.group;
+          part.uniform = this.uniform;
+          part.boneTable = this.boneTable;
+          part.background = this.background;
+          part.lighting = this.lighting;
+          next.set(source, part);
+          part.upload(source);
+        } else next.set(source, part);
+      }
+    } catch (error) {
+      for (const [source, part] of next) if (!this.partSources.has(source)) part.dispose();
+      throw error;
+    }
+    for (const [source, part] of this.partSources) if (!next.has(source)) part.dispose();
+    this.partSources = next;
+    this.parts = parts.map((source) => next.get(source) as WebGPUBackend);
+    for (const buffer of this.buffers) this.release(buffer);
+    this.buffers = [];
+    this.geometry = null;
+  }
+
+  private clearParts(): void {
+    for (const part of this.partSources.values()) part.dispose();
+    this.partSources.clear();
+    this.parts = null;
+  }
+
   render(frame: RenderFrame): void {
     if (!this.isAvailable()) return;
     const snapshot = snapshotFrame(frame, this.getCapabilities().maxBones);
@@ -445,12 +501,15 @@ class WebGPUBackend implements DescribedRenderBackend {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearParts();
     this.textures?.dispose();
     this.available = false;
-    quiet(() => this.device.removeEventListener('uncapturederror', this.onError));
+    if (!this.isPart) quiet(() => this.device.removeEventListener('uncapturederror', this.onError));
     for (const resource of this.resources) this.release(resource);
-    quiet(() => this.context.unconfigure());
-    quiet(() => this.device.destroy());
+    if (!this.isPart) {
+      quiet(() => this.context.unconfigure());
+      quiet(() => this.device.destroy());
+    }
     this.geometry = null;
     this.frame = null;
     this.buffers = [];
@@ -500,20 +559,29 @@ class WebGPUBackend implements DescribedRenderBackend {
     this.release(target.color);
     this.release(target.depth);
   }
-  private draw(encoder: GPUCommandEncoder, target: Target, frame: RenderFrame | null): void {
+  private draw(
+    encoder: GPUCommandEncoder,
+    target: Target,
+    frame: RenderFrame | null,
+    clear = true,
+  ): void {
+    if (this.parts?.length) {
+      this.parts.forEach((part, index) => part.draw(encoder, target, frame, clear && index === 0));
+      return;
+    }
     const pass = encoder.beginRenderPass({
       colorAttachments: [
         {
           view: target.color.createView(),
           clearValue: { r: 0, g: 0, b: 0, a: 1 },
-          loadOp: 'clear',
+          loadOp: clear ? 'clear' : 'load',
           storeOp: 'store',
         },
       ],
       depthStencilAttachment: {
         view: target.depth.createView(),
         depthClearValue: 1,
-        depthLoadOp: 'clear',
+        depthLoadOp: clear ? 'clear' : 'load',
         depthStoreOp: 'store',
       },
     });
@@ -557,7 +625,7 @@ class WebGPUBackend implements DescribedRenderBackend {
         state[109] = this.environment.rotation;
       }
       this.device.queue.writeBuffer(this.uniform, 0, state);
-      if (this.background) {
+      if (this.background && clear) {
         pass.setPipeline(this.background);
         pass.setBindGroup(0, this.group);
         if (this.textures) pass.setBindGroup(1, this.textures.fallback);

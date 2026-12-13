@@ -347,3 +347,31 @@ it('[RND-R165] [RND-R167] owns texture resources through failed upload, capture,
   backend.dispose();
   expect(env.resources.every((r) => r.destroy.mock.calls.length === 1)).toBe(true);
 });
+
+it('[RND-R175] WebGPU keeps unchanged part buffers through reorder and rejected updates', async () => {
+  const env = environment();
+  const lossSubscriptions = vi.spyOn(env.device.lost, 'then');
+  const backend = await createWebGPUBackend(env.canvas);
+  const a = geometryBuffers();
+  const b = geometryBuffers();
+  const upload = backend.uploadParts?.bind(backend);
+  expect(upload).toBeTypeOf('function');
+  if (!upload) throw Error('missing partition support');
+  upload([a, b]);
+  const writes = env.device.queue.writeBuffer.mock.calls.length;
+  upload([b, a, b]);
+  expect(env.device.queue.writeBuffer.mock.calls.length).toBe(writes);
+  const next = { ...b, positions: b.positions.slice() };
+  next.positions[0] = 0.1;
+  upload([a, next]);
+  expect(env.device.queue.writeBuffer.mock.calls.length).toBe(writes + 5);
+  const invalid = { ...next, positions: next.positions.slice() };
+  invalid.positions[0] = Number.NaN;
+  expect(() => upload([a, invalid])).toThrow(expect.objectContaining({ code: 'RND-E008' }));
+  expect(env.device.destroy).not.toHaveBeenCalled();
+  backend.render(frame());
+  expect(lossSubscriptions).toHaveBeenCalledTimes(1);
+  expect(env.device.addEventListener).toHaveBeenCalledTimes(1);
+  backend.dispose();
+  expect(env.device.destroy).toHaveBeenCalledTimes(1);
+});

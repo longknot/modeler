@@ -1,8 +1,9 @@
 import { applyTrackFrame, applyTransform, cloneFrame, freezeFrame } from '../evaluator/frame.js';
 import type { EvaluationRecording } from '../evaluator/recording.js';
+import type { GeometryOptions } from '../geometry/index.js';
 import { buildGeometry } from '../geometry/index.js';
 import type { Command, CommandStream, Frame, LineProfile, Vec3 } from '../ir/index.js';
-import { normalizeQuat, rotateVector } from '../math/quaternions.js';
+import { normalizeQuat } from '../math/quaternions.js';
 import { cross, dot, length, subtract } from '../math/vectors.js';
 import { type ProgramAnalysis, finiteBounds, maxScale, minScale } from './analysis.js';
 import { samplePrograms } from './program.js';
@@ -128,12 +129,7 @@ function normalSafe(error: number): boolean {
 }
 
 function safeSweep(from: LocalFrame, to: LocalFrame, profile: LineProfile): boolean {
-  if (
-    profile.bevel?.edgecollapse ||
-    from.frame.scale !== to.frame.scale ||
-    from.frame.orientation.some((v, i) => !Object.is(v, to.frame.orientation[i]))
-  )
-    return false;
+  if (profile.bevel?.edgecollapse) return false;
   const points = [...profile.points, ...(profile.contours?.flatMap((c) => c.points) ?? [])];
   if (!points.length || points.some((p) => p.position[2] !== 0)) return false;
   const delta = subtract(to.frame.position, from.frame.position);
@@ -141,7 +137,7 @@ function safeSweep(from: LocalFrame, to: LocalFrame, profile: LineProfile): bool
   const error = Math.max(from.error, to.error);
   if (distance <= Math.max(1e-5, 1e7 * error)) return false;
   const q = normalizeQuat(from.frame.orientation);
-  if (!q || dot(rotateVector(q, [0, 0, 1]), delta) / distance < 1 - 1e-12) return false;
+  if (!q) return false;
   if (profile.bevel && distance - 2 * profile.bevel.depth * from.frame.scale <= 1e7 * error)
     return false;
   return true;
@@ -212,28 +208,30 @@ function conditioned(
   return true;
 }
 
-/** Null selects whole-scene reference fallback; undefined roots mean static. */
+/** Null rejects an unproven retention plan; undefined roots mean static. */
 export function localizeRigidGroups(
   stream: CommandStream,
   recording: EvaluationRecording,
   analysis: ProgramAnalysis,
   allocate: (root: FrameProgram) => number | null,
+  options: GeometryOptions = {},
 ): readonly Command[] | null {
   // Preserve the original uniform/leaf subset, including static vertex triples
   // interleaved with ribbons. Group-boundary checks apply only to the extension.
   const needsGroups = stream.commands.some((command) =>
     command.kind === 'vertex'
       ? recording.frames.has(command.frame)
-      : command.kind === 'segment' &&
-        (recording.frames.has(command.from) || recording.frames.has(command.to)),
+      : command.kind === 'segment'
+        ? recording.frames.has(command.from) || recording.frames.has(command.to)
+        : recording.frames.has(command.frame),
   );
   if (!needsGroups) return stream.commands;
   const groups = new Groups(recording, analysis);
   const commands: Command[] = [];
   const paths = new Map<number, TrackNode | null>();
   const segments = new Map<
-    TrackNode,
-    { commands: Command[]; error: number; normalError: number }
+    TrackNode | number,
+    { root: TrackNode; commands: Command[]; error: number; normalError: number }
   >();
   const bindings = new Map<TrackNode, number>();
   const binding = (root: TrackNode): number | null => {
@@ -294,21 +292,65 @@ export function localizeRigidGroups(
         to: { ...to.frame, bone },
       };
       commands.push(localized);
-      const entry = segments.get(from.root) ?? { commands: [], error: 0, normalError: 0 };
+      const key = command.path ?? from.root;
+      const entry = segments.get(key) ?? {
+        root: from.root,
+        commands: [],
+        error: 0,
+        normalError: 0,
+      };
       entry.commands.push(localized);
       entry.error = Math.max(entry.error, from.error, to.error);
       entry.normalError = Math.max(entry.normalError, from.normalError, to.normalError);
-      segments.set(from.root, entry);
-    } else commands.push(command);
+      segments.set(key, entry);
+    } else {
+      const animated = recording.frames.has(command.frame);
+      const local = animated ? groups.local(command.frame) : null;
+      if (animated && !local) {
+        if (command.kind === 'ball' || command.kind === 'isosurface') {
+          commands.push(command);
+          continue;
+        }
+        return null;
+      }
+      if (!local) commands.push(command);
+      else {
+        let extent = length(local.frame.position) + Math.sqrt(3) * Math.abs(local.frame.scale);
+        if (command.kind !== 'ball') {
+          const proof = buildGeometry(
+            { ...stream, commands: [{ ...command, frame: local.frame }] },
+            options,
+          );
+          if (!proof.ok) return null;
+          extent = 0;
+          for (let index = 0; index < proof.buffers.positions.length; index += 4) {
+            extent = Math.max(
+              extent,
+              Math.abs(proof.buffers.positions[index] ?? 0) +
+                Math.abs(proof.buffers.positions[index + 1] ?? 0) +
+                Math.abs(proof.buffers.positions[index + 2] ?? 0),
+            );
+          }
+        }
+        if (
+          !floatSafe(analysis.bounds(local.root).position + extent, local.error * (extent + 1)) ||
+          !normalSafe(local.normalError)
+        )
+          return null;
+        const bone = binding(local.root);
+        if (bone === null) return null;
+        commands.push({ ...command, frame: { ...local.frame, bone } });
+      }
+    }
   }
   if (pending !== 0) return null;
-  for (const [root, entry] of segments) {
+  for (const entry of segments.values()) {
     if (
       !conditioned(
         { ...stream, commands: entry.commands },
         entry.error,
         entry.normalError,
-        analysis.bounds(root).position,
+        analysis.bounds(entry.root).position,
       )
     )
       return null;

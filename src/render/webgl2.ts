@@ -66,6 +66,8 @@ class WebGL2Backend implements DescribedRenderBackend {
   private geometry: GeometryResources = NO_GEOMETRY;
   private locations: ProgramLocations | null = null;
 
+  private parts: readonly WebGL2Backend[] | null = null;
+  private partSources = new Map<GeometryBuffers, WebGL2Backend>();
   private lastBuffers: GeometryBuffers | null = null;
   private lastFrame: RenderFrame | null = null;
   private vertexCount = 0;
@@ -90,10 +92,12 @@ class WebGL2Backend implements DescribedRenderBackend {
       this.releaseResources();
       this.createResources();
       this.applyState();
-      this.canvas.width = this.lastBackingWidth;
-      this.canvas.height = this.lastBackingHeight;
-      if (this.lastBackingWidth > 0 && this.lastBackingHeight > 0) {
-        this.gl.viewport(0, 0, this.lastBackingWidth, this.lastBackingHeight);
+      if (!this.isPart) {
+        this.canvas.width = this.lastBackingWidth;
+        this.canvas.height = this.lastBackingHeight;
+        if (this.lastBackingWidth > 0 && this.lastBackingHeight > 0) {
+          this.gl.viewport(0, 0, this.lastBackingWidth, this.lastBackingHeight);
+        }
       }
       if (this.lastBuffers !== null) {
         this.uploadData(this.lastBuffers);
@@ -106,7 +110,11 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
   };
 
-  constructor(canvas: HTMLCanvasElement, options: WebGL2BackendOptions = {}) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    options: WebGL2BackendOptions = {},
+    private readonly isPart = false,
+  ) {
     const shaders = validateOptions(options);
     const gl = canvas.getContext('webgl2');
     if (gl === null) {
@@ -215,15 +223,48 @@ class WebGL2Backend implements DescribedRenderBackend {
         safely(() => this.uploadData(this.lastBuffers as GeometryBuffers));
       throw new RenderError('RND-E008', `Geometry submission failed: ${String(error)}`);
     }
+    this.clearParts();
     this.lastBuffers = snapshot;
     this.vertexCount = snapshot.positions.length / 4;
     this.geometryBoneCount = requiredBones(snapshot.bones);
   }
 
+  uploadParts(parts: readonly GeometryBuffers[]): void {
+    if (!this.isAvailable()) return;
+    if (!Array.isArray(parts)) throw new RenderError('RND-E008', 'Expected geometry parts array');
+    const next = new Map<GeometryBuffers, WebGL2Backend>();
+    try {
+      for (const source of parts) {
+        if (next.has(source)) continue;
+        let part = this.partSources.get(source);
+        if (!part) {
+          part = new WebGL2Backend(this.canvas, { shaders: this.shaders }, true);
+          next.set(source, part);
+          part.upload(source);
+        } else next.set(source, part);
+      }
+    } catch (error) {
+      for (const [source, part] of next) if (!this.partSources.has(source)) part.dispose();
+      throw error;
+    }
+    for (const [source, part] of this.partSources) if (!next.has(source)) part.dispose();
+    this.partSources = next;
+    this.parts = parts.map((source) => next.get(source) as WebGL2Backend);
+    this.lastBuffers = null;
+    this.vertexCount = this.parts.reduce((sum, part) => sum + part.vertexCount, 0);
+    this.geometryBoneCount = Math.max(1, ...this.parts.map((part) => part.geometryBoneCount));
+  }
+
+  private clearParts(): void {
+    for (const part of this.partSources.values()) part.dispose();
+    this.partSources.clear();
+    this.parts = null;
+  }
+
   render(frame: RenderFrame): void {
     if (!this.isAvailable()) return;
     const snapshot = snapshotFrame(frame, this.maxBones);
-    if (this.vertexCount > 0) {
+    if (this.vertexCount > 0 || this.parts !== null) {
       try {
         this.draw(snapshot, this.packBones(snapshot.bones));
         this.checkError('RND-E008');
@@ -326,12 +367,15 @@ class WebGL2Backend implements DescribedRenderBackend {
   }
 
   isAvailable(): boolean {
-    return this.available && !this.disposed;
+    return (
+      this.available && !this.disposed && (this.parts?.every((part) => part.isAvailable()) ?? true)
+    );
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearParts();
     this.contextRevision++;
     this.available = false;
     safely(() =>
@@ -349,7 +393,13 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.vertexCount = 0;
   }
 
-  private draw(frame: RenderFrame, packedBones: Float32Array): void {
+  private draw(frame: RenderFrame, packedBones: Float32Array, clear = true): void {
+    if (this.parts?.length) {
+      this.parts.forEach((part, index) =>
+        part.draw(frame, part.packBones(frame.bones), clear && index === 0),
+      );
+      return;
+    }
     const locations = this.locations;
     if (locations === null || this.program === null || this.vao === null) return;
 
@@ -387,8 +437,10 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.uniform3fv(locations.uniforms.lightColor, lightColors);
     gl.uniform1i(locations.uniforms.lightCount, lights.length);
 
-    gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (clear) {
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    }
     gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
   }
 

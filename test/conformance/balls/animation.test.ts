@@ -33,7 +33,10 @@ describe('BALL API, animation and export', () => {
     }
   });
   it('[ANIM-R028] falls back to evaluated geometry for scale tracks crossing zero', () => {
-    const source = SOURCE.replace('s 2', 's -2');
+    const source = SOURCE.replace('s 2', 's -2').replace(
+      'rule S : MOVE {',
+      'rule S : MOVE dynamic {',
+    );
     const backend = fakeBackend();
     const view = createModeler({ backend });
     expect(view.compile(source).ok).toBe(true);

@@ -4,12 +4,18 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-10
+updated: 2026-12-13
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
+Only explicit dynamic constructions may rebuild geometry; unsupported rigid
+retention returns ANIM-E005. Mixed raster scenes use optional uploadParts;
+incapable backends return ANIM-E006. Preserve prior source/output guarantees
+under explicit dynamic where the approved authoring contract now requires it.
 
 SPEC-0420 extends this contract with right-drag pan and optional CameraView.pan.
 
@@ -1206,3 +1212,5 @@ remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
 - 2026-12-10 — Independent spec-reviewer approved version synchronization without blockers; explicit lockfile paths and acceptance example added. Tagged smoke test catches deliberately mismatched runtime/package versions before all four values are updated to0.1.1.
 
 - 2026-12-10 — Version0.1.1 amendment Implemented then Verified: focused smoke passes after recorded mismatch failure; independent conformance review found no gaps; full Node24.24.0 npm run check exit0 (1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green). Built ESM VERSION and UMD Modeler.VERSION both report0.1.1. No dependency, identity, privacy, tagging or publication changes.
+
+- 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { withDynamicRoot } from './retained-helpers.js';
 
 import { createMulberry32 } from '../../../src/api/rng.js';
 import * as evaluator from '../../../src/evaluator/index.js';
@@ -110,7 +111,7 @@ describe('retained animation', () => {
   it('[ANIM-R017] falls back for animated minsize pruning without freezing branches', () => {
     const source = `${SOLAR.replace('rule PLANET_A : ORBIT_A', 'rule PLANET_A : SHRINK')}\nrule SHRINK { FRAME {} FRAME { s 0.01 } }\n`;
     const model = source.replace('duration 4', 'duration 4\nminsize 0.1');
-    const { view, backend } = compile(model);
+    const { view, backend } = compile(withDynamicRoot(model));
     view.seek(1);
     expect(backend.state.uploads.at(-1)).toEqual(reference(model, 1));
     expect(backend.state.uploads).toHaveLength(2);
@@ -123,7 +124,7 @@ describe('retained animation', () => {
         /rule SCENE \{[\s\S]*?\n\}/,
         `rule SCENE { ${count}*{x 0.01} A_SPIN {} }`,
       );
-      const { view, backend, buffers } = compile(source);
+      const { view, backend, buffers } = compile(count === 32 ? withDynamicRoot(source) : source);
       view.seek(0.25);
       if (count === 31) {
         expect(backend.state.renders.at(-1)?.bones).toHaveLength(32);
@@ -262,7 +263,7 @@ describe('retained animation', () => {
       `${SOLAR.replace('rule ORBIT_A fps 1', 'rule ORBIT_A : SHIFT fps 1')}\nrule SHIFT { FRAME {} FRAME { x 1 } }`,
     ],
   ])('[ANIM-R017] retains reference behavior for %s', (_name, source) => {
-    const { view, backend } = compile(source);
+    const { view, backend } = compile(withDynamicRoot(source));
     view.seek(0.5);
     expect(backend.state.renders.at(-1)?.bones).toHaveLength(1);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -272,8 +273,8 @@ describe('retained animation', () => {
   it('[ANIM-R017] preserves later look-at diagnostics', () => {
     const crossing = UNIFORM.replace('FRAME { x 2 }', 'FRAME { z 20 }');
     for (const source of [crossing]) {
-      const { view } = compile(source);
-      expect(() => view.seek(0.5)).toThrow(expect.objectContaining({ code: 'API-E004' }));
+      const { view } = compile(withDynamicRoot(source));
+      expect(() => view.seek(0.5)).toThrow(expect.objectContaining({ code: 'CAM-E002' }));
       view.dispose();
     }
   });
@@ -289,7 +290,7 @@ isosurface BODY {
 }
 rule SCENE : TURN { BODY { x -1000 } }
 rule TURN { FRAME {} FRAME { rz 0.2 } }`;
-    const { view, backend } = compile(source);
+    const { view, backend } = compile(withDynamicRoot(source));
     view.seek(0.5);
     expect(backend.state.renders.at(-1)?.bones).toHaveLength(1);
     expect(backend.state.uploads.at(-1)).toEqual(reference(source, 0.5));
@@ -304,8 +305,8 @@ cameratarget TARGET
 rule SCENE { LINETO { x 1 } }
 rule CAMERA { FRAME { x 0.25 y -1 } FRAME {} FRAME { x -1 } }
 rule TARGET { FRAME {} }`;
-    const { view } = compile(source);
-    expect(() => view.seek(1.25e308)).toThrow(expect.objectContaining({ code: 'API-E004' }));
+    const { view } = compile(withDynamicRoot(source));
+    expect(() => view.seek(1.25e308)).toThrow(expect.objectContaining({ code: 'CAM-E002' }));
     view.dispose();
   });
 
@@ -329,9 +330,9 @@ cameratarget TARGET
 rule SCENE { LINETO { x 1 } }
 rule CAMERA { FRAME { x 10000000000000000 } FRAME { x 30000000000000000 } }
 rule TARGET { FRAME { x 10000000000000004 } FRAME { x 30000000000000004 } }`;
-    const { view } = compile(source);
-    const evaluate = vi.spyOn(evaluator, 'evaluate');
-    expect(() => view.seek(0.86779)).toThrow(expect.objectContaining({ code: 'API-E004' }));
+    const { view } = compile(withDynamicRoot(source));
+    const evaluate = vi.spyOn(evaluator, 'evaluateForAnimation');
+    expect(() => view.seek(0.86779)).toThrow(expect.objectContaining({ code: 'CAM-E002' }));
     expect(evaluate).toHaveBeenCalledOnce();
     view.dispose();
   });

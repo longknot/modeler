@@ -605,8 +605,11 @@ class EvalState {
           this.mode === 'profile' &&
           track !== undefined &&
           trackVaries(track)
-        )
-          this.recording.eligible = false;
+        ) {
+          /* Consumer mode is validated by AnimationContracts. */
+        }
+        if (this.recording && this.mode === 'geometry' && track && trackVaries(track))
+          this.recording.timeDependentGeometry = true;
         applyTrackFrame(next, sampled, this.recording === undefined ? undefined : track);
       }
       this.expandIteratorClauses(rule, index + 1, next, depth, frameIndex);
@@ -847,13 +850,25 @@ class EvalState {
   }
 
   private pruned(invocation: Invocation): boolean {
+    const rules = this.groups.get(invocation.name) ?? [];
+    const rigid = rules.some(
+      (rule) => (rule.animationMode ?? invocation.frame.animationMode) !== 'dynamic',
+    );
+    const dynamic = rules.some(
+      (rule) => (rule.animationMode ?? invocation.frame.animationMode) === 'dynamic',
+    );
+    if (this.recording && this.mode === 'geometry' && this.collectingTracks.size === 0 && dynamic) {
+      this.recording.hasDynamic = true;
+      this.recording.dynamicBoundaries.push(this.commands.length);
+    }
     const cutoff = this.scene.settings.minsize;
     if (
       this.recording !== undefined &&
       invocation.frame.program !== undefined &&
       cutoff != null &&
       cutoff > 0 &&
-      this.mode !== 'profile'
+      this.mode !== 'profile' &&
+      rigid
     )
       this.recording.guards.push(invocation.frame.program);
     return (
@@ -877,7 +892,7 @@ class EvalState {
 
   private adoptContinuation(item: ShapeItem, frame: MutableFrame): void {
     if (item.kind === 'transform' || !item.continuation) return;
-    if (this.recording) this.recording.eligible = false;
+    if (this.recording && frame.animationMode !== 'dynamic') this.recording.eligible = false;
     if (this.lastFrame) replaceFrame(frame, this.lastFrame);
   }
 
@@ -996,7 +1011,6 @@ class EvalState {
       if (this.mode !== 'geometry' || this.warpMode !== null)
         fail('MSH-E004', 'MESH is only valid in geometry rules');
       if (!command.mesh) fail('MSH-E003', 'MESH requires a resource name');
-      if (this.recording) this.recording.eligible = false;
       this.commands.push({
         kind: 'mesh',
         name: command.mesh,
@@ -1261,8 +1275,9 @@ class EvalState {
         let from = this.freeze(frame);
         let to = this.freeze(target);
         if (name === 'ALINETO') {
-          if (this.recording) this.recording.eligible = false;
+          if (this.recording && frame.animationMode !== 'dynamic') this.recording.eligible = false;
           from = this.additiveEndpoint ?? from;
+          const original = to;
           to = {
             ...to,
             position: [
@@ -1271,6 +1286,7 @@ class EvalState {
               from.position[2] + target.position[2],
             ],
           };
+          if (this.recording?.dynamicFrames.has(original)) this.recording.dynamicFrames.add(to);
         }
         this.additiveEndpoint = to;
         this.commands.push({
@@ -1302,7 +1318,11 @@ class EvalState {
       case 'DEBUG':
         return;
       case 'HASH':
-        if (this.recording !== undefined && target.program !== undefined)
+        if (
+          this.recording !== undefined &&
+          target.program !== undefined &&
+          target.animationMode !== 'dynamic'
+        )
           this.recording.eligible = false;
         this.lookupHash(target.position, true);
         return;
@@ -1337,8 +1357,10 @@ class EvalState {
       this.collectingTracks.size === 0 &&
       invocation.frame.animationMode === 'dynamic' &&
       this.recording
-    )
-      this.recording.eligible = false;
+    ) {
+      this.recording.hasDynamic = true;
+      this.recording.dynamicBoundaries.push(this.commands.length);
+    }
     return rule;
   }
   private chooseRule(invocation: Invocation): Rule | null {
@@ -1357,6 +1379,7 @@ class EvalState {
     if (
       this.recording !== undefined &&
       invocation.frame.program !== undefined &&
+      invocation.frame.animationMode !== 'dynamic' &&
       (strategy === 'hash' || strategy === 'autohash')
     )
       this.recording.eligible = false;

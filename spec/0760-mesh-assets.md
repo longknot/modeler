@@ -4,12 +4,18 @@ title: OBJ and STL Mesh Assets
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-13
 ---
 
 # SPEC-0760 — OBJ and STL Mesh Assets
 
 ## Summary
+
+SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
+Only explicit dynamic constructions may rebuild geometry; unsupported rigid
+retention returns ANIM-E005. Mixed raster scenes use optional uploadParts;
+incapable backends return ANIM-E006. Preserve prior source/output guarantees
+under explicit dynamic where the approved authoring contract now requires it.
 
 Named static triangle mesh resources from OBJ and ASCII/binary STL, placed with
 MESH("name") { transforms }, transported through ordinary geometry/material paths,
@@ -223,3 +229,5 @@ retained instancing remain separate specifications.
 - 2026-12-05 — Approved lifecycle clarification under ADR0009 after independent review: on accepted source/document changes, refresh Assets and reset its forms before starting compilation/material-image preparation or backend initialization. A refresh caused by that same accepted document must not invalidate its new async operation. Subsequent source/asset edits still cancel stale work. Existing RND-R166/MSH-R007 cover missing-resource diagnostics and lifecycle isolation; no new API or requirement IDs. Regression evidence exposed a missing-image error discarded by the trailing openSource refresh.
 
 - 2026-12-05 — Verified after independent final conformance PASS for MSH-R001–007. Full check exits0:1189 tests pass/33 optional skips,267 files pass/9 skipped, builds pass. Final native Chrome158/NVIDIA suite10/10 pass0skip includes all three backends, staged mesh Assets/portable saves/UV textures and accepted-document missing-image lifecycle recovery.83specs526IDs520covered; six preexisting uncovered approved requirements unchanged. Shared9files match final wrapper build.
+
+- 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
