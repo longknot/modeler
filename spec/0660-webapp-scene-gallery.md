@@ -202,6 +202,22 @@ can build on this metadata later.
 
 ## Changelog
 
+- 2026-12-13 — Owner-requested asset maintenance under existing RND-R139: register
+  city/bus-on-road.mdg, city/skyscraper-city.mdg and city/train-on-track.mdg,
+  generate their companion manifests with actual rendered thumbnails, and refresh
+  rollercoaster.mdg's thumbnail/provenance for the owner's current source. Existing
+  gallery manifest/PNG/source-hash checks cover the expanded selectable list;
+  requirements and rendering semantics are unchanged.
+
+- 2026-12-13 — Generated and visually inspected all four requested 192x192 PNGs;
+  updated rollercoaster's description for the current Skyline Express source.
+  Final gallery checks validate all129 entries and current source provenance;
+  production build, four tracer-adapter tests and the full library check pass.
+  Full webapp check reports five existing source-related failures: four old
+  modular-rollercoaster assertions conflict with the owner's replacement source,
+  and the Bones inventory rejects the owner's untracked 11-railway.mdg. Tests
+  and source files remain unchanged by this asset maintenance.
+
 - 2026-12-05 — SPEC0700 companion: visual Codicon labels retain existing action
   names/semantics and text fallback; no pane/editor behavior changes.
 
