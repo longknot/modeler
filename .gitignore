@@ -5,3 +5,9 @@ coverage/
 .DS_Store
 .vite/
 *.tgz
+
+# OpenCode creates these locally alongside the tracked development guidance.
+.opencode/.gitignore
+.opencode/package.json
+.opencode/package-lock.json
+.opencode/bun.lock*

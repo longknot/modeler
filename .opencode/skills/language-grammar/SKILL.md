@@ -1,0 +1,52 @@
+---
+name: language-grammar
+description: Work on the .mdg tokenizer, parser, and AST. Use when implementing or changing grammar, rules, transforms, selectors, expression syntax, AST nodes, or parser error messages.
+---
+
+# Language grammar
+
+Owns `src/language/` and `spec/0010-language-grammar.md`.
+
+**Compatibility scope (ADR-0003).** Target the `.mdg` grammar, not the legacy
+corpus. Do not try to compile every file in `../modeler/models/`; author small,
+isolated fixtures in `test/fixtures/models/`. The text preprocessor is
+superseded (ADR-0008): `@...` directives are rejected (`LANG-E006`), and
+parameters/presets/modules are semantic features in
+`spec/0025-parameters-and-modules.md`.
+
+Expressions are specified separately in `spec/0015-expression-language.md`; the
+parser should parse `{function ...}` bodies into that AST using the same token
+stream. Parse errors are returned as values with `LANG-E###` or `EXPR-E###` diagnostics.
+
+## Approach
+
+- Grammar is specified in EBNF in the spec **before** code. The spec is the
+  authority; the Pascal parser is only a reference.
+- Pipeline: `source -> tokenizer -> parser -> AST`; parameters/presets/modules
+  are parsed as declarations, not expanded textually.
+- Hand-written recursive-descent parser with explicit precedence climbing for
+  expressions. No parser generator unless the spec justifies it.
+- Every AST node has a `kind` discriminant and precise source spans
+  (`{ start, end, line, column }`) for diagnostics.
+
+## Conventions
+
+- Pure functions; the parser never touches DOM, WebGL, or globals.
+- No `any`. Model the AST as discriminated unions; exhaustively switch on `kind`.
+- Use `diagnostic.span.line`, `diagnostic.span.column` and a stable code. Never
+  throw bare strings.
+- The lexer scans source sequentially and returns tokens and diagnostics.
+
+## Tests
+
+- Golden AST tests: parse fixture -> snapshot the normalized AST.
+- Error tests assert error code + location.
+- Tag titles with `[LANG-RNNN]`.
+- Keep fixtures in `test/fixtures/language/`.
+
+## Checklist
+
+- [ ] Grammar change reflected in spec EBNF + changelog.
+- [ ] AST types updated, exhaustive switches compile.
+- [ ] Snapshot + error tests added and tagged.
+- [ ] No DOM/GL imports in `src/language/`.

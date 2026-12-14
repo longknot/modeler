@@ -5,13 +5,21 @@
 
 ## Handover
 
+### Repository-owned development guidance — 2026-12-14
+
+- Moved the agent contract, 13 development skills, seven commands and three reviewers into this repository under SPEC-0850. The workspace uses relative links documented in `AGENTS.md`. The plugin and loop controls remain separate.
+- Audited instructions against the current specs, including verified modules, backend bone limits, strict retention, export behavior, test ownership and autonomous approval. Independent spec and conformance reviews passed.
+- OpenCode discovered all entries and retained reviewer permissions from the library, the parent and an isolated Git archive. The rebuilt npm dry run matched the previous package checksum and file list.
+- Both Node 24 checks passed. The library passed 1,072 tests and the playground passed 181 plus three adapter cases. Each skipped 17 optional cases. Workspace traceability passed including GOV-R011 and GOV-R012.
+- Local library commit only. No pending migration tasks or open questions. Keep future changes in the library checkout. Parent links are local and require the target revision to contain the guidance. Preserve any existing parent configuration when setting up a new workspace.
+
+## Historical handovers
+
 ### Playground checkout rename — 2026-12-14
 
 - Renamed the sibling checkout to modeler-playground. SPEC-0790 and SPEC-0800 retain webapp ownership and require the new path for CLI audits and Pages builds. A stale webapp checkout cannot supply evidence.
 - Both Node 24 checks passed. Library passed 1,070 tests and playground passed 178 plus three adapter cases. Each skipped 17 optional tests. Combined evidence matches the prior matrix after path substitution and sorting. SwiftShader verified both Pages mounts with 129 manifests and 271 URLs each.
 - Local changes span both repositories. No push or deployment. Next, make the library revision available before the playground workflow uses it and check any MODELER_REF pin. No open questions.
-
-## Historical handovers
 
 ### Editable gallery and stable regression fixtures — 2026-12-14
 

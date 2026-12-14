@@ -1,0 +1,47 @@
+---
+name: geometry-drawables
+description: Work on geometry builders and turtle draw commands. Use when implementing VERTEX, LINETO, SLINETO, BLENDTO, MOVETO, ALINETO, AMOVETO, FRAME, NEWLINE, PUSH, POP, RESET, HASH, FACENORMALS, WORLDTRANSFORM, extrusion, or blending.
+---
+
+# Geometry drawables
+
+Owns `src/geometry/`, `spec/0050-geometry-drawables.md`.
+
+**v1 contract (ADR-0006).** Emit non-indexed buffers; reject non-finite
+coordinates/normals (`GEO-E003`); bone indices use the full `uint16` range (65,536 entries; SPEC-0590)
+(`GEO-E004` for invalid command-frame indices). Backend `maxBones` includes
+identity slot zero and can be smaller than the geometry representation limit.
+
+## Model
+
+- Draw commands operate on a **frame stack** (position, orientation quaternion,
+  scale, colour, weight, extras).
+- `PUSH`/`POP` save/restore frames; `RESET` restores the root frame; `FRAME`
+  applies a transform; `MOVETO` repositions the pen; `LINETO`/`SLINETO`/
+  `BLENDTO` emit segments; `VERTEX` emits a point.
+- Output is plain typed arrays / vertex buffers (`positions`, `normals`,
+  `colors`, `weights`, `bones`), never GL objects.
+
+## Conventions
+
+- SPEC-0570 normalizes command-frame orientations once on ingestion, rejecting
+  nonfinite/norm<=1e-12 with GEO-E003. Internal geometry reuses unit orientation;
+  scale is separate and vector-normal normalization remains necessary.
+- Quaternion transforms only; no Euler accumulation. Document the quaternion
+  convention (handedness, multiplication order) in the spec.
+- `BLENDTO` uses the specified easing; keep the easing function pure and tested.
+- Normal generation must be deterministic; winding order documented.
+- Guard against NaN/huge coordinates from user expressions.
+
+## Tests
+
+- Frame-stack unit tests (push/pop/reset nesting).
+- Segment counts and endpoints for simple rules.
+- Golden vertex-buffer snapshots for fixtures.
+- Titles tagged `[GEO-RNNN]`.
+
+## Checklist
+
+- [ ] Command semantics + quaternion convention in spec.
+- [ ] Deterministic normals and winding documented.
+- [ ] Frame-stack and buffer snapshot tests added.

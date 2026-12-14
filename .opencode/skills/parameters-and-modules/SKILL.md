@@ -1,0 +1,44 @@
+---
+name: parameters-and-modules
+description: Work on typed parameters, presets, and module resolution. Use when implementing param/preset declarations, parameter binding, validation, injected module resolvers, import cycles, or cross-module source spans.
+---
+
+# Parameters and modules
+
+Covers `src/language/params.ts`, `src/language/lower.ts` and
+`spec/0025-parameters-and-modules.md`.
+
+SPEC-0025 is Verified. Maintain semantic binding and injected module resolution
+under ADR-0008. The legacy text preprocessor is superseded.
+
+## Principles
+
+- **No text substitution.** Values are typed data bound during
+  lowering/evaluation; source text is never rewritten.
+- **Declarations, not directives.** Parameters/presets are parsed language
+  declarations; `@` directives stay rejected (`LANG-E006`).
+- **Injected resolver.** Modules resolve through a `ModuleResolver`; the core
+  never reads filesystem/network. Detect cycles and duplicates.
+- **Provenance.** Each module gets a `SourceTableEntry`; imported definitions
+  keep `SourceRef`s into the correct source.
+- **Determinism.** Same sources + resolver behavior => same metadata, order, and
+  output.
+- **Validation up front.** Type mismatches, ranges, unknown params, and invalid
+  presets produce `PARAM-E###`/`MOD-E###` diagnostics.
+
+## Workflow
+
+1. Check SPEC-0025 and amend SPEC-0010 first if changing grammar.
+2. Add failing tests tagged `[PARAM-RNNN]`/`[MOD-RNNN]` first.
+3. Implement declarations, binding, presets, resolver, and validation.
+4. Check metadata via `getParams()` and `getPresets()` and bound values via
+   `getParamValues()` and `SceneDef.paramValues`.
+5. Run `npm run check` and `npm run traceability`.
+
+## Checklist
+
+- [ ] No textual substitution or grammar-changing values.
+- [ ] Resolver injected; cycles/duplicates reported.
+- [ ] Spans reference the correct module source.
+- [ ] Invalid values produce typed diagnostics.
+- [ ] Determinism test present.

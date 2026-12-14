@@ -1,0 +1,58 @@
+---
+name: evaluator-and-ir
+description: Work on the intermediate representation and rule evaluator. Use when defining IR node kinds, rule expansion, weighted/hash selection, recursion, BFS/DFS, seeded RNG, or lowering AST to draw commands.
+---
+
+# Evaluator and IR
+
+Owns `src/ir/`, `src/evaluator/`, `spec/0030-ir.md`, `spec/0040-evaluator.md`.
+
+**Engine scope (ADR-0005, amended by `0070`).** Transforms live in `SceneDef` as
+structured data. Evaluation samples explicit `t` for keyframe tracks; the DSL
+has no implicit `t`. Repeat expressions and iterator clauses expand in the
+evaluator; track rules capture `FRAME` keyframes. Params are bound during
+lowering. The legacy quantized hash constants are specified in `spec/0040-evaluator.md`.
+
+## IR principles
+
+- The IR is the only contract between language front-ends and the renderer.
+- Explicit, serializable, versioned (`irVersion`). No DOM/GL/promises in the IR.
+- Separate **scene definition** (rules, selectors, params) from **evaluation
+  output** (concrete draw commands for a given time `t` and params).
+- Represent geometry commands as a tagged union, not class instances.
+
+## Retained execution (SPEC-0160)
+
+The public evaluator remains the world-space semantic reference. Compile may
+record a private immutable frame-operation DAG; the API replays it for eligible
+camera/light/bone animation. Keep source ordering, shortest-path unit-quaternion SLERP (SPEC0570),
+pass-local track/RNG context and normalization-on-consumption. Frame composition
+and local translation use unit orientation; scalar scale is independent. Reuse
+shared frame/track/camera helpers; do not add a second grammar evaluator.
+Private plans stay outside serialized IR. Under SPEC-0820 only explicit
+`dynamic` partitions can rebuild. Reject unsupported rigid dependencies with
+`ANIM-E005` and missing mixed-part support with `ANIM-E006`. Preserve upload validation.
+
+## Evaluator
+
+- Deterministic given `(scene, params, rng seed, t)`. No `Math.random()`, no
+  `Date.now()` in engine code.
+- RNG is injected (`Rng` interface). Selection uses it; hashing uses a stable
+  spatial hash (document the hash function in the spec).
+- Support BFS and DFS expansion modes and the legacy selectors
+  (`sequential`, `weight`, `depth`, `hash`, `autohash`).
+- Enforce stack/depth limits; surface them as typed errors, never silent
+  truncation.
+
+## Tests
+
+- Determinism: same seed -> byte-identical command stream across runs.
+- Golden command-stream snapshots per fixture model.
+- Selector/recursion unit tests tagged `[EVAL-RNNN]` / `[IR-RNNN]`.
+
+## Checklist
+
+- [ ] New IR kinds documented in spec + serialization round-trip test.
+- [ ] RNG injected, never global.
+- [ ] Determinism test added for new stochastic behavior.
+- [ ] Depth/stack limits covered by a failing-path test.

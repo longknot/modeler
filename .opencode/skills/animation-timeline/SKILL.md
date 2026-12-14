@@ -1,0 +1,59 @@
+---
+name: animation-timeline
+description: Work on time, playback, and seeking. Use when implementing duration, play/pause, seek(t), progress callbacks, frame interpolation, or ensuring time-dependent deterministic output.
+---
+
+# Animation timeline
+
+`spec/0070-animation.md` is `Verified`. Time is an explicit evaluator/API input;
+the DSL has no implicit `t` parameter. Legacy repeat expressions and iterator
+clauses drive keyframe tracks.
+
+Owns `src/animation/`, `src/evaluator/` track collection, `spec/0070-animation.md`.
+
+## Model
+
+- SPEC-0570 uses unit orientation, shortest-path SLERP and independent linear
+  scalar scale. Normalize composition/input boundaries; reject invalid quaternion
+  norms <=1e-12. Preserve the angular-motion proof for retained camera safety.
+- A scene is a pure function of time: `evaluate(scene, params, rng, t)` -> draw
+  commands. The timeline only advances `t`; the API samples a retained plan (SPEC-0160)
+  or evaluates explicitly dynamic geometry under SPEC-0820.
+- `seek(t)` must produce exactly the same output as reaching `t` via playback.
+- Retained uniform/bone playback must not expand grammar, build geometry, scan
+  mesh arrays or upload unchanged geometry. Frame operations and sampling are
+  shared with the reference evaluator. SPEC-0820 makes rigid the default retention
+  contract. Only explicit dynamic partitions may rebuild. Preserve rigid CPU/GPU
+  geometry in mixed raster scenes. Respect `ANIM-E003` for varying profiles,
+  `ANIM-E005` for unsupported rigid retention and `ANIM-E006` for missing
+  mixed-part support.
+- `duration` bounds playback. Seeking clamps to `[0, duration]`; strict wrap
+  modes are not implemented.
+- Progress callbacks receive `(current, total)` in seconds and fire only on
+  meaningful changes.
+- A track is a rule used by `:`/`*`; `FRAME` captures keyframes. Its rate is the
+  rule `fps`, else scene `fps`, else `24`, constant for the track.
+- Track collection processes the track rule's iterator clauses and nested rule
+  invocations; non-`FRAME` drawables are ignored. Recursive cycles and runaway
+  depth fail with `EVAL-E003`.
+
+## Rules
+
+- Use the injected `Scheduler`. No direct `requestAnimationFrame` or `Date.now()`
+  inside pure modules; the API host adapter owns the default scheduler.
+- No floating accumulation of time; derive `t` from timestamps to avoid drift.
+- Clamp/validate `seek` inputs; reject non-finite values with `ANIM-E002`.
+- Keep `duration <= 0` an `ANIM-E001` error for timeline creation.
+
+## Tests
+
+- `seek` determinism: playback-to-t vs direct-seek snapshots match.
+- Pause/resume does not alter the timeline.
+- Progress callback sequence test with a fake clock.
+- Titles tagged `[ANIM-RNNN]`.
+
+## Checklist
+
+- [ ] Clock/scheduler injected, frame loop in host layer only.
+- [ ] Seek determinism test present.
+- [ ] Out-of-range and wrap behavior specified.
