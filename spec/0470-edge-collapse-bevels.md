@@ -4,7 +4,7 @@ title: Engine Edge-Collapse Bevel MVP
 status: Verified
 owners: [core]
 created: 2026-12-03
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0470 — Engine Edge-Collapse Bevel MVP
@@ -53,11 +53,7 @@ Critical distance: offset at which adjacent vertices meet and an edge vanishes.
   straight wall. Rebuild inset compound caps, omitting point-terminated fronts.
   Preserve winding/holes/islands, finite unit normals, constant contour color/
   weights and deterministic seek/recompile output. Original inputs remain intact.
-- **RND-R113** (MUST) text-cutout-circle.mdg MUST demonstrate width/depth.02,
-  segments4, edgecollapse true, without permissive or miterlimit, retaining exact
-  font/outline/scale/thickness. README MUST explain MVP restrictions. Browser
-  comparison MUST show the event-aware M against raw permissive .02 output and
-  repeated deterministic PNG; tests MUST retain all previous mode witnesses.
+The historical RND-R113 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
@@ -76,6 +72,11 @@ numeric defaults/ranges and exact user-rule precedence remain unchanged.
 No public API methods or new error codes; additive optional metadata.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Local support-line solver is production TypeScript; no imports from spikes.
 Point identity changes at events, but surviving edge patches meet at coincident
@@ -123,7 +124,7 @@ collision, then reject rather than emit incorrect geometry.
 
 | Requirement | Test |
 | --- | --- |
-| LANG-R031 | test/conformance/geometry/edge-collapse-bevel.test.ts and ../webapp/test/conformance/geometry/edge-collapse-bevel.test.ts — parsing/metadata/mode combinations |
+| LANG-R031 | test/conformance/geometry/edge-collapse-bevel.test.ts and test/conformance/geometry/font-edge-collapse-regression.test.ts — parsing/metadata/mode combinations |
 | GEO-R045 | same file — analytic collapse, notch/M events, simultaneous/thin/nonlocal/inter-contour rejection |
 | GEO-R046 | same file — cap areas, welded edge incidence/closedness, normals, attributes, determinism and prior regressions |
 | RND-R113 | same file — bundled-font actual scene; browser comparison/repeat capture |
@@ -177,3 +178,7 @@ merge topology remain future extensions, diagnosed rather than approximated.
   web build passes; no native GPU claim. All four requirements are witnessed.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — SPEC-0830 updates current test-plan paths to isolated library regressions; historical location entries remain in prior changelog evidence.

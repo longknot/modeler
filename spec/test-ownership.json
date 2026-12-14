@@ -1,7 +1,6 @@
 {
   "version": 1,
   "webapp": [
-    "ANIM-R031",
     "ANIM-R042",
     "ANIM-R043",
     "ANIM-R044",
@@ -40,6 +39,7 @@
     "GOV-R007",
     "GOV-R008",
     "GOV-R009",
+    "GOV-R010",
     "MSH-R007",
     "RND-R079",
     "RND-R080",
@@ -110,6 +110,7 @@
     "RND-R171",
     "RND-R172",
     "RND-R173",
-    "RND-R174"
+    "RND-R174",
+    "RND-R176"
   ]
 }

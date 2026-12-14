@@ -1,15 +1,20 @@
 ---
 id: SPEC-0400
 title: Rule-Built Maple Leaf
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-02
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0400 — Rule-Built Maple Leaf
 
 ## Summary
+
+Superseded by SPEC-0830 following the owner’s approval on 2026-12-14 to retire
+permanent gallery design/inventory contracts. The original requirements below
+remain historical; they do not constrain shipped samples. Engine behavior remains
+covered by active engine specifications and isolated regression fixtures.
 
 An experimental maple-leaf.mdg using nested boundary rules, capped line-profile
 extrusion and recursive veins, approximately inspired by red-maple-leaf.webp.
@@ -105,3 +110,5 @@ None.
   /tmp/maple-web-build.log, /tmp/maple-preview.log. No engine/API/legacy edits.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.

@@ -1,13 +1,18 @@
 ---
 id: SPEC-0670
 title: Happy Christmas Tree Scene
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 ## Summary
+
+Superseded by SPEC-0830 following the owner’s approval on 2026-12-14 to retire
+permanent gallery design/inventory contracts. The original requirements below
+remain historical; they do not constrain shipped samples. Engine behavior remains
+covered by active engine specifications and isolated regression fixtures.
 Add a cheerful animated Christmas tree sample to the webapp.
 
 ## Motivation
@@ -66,3 +71,5 @@ None. Green layered foliage, white gloves and a gold star are chosen for readabi
 - 2026-12-05 — Verified: full npm run check exits 0 (1136 pass, 27 existing optional skips; 256 files pass/eight skipped), 484 IDs/478 covered with six pre-existing Draft gaps; wrapper production build passes. Native Chrome158 NVIDIA/Pascal browser confirms direct loading, seek/playback, searchable gallery thumbnail and card activation. Evidence /tmp/christmas-{core-check,browser-final,web-build-final}.log and /tmp/christmas-tree-{start,wave}.png.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.

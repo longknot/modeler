@@ -4,7 +4,7 @@ title: Scalable Bone Tables
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # SPEC-0590 — Scalable Bone Tables
@@ -69,7 +69,7 @@ or an empty palette is supplied; explicit zero matrices stay zero.
   acceleration topology, caches and accumulation invalidation MUST remain.
 - **ANIM-R041** (MUST) Retained compilation MUST allocate up to maxBones-1 moving
   bindings and choose whole-scene CPU fallback above that actual capacity,
-  preserving every existing rigidity/numeric guard. A public 256-assembly demo
+  preserving every existing rigidity/numeric guard. An isolated 256-assembly regression demo
   MUST retain geometry on WebGL2/WebGPU raster with pose-only playback/seek,
   deterministic current-pose STL/PNG and correct reference positions/normals.
   Undescribed custom backends MUST preserve their 32-slot fallback behavior.
@@ -102,6 +102,10 @@ WGSL raster State offsets (bytes; all vectors are vec4<f32>):
 | count (light count in x) | 208 | 16 |
 
 ## Semantics
+
+SPEC-0830 amends ANIM-R041's public-demo clause to an isolated feature witness:
+the 256-assembly scene and native reference/no-upload/export behavior remain
+required in test fixtures, without permanent shipped gallery membership.
 
 WebGL2 chooses a texture width divisible by4, <=min(1024,MAX_TEXTURE_SIZE), and
 maxBones=min(65,536,width/4*MAX_TEXTURE_SIZE). Height is ceil(maxBones/(width/4)).
@@ -225,3 +229,5 @@ None blocking. Dirty-range pose updates and GPU BVH refit remain later work.
   covered;66 specs/451 IDs/445 covered, six pre-existing Draft gaps unchanged.
 
 - 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment: ANIM-R041 retains its 256-assembly/native behavioral coverage with isolated test inputs, independent of gallery membership.

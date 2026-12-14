@@ -4,12 +4,16 @@ title: Webapp Environment Mapping Demos
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0630 — Webapp Environment Mapping Demos
 
 ## Summary
+
+SPEC-0830 retires only RND-R129's artwork/inventory contract (preserved in
+SPEC-0840). RND-R130/RND-R131 remain active feature contracts, exercised using
+isolated browser/CPU fixtures rather than shipped gallery membership.
 
 Three selectable manifest-backed demos expose SPEC-0620 environment mapping in
 the separate webapp, with environment intensity and rotation controls.
@@ -32,7 +36,8 @@ Active environment is host-owned map data retained across compilation/backend ch
 
 ## Requirements
 
-- **RND-R129** (MUST) The webapp MUST list three self-contained manifest demos named Studio metals, Daylight diffuse and Glass gallery, with distinct source/material compositions and directional HDR environments as specified below.
+Historical RND-R129 is retired in SPEC-0840.
+
 - **RND-R130** (MUST) Selecting or directly linking a demo MUST atomically prepare its source/environment through the existing scene APIs, select ray tracing and illuminate it without injected preview lights; failures/stale loads MUST preserve the previously accepted source/environment.
 - **RND-R131** (MUST) Ray-tracing controls MUST expose the active environment name, intensity and rotation, recreating the backend with retained source/settings on valid changes, rejecting invalid values, and removing the environment when a plain source sample/file is loaded.
 
@@ -53,6 +58,10 @@ the loaded DSL rather than manifest JSON. Manifest source/HDR URIs are relative.
 No new library exports or DSL directives.
 
 ## Semantics
+
+SPEC-0830 supersedes collection names/counts/design obligations throughout this
+document. RND-R130/RND-R131 apply to environment-bearing scenes generally; named
+demos and maps are frozen feature fixtures, not permanent public inventory.
 
 All three scenes use explicit cameras, bounded static geometry, explicit surface-v1
 materials, no authored LIGHTs or emission. Studio metals includes sharp and rough
@@ -186,3 +195,7 @@ Future: general manifest picker, external HDR upload, raster IBL and importance 
   synthetic HDR assets and explicit scene API integration before implementation.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.
+
+- 2026-12-14 — Independent review correction: retain RND-R130 atomic loading/failure/race behavior and RND-R131 environment controls under active traceability; only RND-R129 art/inventory is retired to SPEC0840. Feature witnesses use stable fixtures.

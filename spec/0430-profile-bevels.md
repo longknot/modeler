@@ -4,7 +4,7 @@ title: Convex Profile Bevels
 status: Verified
 owners: [core]
 created: 2026-12-02
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0430 — Convex Profile Bevels
@@ -63,10 +63,7 @@ Width: inward offset in profile units. Depth: axial bevel depth in the same unit
   edge-bisectors with cap normals (sin(theta),cos(theta)); chamfer faces use
   normalize(depth*radial +/- width*[0,0,1]), minus at bottom and plus at top. Radial is the normalized sum of adjacent outward edge unit normals. A straight wall joins the two full-outline rings. Original point color/weight attributes MUST survive.
   Output MUST be deterministic; omitted BEVEL MUST preserve existing behavior.
-- **RND-R109** (MUST) Webapp MUST expose experimental/beveled-disc.mdg via selector
-  and direct URL showing sharp, chamfered and rounded discs. Source/README MUST
-  explain syntax, width/depth/segments, scaling and initial restrictions. An actual
-  browser screenshot MUST visibly distinguish the three edge treatments.
+The historical RND-R109 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
@@ -74,6 +71,11 @@ No public methods. BEVEL is a case-insensitive built-in profile marker whose
 property names are lowercase; literal numbers only. Metadata is additive/optional.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Profile-local width/depth scales with the whole extrusion. Material/vertex color
 and weights inherit as existing profiles. Fail rather than clamp unsupported cases.
@@ -148,3 +150,5 @@ Concave profiles, glyph holes and multisegment paths are future extensions.
 - 2026-12-03 — Approved SPEC0470 edge-collapse MVP under ADR-0009 after self-review; previous mode fixtures remain separately tested.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.

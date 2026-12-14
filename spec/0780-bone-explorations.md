@@ -1,15 +1,20 @@
 ---
 id: SPEC-0780
 title: Bone Animation Explorations
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0780 — Bone Animation Explorations
 
 ## Summary
+
+Superseded by SPEC-0830 following the owner’s approval on 2026-12-14 to retire
+permanent gallery design/inventory contracts. The original requirements below
+remain historical; they do not constrain shipped samples. Engine behavior remains
+covered by active engine specifications and isolated regression fixtures.
 
 Six additional standalone animated scenes in webapp/public/samples/bones explore distinct rigid-joint compositions.
 
@@ -75,3 +80,5 @@ None.
 - 2026-12-05 — Verified after independent conformance PASS: full check exit0,1202passed33optional skips,269filespass9skip; native6/6pass0skip across both rasters including start/fractional portrait/landscape, STL/PNG and invariant upload counts. All six visual reviews accepted.85specs532IDs526covered, six preexisting approved-spec gaps unchanged. Final wrapper and library builds green;17public files exactly match.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.

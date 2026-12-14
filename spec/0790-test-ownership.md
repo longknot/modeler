@@ -4,7 +4,7 @@ title: Test Ownership and Repository Independence
 status: Verified
 owners: [core, webapp]
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0790 — Test Ownership and Repository Independence
@@ -35,7 +35,9 @@ a declaration of responsibility, not proof that a test exists or has passed.
 
 ## Requirements
 
-- **GOV-R001** (MUST) Library typecheck, lint, spec lint, traceability, tests and build MUST succeed without accessing a sibling webapp checkout after installing its own dependencies. Wrapper tests and actual public sample acceptance MUST run under webapp. Mixed suites MUST retain engine assertions locally and move wrapper/sample assertions with their dependencies; no assertions or native gates may be removed.
+- **GOV-R001** (MUST) Library typecheck, lint, spec lint, traceability, tests and build MUST succeed without accessing a sibling webapp checkout after installing its own dependencies. Wrapper tests and actual public sample acceptance MUST run under webapp. Mixed suites MUST retain engine assertions locally and move wrapper/sample assertions with their dependencies; no active behavioral assertions or native gates may be removed. SPEC-0830
+  explicitly retires historical gallery design contracts and replaces public
+  sample dependencies with isolated fixtures; those retirements are exempt.
 - **GOV-R002** (MUST) A versioned spec/test-ownership.json registry MUST explicitly list webapp-owned requirement IDs; all other IDs belong to modeler-v2. Unknown IDs, duplicate assignments, invalid owner/schema and malformed manifests MUST fail traceability. Existing IDs and requirement meaning MUST be preserved. Multiple owners may supply supplemental tests, but each Implemented/Verified requirement MUST have a tagged test under its designated owner.
 - **GOV-R003** (MUST) Each owner's traceability command MUST scan its own .test.ts and .test.mjs files, fail for orphan tags and missing Implemented/Verified owned requirements, and retain Approved warnings and Deferred/Superseded exemptions. Library-only auditing MUST perform no sibling I/O, and mark external ownership explicitly rather than counting it as tested. Webapp auditing MUST fail if its test root or the library registry is absent. Combined auditing MUST require both roots and enforce both owners, without substituting supplemental tests for missing owner evidence.
 - **GOV-R004** (MUST) Repository scripts and documentation MUST expose library-only and webapp-only checks plus combined traceability checks, generate deterministic owner-labeled matrices with actual evidence paths, and identify optional native-browser skips separately from executed coverage. Cross-repository test paths in affected specifications MUST identify webapp explicitly. Governance regression tests MUST demonstrate missing owner evidence, orphan tags, malformed ownership and unavailable roots fail rather than silently bypassing checks.
@@ -51,6 +53,10 @@ native browser integration and also runs CPU conformance/traceability. Native
 launch options and environment gates remain unchanged.
 
 ## Semantics
+
+SPEC-0830 supersedes public gallery membership/design obligations: named
+demos are isolated regression fixtures and need not remain shipped samples.
+Active engine semantics and native behavioral gates remain unchanged.
 
 Local library matrix includes all requirements with explicit owner and local
 or externally-owned designation; external declarations do not add to local
@@ -116,3 +122,5 @@ None.
 
 - 2026-12-06 — Implemented migration across 51 test files, splitting 17 mixed suites and moving sample baselines/generation into webapp. Explicit ownership assigns 104 wrapper/sample IDs; 432 IDs remain library-owned (426 active, six superseded). Library browser tooling declares its own Playwright. No runtime engine/wrapper behavior changed.
 - 2026-12-06 — Verified after independent conformance PASS and AST preservation audit of all original test titles, assertions and native gates. Ten governance regressions pass, including strict CLI exit codes, synthetic-tag isolation and generated-report lint exclusions. Full library check passes (1029 pass, 17 optional skips), as does a standalone library copy with no sibling webapp using its own installed dependency tree. Wrapper build/test-typecheck/traceability/CPU conformance passes (183 pass, 17 gated skips, plus four existing tracer-adapter tests passing); five selected native entry-point cases and one CPU sizing case pass without skips (editor/canvas plus both environment checks, including three shipped demo fixtures). Combined traceability covers all 530 active requirements; six superseded remain exempt. Default skipped native tests are not claimed as executed.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: decouple regression witnesses from public gallery membership; preserve dynamic ownership, retained geometry, deterministic seek/export and native integration assertions on stable fixtures.

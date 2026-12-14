@@ -4,7 +4,7 @@ title: Compound Profile Bevels
 status: Verified
 owners: [core]
 created: 2026-12-02
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0440 — Compound Profile Bevels
@@ -62,19 +62,18 @@ Offset distance d: distance into material, from0 through authored bevel width.
   normals MUST be opposite at the two ends. Preserve axial bounds, straight wall
   outline, attributes and deterministic compile/seek output. Omitted BEVEL and
   existing convex-bevel outputs MUST retain their existing behavior.
-- **RND-R110** (MUST) text-cutout-circle.mdg MUST add profile-level
-  `BEVEL { width .001 depth .02 segments 4 }` while retaining MODEL text, radius2,
-  thickness.28 and its O/D material islands. README MUST explain compound bevel
-  limits and width editing. Actual browser verification MUST load bundled font,
-  compile this sample, show rounded outer/letter rims with open letter strokes
-  and retained islands, and prove deterministic repeat capture. No font or sample
-  outline changes merely to bypass an offset validation failure.
+The historical RND-R110 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
 No syntax, API, IR fields or metadata changes. BEVEL remains outside CONTOUR.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Each offset vertex is affine in d. For general contour edges, vertex-edge
 orientation is quadratic in d; candidate roots plus edge collapse checks can
@@ -106,7 +105,7 @@ then beveled MODEL cutouts and O/D islands remain visible and repeat exactly.
 
 | Requirement | Test |
 | --- | --- |
-| GEO-R038 | test/conformance/geometry/compound-bevel.test.ts and ../webapp/test/conformance/geometry/compound-bevel.test.ts — nonzero classification, hole/island directions, concave/collinear support, scopes |
+| GEO-R038 | test/conformance/geometry/compound-bevel.test.ts and test/conformance/geometry/font-compound-bevel-regression.test.ts — nonzero classification, hole/island directions, concave/collinear support, scopes |
 | GEO-R039 | same file — collapse, inter/self-contour and transient collisions, unchanged inputs |
 | GEO-R040 | same file — rings, cap area, normals, attributes, deterministic output; existing convex tests |
 | RND-R110 | same file — actual bundled-font sample compilation/seek; browser screenshot and repeat witness |
@@ -159,3 +158,7 @@ Automatic topology repair, remeshing and varying sweeps remain future work.
 - 2026-12-03 — Approved SPEC0470 edge-collapse MVP under ADR-0009 after self-review; previous mode fixtures remain separately tested.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — SPEC-0830 updates current test-plan paths to isolated library regressions; historical location entries remain in prior changelog evidence.

@@ -4,7 +4,7 @@ title: Smooth dielectric refraction
 status: Verified
 owners: [core]
 created: 2026-12-01
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # Smooth dielectric refraction
@@ -92,6 +92,13 @@ WebGPUPathTracerOptions adds readonly suppressFresnel?: boolean (default false).
 
 ## Semantics
 
+SPEC-0830 explicitly amends RND-R102 and public-demo prose throughout
+this document: named sample sources, collections and manifest resources are
+isolated test-owned feature witnesses, not permanent public inventory/design
+obligations. Preserve every active rendering, control, loading, failure/race,
+seek/export and native integration assertion against those fixtures. The live
+gallery instead satisfies RND-R139/RND-R176 for its current registry.
+
 cosI=clamp(-dot(incoming,N),0,1), N points into incident medium; eta is1/ior entering
 and ior exiting. sinT2=eta²*(1-cosI²); if sinT2>=1 use F1 (except IOR1, F0).
 Otherwise cosT=sqrt(1-sinT2), F=(Rs²+Rp²)/2 with exact dielectric amplitudes.
@@ -154,7 +161,7 @@ Then the existing mirror replacement/suppression behavior resumes
 
 | Requirement | Test |
 | --- | --- |
-| RND-R099 | test/conformance/pathtracer/refraction.test.ts and ../webapp/test/conformance/pathtracer/refraction.test.ts — packing/admission |
+| RND-R099 | test/conformance/pathtracer/refraction.test.ts and test/conformance/pathtracer/glass-fixture.test.ts — packing/admission |
 | RND-R100 | scripts/refraction-browser.mjs — GPU interface/scatter probes |
 | RND-R101 | refraction.test.ts + refraction-browser.mjs — admission/capture/determinism |
 | RND-R104 | fresnel-suppression.test.ts validation; scripts/fresnel-suppression-browser.mjs GPU math/finite/TIR/rough+smooth/capture/photon option; webapp and extension actual toggle/recompile/export tests |
@@ -255,3 +262,7 @@ None for this milestone. Medium stacks, rough transmission and caustics deferred
   sample-folder reorganization: The workspace now stores trace-glass.mdg under webapp/public/samples/pathtracer/. The conformance fixture reader follows that location; exact source equality with the glass fixture and every material/geometry assertion remain unchanged.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.
+
+- 2026-12-14 — SPEC-0830 updates current test-plan paths to isolated library regressions; historical location entries remain in prior changelog evidence.

@@ -4,7 +4,7 @@ title: Local Font Profile Resources
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0310 — Local Font Profile Resources
@@ -107,6 +107,13 @@ type FontResources = Readonly<Record<string, FontResource>>;
 ```
 
 ## Semantics
+
+SPEC-0830 explicitly amends RND-R086/RND-R087 and public-demo prose throughout
+this document: named sample sources, collections and manifest resources are
+isolated test-owned feature witnesses, not permanent public inventory/design
+obligations. Preserve every active rendering, control, loading, failure/race,
+seek/export and native integration assertion against those fixtures. The live
+gallery instead satisfies RND-R139/RND-R176 for its current registry.
 
 Resource loading precedes compilation. No font bytes enter serialized SceneDef;
 command resource references remain portable but require host rebinding. Units are
@@ -238,3 +245,5 @@ contour and additive attribute behavior outside that scope remains unchanged.
 Changelog: 2026-11-30 — Approved additive SPEC-0330 integration under ADR-0009.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.

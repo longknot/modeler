@@ -4,7 +4,7 @@ title: Material-bound Base-color Textures
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 ---
 
 # SPEC-0740 — Material-bound Base-color Textures
@@ -75,6 +75,13 @@ WebGPU images profile advertises true. No ModelerOptions image field needed: bac
 owns decoded snapshots, MATERIAL transports references. Public API spec amended.
 
 ## Semantics
+
+SPEC-0830 explicitly amends RND-R164 and public-demo prose throughout
+this document: named sample sources, collections and manifest resources are
+isolated test-owned feature witnesses, not permanent public inventory/design
+obligations. Preserve every active rendering, control, loading, failure/race,
+seek/export and native integration assertion against those fixtures. The live
+gallery instead satisfies RND-R139/RND-R176 for its current registry.
 
 Image dimensions integers1..4096; byteLength exactly width*height*4; max16 named images,
 aggregate16M base pixels, resource names nonempty <=256. Own-property names only.
@@ -210,3 +217,5 @@ normal/roughness textures and cache-aware textured transport.
 - 2026-12-05 — SPEC0750 approved UI amendment supersedes immediate import commits with explicit staged Add/Replace, protects known referenced resources from UI removal, and provides grouped previews/reference helpers and a visible shared Save scene. Existing library APIs remain unchanged.
 
 - 2026-12-05 — Cross-reference SPEC0760/SPEC0750 independently approved lifecycle erratum: accepted-document Assets refresh precedes async material-image preparation so its own form resets do not suppress a missing-resource diagnostic. Subsequent source/asset edits still cancel stale work; existing RND-R166 contract is unchanged.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.

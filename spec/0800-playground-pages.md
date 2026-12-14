@@ -4,7 +4,7 @@ title: Playground GitHub CI and Pages Deployment
 status: Verified
 owners: [webapp]
 created: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-14
 ---
 
 # SPEC-0800 — Playground GitHub CI and Pages Deployment
@@ -62,8 +62,11 @@ do not change their document-directory resolution. Relative scene dependencies
 are resolved against the fetched manifest URL. Tests exercise root and prefixed
 URLs, and a production smoke check validates built HTML/CSS/JS and actual bundled
 manifest/resource fetches under the prefix without native GPU requirements.
-Minimum smoke coverage includes the catalog, query-selected manifest/source,
-bundled font selection, icon font, and representative mesh/image/HDR dependencies.
+Minimum smoke coverage includes the catalog, a query-selected current manifest/source
+when nonempty, bundled font selection, icon font, and every declared dependency
+of each current entry. SPEC-0830 retires fixed model/kind inventory: removal of
+the last mesh/image/HDR example does not invalidate deployment. Empty catalogs
+remain valid; isolated UMD geometry still verifies rendering.
 Explicit browser smoke uses the existing launcher with MODELER_BROWSER=swiftshader
 in Linux CI; it does not claim native hardware conformance.
 The browser-bearing validation job pins the x64 ubuntu-24.04 runner supported by
@@ -171,3 +174,5 @@ None.
 - 2026-12-10 — GOV-R009 Implemented after two tagged tests failed before code and all13 deployment tests passed afterward. CI copies bundle/map before smoke/upload; strict smoke checks exact bytes and isolated classic-script WebGL2 compile/render with disposal. Independent conformance review found no implementation gaps; full checks and positive two-mount smoke remain required before Verified.
 
 - 2026-12-10 — GOV-R009 Verified after independent conformance review and Node24.24.0 full checks: library1029pass17existing skips; webapp193pass17existing skips plus4tracer-adapter passes. The exact parsed workflow copy step prepared one artifact; software Chromium148 smoke passed at / and /modeler-playground/, each126manifests265URLs, including byte-identical bundle/map, JavaScript MIME, isolated classic-script compile/render, visible orange geometry, GL_NO_ERROR and disposal. Combined traceability covers533active of542IDs with nineSuperseded exemptions. No live publication, consuming-host policy compatibility or native GPU conformance is claimed.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: deployment audits current entries/dependencies and selects a current query witness; no historical mesh name or mandatory gallery resource-kind inventory. UMD/links/fonts/icons/root/project smoke remains.

@@ -4,7 +4,7 @@ title: Two Rail Profile Deformation
 status: Verified
 owners: [core]
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-14
 ---
 
 # SPEC-0330 — Two Rail Profile Deformation
@@ -64,9 +64,7 @@ UV rectangle: source XY bounds mapped to dimensionless u,v.
   MUST be regenerated from normalized boundaries, outer CCW/holes CW, then transformed
   by the enclosing frame with the sign of its scale applied to normals. Zero
   enclosing scale MUST fail GEO-E005 for nonempty output. Results MUST repeat under seek.
-- **RND-R093** (MUST) The wrapper MUST offer two-rail-text.mdg with opt-in Open Sans
-  Bold loading using existing stale-load protections, showing capped curved MODEL
-  text between two sampled arc rails. README MUST explain the new syntax and limits.
+The historical RND-R093 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
@@ -78,6 +76,11 @@ uvrect = "UVRECT", "(", number, ",", number, ",", number, ",", number, ")" ;
 No new public functions; CommandInvocation gains optional rails/uvrect metadata.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Rails are guides, not rendered geometry. Collect LOWER, UPPER, then body.
 Rail helpers, repeats, transforms, FRAME and PUSH/POP are allowed; only emitted
@@ -149,3 +152,5 @@ None for initial planar delivery. 3D rails and additional coordinate modes defer
   documentation updates (362 requirements,356 covered; remaining6 pre-existing
   Draft requirements). Evidence: /tmp/rail-check.log, /tmp/rail-tests.log,
   /tmp/rail-web-build.log, /tmp/rail-browser.log, /tmp/two-rail-text-native.png.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.

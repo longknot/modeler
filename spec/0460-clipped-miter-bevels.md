@@ -4,7 +4,7 @@ title: Experimental Clipped Miter Bevels
 status: Verified
 owners: [core]
 created: 2026-12-03
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0460 — Experimental Clipped Miter Bevels
@@ -51,10 +51,7 @@ Miter ratio: length of unit-distance offset intersection from original vertex.
   corner to follow the clipped cap boundary. Existing winding correction remains.
   Output MUST be finite/deterministic; omitted limit MUST preserve SPEC0450 output.
   This does not repair collapsing edges or guarantee valid cap topology.
-- **RND-R112** (MUST) text-cutout-circle.mdg MUST demonstrate width/depth.02,
-  segments4, permissive true, miterlimit1.1 without font/outline changes. Source
-  and README MUST explain the experiment and remaining folds. Browser evidence
-  MUST compare limited and unlimited M close-ups and repeat PNG captures.
+The historical RND-R112 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
@@ -62,6 +59,11 @@ Miter ratio: length of unit-distance offset intersection from original vertex.
 No public methods, new errors or IR version changes.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Limit measures bisector projection divided by inset distance. At d0 a split pair
 coincides with its original corner; this is intentional, including degenerate
@@ -122,3 +124,5 @@ Disappearing-edge cleanup and strict clipped-join validation remain future work.
 - 2026-12-03 — Approved SPEC0470 edge-collapse MVP under ADR-0009 after self-review; previous mode fixtures remain separately tested.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.

@@ -5,6 +5,18 @@
 
 ## Handover
 
+### Editable gallery and stable regression fixtures — 2026-12-14
+
+- Objective: allow gallery artwork edits/removals without freezing names, category counts or design details in conformance tests; retain traceability and engine/UI behavior coverage.
+- Completed: SPEC0830 Verified after independent spec/conformance review. Retired17pure artwork specs plus sample-only declarations in historical0840;0630 loading/race/control requirements remain active. Unique geometry/font/dynamic/rigid/material witnesses moved to library fixtures. Browser features use a frozen34-entry fixture catalog and unique temporary builds with TAP output; native gates remain. Live acceptance audits all129registry entries/resources/compilation plus exact catalog/provenance, hashes and PNGs. Generator prunes unregistered provenance. Removed unused artistic baselines.
+- Corrective finding: new live compile smoke exposed train-on-track ANIM-E005. Explicit SCENE dynamic ownership fixes actual wrapper compilation; authored design retained, thumbnail/provenance regenerated and visually inspected. Removed stale unregistered animation/glyph-profile provenance. File-upload-only animation fixture also has explicit dynamic ownership. No engine/API runtime changes.
+- Evidence: /tmp/modeler-sample-library-check.log full Node24 gate1070pass17existing optional skips, builds/declarations; /tmp/modeler-sample-webapp-check.log178pass17existing optional skips plus3adapter cases. /tmp/modeler-sample-browser.log6native Chromium159 NVIDIA/Pascal fallback=false feature cases pass0skip; /tmp/modeler-sample-native-gate.log both actual gated editor wrappers pass. /tmp/modeler-sample-metallic-focused.log strict migrated witness passes. /tmp/modeler-sample-pages.log identical production artifact passes / and /modeler-playground/,129manifests271URLs each, UMD render/fonts/icons/links. All487active IDs have designated-owner evidence;67Superseded IDs remain historical. Default optional skips are not claimed as execution.
+- Decisions: named gallery art is editorial content; preserve active engine/UI thresholds on versioned test fixtures. Image bytes/resources are loaded in CPU acceptance; native tests retain actual texture decode/render coverage. Production builds/Pages remain live; fixtures are never refreshed from live art during checks. See plans/0830-gallery-test-isolation.md for the migration map and evidence.
+- Next/open questions: no open questions. Future gallery edits should regenerate metadata/thumbnail/provenance; removals must update registry/catalog/provenance. App-specific default-model dependencies (for example the pathtracer startup default) can still reveal real runtime bugs and are outside this test-isolation change. Full optional browser suite was not run; selected native witnesses were.
+- Repo state/cautions: significant verified library/webapp changes committed locally; no push, release, legacy or loop-control edits. Preserve pre-existing owner City/rollercoaster historical handover and SPEC0660 asset-maintenance notes outside the library commit. Shared root conformance skill documents0830. Both repositories retain strict traceability; current library check is self-contained.
+
+## Historical handovers
+
 ### Strict retained geometry — 2026-12-14
 
 - Objective: enforce the owner's rule that geometry rebuilds only under explicit dynamic ownership, while retaining articulated rigid meshes and mixed-scene siblings.
@@ -14,8 +26,6 @@
 - Decisions/limits: dynamic permits rebuilding but does not force it. Mixed evaluation may traverse the reference grammar, but never builds/scans retained meshes. Mixed graphs with unproven shared selection state (multiple rule alternatives, hash/autohash/HASH) or rigid resets nested under dynamic owners diagnose conservatively. Cross-root connected sweeps/triangles and smooth blended skinning remain unsupported; physically meeting separate articulated meshes are supported. Path tracer/custom backends without uploadParts reject mixed scenes with ANIM-E006, including empty dynamic boundaries. Source-stage animation failures now preserve original coded errors instead of the former API-E004 wrapper.
 - Next: owner can review/release the library changes; the plugin's @latest CDN URL receives them only after a new npm publication. No version bump, publication, push or release tag performed. No open questions block the implementation.
 - Repo state/cautions: preserve pre-existing owner gallery edits in SPEC0660 and this file; they remain outside the engine commit. The pre-existing owner gallery handover remains intact in the working tree outside this commit. No legacy, webapp, plugin or loop-control files were edited for this change; no claim that unrelated owner webapp/sample acceptance failures are resolved.
-
-## Historical handovers
 
 ### npm release package preparation — 2026-12-10
 

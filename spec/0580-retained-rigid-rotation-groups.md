@@ -4,7 +4,7 @@ title: Retained Rigid Rotation Groups
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # SPEC-0580 — Retained Rigid Rotation Groups
@@ -66,9 +66,9 @@ All geometry/animation semantics and non-capacity safeguards remain unchanged.
 - **ANIM-R040** (MUST) Retained rigid playback/seek/capture MUST reuse immutable
   uploaded geometry without core/raster mesh scans, evaluation or mesh building,
   preserving SPEC0160 surface/normal/attribute/order tolerances and deterministic
-  current-pose STL/PNG. Both WebGL2 and WebGPU raster MUST execute the supplied
-  rigid-motion demo with no post-compile vertex uploads. The wrapper sample
-  rigid-motion.mdg MUST expose nested triangle/beveled-extrusion rotation.
+  current-pose STL/PNG. Both WebGL2 and WebGPU raster MUST execute the isolated
+  rigid-motion fixture with no post-compile vertex uploads. The isolated
+  rigid-motion fixture MUST exercise nested triangle/beveled-extrusion rotation.
   Path tracing retains its existing shader poses and CPU BVH refit/cache work.
 
 ## Grammar and Interface
@@ -78,6 +78,10 @@ identity zero plus 31 actual bindings. The wrapper demo is registered in the
 sample selector and supports ?sample=rigid-motion.mdg.
 
 ## Semantics
+
+SPEC-0830 supersedes public gallery membership/design obligations: named
+demos are isolated regression fixtures and need not remain shipped samples.
+Active engine semantics and native behavioral gates remain unchanged.
 
 Local replay starts with root position zero, orientation identity, root's fixed
 scale and fixed attributes. Replay the constant suffix using shared frame
@@ -212,3 +216,5 @@ Positive uniform-scale group admission and larger palettes remain future tasks.
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: decouple regression witnesses from public gallery membership; preserve dynamic ownership, retained geometry, deterministic seek/export and native integration assertions on stable fixtures.

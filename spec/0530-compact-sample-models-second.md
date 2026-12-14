@@ -1,15 +1,20 @@
 ---
 id: SPEC-0530
 title: Compact Sample Models, Second Batch
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0530 — Compact Sample Models, Second Batch
 
 ## Summary
+
+Superseded by SPEC-0830 following the owner’s approval on 2026-12-14 to retire
+permanent gallery design/inventory contracts. The original requirements below
+remain historical; they do not constrain shipped samples. Engine behavior remains
+covered by active engine specifications and isolated regression fixtures.
 
 Rewrite five existing webapp models through reusable native rules and transforms.
 
@@ -154,3 +159,5 @@ this bounded rewrite.
   /tmp/compact2-before-after-contact.png. No native GPU claim.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.

@@ -4,7 +4,7 @@ title: Rule Animation Modes Foundation
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 
 # SPEC-0550 — Rule Animation Modes Foundation
@@ -54,7 +54,7 @@ a checked child boundary. A profile consumer is a geometry line invocation.
   naming the profile. A dynamic profile declaration alone MUST NOT exempt a
   rigid consumer. Index-attached tracks under an iterate clause MUST remain
   static placements. Static profiles and rigid object motion MUST remain valid.
-- **ANIM-R031** (MUST) Bundled breathing-ring and deformation test fixtures MUST
+- **ANIM-R031** (MUST) Isolated breathing-ring and deformation test fixtures MUST
   tag their owning geometry construction dynamic and preserve time-varying output,
   deterministic seek/export and CPU behavior. Documentation MUST explain mode
   scope, diagnostic, initial enforcement boundary and unchanged palette limits.
@@ -65,6 +65,10 @@ rule = rule NAME {iterator} [weight] [fps rate] [rigid|dynamic] shape.
 Rule AST/IR gain optional animationMode: 'rigid'|'dynamic'. No new view methods.
 
 ## Semantics
+
+SPEC-0830 supersedes public gallery membership/design obligations: named
+demos are isolated regression fixtures and need not remain shipped samples.
+Active engine semantics and native behavioral gates remain unchanged.
 
 Fixed geometry remains the default authoring contract. This first increment
 checks known varying profile attachments; it does not certify all other forms
@@ -109,7 +113,7 @@ Given indexed profile placement or static profile, existing behavior remains.
 
 | Requirement | Test |
 | --- | --- |
-| LANG-R032 | test/conformance/animation/modes.test.ts and ../webapp/test/conformance/animation/modes.test.ts — header grammar/errors |
+| LANG-R032 | test/conformance/animation/modes.test.ts and test/conformance/animation/dynamic-profile-regression.test.ts — header grammar/errors |
 | IR-R038 | same file — lowered roundtrip/invalid metadata |
 | ANIM-R029 | same file — mode propagation/isolation and CPU routing |
 | ANIM-R030 | same file — profile contracts/default/named/indexed cases |
@@ -168,3 +172,7 @@ None for this foundation; broad rigidity certification is deliberately separate.
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: decouple regression witnesses from public gallery membership; preserve dynamic ownership, retained geometry, deterministic seek/export and native integration assertions on stable fixtures.
+
+- 2026-12-14 — SPEC-0830 updates current test-plan paths to isolated library regressions; historical location entries remain in prior changelog evidence.

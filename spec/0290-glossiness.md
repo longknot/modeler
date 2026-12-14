@@ -4,7 +4,7 @@ title: Path Tracer Glossiness
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 
 # SPEC-0290 — Path Tracer Glossiness
@@ -58,6 +58,13 @@ No API option or DSL change. Pack material as3vec4: baseColor/reflectivity,
 emission/metallicity, glossiness/0/0/0. Existing material default .5 now shades rough.
 
 ## Semantics
+
+SPEC-0830 explicitly amends RND-R085 and public-demo prose throughout
+this document: named sample sources, collections and manifest resources are
+isolated test-owned feature witnesses, not permanent public inventory/design
+obligations. Preserve every active rendering, control, loading, failure/race,
+seek/export and native integration assertion against those fixtures. The live
+gallery instead satisfies RND-R139/RND-R176 for its current registry.
 
 Let V=-incoming, L=outgoing, H=normalize(V+L), positive shading cosines required.
 D=a²/(pi*((N.H)²*(a²-1)+1)²). Lambda(c)=.5*(sqrt(1+a²*(1-c²)/c²)-1),
@@ -155,3 +162,5 @@ weights. Existing default behavior and mirror eligibility remain unchanged.
 
 Changelog: 2026-12-01 — Approved companion RND-R104 cross-reference after independent
 fresnel_spec_review; public API amendment lives in SPEC0100.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.

@@ -35,21 +35,21 @@
 | ANIM-R028 | 0210-analytic-ball.md | Verified | modeler-v2 | `modeler-v2/test/conformance/balls/animation.test.ts` |
 | ANIM-R029 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
 | ANIM-R030 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
-| ANIM-R031 | 0550-rule-animation-modes.md | Verified | webapp | External ownership; not audited |
+| ANIM-R031 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/dynamic-profile-regression.test.ts` |
 | ANIM-R032 | 0560-retained-translation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/groups.test.ts` |
 | ANIM-R033 | 0560-retained-translation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/groups.test.ts` |
 | ANIM-R034 | 0560-retained-translation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/groups.test.ts` |
 | ANIM-R035 | 0570-unit-quaternion-animation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/retained.test.ts`<br>`modeler-v2/test/conformance/animation/unit-quaternions.test.ts` |
 | ANIM-R036 | 0570-unit-quaternion-animation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/unit-quaternions.test.ts` |
 | ANIM-R037 | 0570-unit-quaternion-animation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/retained.test.ts`<br>`modeler-v2/test/conformance/animation/unit-quaternions.test.ts` |
-| ANIM-R038 | 0580-retained-rigid-rotation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
+| ANIM-R038 | 0580-retained-rigid-rotation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/articulated-fixtures.test.ts`<br>`modeler-v2/test/conformance/animation/nested-fixtures.test.ts`<br>`modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
 | ANIM-R039 | 0580-retained-rigid-rotation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
-| ANIM-R040 | 0580-retained-rigid-rotation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
-| ANIM-R041 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/bone-tables.test.ts` |
-| ANIM-R042 | 0600-nested-bone-scenes.md | Verified | webapp | External ownership; not audited |
-| ANIM-R043 | 0600-nested-bone-scenes.md | Verified | webapp | External ownership; not audited |
-| ANIM-R044 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
-| ANIM-R045 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
+| ANIM-R040 | 0580-retained-rigid-rotation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/articulated-fixtures.test.ts`<br>`modeler-v2/test/conformance/animation/nested-fixtures.test.ts`<br>`modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
+| ANIM-R041 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/bone-tables.test.ts`<br>`modeler-v2/test/conformance/animation/nested-fixtures.test.ts` |
+| ANIM-R042 | 0600-nested-bone-scenes.md | Superseded | webapp | External ownership; not audited |
+| ANIM-R043 | 0600-nested-bone-scenes.md | Superseded | webapp | External ownership; not audited |
+| ANIM-R044 | 0780-bone-explorations.md | Superseded | webapp | External ownership; not audited |
+| ANIM-R045 | 0780-bone-explorations.md | Superseded | webapp | External ownership; not audited |
 | ANIM-R046 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | ANIM-R047 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | ANIM-R048 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
@@ -202,49 +202,49 @@
 | GEO-R026 | 0210-analytic-ball.md | Verified | modeler-v2 | `modeler-v2/test/conformance/balls/intersection.test.ts` |
 | GEO-R027 | 0300-compound-line-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-profiles.test.ts` |
 | GEO-R028 | 0300-compound-line-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-profiles.test.ts` |
-| GEO-R029 | 0310-font-profile-resources.md | Verified | modeler-v2 | `modeler-v2/test/conformance/fonts/loader.test.ts` |
-| GEO-R030 | 0330-two-rail-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/two-rail.test.ts` |
-| GEO-R031 | 0380-recursive-experiments.md | Verified | webapp | External ownership; not audited |
-| GEO-R032 | 0380-recursive-experiments.md | Verified | webapp | External ownership; not audited |
-| GEO-R033 | 0390-lathe-vase.md | Verified | webapp | External ownership; not audited |
-| GEO-R034 | 0400-maple-leaf.md | Verified | webapp | External ownership; not audited |
-| GEO-R035 | 0410-flower-scene.md | Verified | webapp | External ownership; not audited |
+| GEO-R029 | 0310-font-profile-resources.md | Verified | modeler-v2 | `modeler-v2/test/conformance/fonts/loader.test.ts`<br>`modeler-v2/test/conformance/geometry/font-cutout-regression.test.ts` |
+| GEO-R030 | 0330-two-rail-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/font-two-rail-regression.test.ts`<br>`modeler-v2/test/conformance/geometry/two-rail.test.ts` |
+| GEO-R031 | 0380-recursive-experiments.md | Superseded | webapp | External ownership; not audited |
+| GEO-R032 | 0380-recursive-experiments.md | Superseded | webapp | External ownership; not audited |
+| GEO-R033 | 0390-lathe-vase.md | Superseded | webapp | External ownership; not audited |
+| GEO-R034 | 0400-maple-leaf.md | Superseded | webapp | External ownership; not audited |
+| GEO-R035 | 0410-flower-scene.md | Superseded | webapp | External ownership; not audited |
 | GEO-R036 | 0430-profile-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bevel.test.ts` |
 | GEO-R037 | 0430-profile-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bevel.test.ts` |
 | GEO-R038 | 0440-compound-profile-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-bevel.test.ts` |
 | GEO-R039 | 0440-compound-profile-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-bevel.test.ts` |
-| GEO-R040 | 0440-compound-profile-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-bevel.test.ts` |
+| GEO-R040 | 0440-compound-profile-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-bevel.test.ts`<br>`modeler-v2/test/conformance/geometry/font-compound-bevel-regression.test.ts` |
 | GEO-R041 | 0450-permissive-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/permissive-bevel.test.ts` |
-| GEO-R042 | 0450-permissive-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/permissive-bevel.test.ts` |
+| GEO-R042 | 0450-permissive-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/font-permissive-bevel-regression.test.ts`<br>`modeler-v2/test/conformance/geometry/permissive-bevel.test.ts` |
 | GEO-R043 | 0460-clipped-miter-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/miter-limit.test.ts` |
 | GEO-R044 | 0460-clipped-miter-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/miter-limit.test.ts` |
-| GEO-R045 | 0470-edge-collapse-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/edge-collapse-bevel.test.ts` |
-| GEO-R046 | 0470-edge-collapse-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/edge-collapse-bevel.test.ts` |
-| GEO-R047 | 0480-biology-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R048 | 0480-biology-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R049 | 0490-sci-fi-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R050 | 0490-sci-fi-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R051 | 0500-sacred-geometry-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R052 | 0500-sacred-geometry-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R053 | 0510-chemistry-models.md | Verified | webapp | External ownership; not audited |
-| GEO-R054 | 0510-chemistry-models.md | Verified | webapp | External ownership; not audited |
-| GEO-R055 | 0520-compact-sample-models.md | Verified | webapp | External ownership; not audited |
-| GEO-R056 | 0520-compact-sample-models.md | Verified | webapp | External ownership; not audited |
-| GEO-R057 | 0530-compact-sample-models-second.md | Verified | webapp | External ownership; not audited |
-| GEO-R058 | 0530-compact-sample-models-second.md | Verified | webapp | External ownership; not audited |
-| GEO-R059 | 0540-architecture-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R060 | 0540-architecture-scenes.md | Verified | webapp | External ownership; not audited |
+| GEO-R045 | 0470-edge-collapse-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/edge-collapse-bevel.test.ts`<br>`modeler-v2/test/conformance/geometry/font-edge-collapse-regression.test.ts` |
+| GEO-R046 | 0470-edge-collapse-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/edge-collapse-bevel.test.ts`<br>`modeler-v2/test/conformance/geometry/font-edge-collapse-regression.test.ts` |
+| GEO-R047 | 0480-biology-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R048 | 0480-biology-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R049 | 0490-sci-fi-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R050 | 0490-sci-fi-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R051 | 0500-sacred-geometry-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R052 | 0500-sacred-geometry-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R053 | 0510-chemistry-models.md | Superseded | webapp | External ownership; not audited |
+| GEO-R054 | 0510-chemistry-models.md | Superseded | webapp | External ownership; not audited |
+| GEO-R055 | 0520-compact-sample-models.md | Superseded | webapp | External ownership; not audited |
+| GEO-R056 | 0520-compact-sample-models.md | Superseded | webapp | External ownership; not audited |
+| GEO-R057 | 0530-compact-sample-models-second.md | Superseded | webapp | External ownership; not audited |
+| GEO-R058 | 0530-compact-sample-models-second.md | Superseded | webapp | External ownership; not audited |
+| GEO-R059 | 0540-architecture-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R060 | 0540-architecture-scenes.md | Superseded | webapp | External ownership; not audited |
 | GEO-R061 | 0570-unit-quaternion-animation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/unit-quaternions.test.ts` |
 | GEO-R062 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/bone-tables.test.ts`<br>`modeler-v2/test/conformance/balls/native-ball.test.ts` |
-| GEO-R063 | 0670-christmas-tree-scene.md | Verified | webapp | External ownership; not audited |
-| GEO-R064 | 0670-christmas-tree-scene.md | Verified | webapp | External ownership; not audited |
+| GEO-R063 | 0670-christmas-tree-scene.md | Superseded | webapp | External ownership; not audited |
+| GEO-R064 | 0670-christmas-tree-scene.md | Superseded | webapp | External ownership; not audited |
 | GEO-R065 | 0680-human-dancer.md | Superseded | webapp | External ownership; not audited |
 | GEO-R066 | 0680-human-dancer.md | Superseded | webapp | External ownership; not audited |
-| GEO-R067 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
-| GEO-R068 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
-| GEO-R069 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
-| GEO-R070 | 0770-fantasy-scenes.md | Verified | webapp | External ownership; not audited |
-| GEO-R071 | 0770-fantasy-scenes.md | Verified | webapp | External ownership; not audited |
+| GEO-R067 | 0690-skirt-dancer.md | Superseded | webapp | External ownership; not audited |
+| GEO-R068 | 0690-skirt-dancer.md | Superseded | webapp | External ownership; not audited |
+| GEO-R069 | 0690-skirt-dancer.md | Superseded | webapp | External ownership; not audited |
+| GEO-R070 | 0770-fantasy-scenes.md | Superseded | webapp | External ownership; not audited |
+| GEO-R071 | 0770-fantasy-scenes.md | Superseded | webapp | External ownership; not audited |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
@@ -254,6 +254,7 @@
 | GOV-R007 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | GOV-R008 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | GOV-R009 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
+| GOV-R010 | 0830-gallery-test-isolation.md | Verified | webapp | External ownership; not audited |
 | IR-R001 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/serialization.test.ts` |
 | IR-R002 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/separation.test.ts` |
 | IR-R003 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/additive-fields.test.ts`<br>`modeler-v2/test/conformance/ir/param-values.test.ts`<br>`modeler-v2/test/conformance/ir/roundtrip.test.ts` |
@@ -346,7 +347,7 @@
 | MAT-R003 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/language.test.ts` |
 | MAT-R004 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/evaluator.test.ts` |
 | MAT-R005 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/evaluator.test.ts` |
-| MAT-R006 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/geometry.test.ts` |
+| MAT-R006 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/geometry.test.ts`<br>`modeler-v2/test/conformance/pathtracer/metallic-tendrils-regression.test.ts` |
 | MAT-R007 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts` |
 | MAT-R008 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts` |
 | MAT-R009 | 0200-surface-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts` |
@@ -451,10 +452,10 @@
 | RND-R067 | 0250-reflection-target-replacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts` |
 | RND-R068 | 0250-reflection-target-replacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts` |
 | RND-R069 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/photon-mapping.test.ts` |
-| RND-R070 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts`<br>`modeler-v2/test/conformance/pathtracer/photon-mapping.test.ts` |
+| RND-R070 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts`<br>`modeler-v2/test/conformance/pathtracer/photon-mapping.test.ts`<br>`modeler-v2/test/conformance/pathtracer/tendrils-mirrors-regression.test.ts` |
 | RND-R071 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts`<br>`modeler-v2/test/conformance/pathtracer/photon-mapping.test.ts` |
 | RND-R072 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts` |
-| RND-R073 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts` |
+| RND-R073 | 0260-photon-mapping.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/browser.test.ts`<br>`modeler-v2/test/conformance/pathtracer/tendrils-mirrors-regression.test.ts` |
 | RND-R074 | 0270-native-browser-harness.md | Verified | modeler-v2 | `modeler-v2/test/conformance/browser-harness/configuration.test.ts` |
 | RND-R075 | 0270-native-browser-harness.md | Verified | modeler-v2 | `modeler-v2/test/conformance/browser-harness/configuration.test.ts`<br>`modeler-v2/test/conformance/browser-harness/session.test.ts` |
 | RND-R076 | 0270-native-browser-harness.md | Verified | modeler-v2 | `modeler-v2/test/conformance/browser-harness/session.test.ts` |
@@ -474,43 +475,43 @@
 | RND-R090 | 0320-native-color-tints.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/color-tints-browser.test.ts` |
 | RND-R091 | 0320-native-color-tints.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/color-tints-browser.test.ts`<br>`modeler-v2/test/conformance/render/color-tints.test.ts` |
 | RND-R092 | 0320-native-color-tints.md | Verified | webapp | External ownership; not audited |
-| RND-R093 | 0330-two-rail-profiles.md | Verified | webapp | External ownership; not audited |
-| RND-R094 | 0340-knots-sample.md | Verified | webapp | External ownership; not audited |
-| RND-R095 | 0350-rule-continuations.md | Verified | webapp | External ownership; not audited |
-| RND-R096 | 0360-modular-rollercoaster.md | Verified | webapp | External ownership; not audited |
-| RND-R097 | 0360-modular-rollercoaster.md | Verified | webapp | External ownership; not audited |
-| RND-R098 | 0360-modular-rollercoaster.md | Verified | webapp | External ownership; not audited |
+| RND-R093 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R094 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R095 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R096 | 0360-modular-rollercoaster.md | Superseded | webapp | External ownership; not audited |
+| RND-R097 | 0360-modular-rollercoaster.md | Superseded | webapp | External ownership; not audited |
+| RND-R098 | 0360-modular-rollercoaster.md | Superseded | webapp | External ownership; not audited |
 | RND-R099 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/refraction.test.ts` |
 | RND-R100 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/refraction.test.ts` |
 | RND-R101 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/refraction.test.ts` |
-| RND-R102 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/refraction.test.ts` |
+| RND-R102 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/glass-fixture.test.ts`<br>`modeler-v2/test/conformance/pathtracer/refraction.test.ts` |
 | RND-R103 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/refraction.test.ts` |
 | RND-R104 | 0370-smooth-refraction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/fresnel-suppression.test.ts` |
-| RND-R105 | 0380-recursive-experiments.md | Verified | webapp | External ownership; not audited |
-| RND-R106 | 0390-lathe-vase.md | Verified | webapp | External ownership; not audited |
-| RND-R107 | 0400-maple-leaf.md | Verified | webapp | External ownership; not audited |
-| RND-R108 | 0410-flower-scene.md | Verified | webapp | External ownership; not audited |
-| RND-R109 | 0430-profile-bevels.md | Verified | webapp | External ownership; not audited |
-| RND-R110 | 0440-compound-profile-bevels.md | Verified | webapp | External ownership; not audited |
-| RND-R111 | 0450-permissive-bevels.md | Verified | webapp | External ownership; not audited |
-| RND-R112 | 0460-clipped-miter-bevels.md | Verified | webapp | External ownership; not audited |
-| RND-R113 | 0470-edge-collapse-bevels.md | Verified | webapp | External ownership; not audited |
-| RND-R114 | 0480-biology-scenes.md | Verified | webapp | External ownership; not audited |
-| RND-R115 | 0490-sci-fi-scenes.md | Verified | webapp | External ownership; not audited |
-| RND-R116 | 0500-sacred-geometry-scenes.md | Verified | webapp | External ownership; not audited |
-| RND-R117 | 0510-chemistry-models.md | Verified | webapp | External ownership; not audited |
-| RND-R118 | 0520-compact-sample-models.md | Verified | webapp | External ownership; not audited |
-| RND-R119 | 0530-compact-sample-models-second.md | Verified | webapp | External ownership; not audited |
-| RND-R120 | 0540-architecture-scenes.md | Verified | webapp | External ownership; not audited |
+| RND-R105 | 0380-recursive-experiments.md | Superseded | webapp | External ownership; not audited |
+| RND-R106 | 0390-lathe-vase.md | Superseded | webapp | External ownership; not audited |
+| RND-R107 | 0400-maple-leaf.md | Superseded | webapp | External ownership; not audited |
+| RND-R108 | 0410-flower-scene.md | Superseded | webapp | External ownership; not audited |
+| RND-R109 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R110 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R111 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R112 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R113 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
+| RND-R114 | 0480-biology-scenes.md | Superseded | webapp | External ownership; not audited |
+| RND-R115 | 0490-sci-fi-scenes.md | Superseded | webapp | External ownership; not audited |
+| RND-R116 | 0500-sacred-geometry-scenes.md | Superseded | webapp | External ownership; not audited |
+| RND-R117 | 0510-chemistry-models.md | Superseded | webapp | External ownership; not audited |
+| RND-R118 | 0520-compact-sample-models.md | Superseded | webapp | External ownership; not audited |
+| RND-R119 | 0530-compact-sample-models-second.md | Superseded | webapp | External ownership; not audited |
+| RND-R120 | 0540-architecture-scenes.md | Superseded | webapp | External ownership; not audited |
 | RND-R121 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/bone-tables.test.ts`<br>`modeler-v2/test/conformance/render/bone-tables.test.ts` |
 | RND-R122 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/bone-tables.test.ts` |
 | RND-R123 | 0590-scalable-bone-tables.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/bone-tables.test.ts`<br>`modeler-v2/test/conformance/pathtracer/browser.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
-| RND-R124 | 0600-nested-bone-scenes.md | Verified | webapp | External ownership; not audited |
+| RND-R124 | 0600-nested-bone-scenes.md | Superseded | webapp | External ownership; not audited |
 | RND-R125 | 0620-environment-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/environment.test.ts` |
 | RND-R126 | 0620-environment-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/environment.test.ts` |
 | RND-R127 | 0620-environment-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/environment.test.ts` |
 | RND-R128 | 0280-codemirror-editor.md | Implemented | webapp | External ownership; not audited |
-| RND-R129 | 0630-environment-demo-scenes.md | Verified | webapp | External ownership; not audited |
+| RND-R129 | 0840-retired-sample-contracts.md | Superseded | webapp | External ownership; not audited |
 | RND-R130 | 0630-environment-demo-scenes.md | Verified | webapp | External ownership; not audited |
 | RND-R131 | 0630-environment-demo-scenes.md | Verified | webapp | External ownership; not audited |
 | RND-R132 | 0640-webapp-control-panels.md | Verified | webapp | External ownership; not audited |
@@ -525,9 +526,9 @@
 | RND-R141 | 0660-webapp-scene-gallery.md | Verified | webapp | External ownership; not audited |
 | RND-R142 | 0660-webapp-scene-gallery.md | Verified | webapp | External ownership; not audited |
 | RND-R143 | 0660-webapp-scene-gallery.md | Verified | webapp | External ownership; not audited |
-| RND-R144 | 0670-christmas-tree-scene.md | Verified | webapp | External ownership; not audited |
+| RND-R144 | 0670-christmas-tree-scene.md | Superseded | webapp | External ownership; not audited |
 | RND-R145 | 0680-human-dancer.md | Superseded | webapp | External ownership; not audited |
-| RND-R146 | 0690-skirt-dancer.md | Verified | webapp | External ownership; not audited |
+| RND-R146 | 0690-skirt-dancer.md | Superseded | webapp | External ownership; not audited |
 | RND-R147 | 0700-webapp-icon-toolbar.md | Verified | webapp | External ownership; not audited |
 | RND-R148 | 0700-webapp-icon-toolbar.md | Verified | webapp | External ownership; not audited |
 | RND-R149 | 0700-webapp-icon-toolbar.md | Verified | webapp | External ownership; not audited |
@@ -553,7 +554,8 @@
 | RND-R169 | 0750-assets-panel-usability.md | Verified | webapp | External ownership; not audited |
 | RND-R170 | 0750-assets-panel-usability.md | Verified | webapp | External ownership; not audited |
 | RND-R171 | 0750-assets-panel-usability.md | Verified | webapp | External ownership; not audited |
-| RND-R172 | 0770-fantasy-scenes.md | Verified | webapp | External ownership; not audited |
-| RND-R173 | 0780-bone-explorations.md | Verified | webapp | External ownership; not audited |
+| RND-R172 | 0770-fantasy-scenes.md | Superseded | webapp | External ownership; not audited |
+| RND-R173 | 0780-bone-explorations.md | Superseded | webapp | External ownership; not audited |
 | RND-R174 | 0800-playground-pages.md | Verified | webapp | External ownership; not audited |
 | RND-R175 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/partitions.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R176 | 0830-gallery-test-isolation.md | Verified | webapp | External ownership; not audited |

@@ -4,7 +4,7 @@ title: Knots Webapp Sample
 status: Verified
 owners: [core]
 created: 2026-11-30
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0340 — Knots Webapp Sample
@@ -28,32 +28,7 @@ Frequency: total axis revolutions across a sampled track.
 
 ## Requirements
 
-- **RND-R094** (MUST) The webapp MUST offer knots.mdg in its selector and direct
-  sample URL. It MUST construct a pentagonal tube with radial normals using
-  RING * ZPATH : YPATH : XPATH and ALINETO, with default frequencies16/80/73,
-  radius0.4, step_size1, steps4000 and color0. Controls MUST use semantic numeric
-  parameters X/Y/Z/radius/step_size/steps/color; steps MUST be int1..10000 and
-  maxiter MUST accommodate10001 track captures. All ten legacy frequency/steps
-  presets MUST be preserved under identifier-safe names. color MUST drive H hue.
-  Default and all presets MUST compile to finite nonempty geometry and default
-  seek0 MUST repeat exactly after seek1. Sample MUST include explicit camera and
-  lighting for a visible default view, require no font/network asset, and README
-  MUST explain parameters, sampled construction and possible self-intersections.
-
-Preset values (all retain radius0.4, step_size1 and color0 unless separately edited):
-
-| Name | X | Y | Z | steps |
-| --- | --- | --- | --- | --- |
-| p_5_16_18 | 5 | 16 | 18 | 2000 |
-| p_5_85_1 | 5 | 85 | 1 | 2000 |
-| p_63_33_20 | 63 | 33 | 20 | 4000 |
-| p_56_9_75 | 56 | 9 | 75 | 4000 |
-| p_71_24_39 | 71 | 24 | 39 | 4000 |
-| p_93_15_67 | 93 | 15 | 67 | 4000 |
-| p_16_80_73 | 16 | 80 | 73 | 4000 |
-| p_64_16_73 | 64 | 16 | 73 | 4000 |
-| p_64_32_91 | 64 | 32 | 91 | 4000 |
-| p_59_15_84 | 59 | 15 | 84 | 4000 |
+The historical RND-R094 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 - **EVAL-R025** (MUST) In geometry evaluation ALINETO MUST connect from the last
   emitted segment endpoint (or last MOVETO target, or incoming frame if neither)
@@ -71,6 +46,11 @@ Preset values (all retain radius0.4, step_size1 and color0 unless separately edi
 Existing rules, semantic params/presets and iterator syntax. No API changes.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Use five unique radial profile vertices and explicit CLOSE, no CAP (open ends).
 The entire trajectory is present at time0; duration does not animate its growth.
@@ -141,3 +121,5 @@ None for this delivery.
   sample-folder reorganization: The workspace now stores the knots sample under webapp/public/samples/legacy/knots.mdg. Its conformance fixture reader follows that location; parameter/preset/geometry assertions remain unchanged. No model or runtime URL behavior changed in this follow-up.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.

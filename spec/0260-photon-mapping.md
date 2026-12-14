@@ -4,7 +4,7 @@ title: Caustic Photon Mapping
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0260 — Caustic Photon Mapping
@@ -87,6 +87,11 @@ photon mode. Photon replacement uses only the covered path class, not broad
 suppression. Existing quality/default mode selections remain unchanged.
 
 ## Semantics
+
+SPEC-0830 explicitly replaces selectable metallic-tendrils/tendrils-mirrors
+public-sample obligations throughout this document with frozen test-owned feature
+witnesses. Photon, normal-map, material/target, controls and native behavior
+assertions remain active; no particular gallery model is permanent inventory.
 
 Select nondegenerate supported posed triangles and native BALLs, no64-target
 truncation. Primitive ascending order; target choice proportional geometric area.
@@ -232,7 +237,7 @@ seeded branch selection, so normalization/room placement are fixed for this scen
 
 Additional sample tests: `[RND-R070] [RND-R073] spike tendrils mirror sample keeps
 green diffuse growth and two mirror panels` in
-`../webapp/test/conformance/pathtracer/tendrils-mirrors-sample.test.ts`; wrapper
+`test/conformance/pathtracer/tendrils-mirrors-regression.test.ts`; wrapper
 `spike green tendrils and planar mirrors support normal maps and photons`.
 
 Plan: independent review/approval, tagged failing CPU tests, target/index module,
@@ -350,3 +355,7 @@ explicitly use1; material default0.5 is unchanged and now produces rough reflect
   sample-folder reorganization: The workspace now stores trace-tendrils-mirrors.mdg under webapp/public/samples/pathtracer/. The conformance fixture reader follows that location; exact geometry/material/animation assertions remain unchanged.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment extends to named photon/normal-map/tendrils sample prose; active engine and native feature assertions remain enforced with test-owned sources.
+
+- 2026-12-14 — SPEC-0830 updates current test-plan paths to isolated library regressions; historical location entries remain in prior changelog evidence.

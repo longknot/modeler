@@ -1,13 +1,18 @@
 ---
 id: SPEC-0690
 title: Compact Skirt Dancer
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 ## Summary
+
+Superseded by SPEC-0830 following the owner’s approval on 2026-12-14 to retire
+permanent gallery design/inventory contracts. The original requirements below
+remain historical; they do not constrain shipped samples. Engine behavior remains
+covered by active engine specifications and isolated regression fixtures.
 Add a compact dancing girl character with the owner's specified colors.
 
 ## Motivation
@@ -95,3 +100,5 @@ None. Interpret hair tassel as a tied purple ponytail with separated ends.
 - 2026-12-09 — Retirement amendment approved under ADR-0009 after explicit owner instruction, independent spec review and authoring self-review. Stable retired IDs/ownership remain; no active Skirt Dancer thresholds, geometry assertions, animation or native gates change. Independent review confirmed the historical source SHA; six captured counts are29688 at0,.5,2,4,6,8.
 
 - 2026-12-09 — Retirement reconciliation Verified after independent conformance PASS, focused gallery/Skirt regressions and full playground check191pass17existingoptional skips plus four tracer-adapter cases. Gallery ships126valid entries and excludes Human Dancer; all Skirt assertions and historical29688-vertex comparator limits remain. Full library gate passes and combined traceability covers532active of541IDs with nineSuperseded exemptions.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.

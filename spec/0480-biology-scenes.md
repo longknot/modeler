@@ -1,15 +1,20 @@
 ---
 id: SPEC-0480
 title: Biology Scene Collection
-status: Verified
+status: Superseded
 owners: [core]
 created: 2026-12-03
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0480 — Biology Scene Collection
 
 ## Summary
+
+Superseded by SPEC-0830 following the owner’s approval on 2026-12-14 to retire
+permanent gallery design/inventory contracts. The original requirements below
+remain historical; they do not constrain shipped samples. Engine behavior remains
+covered by active engine specifications and isolated regression fixtures.
 
 Ten original standalone biology scenes in webapp/public/samples/biology.
 
@@ -130,3 +135,5 @@ None. Biology-inspired visual studies are the scope of the requested collection.
   /tmp/biology-review-contact-final.png inspected. All three requirements covered.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.

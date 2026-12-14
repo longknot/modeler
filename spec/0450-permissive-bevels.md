@@ -4,7 +4,7 @@ title: Permissive Experimental Bevels
 status: Verified
 owners: [core]
 created: 2026-12-03
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0450 — Permissive Experimental Bevels
@@ -57,19 +57,18 @@ connectivity applied to corresponding offset vertices.
   unchanged. Finite output MUST repeat exactly on recompile and seek0 after seek1;
   triangles may overlap, invert, or incorrectly cover openings, as explicitly
   accepted by the owner. Omitted/false and existing strict witnesses MUST pass.
-- **RND-R111** (MUST) text-cutout-circle.mdg MUST demonstrate
-  `BEVEL { width .02 depth .02 segments 4 permissive true }`, retaining original
-  MODEL outlines/font/size and thickness. README/source comments MUST explain
-  permissive artifacts and how to restore strict mode. Actual browser verification
-  MUST compile/render the wider bevel, retain deterministic PNG capture and
-  visually inspect cavity artifacts. Existing strict .001 acceptance and .02
-  rejection MUST remain separately tested on the same unaltered outlines.
+The historical RND-R111 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
 No public methods or new error codes. BEVEL gains one literal boolean property.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 Classify/triangulate the original valid contours using nonzero fill; derive the
 same offsets but skip continuous topology validation in permissive mode. Every
@@ -97,7 +96,7 @@ Given the text sample, when opened, then the .02 bevel and its defects are visib
 
 | Requirement | Test |
 | --- | --- |
-| LANG-R029 | test/conformance/geometry/permissive-bevel.test.ts and ../webapp/test/conformance/geometry/permissive-bevel.test.ts — parser/IR/geometry validation and omitted shape |
+| LANG-R029 | test/conformance/geometry/permissive-bevel.test.ts and test/conformance/geometry/font-permissive-bevel-regression.test.ts — parser/IR/geometry validation and omitted shape |
 | GEO-R041 | same file — collapsed/colliding/concave/deep bevels accepted only when true, retained guards |
 | GEO-R042 | same file — transported caps, attributes/immutability/determinism and strict regressions |
 | RND-R111 | same file — actual-font source/compile/seek; browser repeated PNG/screenshot |
@@ -139,3 +138,7 @@ Automatic remeshing/repair remains future work; user explicitly accepts defects.
 - 2026-12-03 — Approved SPEC0470 edge-collapse MVP under ADR-0009 after self-review; previous mode fixtures remain separately tested.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — SPEC-0830 updates current test-plan paths to isolated library regressions; historical location entries remain in prior changelog evidence.

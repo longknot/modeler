@@ -4,7 +4,7 @@ title: WebGPU Raster Environment Lighting
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0650 — WebGPU Raster Environment Lighting
@@ -58,6 +58,13 @@ remain empty (no new generic effects flags). Omitted-map capabilities and custom
 WGSL ABI remain SPEC-0140/0590. Map profile uses only built-in shaders.
 
 ## Semantics
+
+SPEC-0830 explicitly amends RND-R138 and public-demo prose throughout
+this document: named sample sources, collections and manifest resources are
+isolated test-owned feature witnesses, not permanent public inventory/design
+obligations. Preserve every active rendering, control, loading, failure/race,
+seek/export and native integration assertion against those fixtures. The live
+gallery instead satisfies RND-R139/RND-R176 for its current registry.
 
 Validation/copying uses SPEC-0620 bounds, intensity and rotation normalization.
 Map+shader is unsupported even for an empty shader string; invalid map data is
@@ -248,3 +255,5 @@ texture STRING, uvscale numeric numeric, uvoffset numeric numeric, wrap STRING a
 filter STRING. Empty texture clears inherited mapping. See0740 for exact semantics.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.

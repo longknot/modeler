@@ -4,7 +4,7 @@ title: Explicit Rule Continuations
 status: Verified
 owners: [core]
 created: 2026-11-30
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0350 — Explicit Rule Continuations
@@ -60,10 +60,7 @@ Chain: a shape body with at least one directly marked item.
   repeat/frontier/depth limits and pruning MUST remain effective. Pruned calls
   MUST leave their incoming frame as last frame. Continuation MUST use CPU
   reference execution when encountered during animation recording.
-- **RND-R095** (MUST) The webapp MUST offer continuation-track.mdg demonstrating
-  straight/left/up modular pieces joined by backslashes with a swept profile.
-  The sample MUST compile without fonts and show connected nonempty finite
-  geometry. README MUST describe syntax, frame isolation and local DFS behavior.
+The historical RND-R095 sample contract is retired in SPEC-0840; see SPEC-0830.
 
 ## Grammar and Interface
 
@@ -74,6 +71,11 @@ continued_item = "\\", (command | repeat) ;
 Command/Repeat AST and IR gain continuation?:boolean.
 
 ## Semantics
+
+SPEC-0830 supersedes public sample inventory/design obligations in this document.
+Named artwork is an illustration or a frozen test fixture; active engine and UI
+behavior requirements remain unchanged. Historical test paths may have moved
+to isolated library fixtures as mapped in SPEC-0830.
 
 First marked item uses the shape input. A marked command adopts its predecessor's
 exit as the caller's new local base; its child still runs in an isolated copy.
@@ -147,3 +149,5 @@ None for this bounded delivery. Broader rollercoaster construction follows later
   /tmp/continuation-track-native.png. Legacy and control-plane files unchanged.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.

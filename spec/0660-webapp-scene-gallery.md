@@ -4,7 +4,7 @@ title: Searchable Webapp Scene Gallery
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 # SPEC-0660 — Searchable Webapp Scene Gallery
@@ -59,10 +59,13 @@ to the existing pathtracer folder in both selector and gallery, preserving URLs.
 
 ## Semantics
 
-Owner-retired Human Dancer is excluded from selectable samples, catalog,
-provenance and public files; its authoring generator and dedicated retired
-conformance suite are removed. SPEC0680 is historical/Superseded. Skirt Dancer
-remains active; its historical comparison uses the immutable witness in SPEC0690.
+Gallery membership is editorial content under SPEC-0830. Previously retired
+samples, including Human Dancer, need no permanent negative inventory assertion.
+Adding, editing or removing entries requires coherent registry/catalog/provenance
+and dependencies, not preservation of historical artwork or category counts.
+RND-R139 continues to audit every currently selectable sample. Browser UI
+witnesses use an isolated fixture catalog; production integrity checks use the
+actual registry.
 
 SPEC0700 permits icon-only visual labels for these native actions while retaining
 Editor/Gallery accessible names, descriptive tooltips and pressed/hidden semantics.
@@ -278,3 +281,5 @@ can build on this metadata later.
 - 2026-12-09 — Retirement amendment approved under ADR-0009 after explicit owner instruction, independent spec review and authoring self-review. Stable retired IDs/ownership remain; no active Skirt Dancer thresholds, geometry assertions, animation or native gates change. Independent review confirmed the historical source SHA; six captured counts are29688 at0,.5,2,4,6,8.
 
 - 2026-12-09 — Retirement reconciliation Verified after independent conformance PASS, focused gallery/Skirt regressions and full playground check191pass17existingoptional skips plus four tracer-adapter cases. Gallery ships126valid entries and excludes Human Dancer; all Skirt assertions and historical29688-vertex comparator limits remain. Full library gate passes and combined traceability covers532active of541IDs with nineSuperseded exemptions.
+
+- 2026-12-14 — Owner approved SPEC-0830 gallery lifecycle: remove permanent historical inventory/absence checks, retain per-selectable manifest/thumbnail/source/dependency provenance and validate the current registry. Browser behavior uses stable fixture assets.
