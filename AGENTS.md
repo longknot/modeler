@@ -148,7 +148,7 @@ Read the relevant `.opencode/skills/<name>/SKILL.md` before working.
 - `spec-driven-development` (master), `spec-authoring`
 - `language-grammar`, `parameters-and-modules`, `evaluator-and-ir`,
   `geometry-drawables`, `webgl2-renderer`, `animation-timeline`,
-  `isosurfaces-marchingcubes`, `export-stl-png`
+  `isosurfaces-marchingcubes`, `export-stl-png`, `modeler-video`
 - `preprocessor` (historical only; superseded by ADR-0008)
 - `conformance-testing`, `legacy-parity`
 

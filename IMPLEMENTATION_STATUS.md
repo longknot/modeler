@@ -5,6 +5,15 @@
 
 ## Handover
 
+### Video export skill — 2026-12-14
+
+- Added `modeler-video` for self-contained MDG animations and camera turntables under SPEC-0860. The CLI samples the local WebGL2 renderer by frame index, streams PNGs to FFmpeg and verifies the H.264 MP4 with ffprobe before publishing to a new path.
+- The independent conformance review passed. OpenCode discovered the skill in the library, the workspace and an isolated export. The Node 24 library check passed 1,075 tests with 18 optional cases skipped. Both traceability audits cover EXP-R009 through EXP-R011 and GOV-R011.
+- Ran the opt-in export tests with native Chrome on NVIDIA and with SwiftShader. Decoded a moving model and an orbit and tested compilation failure. Visually checked the first, middle and last frames of a six-second Industrial Harbor clip at 960×672 and 24 fps.
+- Local library commit only. The npm dry run matched the previous package. No open questions or pending video work. For future verification build the bundle and follow SPEC-0860 with FFmpeg and ffprobe installed. Keep the optional integration independent of playground samples.
+
+## Historical handovers
+
 ### Repository-owned development guidance — 2026-12-14
 
 - Moved the agent contract, 13 development skills, seven commands and three reviewers into this repository under SPEC-0850. The workspace uses relative links documented in `AGENTS.md`. The plugin and loop controls remain separate.
@@ -12,8 +21,6 @@
 - OpenCode discovered all entries and retained reviewer permissions from the library, the parent and an isolated Git archive. The rebuilt npm dry run matched the previous package checksum and file list.
 - Both Node 24 checks passed. The library passed 1,072 tests and the playground passed 181 plus three adapter cases. Each skipped 17 optional cases. Workspace traceability passed including GOV-R011 and GOV-R012.
 - Local library commit only. No pending migration tasks or open questions. Keep future changes in the library checkout. Parent links are local and require the target revision to contain the guidance. Preserve any existing parent configuration when setting up a new workspace.
-
-## Historical handovers
 
 ### Playground checkout rename — 2026-12-14
 

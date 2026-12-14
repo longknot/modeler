@@ -35,7 +35,7 @@ The library root contains this spec under `spec/`. The workspace is its optional
 Each skill has a one-line `name` and `description` in Markdown frontmatter. The required skills are
 `spec-driven-development`, `spec-authoring`, `conformance-testing`, `language-grammar`,
 `parameters-and-modules`, `evaluator-and-ir`, `animation-timeline`, `geometry-drawables`,
-`webgl2-renderer`, `isosurfaces-marchingcubes`, `export-stl-png`, `legacy-parity` and `preprocessor` (historical).
+`webgl2-renderer`, `isosurfaces-marchingcubes`, `export-stl-png`, `modeler-video`, `legacy-parity` and `preprocessor` (historical).
 
 Under `.opencode/command/`, `adr-new.md`, `spec-new.md`, `spec-lint.md`, `implement.md` and `verify.md` target `build`. The command `plan.md` targets `plan` and `spec-review.md` targets `spec-reviewer`.
 Under `.opencode/agent/`, `spec-reviewer.md`, `conformance-reviewer.md` and `legacy-analyst.md` declare `mode: subagent` with `edit: deny` and `bash: ask` under `permission`.
@@ -76,3 +76,4 @@ None.
 - 2026-12-14 — Approved under ADR-0009 after independent review and self-review. Both requirements are observable in a standalone checkout and preserve reviewer permissions without adding runtime dependencies.
 - 2026-12-14 — Implemented GOV-R011 and GOV-R012. The tagged governance checks pass. OpenCode discovered the original skills, commands and read-only reviewers from the workspace, library and isolated Git export.
 - 2026-12-14 — Verified after independent conformance review, library checks, workspace traceability and discovery in both layouts. The pre-migration and rebuilt npm dry runs produced identical package hashes and file lists.
+- 2026-12-14 — Approved the SPEC-0860 video exporter under ADR-0009 after independent and self-review. Added it to the required skill inventory for standalone discovery.

@@ -167,6 +167,9 @@
 | EXP-R006 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/png-offscreen.test.ts` |
 | EXP-R007 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/errors.test.ts` |
 | EXP-R008 | 0210-analytic-ball.md | Verified | modeler-v2 | `modeler-v2/test/conformance/balls/animation.test.ts` |
+| EXP-R009 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
+| EXP-R010 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
+| EXP-R011 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
 | EXPR-R001 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/lexing.test.ts` |
 | EXPR-R002 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/operators.test.ts` |
 | EXPR-R003 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/variables.test.ts` |

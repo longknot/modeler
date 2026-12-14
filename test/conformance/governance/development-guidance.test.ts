@@ -35,6 +35,7 @@ it('[GOV-R011] ships the registered development skills inside the library checko
     'webgl2-renderer',
     'isosurfaces-marchingcubes',
     'export-stl-png',
+    'modeler-video',
     'legacy-parity',
     'preprocessor',
   ]) {
