@@ -4,7 +4,7 @@ title: WebGPU Raster Renderer
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-05
+updated: 2026-12-14
 ---
 
 # SPEC-0140 — WebGPU Raster Renderer
@@ -162,7 +162,7 @@ Implement tagged failing tests, shared host validators, WGSL/pipeline, lifecycle
 capture, then browser verification. Browser integration opt-in MODELER_WEBGPU_BROWSER=1.
 
 Additional host integration evidence lives in the separate wrapper's
-`../webapp/test/browser.test.mjs`: `REQUIRE_WEBGPU=1 npm test` from webapp
+`../modeler-playground/test/browser.test.mjs`: `REQUIRE_WEBGPU=1 npm test` from webapp
 requires actual WebGPU and checks sphere/ring/primitives preview/capture,
 playback/seek, backend-independent STL, explicit selection/failure, and async
 startup/source/parameter preservation. This wrapper UI remains outside the
@@ -226,3 +226,5 @@ Other backends reject textures. Assets supports PNG/JPEG and portable dependenci
 Existing non-opt-in behavior and material records remain unchanged. MATERIAL gains
 texture STRING, uvscale numeric numeric, uvoffset numeric numeric, wrap STRING and
 filter STRING. Empty texture clears inherited mapping. See0740 for exact semantics.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

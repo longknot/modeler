@@ -108,7 +108,7 @@ Then all three vertex positions are z1.
 
 | Requirement | Test |
 | --- | --- |
-| LANG-R027 | test/conformance/evaluator/continuations.test.ts and ../webapp/test/conformance/evaluator/continuations.test.ts — syntax and placement |
+| LANG-R027 | test/conformance/evaluator/continuations.test.ts and ../modeler-playground/test/conformance/evaluator/continuations.test.ts — syntax and placement |
 | IR-R037 | continuations.test.ts — metadata roundtrip and invalid flags |
 | EVAL-R026 | continuations.test.ts — frame chaining, tracks, isolation and seek |
 | EVAL-R027 | continuations.test.ts — BFS, recursion/repeat limits and seeded replay |
@@ -151,3 +151,5 @@ None for this bounded delivery. Broader rollercoaster construction follows later
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

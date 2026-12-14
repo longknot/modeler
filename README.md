@@ -211,7 +211,7 @@ creating a renderer.
 ## Working from source
 
 `npm run check` validates and builds the library independently of the separate
-webapp. Wrapper and shipped-sample checks run with `npm run check` in that
+playground at `../modeler-playground` (test owner `webapp`). Wrapper and shipped-sample checks run with `npm run check` in that
 application's checkout. With both checkouts present, library
 `npm run traceability:workspace` audits their combined requirement coverage.
 Optional native browser and GPU tests run separately from the default checks.

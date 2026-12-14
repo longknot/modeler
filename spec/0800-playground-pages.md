@@ -30,17 +30,17 @@ package renaming, dependency decoupling or renderer changes.
 
 Portable build means document-relative assets with Vite base ./, mounted at / or
 /modeler-playground/. Library means longknot/modeler checked out as modeler-v2;
-playground means longknot/modeler-playground checked out as webapp.
+playground means longknot/modeler-playground checked out as modeler-playground.
 
 ## Requirements
 
 - **RND-R174** (MUST) Playground builds MUST use document-relative entrypoint assets (Vite base ./). The identical dist artifact MUST load at both / and /modeler-playground/, including query-selected samples. Gallery catalogs, sample manifests, bundled fonts and icon assets MUST resolve beneath the actual document mount. Manifest-relative source, mesh, image, font and environment dependencies MUST retain their existing response-URL resolution. Local root loading MUST remain functional.
 - **GOV-R005** (MUST) The playground MUST supply a GitHub Actions validation job on ubuntu-24.04 for main pushes, pull requests and manual runs that checks out both repositories under the required sibling names, installs each lockfile with Node 24 using Actions with a Node 24 JavaScript runtime, runs both full checks and combined traceability, builds one portable Pages artifact and verifies that same artifact at both / and /modeler-playground/. Default checks MUST not require native GPU/browser execution; the explicit Pages browser smoke MAY use software rendering.
-- **GOV-R006** (MUST) Pages deployment MUST depend on a successful validation/build job, run only for main pushes or main manual runs, publish only the uploaded webapp/dist artifact, and use the github-pages environment with pages:write and id-token:write confined to the deployment job.
+- **GOV-R006** (MUST) Pages deployment MUST depend on a successful validation/build job, run only for main pushes or main manual runs, publish only the uploaded modeler-playground/dist artifact, and use the github-pages environment with pages:write and id-token:write confined to the deployment job.
 - **GOV-R007** (MUST) The workflow's library checkout revision MUST default to main and accept the MODELER_REF repository variable for a pinned commit/tag.
 - **GOV-R008** (MUST) Playground setup documentation MUST describe the sibling checkout layout, library-first publication, installation and checks, Pages enablement, library revision pinning and local production preview.
 
-- **GOV-R009** (MUST) After building the playground and before smoke verification/upload, Pages CI MUST copy the checked library revision's dist/modeler.umd.cjs unchanged to webapp/dist/lib/modeler.umd.js and its dist/modeler.umd.cjs.map to webapp/dist/lib/modeler.umd.cjs.map. At both supported mounts the smoke MUST fetch both assets successfully, verify a JavaScript content type for the bundle, load it as a classic script in an isolated browser page without playground imports, verify Modeler.createModeler, compile an isolated minimal model, observe rendered geometry pixels through WebGL2 and dispose the view. Documentation MUST describe the endpoint, classic-script API, mutable revision semantics and equivalent local copy commands.
+- **GOV-R009** (MUST) After building the playground and before smoke verification/upload, Pages CI MUST copy the checked library revision's dist/modeler.umd.cjs unchanged to modeler-playground/dist/lib/modeler.umd.js and its dist/modeler.umd.cjs.map to modeler-playground/dist/lib/modeler.umd.cjs.map. At both supported mounts the smoke MUST fetch both assets successfully, verify a JavaScript content type for the bundle, load it as a classic script in an isolated browser page without playground imports, verify Modeler.createModeler, compile an isolated minimal model, observe rendered geometry pixels through WebGL2 and dispose the view. Documentation MUST describe the endpoint, classic-script API, mutable revision semantics and equivalent local copy commands.
 
 ## Grammar and Interface
 
@@ -122,12 +122,12 @@ Pages artifact and uses only the deployment job's Pages permissions.
 
 | Requirement | Test |
 | --- | --- |
-| RND-R174 | webapp/test/conformance/deployment/pages.test.ts — relative Vite base, root/project document URL resolution (including queries), and built-asset smoke coverage; webapp/scripts/check-pages.mjs validates the same built site at root and project mounts |
-| GOV-R005 | webapp/test/conformance/deployment/pages.test.ts — parsed workflow triggers, sibling checkouts, Node24 action/toolchain declarations in both repositories, ubuntu-24.04 validation runner and no host overrides, installs, checks and smoke/artifact build steps |
+| RND-R174 | modeler-playground/test/conformance/deployment/pages.test.ts — relative Vite base, root/project document URL resolution (including queries), and built-asset smoke coverage; modeler-playground/scripts/check-pages.mjs validates the same built site at root and project mounts |
+| GOV-R005 | modeler-playground/test/conformance/deployment/pages.test.ts — parsed workflow triggers, sibling checkouts, Node24 action/toolchain declarations in both repositories, ubuntu-24.04 validation runner and no host overrides, installs, checks and smoke/artifact build steps |
 | GOV-R006 | same file — deployment dependency, main-only gate, artifact destination, environment and permission scope |
 | GOV-R007 | same file — configurable library revision with main default |
 | GOV-R008 | same file — documented reproducible checkout, checks, Pages configuration and preview commands |
-| GOV-R009 | webapp/test/conformance/deployment/pages.test.ts — copy paths/order and documented endpoint; webapp/scripts/check-pages.mjs — real HTTP bundle/map checks and isolated classic-script compile/render at both mounts |
+| GOV-R009 | modeler-playground/test/conformance/deployment/pages.test.ts — copy paths/order and documented endpoint; modeler-playground/scripts/check-pages.mjs — real HTTP bundle/map checks and isolated classic-script compile/render at both mounts |
 
 ## Parity Notes
 
@@ -176,3 +176,7 @@ None.
 - 2026-12-10 — GOV-R009 Verified after independent conformance review and Node24.24.0 full checks: library1029pass17existing skips; webapp193pass17existing skips plus4tracer-adapter passes. The exact parsed workflow copy step prepared one artifact; software Chromium148 smoke passed at / and /modeler-playground/, each126manifests265URLs, including byte-identical bundle/map, JavaScript MIME, isolated classic-script compile/render, visible orange geometry, GL_NO_ERROR and disposal. Combined traceability covers533active of542IDs with nineSuperseded exemptions. No live publication, consuming-host policy compatibility or native GPU conformance is claimed.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: deployment audits current entries/dependencies and selects a current query witness; no historical mesh name or mandatory gallery resource-kind inventory. UMD/links/fonts/icons/root/project smoke remains.
+
+- 2026-12-14 — Proposed checkout rename to match longknot/modeler-playground. Preserve ownership identifiers, required checks and both deployment mounts.
+- 2026-12-14 — Approved under ADR-0009 after independent review and self-review. The repository name defines the checkout path. GOV-R001–004 cover independent checks, stale checkout rejection and evidence paths. GOV-R005–009 cover workflow paths, setup and artifact verification.
+- 2026-12-14 — Checkout rename implemented and verified after independent conformance review. Both Node 24 checks and combined traceability passed with unchanged evidence. Software Chromium verified 129 manifests and 271 URLs at each mount, including standalone UMD rendering.

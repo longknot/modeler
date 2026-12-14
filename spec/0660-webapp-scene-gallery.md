@@ -179,14 +179,14 @@ remain usable, errors have retry/fallback, and focus/overflow follow the semanti
 
 | Requirement | Test |
 | --- | --- |
-| API-R032 | test/conformance/scene/gallery.test.ts and ../webapp/test/conformance/scene/gallery.test.ts — metadata valid/invalid/reference/no-I/O and embedded/external resource tests |
+| API-R032 | test/conformance/scene/gallery.test.ts and ../modeler-playground/test/conformance/scene/gallery.test.ts — metadata valid/invalid/reference/no-I/O and embedded/external resource tests |
 | RND-R139 | same — catalog/asset/provenance coverage; native webapp gallery test witnesses browse-only fetches and real decoded previews |
 | RND-R140 | same host-helper tests plus native search/category/count/empty/persistence test |
 | RND-R141 | native webapp gallery visibility test — editor undo/state/preview identity/playback/disclosure/hidden focus |
 | RND-R142 | native webapp gallery activation test — plain/font/environment, selection/URL, failures and delayed races |
 | RND-R143 | helper and native gallery tests — malformed catalog/manifests, retry, missing image, safe text, keyboard and desktop/mobile |
 
-Native tests live in webapp/test/browser.test.mjs with a tagged conditional Vitest
+Native tests live in modeler-playground/test/browser.test.mjs with a tagged conditional Vitest
 witness in gallery.test.ts. Full core npm run check, wrapper build, relevant native
 regressions, independent conformance review and screenshot inspection precede Verified.
 
@@ -299,3 +299,5 @@ can build on this metadata later.
 - 2026-12-09 — Retirement reconciliation Verified after independent conformance PASS, focused gallery/Skirt regressions and full playground check191pass17existingoptional skips plus four tracer-adapter cases. Gallery ships126valid entries and excludes Human Dancer; all Skirt assertions and historical29688-vertex comparator limits remain. Full library gate passes and combined traceability covers532active of541IDs with nineSuperseded exemptions.
 
 - 2026-12-14 — Owner approved SPEC-0830 gallery lifecycle: remove permanent historical inventory/absence checks, retain per-selectable manifest/thumbnail/source/dependency provenance and validate the current registry. Browser behavior uses stable fixture assets.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

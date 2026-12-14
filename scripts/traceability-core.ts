@@ -104,7 +104,7 @@ export function auditTraceability(options: AuditOptions): AuditResult {
     const testDir = join(root, 'test');
     try {
       for (const file of walk(testDir).filter((name) => /\.test\.(?:ts|mjs)$/.test(name))) {
-        const path = `${owner}/test/${file}`;
+        const path = `${owner === 'webapp' ? 'modeler-playground' : owner}/test/${file}`;
         const source = readFileSync(join(testDir, file), 'utf8');
         for (const id of new Set([...source.matchAll(tag)].map((match) => match[1]))) {
           if (!id) continue;

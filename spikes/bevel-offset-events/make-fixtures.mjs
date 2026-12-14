@@ -4,7 +4,10 @@ import { orient } from './offset.mjs';
 const loaded = loadFont(
   Uint8Array.from(
     readFileSync(
-      new URL('../../../webapp/public/fonts/open-sans/OpenSans-Bold.ttf', import.meta.url),
+      new URL(
+        '../../../modeler-playground/public/fonts/open-sans/OpenSans-Bold.ttf',
+        import.meta.url,
+      ),
     ),
   ).buffer,
 );

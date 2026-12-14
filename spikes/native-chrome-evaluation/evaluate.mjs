@@ -1,18 +1,18 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '../../../webapp/node_modules/playwright/index.mjs';
-import { createServer } from '../../../webapp/node_modules/vite/dist/node/index.js';
+import { chromium } from '../../../modeler-playground/node_modules/playwright/index.mjs';
+import { createServer } from '../../../modeler-playground/node_modules/vite/dist/node/index.js';
 import { compatibility, webappSmoke } from './compatibility.mjs';
 import { gpuProbes } from './gpu-probes.mjs';
 import { cleanupNative, launchNative } from './native-chrome.mjs';
 import { renderCases } from './render-cases.mjs';
 const output = process.env.NATIVE_EVAL_OUTPUT ?? '/tmp/modeler-native-chrome-evaluation';
 await mkdir(output, { recursive: true });
-const root = fileURLToPath(new URL('../../../webapp', import.meta.url));
+const root = fileURLToPath(new URL('../../../modeler-playground', import.meta.url));
 const library = `/@fs${fileURLToPath(new URL('../../src', import.meta.url))}`;
 const server = await createServer({
   root,
-  configFile: fileURLToPath(new URL('../../../webapp/vite.config.ts', import.meta.url)),
+  configFile: fileURLToPath(new URL('../../../modeler-playground/vite.config.ts', import.meta.url)),
   logLevel: 'error',
   resolve: {
     alias: { '/src/render': fileURLToPath(new URL('../../src/render', import.meta.url)) },

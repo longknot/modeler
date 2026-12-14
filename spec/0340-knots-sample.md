@@ -75,7 +75,7 @@ Then finite geometry is generated and the default scene is visible.
 | Requirement | Test |
 | --- | --- |
 | EVAL-R025 | test/conformance/evaluator/additive-line.test.ts — accumulated endpoints, resets and iterator traversal |
-| RND-R094 | ../webapp/test/conformance/geometry/knots-sample.test.ts — default/presets/seek; webapp/test/browser.test.mjs — selector, controls, preset and direct URL |
+| RND-R094 | ../modeler-playground/test/conformance/geometry/knots-sample.test.ts — default/presets/seek; modeler-playground/test/browser.test.mjs — selector, controls, preset and direct URL |
 
 ## Parity Notes
 
@@ -123,3 +123,5 @@ None for this delivery.
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

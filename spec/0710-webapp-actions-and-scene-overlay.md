@@ -4,7 +4,7 @@ title: Webapp Actions Menu and Scene Parameter Overlay
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 ---
 
 # SPEC-0710 — Webapp Actions Menu and Scene Parameter Overlay
@@ -122,7 +122,7 @@ font failure, then content and controls remain usable without page overflow.
 
 ## Test Plan
 
-External-link amendment: `../webapp/scripts/check-pages.mjs` verifies the built toolbar/menu at both deployment mounts, exact native link attributes and popup activation, keyboard/dismissal, responsive targets and blocked-font mobile fallback. Existing tagged owner tests remain in the table below.
+External-link amendment: `../modeler-playground/scripts/check-pages.mjs` verifies the built toolbar/menu at both deployment mounts, exact native link attributes and popup activation, keyboard/dismissal, responsive targets and blocked-font mobile fallback. Existing tagged owner tests remain in the table below.
 
 | Requirement | Test |
 | --- | --- |
@@ -178,3 +178,5 @@ None. Keyboard/touch Parameters toggle complements the requested hover behavior.
   Native toolbar/menu/fallback tests pass5/0skip; final compact-layout native
   toolbar rerun passes1/0skip. Stable IDs/ownership and all active geometry/export
   assertions retained. Evidence in IMPLEMENTATION_STATUS.md; no remote writes.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

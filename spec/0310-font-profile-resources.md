@@ -172,8 +172,8 @@ Then its behavior is unchanged
 | API-R024 | test/conformance/fonts/profiles.test.ts — resource errors and snapshot binding |
 | EVAL-R023 | test/conformance/fonts/profiles.test.ts — holes, scopes, empty and deterministic outlines |
 | GEO-R029 | test/conformance/fonts/loader.test.ts — SFNT/curves/layout/invalid formats |
-| RND-R086 | ../webapp/test/conformance/fonts/wrapper.test.ts — native wrapper font picker witness |
-| RND-R087 | ../webapp/test/conformance/fonts/bundled.test.ts — asset/license/real geometry; cutout-circle.test.ts — cutout cap area, signed volume, normals and seek; wrapper.test.ts — native bundled font/sample witness; webapp/test/browser.test.mjs — cutout selector and direct URL |
+| RND-R086 | ../modeler-playground/test/conformance/fonts/wrapper.test.ts — native wrapper font picker witness |
+| RND-R087 | ../modeler-playground/test/conformance/fonts/bundled.test.ts — asset/license/real geometry; cutout-circle.test.ts — cutout cap area, signed volume, normals and seek; wrapper.test.ts — native bundled font/sample witness; modeler-playground/test/browser.test.mjs — cutout selector and direct URL |
 
 All test titles carry the associated stable ID. Loader fixtures use constructed
 portable SFNT data; native validation additionally uses available OS TTF/CFF fonts.
@@ -247,3 +247,5 @@ Changelog: 2026-11-30 — Approved additive SPEC-0330 integration under ADR-0009
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

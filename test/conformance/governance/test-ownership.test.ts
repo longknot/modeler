@@ -23,8 +23,8 @@ function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'modeler-test-ownership-'));
   temporary.push(root);
   const libraryRoot = join(root, 'modeler-v2');
-  const webappRoot = join(root, 'webapp');
-  for (const directory of ['modeler-v2/spec', 'modeler-v2/test', 'webapp/test'])
+  const webappRoot = join(root, 'modeler-playground');
+  for (const directory of ['modeler-v2/spec', 'modeler-v2/test', 'modeler-playground/test'])
     mkdirSync(join(root, directory), { recursive: true });
   const put = (path: string, value: string) => writeFileSync(join(root, path), value);
   put(
@@ -33,7 +33,10 @@ function fixture() {
   );
   put('modeler-v2/spec/test-ownership.json', JSON.stringify({ version: 1, webapp: ['RND-R001'] }));
   put('modeler-v2/test/engine.test.ts', `it('${fixtureTag('API-R001')} engine', () => {});`);
-  put('webapp/test/wrapper.test.mjs', `test('${fixtureTag('RND-R001')} wrapper', () => {});`);
+  put(
+    'modeler-playground/test/wrapper.test.mjs',
+    `test('${fixtureTag('RND-R001')} wrapper', () => {});`,
+  );
   return { libraryRoot, webappRoot, put };
 }
 it('[GOV-R001] [GOV-R003] audits the library with no sibling checkout and labels external ownership honestly', () => {
@@ -51,14 +54,14 @@ it('[GOV-R001] [GOV-R003] audits the library with no sibling checkout and labels
 it('[GOV-R002] [GOV-R003] supplemental tags cannot replace designated-owner evidence', () => {
   const f = fixture();
   f.put(
-    'webapp/test/wrapper.test.mjs',
+    'modeler-playground/test/wrapper.test.mjs',
     `test('${fixtureTag('API-R001')} supplemental', () => {});`,
   );
   const result = auditTraceability({ ...f, mode: 'workspace' });
   expect(result.problems.join('\n')).toContain('RND-R001');
   expect(result.covered).toBe(1);
   f.put(
-    'webapp/test/wrapper.test.mjs',
+    'modeler-playground/test/wrapper.test.mjs',
     `test('${fixtureTag('RND-R001')} owned', () => {}); test('${fixtureTag('API-R001')} supplemental', () => {});`,
   );
   f.put('modeler-v2/test/engine.test.ts', '');
@@ -68,7 +71,7 @@ it('[GOV-R003] [GOV-R004] enforces webapp mjs evidence, orphan tags and required
   const f = fixture();
   expect(auditTraceability({ ...f, mode: 'webapp' }).problems).toEqual([]);
   const orphan = `[${'RND'}-R999]`;
-  f.put('webapp/test/wrapper.test.mjs', `test('${orphan} orphan', () => {});`);
+  f.put('modeler-playground/test/wrapper.test.mjs', `test('${orphan} orphan', () => {});`);
   const problems = auditTraceability({ ...f, mode: 'webapp' }).problems.join('\n');
   expect(problems).toContain(`orphan test tag ${orphan}`);
   expect(problems).toContain('untested requirement RND-R001');
@@ -125,7 +128,7 @@ it('[GOV-R004] emits deterministic owner-labeled actual paths in separate report
   expect(result.covered).toBe(2);
   const matrix = renderMatrix(result);
   expect(matrix).toContain('modeler-v2/test/engine.test.ts');
-  expect(matrix).toContain('webapp/test/wrapper.test.mjs');
+  expect(matrix).toContain('modeler-playground/test/wrapper.test.mjs');
   expect(matrix).toContain('| Owner |');
   expect(renderMatrix(auditTraceability({ ...f, mode: 'workspace' }))).toBe(matrix);
 });
@@ -136,13 +139,17 @@ it('[GOV-R001] keeps library executable tests and browser imports independent of
       const file = new URL(entry.name + (entry.isDirectory() ? '/' : ''), directory);
       if (entry.isDirectory()) inspect(file);
       else if (/\.(?:ts|mjs)$/.test(entry.name) && file.href !== import.meta.url) {
-        expect(readFileSync(file, 'utf8'), file.pathname).not.toMatch(/(?:\.\.\/)+webapp\//);
+        expect(readFileSync(file, 'utf8'), file.pathname).not.toMatch(
+          /(?:\.\.\/)+(?:webapp|modeler-playground)\//,
+        );
       }
     }
   }
   inspect(new URL('test/', root));
   for (const file of ['scripts/browser-session.mjs', 'scripts/browser-session.d.mts'])
-    expect(readFileSync(new URL(file, root), 'utf8')).not.toContain('webapp/node_modules');
+    expect(readFileSync(new URL(file, root), 'utf8')).not.toMatch(
+      /(?:webapp|modeler-playground)\/node_modules/,
+    );
 });
 
 it('[GOV-R003] [GOV-R004] CLI gates fail nonzero and keep local and combined evidence reports separate', () => {
@@ -174,11 +181,14 @@ it('[GOV-R003] [GOV-R004] CLI gates fail nonzero and keep local and combined evi
     'wrapper.test.mjs',
   );
   expect(readFileSync(join(f.libraryRoot, 'spec/TRACEABILITY.md'), 'utf8')).toBe(local);
-  f.put('webapp/test/wrapper.test.mjs', '');
+  f.put('modeler-playground/test/wrapper.test.mjs', '');
   expect(run('--project', 'webapp').status).toBe(1);
   expect(run('--workspace').status).toBe(1);
   rmSync(f.webappRoot, { recursive: true });
+  mkdirSync(join(f.libraryRoot, '../webapp/test'), { recursive: true });
+  f.put('webapp/test/stale.test.mjs', `test('${fixtureTag('RND-R001')} stale', () => {});`);
   expect(run().status).toBe(0);
+  expect(run('--project', 'webapp').status).toBe(1);
   expect(run('--workspace').status).toBe(1);
   expect(run('--unknown').status).toBe(1);
 });

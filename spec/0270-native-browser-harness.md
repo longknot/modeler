@@ -4,7 +4,7 @@ title: Native NVIDIA Browser Harness
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-14
 ---
 
 # SPEC-0270 — Native NVIDIA Browser Harness
@@ -132,7 +132,7 @@ explicit optional skip behavior; no renderer result thresholds change.
 ## IR Mapping
 
 No IR/runtime-library changes. Shared launch/declaration/PowerShell files live in
-scripts/, with consumers in webapp/test and the existing spike helper. Tooling tests
+scripts/, with consumers in modeler-playground/test and the existing spike helper. Tooling tests
 live test/conformance/browser-harness with requirement tags. No spike implementation
 imports from supported launch code; port and own reviewed launcher logic.
 
@@ -218,3 +218,5 @@ and other GPU vendors can be separate future profiles; they are not silent fallb
   independent source conformance/lifetime review approved. Evidence:
   /tmp/native-default-complete-check.log, -gpu-retained.log, -webapp-final.log,
   -cli.log/-cli-recheck.log, -software.log and -failure-cleanup.log.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

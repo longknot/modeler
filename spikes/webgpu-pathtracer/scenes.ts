@@ -1,4 +1,4 @@
-import tendrils from '../../../webapp/public/samples/tendrils.mdg?raw';
+import tendrils from '../../../modeler-playground/public/samples/tendrils.mdg?raw';
 import type { GeometryBuffers } from '../../src/geometry/types.js';
 import balls from './ball-scene.mdg?raw';
 import probeScene from './probe-scene.mdg?raw';

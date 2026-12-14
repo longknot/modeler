@@ -154,7 +154,7 @@ browsers show the demo, preserve current-pose exports and make no extra uploads.
 
 | Requirement | Test |
 | --- | --- |
-| ANIM-R038 | test/conformance/animation/rigid-groups.test.ts and ../webapp/test/conformance/animation/rigid-groups.test.ts — hierarchy, many triangles, helpers, indexed placement, sweeps/bevels and mixed leaves |
+| ANIM-R038 | test/conformance/animation/rigid-groups.test.ts and ../modeler-playground/test/conformance/animation/rigid-groups.test.ts — hierarchy, many triangles, helpers, indexed placement, sweeps/bevels and mixed leaves |
 | ANIM-R039 | same file and groups.test.ts — scale/attribute/pruning/cross-scope/precision/palette/dynamic safeguards |
 | ANIM-R040 | same file — reference/exports/no-work playback; wrapper browser.test.mjs — rigid-motion both raster backends and upload counters |
 
@@ -218,3 +218,5 @@ Positive uniform-scale group admission and larger palettes remain future tasks.
 - 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: decouple regression witnesses from public gallery membership; preserve dynamic ownership, retained geometry, deterministic seek/export and native integration assertions on stable fixtures.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

@@ -4,7 +4,7 @@ title: Webapp Codicon Toolbar
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-09
+updated: 2026-12-14
 ---
 
 # SPEC-0700 — Webapp Codicon Toolbar
@@ -116,12 +116,12 @@ areas and focus remain usable with no horizontal overflow.
 
 ## Test Plan
 
-External-link amendment: `../webapp/scripts/check-pages.mjs` verifies the built toolbar/menu at both deployment mounts, exact native link attributes and popup activation, keyboard/dismissal, responsive targets and blocked-font mobile fallback. Existing tagged owner tests remain in the table below.
+External-link amendment: `../modeler-playground/scripts/check-pages.mjs` verifies the built toolbar/menu at both deployment mounts, exact native link attributes and popup activation, keyboard/dismissal, responsive targets and blocked-font mobile fallback. Existing tagged owner tests remain in the table below.
 
 | Requirement | Test |
 | --- | --- |
-| RND-R147 | ../webapp/test/conformance/browser-harness/icon-toolbar.test.ts — pinned asset/licenses/codepoints and gated native font-success/failure/no-API witness |
-| RND-R148 | native webapp/test/browser.test.mjs icon toolbar case — names/labels/pressed/disabled/file/compile/export/reset plus existing workflows |
+| RND-R147 | ../modeler-playground/test/conformance/browser-harness/icon-toolbar.test.ts — pinned asset/licenses/codepoints and gated native font-success/failure/no-API witness |
+| RND-R148 | native modeler-playground/test/browser.test.mjs icon toolbar case — names/labels/pressed/disabled/file/compile/export/reset plus existing workflows |
 | RND-R149 | same — playback glyph/name/title/node identity, pause/end/seek/compile behavior |
 | RND-R150 | same — keyboard focus, responsive sizes/overflow/state; existing pane/editor/layout/camera regressions |
 
@@ -169,3 +169,5 @@ None for this trial. Further icon choices can be adjusted after owner feedback.
   Native toolbar/menu/fallback tests pass5/0skip; final compact-layout native
   toolbar rerun passes1/0skip. Stable IDs/ownership and all active geometry/export
   assertions retained. Evidence in IMPLEMENTATION_STATUS.md; no remote writes.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

@@ -89,7 +89,7 @@ M scene, when toggling the limit, then the rendered geometry changes reproducibl
 
 | Requirement | Test |
 | --- | --- |
-| LANG-R030 | test/conformance/geometry/miter-limit.test.ts and ../webapp/test/conformance/geometry/miter-limit.test.ts — parsing/metadata/invalid values |
+| LANG-R030 | test/conformance/geometry/miter-limit.test.ts and ../modeler-playground/test/conformance/geometry/miter-limit.test.ts — parsing/metadata/invalid values |
 | GEO-R043 | same file — independent acute-corner equations, unchanged inputs, strict rejection |
 | GEO-R044 | same file — expanded rings/caps, finite/determinism; prior bevel regressions |
 | RND-R112 | same file — actual source; browser limited/unlimited screenshots and repeat PNG |
@@ -126,3 +126,5 @@ Disappearing-edge cleanup and strict clipped-join validation remain future work.
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

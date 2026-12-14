@@ -1,7 +1,7 @@
 // Evaluation-only replacement for the existing launch helper. Test assertions stay unchanged.
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { chromium } from '../../../webapp/node_modules/playwright/index.mjs';
+import { chromium } from '../../../modeler-playground/node_modules/playwright/index.mjs';
 import { cleanupNative, launchNative } from './native-chrome.mjs';
 export async function withBrowser(run) {
   const server = await createServer({

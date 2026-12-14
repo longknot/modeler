@@ -120,7 +120,7 @@ Then resolved material color and emission remain unchanged
 
 | Requirement | Test |
 | --- | --- |
-| RND-R089 | test/conformance/render/color-tints.test.ts and ../webapp/test/conformance/render/color-tints.test.ts: independent HSL vectors and edge cases |
+| RND-R089 | test/conformance/render/color-tints.test.ts and ../modeler-playground/test/conformance/render/color-tints.test.ts: independent HSL vectors and edge cases |
 | RND-R090 | scripts/color-tints-browser.mjs through tagged browser test: actual GL/WGSL compute/raster/capture interpolation, BALL/material |
 | RND-R091 | color-tints.test.ts: packing/centroid/snapshot/BVH reuse; native test: accepted update/capture/photon pipeline |
 | RND-R092 | native wrapper browser smoke and source wiring checks; existing lighting adapter tests retained |
@@ -181,3 +181,5 @@ materials remain distinct follow-up scopes.
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

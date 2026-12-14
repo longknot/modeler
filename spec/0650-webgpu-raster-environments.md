@@ -195,11 +195,11 @@ tracer controls stay hidden in raster, and native disclosure state is preserved.
 
 | Requirement | Evidence |
 | --- | --- |
-| RND-R134 | test/conformance/webgpu/environment.test.ts and ../webapp/test/conformance/webgpu/environment.test.ts — pre-acquisition validation/snapshot/capability/default/custom compatibility |
+| RND-R134 | test/conformance/webgpu/environment.test.ts and ../modeler-playground/test/conformance/webgpu/environment.test.ts — pre-acquisition validation/snapshot/capability/default/custom compatibility |
 | RND-R135 | same — SH constant/directional oracles, reproducible prefilters and material packing |
 | RND-R136 | same gated native witness + scripts/webgpu-environment-browser.mjs — GPU lookup/material/background/projection/depth/pose and demo images |
 | RND-R137 | same native script — repeat/concurrent capture, rejection/mutation, init failure/loss/dispose texture accounting |
-| RND-R138 | tagged webapp/test/browser.test.mjs case + gated witness — three demos/direct URLs, controls, mode/disclosure switching and PNG |
+| RND-R138 | tagged modeler-playground/test/browser.test.mjs case + gated witness — three demos/direct URLs, controls, mode/disclosure switching and PNG |
 
 Full npm run check, wrapper build, targeted native WebGPU baseline/new/library/host
 checks, screenshot inspection and independent conformance review precede Verified.
@@ -257,3 +257,5 @@ filter STRING. Empty texture clears inherited mapping. See0740 for exact semanti
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

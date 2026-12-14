@@ -4,7 +4,7 @@ title: Scene Camera Orbit Interaction
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0170 — Scene Camera Orbit Interaction
@@ -222,7 +222,7 @@ And direct orbit calls and omitted-option behavior remain unchanged
 | CAM-R031 | Same file — `[CAM-R031] captures the effective pose without state mutation` |
 | CAM-R032 | Same file — `[CAM-R032] preserves host state input and lifecycle semantics` |
 | CAM-R033 | Same file — `[CAM-R033] reverses vertical pointer input only when requested` |
-| CAM-R041 | `../webapp/test/conformance/browser-harness/reset-view.test.ts` reset equivalence/offsets; webapp native `[CAM-R041] Reset view follows actual user offsets` |
+| CAM-R041 | `../modeler-playground/test/conformance/browser-harness/reset-view.test.ts` reset equivalence/offsets; webapp native `[CAM-R041] Reset view follows actual user offsets` |
 
 Extend the existing CAM-R016 test to assert effective movement under the now
 defined precedence; retain all state and reset assertions. Browser tests in
@@ -326,3 +326,5 @@ reset clears manual offsets; do not alter lights/bones or public CameraView.
   match build. No API changes, new coverage gaps or legacy modifications.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

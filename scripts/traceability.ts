@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { type AuditMode, auditTraceability, renderMatrix } from './traceability-core.js';
 
 const libraryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const webappRoot = resolve(libraryRoot, '../webapp');
+const webappRoot = resolve(libraryRoot, '../modeler-playground');
 const args = process.argv.slice(2);
 const warnOnly = args.includes('--warn-only');
 const flags = args.filter((arg) => arg !== '--warn-only');

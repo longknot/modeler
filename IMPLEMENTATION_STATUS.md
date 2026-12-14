@@ -5,6 +5,14 @@
 
 ## Handover
 
+### Playground checkout rename — 2026-12-14
+
+- Renamed the sibling checkout to modeler-playground. SPEC-0790 and SPEC-0800 retain webapp ownership and require the new path for CLI audits and Pages builds. A stale webapp checkout cannot supply evidence.
+- Both Node 24 checks passed. Library passed 1,070 tests and playground passed 178 plus three adapter cases. Each skipped 17 optional tests. Combined evidence matches the prior matrix after path substitution and sorting. SwiftShader verified both Pages mounts with 129 manifests and 271 URLs each.
+- Local changes span both repositories. No push or deployment. Next, make the library revision available before the playground workflow uses it and check any MODELER_REF pin. No open questions.
+
+## Historical handovers
+
 ### Editable gallery and stable regression fixtures — 2026-12-14
 
 - Objective: allow gallery artwork edits/removals without freezing names, category counts or design details in conformance tests; retain traceability and engine/UI behavior coverage.
@@ -14,8 +22,6 @@
 - Decisions: named gallery art is editorial content; preserve active engine/UI thresholds on versioned test fixtures. Image bytes/resources are loaded in CPU acceptance; native tests retain actual texture decode/render coverage. Production builds/Pages remain live; fixtures are never refreshed from live art during checks. See plans/0830-gallery-test-isolation.md for the migration map and evidence.
 - Next/open questions: no open questions. Future gallery edits should regenerate metadata/thumbnail/provenance; removals must update registry/catalog/provenance. App-specific default-model dependencies (for example the pathtracer startup default) can still reveal real runtime bugs and are outside this test-isolation change. Full optional browser suite was not run; selected native witnesses were.
 - Repo state/cautions: significant verified library/webapp changes committed locally; no push, release, legacy or loop-control edits. Preserve pre-existing owner City/rollercoaster historical handover and SPEC0660 asset-maintenance notes outside the library commit. Shared root conformance skill documents0830. Both repositories retain strict traceability; current library check is self-contained.
-
-## Historical handovers
 
 ### Strict retained geometry — 2026-12-14
 

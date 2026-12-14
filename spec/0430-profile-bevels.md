@@ -104,7 +104,7 @@ Given the example URL, when rendered, then all three disc treatments are visible
 
 | Requirement | Test |
 | --- | --- |
-| LANG-R028 | test/conformance/geometry/bevel.test.ts and ../webapp/test/conformance/geometry/bevel.test.ts — syntax, lowering, IR serialization/validation |
+| LANG-R028 | test/conformance/geometry/bevel.test.ts and ../modeler-playground/test/conformance/geometry/bevel.test.ts — syntax, lowering, IR serialization/validation |
 | GEO-R036 | same file — profile context, insets, invalid geometry and paths |
 | GEO-R037 | same file — bands/caps/normals/bounds, determinism and omitted equivalence |
 | RND-R109 | same file — sample/selector/docs; browser screenshot witness |
@@ -152,3 +152,5 @@ Concave profiles, glyph holes and multisegment paths are future extensions.
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: relocate the historical sample-only requirement to Superseded SPEC-0840 without changing its ID/text; preserve active engine semantics and fixture regression assertions.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

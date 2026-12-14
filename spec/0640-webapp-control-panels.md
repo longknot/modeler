@@ -4,7 +4,7 @@ title: Collapsible Webapp Control Panels
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-14
 ---
 
 # SPEC-0640 — Collapsible Webapp Control Panels
@@ -110,7 +110,7 @@ horizontal overflow and collapsed ray controls leave a visible usable preview.
 
 | Requirement | Test evidence |
 | --- | --- |
-| RND-R132 | ../webapp/test/conformance/browser-harness/control-panels-browser.test.ts — gated native integration invokes tagged wrapper disclosure case; font state/resource requests/source/history/focus checks |
+| RND-R132 | ../modeler-playground/test/conformance/browser-harness/control-panels-browser.test.ts — gated native integration invokes tagged wrapper disclosure case; font state/resource requests/source/history/focus checks |
 | RND-R133 | same — real environment demo, quality/control retention, zero new environment textures/pipelines, backend/editor transitions, mobile layouts and reload |
 
 Tests first, wrapper build, focused native panel/editor/environment/layout tests,
@@ -178,3 +178,5 @@ None. Page-local native disclosure state is intentional.
 - 2026-12-05 — SPEC0730 adds exclusive Assets/Editor/Gallery/none selection, relocates font disclosure controls into Assets and adds Save scene to the action menu. Gallery-first and existing action IDs retained.
 
 - 2026-12-06 — Approved test-location amendment under SPEC-0790/ADR-0009: wrapper and shipped-sample assertions move to the explicit ../webapp/test/conformance paths above; mixed suites retain engine assertions locally. Stable IDs, semantics, assertions and native gates are preserved.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

@@ -30,7 +30,10 @@ new renderer semantics, publication or repository restructuring.
 
 ## Terminology
 
-Owner is modeler-v2 or webapp. Registry is modeler-v2/spec. External ownership is
+Owner is modeler-v2 or webapp. The webapp owner uses the sibling checkout
+modeler-playground. Evidence paths start with the actual checkout name.
+The CLI retains --project webapp and requires modeler-playground/test for
+playground and combined audits, even if a stale webapp folder exists. Registry is modeler-v2/spec. External ownership is
 a declaration of responsibility, not proof that a test exists or has passed.
 
 ## Requirements
@@ -40,14 +43,14 @@ a declaration of responsibility, not proof that a test exists or has passed.
   sample dependencies with isolated fixtures; those retirements are exempt.
 - **GOV-R002** (MUST) A versioned spec/test-ownership.json registry MUST explicitly list webapp-owned requirement IDs; all other IDs belong to modeler-v2. Unknown IDs, duplicate assignments, invalid owner/schema and malformed manifests MUST fail traceability. Existing IDs and requirement meaning MUST be preserved. Multiple owners may supply supplemental tests, but each Implemented/Verified requirement MUST have a tagged test under its designated owner.
 - **GOV-R003** (MUST) Each owner's traceability command MUST scan its own .test.ts and .test.mjs files, fail for orphan tags and missing Implemented/Verified owned requirements, and retain Approved warnings and Deferred/Superseded exemptions. Library-only auditing MUST perform no sibling I/O, and mark external ownership explicitly rather than counting it as tested. Webapp auditing MUST fail if its test root or the library registry is absent. Combined auditing MUST require both roots and enforce both owners, without substituting supplemental tests for missing owner evidence.
-- **GOV-R004** (MUST) Repository scripts and documentation MUST expose library-only and webapp-only checks plus combined traceability checks, generate deterministic owner-labeled matrices with actual evidence paths, and identify optional native-browser skips separately from executed coverage. Cross-repository test paths in affected specifications MUST identify webapp explicitly. Governance regression tests MUST demonstrate missing owner evidence, orphan tags, malformed ownership and unavailable roots fail rather than silently bypassing checks.
+- **GOV-R004** (MUST) Repository scripts and documentation MUST expose library-only and webapp-only checks plus combined traceability checks, generate deterministic owner-labeled matrices with actual evidence paths, and identify optional native-browser skips separately from executed coverage. Cross-repository test paths in affected specifications MUST identify the modeler-playground checkout explicitly. Governance regression tests MUST demonstrate missing owner evidence, orphan tags, malformed ownership and unavailable roots fail rather than silently bypassing checks.
 
 ## Grammar and Interface
 
 Ownership JSON is exactly {"version":1,"webapp":["AREA-RNNN", ...]}, with unique
 known IDs; the array is sorted for review. Specs remain in modeler-v2/spec.
 Commands from modeler-v2: npm run traceability (local) and npm run
-traceability:workspace (both). From webapp: npm run traceability and npm run
+traceability:workspace (both). From modeler-playground: npm run traceability and npm run
 check (build, local traceability and CPU conformance). Existing npm test retains
 native browser integration and also runs CPU conformance/traceability. Native
 launch options and environment gates remain unchanged.
@@ -103,7 +106,7 @@ and full library check in a temporary standalone tree; migrated CPU suite and
 preserved native gates. GOV-R002/003/004: same tagged governance suite builds
 small temporary spec/test roots and verifies positive/negative audit outcomes,
 owner counts, deterministic matrices and missing-root behavior. Existing migrated
-requirements retain their original tagged assertions under webapp/test/conformance.
+requirements retain their original tagged assertions under modeler-playground/test/conformance.
 
 ## Parity Notes
 
@@ -124,3 +127,7 @@ None.
 - 2026-12-06 — Verified after independent conformance PASS and AST preservation audit of all original test titles, assertions and native gates. Ten governance regressions pass, including strict CLI exit codes, synthetic-tag isolation and generated-report lint exclusions. Full library check passes (1029 pass, 17 optional skips), as does a standalone library copy with no sibling webapp using its own installed dependency tree. Wrapper build/test-typecheck/traceability/CPU conformance passes (183 pass, 17 gated skips, plus four existing tracer-adapter tests passing); five selected native entry-point cases and one CPU sizing case pass without skips (editor/canvas plus both environment checks, including three shipped demo fixtures). Combined traceability covers all 530 active requirements; six superseded remain exempt. Default skipped native tests are not claimed as executed.
 
 - 2026-12-14 — Owner-approved SPEC-0830 amendment: decouple regression witnesses from public gallery membership; preserve dynamic ownership, retained geometry, deterministic seek/export and native integration assertions on stable fixtures.
+
+- 2026-12-14 — Proposed checkout rename to match longknot/modeler-playground. Preserve ownership identifiers, required checks and both deployment mounts.
+- 2026-12-14 — Approved under ADR-0009 after independent review and self-review. The repository name defines the checkout path. GOV-R001–004 cover independent checks, stale checkout rejection and evidence paths. GOV-R005–009 cover workflow paths, setup and artifact verification.
+- 2026-12-14 — Checkout rename implemented and verified after independent conformance review. Both Node 24 checks and combined traceability passed with unchanged evidence. Software Chromium verified 129 manifests and 271 URLs at each mount, including standalone UMD rendering.

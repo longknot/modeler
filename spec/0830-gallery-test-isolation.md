@@ -88,9 +88,9 @@ Given migrated regression fixtures, when the library check runs without a siblin
 
 ## Test Plan
 
-GOV-R010: webapp/test/conformance/governance/sample-isolation.test.ts checks fixture catalog/build boundaries and no live sample reads in feature suites; actual fixture browser build plus selected native feature checks; modeler-v2/test/conformance/governance/test-ownership.test.ts continues library independence enforcement. Migration map and verification evidence are in plans/0830-gallery-test-isolation.md. Library regressions retain active engine requirement tags.
+GOV-R010: modeler-playground/test/conformance/governance/sample-isolation.test.ts checks fixture catalog/build boundaries and no live sample reads in feature suites; actual fixture browser build plus selected native feature checks; modeler-v2/test/conformance/governance/test-ownership.test.ts continues library independence enforcement. Migration map and verification evidence are in plans/0830-gallery-test-isolation.md. Library regressions retain active engine requirement tags.
 
-RND-R176: webapp/test/conformance/scene/sample-compilation.test.ts enumerates the real registry; helper tests inject tiny valid, invalid and missing-resource scenes. Existing scene/gallery.test.ts retains RND-R139 provenance/PNG assertions and live catalog equality. Run full checks in both repositories and combined traceability.
+RND-R176: modeler-playground/test/conformance/scene/sample-compilation.test.ts enumerates the real registry; helper tests inject tiny valid, invalid and missing-resource scenes. Existing scene/gallery.test.ts retains RND-R139 provenance/PNG assertions and live catalog equality. Run full checks in both repositories and combined traceability.
 
 ## Parity Notes
 
@@ -113,3 +113,5 @@ None. The owner explicitly approved the proposed retirement and isolation change
 - 2026-12-14 — Verification evidence: full Node24 library check1070pass17existing optional skips, builds/declarations; full webapp check178pass17existing optional skips plus3adapter cases. Native Chromium159 NVIDIA/Pascal fallback=false:6editor/environment/gallery feature cases pass0skip; actual MODELER_EDITOR_BROWSER gated wrappers pass2/2 with TAP. Same production artifact passes software Chromium148 Pages smoke at / and /modeler-playground/, each129manifests271URLs, including UMD compile/render/font/icon/link checks. Final migrated strict metallic witness passes. Traceability tooling and active behavioral thresholds are unchanged.
 
 - 2026-12-14 — Verified after independent conformance-reviewer PASS: both full gates, migrated assertions, actual native wrappers and two-mount production evidence are green. All487active requirements retain designated-owner evidence;67Superseded IDs remain historical. Spec authoring and conformance checklists satisfied.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.

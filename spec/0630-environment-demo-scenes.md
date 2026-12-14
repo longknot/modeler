@@ -43,7 +43,7 @@ Historical RND-R129 is retired in SPEC-0840.
 
 ## Grammar and Interface
 
-Bundled samples under webapp/public/samples/environments/:
+Bundled samples under modeler-playground/public/samples/environments/:
 
 | Selector label | Manifest | Source | Environment |
 | --- | --- | --- | --- |
@@ -142,8 +142,8 @@ and backend changes, while invalid values do not recreate an accepted renderer.
 
 | Requirement | Test evidence |
 | --- | --- |
-| RND-R129 | ../webapp/test/conformance/scene/environment-demos.test.ts — manifest/resource decode, HDR variation, camera/material/geometry/determinism; native demo screenshots |
-| RND-R130 | same CPU assets/preparation plus gated browser witness invoking webapp/test/browser.test.mjs — three selector/direct URLs, real map texture/light checks and failed/stale-load recovery |
+| RND-R129 | ../modeler-playground/test/conformance/scene/environment-demos.test.ts — manifest/resource decode, HDR variation, camera/material/geometry/determinism; native demo screenshots |
+| RND-R130 | same CPU assets/preparation plus gated browser witness invoking modeler-playground/test/browser.test.mjs — three selector/direct URLs, real map texture/light checks and failed/stale-load recovery |
 | RND-R131 | native wrapper test — name/controls/rotation/zero intensity/PNG/repeat/quality/backend retention/plain reset/invalid values |
 
 Run full core npm run check, wrapper build and focused native environment/demo/
@@ -199,3 +199,5 @@ Future: general manifest picker, external HDR upload, raster IBL and importance 
 - 2026-12-14 — Owner-approved retirement under SPEC-0830: retain IDs and historical requirements; remove artwork-specific acceptance gates. Gallery integrity and engine regression gates remain active.
 
 - 2026-12-14 — Independent review correction: retain RND-R130 atomic loading/failure/race behavior and RND-R131 environment controls under active traceability; only RND-R129 art/inventory is retired to SPEC0840. Feature witnesses use stable fixtures.
+
+- 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.
