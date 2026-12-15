@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-05
+updated: 2026-12-15
 ---
 
 # SPEC-0010 — Language Grammar
@@ -68,6 +68,8 @@ can be tested independently of the renderer.
 
 ## Requirements
 
+- **LANG-R033** (MUST) The parser MUST accept the scene directive `rigidchecks = "rigidchecks" ("strict" | "relaxed")` as a directive AST node. A missing same-line value, number or unknown identifier MUST produce LANG-E013.
+
 Native BALL is extended by [SPEC-0210](0210-analytic-ball.md): the built-in
 command, evaluated ball variant, optional analytic geometry metadata and portable
 fallback/retained-animation semantics supplement the contracts below.
@@ -83,7 +85,7 @@ fallback/retained-animation semantics supplement the contracts below.
   shapes. Iterator clause names are preserved case-sensitively.
 - **LANG-R004** (MUST) The parser MUST parse selector declarations and the v1
   program directives (`angle`, `startshape`, `minsize`, `duration`, `fps`,
-  `maxiter`, `background`, `hashsize`, `cellsize`, `center`, `normal`,
+  `maxiter`, `rigidchecks`, `background`, `hashsize`, `cellsize`, `center`, `normal`,
   `linerule`, `camerarule`, `cameratarget`, `lightrule`, `evalmode`,
   `wrapmode`, `uniform`, `selector`, `isosurface`).
 - **LANG-R005** (SHOULD) The parser SHOULD parse `{function ...}` bodies into the
@@ -247,6 +249,7 @@ brace-delimited; newlines inside them are whitespace.
 | `center` | none |
 | `duration` | one number |
 | `fps` | one positive number |
+| `rigidchecks` | `strict` or `relaxed` |
 | `maxiter` | one positive integer |
 | `evalmode` | `bfs` or `dfs` |
 | `hashsize` | one integer |
@@ -469,6 +472,8 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 
 ## Acceptance Criteria
 
+Given `rigidchecks relaxed` or `rigidchecks strict`, parsing produces the named identifier. Given `rigidchecks off`, parsing fails with LANG-E013 at the value.
+
 ```gherkin
 Given a rule with a weight
 When it is parsed
@@ -539,6 +544,8 @@ Then it returns a LANG-E005 diagnostic
 
 ## Test Plan
 
+LANG-R033 — `test/conformance/language/rigidchecks.test.ts` covers both modes and bad values.
+
 | Requirement | Test |
 | --- | --- |
 | LANG-R001 | `test/conformance/language/tokenizer.test.ts` — `[LANG-R001] ...` |
@@ -606,6 +613,10 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-15 — Implemented and verified the rigidchecks amendment with tagged conformance tests, Node 24 library checks and WebGL2 pose captures.
+
+- 2026-12-15 — Amendment approved under ADR-0009 after self-review and independent review. Define explicit scene consent for relaxing swept triangle checks.
 
 - 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
   remains a separate delivery. Existing material-free semantics are preserved.

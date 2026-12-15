@@ -220,6 +220,9 @@ function validateSettings(value: unknown, path: string, sources: Map<number, num
   asNullableString(settings.camerarule, `${path}.camerarule`);
   asNullableString(settings.lightRule, `${path}.lightRule`);
   asNullableString(settings.cameraTarget, `${path}.cameraTarget`);
+  if (settings.rigidchecks !== undefined) {
+    validateEnum(settings.rigidchecks, ['strict', 'relaxed'], `${path}.rigidchecks`);
+  }
   validateEnumOrNull(settings.evalmode, ['bfs', 'dfs'], `${path}.evalmode`);
   validateEnumOrNull(settings.wrapmode, ['none', 'repeat', 'clamp'], `${path}.wrapmode`);
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { parseDocument } from '../../../src/ir/index.js';
 import { lowerProgram, parse } from '../../../src/language/index.js';
 
 function lower(source: string) {
@@ -73,4 +74,28 @@ describe('iteration lowering', () => {
     expect(item.transforms[0]).toMatchObject({ kind: 'transform', key: 'rz' });
     expect(item.body.items[0]).toMatchObject({ kind: 'command', name: 'VERTEX' });
   });
+});
+
+it('[IR-R039] preserves explicit rigidchecks through JSON and leaves old scenes unchanged', () => {
+  const base = 'startshape S\nrule S {}';
+  const scene = lower(base);
+  expect(scene.settings).not.toHaveProperty('rigidchecks');
+  const roundTrip = (settings: unknown) =>
+    parseDocument(JSON.stringify({ irVersion: 1, scene: { ...scene, settings } }));
+  expect(roundTrip(scene.settings).ok).toBe(true);
+  for (const mode of ['strict', 'relaxed']) {
+    const { settings } = lower(
+      `rigidchecks relaxed\nrigidchecks strict\nrigidchecks ${mode}\n${base}`,
+    );
+    expect(roundTrip(settings)).toMatchObject({
+      ok: true,
+      value: { scene: { settings: { rigidchecks: mode } } },
+    });
+  }
+  for (const rigidchecks of ['off', null, 1]) {
+    expect(roundTrip({ ...scene.settings, rigidchecks })).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: 'IR-E002', path: 'scene.settings.rigidchecks' }],
+    });
+  }
 });

@@ -53,6 +53,7 @@ export function createAnimationPlan(
       return outputs.length;
     },
     options,
+    scene.settings.rigidchecks,
   );
   if (localized === null) return null;
   for (const command of localized) {

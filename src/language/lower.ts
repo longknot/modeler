@@ -224,6 +224,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   let normal: Vec3 | null = null;
   let linerule: string | null = null;
   let camerarule: string | null = null;
+  let rigidchecks: Settings['rigidchecks'];
   let evalmode: 'bfs' | 'dfs' | null = null;
   let wrapmode: 'none' | 'repeat' | 'clamp' | null = null;
   const selectorNames = new Set<string>();
@@ -365,6 +366,13 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
             lightRuleSeen = true;
             lightRule = directiveIdentifier(statement, 'scene.settings.lightRule');
             break;
+          case 'rigidchecks':
+            rigidchecks = directiveEnum(
+              statement,
+              ['strict', 'relaxed'] as const,
+              'scene.settings.rigidchecks',
+            );
+            break;
           case 'evalmode':
             evalmode = directiveEnum(statement, ['bfs', 'dfs'] as const, 'scene.settings.evalmode');
             break;
@@ -401,6 +409,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     normal,
     linerule,
     camerarule,
+    ...(rigidchecks === undefined ? {} : { rigidchecks }),
     evalmode,
     wrapmode,
     uniforms,

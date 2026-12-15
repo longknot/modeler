@@ -74,6 +74,7 @@ export interface Settings {
   readonly normal: Vec3 | null;
   readonly linerule: string | null;
   readonly camerarule: string | null;
+  readonly rigidchecks?: 'strict' | 'relaxed';
   readonly evalmode: 'bfs' | 'dfs' | null;
   readonly wrapmode: 'none' | 'repeat' | 'clamp' | null;
   readonly uniforms: readonly UniformDef[];

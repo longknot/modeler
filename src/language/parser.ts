@@ -122,6 +122,7 @@ const DIRECTIVE_SPECS: ReadonlyMap<string, DirectiveSpec> = new Map([
   ['duration', { kind: 'number', min: 1, max: 1 }],
   ['fps', { kind: 'number', min: 1, max: 1, positive: true }],
   ['maxiter', { kind: 'number', min: 1, max: 1, integer: true, positive: true }],
+  ['rigidchecks', { kind: 'identifier', min: 1, max: 1, allowed: new Set(['strict', 'relaxed']) }],
   ['evalmode', { kind: 'identifier', min: 1, max: 1, allowed: new Set(['bfs', 'dfs']) }],
   ['hashsize', { kind: 'number', min: 1, max: 1, integer: true }],
   ['linerule', { kind: 'identifier', min: 1, max: 1 }],

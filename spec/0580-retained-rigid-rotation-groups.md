@@ -4,7 +4,7 @@ title: Retained Rigid Rotation Groups
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 
 # SPEC-0580 — Retained Rigid Rotation Groups
@@ -78,6 +78,8 @@ identity zero plus 31 actual bindings. The wrapper demo is registered in the
 sample selector and supports ?sample=rigid-motion.mdg.
 
 ## Semantics
+
+SPEC-0820 ANIM-R050 supersedes the mandatory per-face margins in ANIM-R039 and the corresponding reference tolerance guarantee in ANIM-R040 only for explicitly relaxed generated sweep triangles. Keep the aggregate position and normal bounds, safe sweep checks and all other proofs in both modes.
 
 SPEC-0830 supersedes public gallery membership/design obligations: named
 demos are isolated regression fixtures and need not remain shipped samples.
@@ -168,6 +170,10 @@ This extends SPEC0560 eligibility; it does not change authored motion.
 Positive uniform-scale group admission and larger palettes remain future tasks.
 
 ## Changelog
+
+- 2026-12-15 — Implemented and verified the rigidchecks amendment with tagged conformance tests, Node 24 library checks and WebGL2 pose captures.
+
+- 2026-12-15 — Amendment approved under ADR-0009 after self-review and independent review. Limit the exception to generated sweep faces to preserve structural retention guarantees.
 
 - 2026-12-04 — Drafted before implementation. Owner authorizes rotational GPU
   retention; initial independent design review supports local replay with scale

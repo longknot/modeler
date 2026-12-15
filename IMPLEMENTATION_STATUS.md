@@ -5,6 +5,15 @@
 
 ## Handover
 
+### Opt-in rigid sweep checks — 2026-12-15
+
+- Added `rigidchecks relaxed` to admit nearly collapsed LINETO faces under rigid animation. Omitted or explicit `strict` keeps all checks. Group precision, sweep, dependency and capacity guards remain active. Thin faces can flicker or shade differently.
+- LANG-R033, IR-R039 and ANIM-R050 passed independent review and library traceability. Node 24 `npm run check` passed with 1,080 tests passing and 18 skipped.
+- Headless Chromium WebGL2 with SwiftShader rejected the original Rainforest Pool under strict checks and rendered the in-memory relaxed version at 0, 5 and 12 seconds. Seeking back to 5 produced byte-identical PNG output. The external model is unchanged.
+- Local library commit only. No pending implementation tasks. Keep strict as the default pending owner review of visual quality and compatibility.
+
+## Historical handovers
+
 ### Video export skill — 2026-12-14
 
 - Added `modeler-video` for self-contained MDG animations and camera turntables under SPEC-0860. The CLI samples the local WebGL2 renderer by frame index, streams PNGs to FFmpeg and verifies the H.264 MP4 with ffprobe before publishing to a new path.
@@ -12,7 +21,6 @@
 - Ran the opt-in export tests with native Chrome on NVIDIA and with SwiftShader. Decoded a moving model and an orbit and tested compilation failure. Visually checked the first, middle and last frames of a six-second Industrial Harbor clip at 960×672 and 24 fps.
 - Local library commit only. The npm dry run matched the previous package. No open questions or pending video work. For future verification build the bundle and follow SPEC-0860 with FFmpeg and ffprobe installed. Keep the optional integration independent of playground samples.
 
-## Historical handovers
 
 ### Repository-owned development guidance — 2026-12-14
 

@@ -2,7 +2,7 @@ import { applyTrackFrame, applyTransform, cloneFrame, freezeFrame } from '../eva
 import type { EvaluationRecording } from '../evaluator/recording.js';
 import type { GeometryOptions } from '../geometry/index.js';
 import { buildGeometry } from '../geometry/index.js';
-import type { Command, CommandStream, Frame, LineProfile, Vec3 } from '../ir/index.js';
+import type { Command, CommandStream, Frame, LineProfile, Settings, Vec3 } from '../ir/index.js';
 import { normalizeQuat } from '../math/quaternions.js';
 import { cross, dot, length, subtract } from '../math/vectors.js';
 import { type ProgramAnalysis, finiteBounds, maxScale, minScale } from './analysis.js';
@@ -149,6 +149,7 @@ function conditioned(
   inputError: number,
   normalError: number,
   anchorBound: number,
+  rigidchecks: Settings['rigidchecks'],
 ): boolean {
   const result = buildGeometry(stream);
   if (!result.ok || result.buffers.positions.length === 0) return false;
@@ -164,6 +165,8 @@ function conditioned(
   }
   const error = inputError * (1 + extent);
   if (!floatSafe(anchorBound + extent, error) || !normalSafe(normalError)) return false;
+  // The opt-in only waives individual face margins, never the sweep or group bounds.
+  if (rigidchecks === 'relaxed') return true;
   for (let i = 0; i < positions.length; i += 12) {
     const p = (offset: number): Vec3 => [
       positions[i + offset] ?? 0,
@@ -215,6 +218,7 @@ export function localizeRigidGroups(
   analysis: ProgramAnalysis,
   allocate: (root: FrameProgram) => number | null,
   options: GeometryOptions = {},
+  rigidchecks: Settings['rigidchecks'] = 'strict',
 ): readonly Command[] | null {
   // Preserve the original uniform/leaf subset, including static vertex triples
   // interleaved with ribbons. Group-boundary checks apply only to the extension.
@@ -351,6 +355,7 @@ export function localizeRigidGroups(
         entry.error,
         entry.normalError,
         analysis.bounds(entry.root).position,
+        rigidchecks,
       )
     )
       return null;

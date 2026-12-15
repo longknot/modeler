@@ -102,6 +102,13 @@ dependencies report `ANIM-E005`; backends without mixed-part submission report
 `ANIM-E006`. Separate articulated meshes can follow connected bones; a single
 triangle or sweep spanning independent motion roots is unsupported.
 
+For an animated `LINETO` sweep with nearly collapsed triangles at a pole, add
+`rigidchecks relaxed` on its own line at the top of the scene to keep the mesh
+rigid. This skips per-triangle precision checks for all retained sweeps in that
+scene. Thin faces may flicker or shade differently. Geometry validation, sweep
+and group bounds, topology checks and bone limits still apply. Omit the
+directive or use `rigidchecks strict` for the default checks.
+
 Scene-authored cameras and targets work alongside orbit, pan, and zoom controls.
 Lights can follow rules and animation tracks, making lighting part of the design.
 

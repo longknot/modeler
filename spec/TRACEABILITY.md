@@ -54,6 +54,7 @@
 | ANIM-R047 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | ANIM-R048 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | ANIM-R049 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
+| ANIM-R050 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |
@@ -298,6 +299,7 @@
 | IR-R036 | 0330-two-rail-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/two-rail.test.ts` |
 | IR-R037 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/continuations.test.ts` |
 | IR-R038 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
+| IR-R039 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/lowering-iteration.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -336,6 +338,7 @@
 | LANG-R030 | 0460-clipped-miter-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/miter-limit.test.ts` |
 | LANG-R031 | 0470-edge-collapse-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/edge-collapse-bevel.test.ts` |
 | LANG-R032 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
+| LANG-R033 | 0010-language-grammar.md | Verified | modeler-v2 | `modeler-v2/test/conformance/language/rigidchecks.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |

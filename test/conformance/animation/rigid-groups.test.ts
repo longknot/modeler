@@ -348,3 +348,66 @@ it('[ANIM-R039] includes reassociation roundoff at the Float32 admission boundar
     view.dispose();
   }
 });
+
+// An open meridian swept around its pole with a rounded chord length.
+const pole = source(
+  'DOME {}',
+  `
+rule DOME : TURN {
+  MOVETO {x 1 rx -90}
+  8*{} LINETO(ARC) {ry -22.5 z .76537 ry -22.5}
+}
+rule ARC {VERTEX {x -1 y -1 rz -90 ry 90} VERTEX {ry 90}}
+`,
+);
+const relaxed = 'rigidchecks relaxed\n';
+
+it('[ANIM-R050] opts into retained pole triangles per compile and reuses their mesh on seek', () => {
+  const { view, backend, buffers } = compile(relaxed + pole);
+  expect(new Set(buffers.bones)).toEqual(new Set([1]));
+  expect(buffers.positions.every(Number.isFinite)).toBe(true);
+  expect(buffers.normals.every(Number.isFinite)).toBe(true);
+  const pose = (t: number) => {
+    view.seek(t);
+    return last(backend.state.renders).bones?.[1]?.slice();
+  };
+  const first = pose(0.25);
+  expect(pose(1)).not.toEqual(first);
+  expect(pose(0.25)).toEqual(first);
+  expect(backend.state.uploads).toHaveLength(1);
+  for (const mode of ['', 'rigidchecks strict\n']) {
+    expect(view.compile(mode + pole)).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: 'ANIM-E005' }],
+    });
+  }
+  view.dispose();
+});
+
+it('[ANIM-R050] keeps a relaxed pole rigid beside dynamic geometry', () => {
+  const uploadParts = vi.fn();
+  const view = createModeler({ backend: { ...fakeBackend(), uploadParts } });
+  const mixed = `${pole.replace('DOME {}', 'DOME {} OTHER {}')}\nrule OTHER : TURN dynamic {TRI {}}`;
+  expect(view.compile(relaxed + mixed).ok).toBe(true);
+  view.seek(1);
+  expect(uploadParts).toHaveBeenCalledTimes(2);
+  expect(uploadParts.mock.calls[1]?.[0][0]).toBe(uploadParts.mock.calls[0]?.[0][0]);
+  expect(uploadParts.mock.calls[0]?.[0][0].bones[0]).toBe(1);
+  view.dispose();
+});
+
+it('[ANIM-R050] still rejects unsafe sweep steps, split triangles, aggregate precision loss and excess bones', () => {
+  const view = createModeler({ backend: fakeBackend() });
+  for (const scene of [
+    pole.replace('.76537', '.000001'),
+    source('OBJECT {} VERTEX {x .4} VERTEX {y .3}', 'rule OBJECT : TURN {VERTEX {}}'),
+    pole.replace('DOME {}', 'DOME {x 1000000}'),
+    source('32*{x .01} OBJECT {}', 'rule OBJECT : TURN {TRI {}}'),
+  ]) {
+    expect(view.compile(relaxed + scene)).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: 'ANIM-E005' }],
+    });
+  }
+  view.dispose();
+});
