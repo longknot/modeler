@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Binary MP4 frame delivery — 2026-12-15
+
+- The owner requested faster local video exports. SPEC-0860 adds EXP-R012 and EXP-R013. The skill sends PNG blobs from the browser over a private IPv4 loopback connection and captures at most one frame ahead of the encoder. No CLI, rendering engine, dependency or output setting changes.
+- Independent spec and conformance reviews passed. Node 24 `npm run check` passed with 1,089 tests passing and 18 skipped. All ten video tests passed in both native Chrome on NVIDIA and Chromium with SwiftShader. An early encoder exit preserved the diagnostic and left no partial output.
+- A four-second Sakura clip at 960×960 and 24 fps matched the previous MP4 byte for byte. Elapsed time dropped from 22.87 s to 14.03 s in one native run. Performance depends on the system and scene.
+- Local library commit only. No pending task or open question. The browser must reach the ephemeral loopback port, including across Windows and WSL for native mode.
+
+## Historical handovers
+
 ### Relaxed sweep checks by default — 2026-12-15
 
 - The owner chose relaxed per-triangle checks for retained LINETO sweeps when the scene setting is absent, including older serialized scenes. Use `rigidchecks strict` to enforce the former margins. Thin faces can flicker or shade differently. Other validation remains active.
 - Updated IR-R039 and ANIM-R050 semantics. Independent reviews and Node 24 `npm run check` passed with 1,083 tests passing and 18 skipped. Tests cover both relaxed paths, strict rejection, mode reset, mixed partitions and preserved guards.
 - In headless Chromium WebGL2 with SwiftShader, the unchanged Rainforest Pool produced identical PNGs to the previous explicit relaxed captures at 0, 5, 12 and 5 seconds. The rigid-groups and solar-hierarchy fixtures matched strict PNGs at three poses each.
 - Local library commit only. No pending task or open decision. External models unchanged.
-
-## Historical handovers
 
 ### Opt-in rigid sweep checks — 2026-12-15
 

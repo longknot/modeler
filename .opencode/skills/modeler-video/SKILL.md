@@ -19,6 +19,9 @@ not load scene manifests, external fonts, meshes, textures or module files.
   Run `npm run build` if `dist/modeler.umd.js` is missing or stale.
 - Check for `ffmpeg` with `libx264` and `ffprobe` on PATH. The video tools are
   local prerequisites and do not ship with the npm library.
+- Allow the browser to reach Node on `127.0.0.1`. The exporter opens a private
+  temporary port for binary PNG uploads and closes it when the export ends.
+  Native Windows Chrome needs localhost forwarding to WSL.
 - The shared launcher defaults to native Windows Chrome with NVIDIA via WSL.
   On other systems or when native launch is unavailable, explicitly select
   `MODELER_BROWSER=swiftshader` with Playwright Chromium installed
@@ -42,6 +45,7 @@ MODELER_BROWSER=swiftshader node .opencode/skills/modeler-video/scripts/export-v
   over the clip and defaults to six seconds when the model has no duration.
 - Output fps controls sampling independently of MDG track rates. The script
   seeks by frame index, captures lossless PNG frames and omits the endpoint.
+  It captures one frame ahead while the previous PNG streams to FFmpeg.
   A seamless loop also requires matching start and end poses in the source.
 
 ## Verify and deliver

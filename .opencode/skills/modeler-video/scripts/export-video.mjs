@@ -1,4 +1,6 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import {
   linkSync,
   lstatSync,
@@ -8,8 +10,9 @@ import {
   rmSync,
   statSync,
 } from 'node:fs';
+import { createServer } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
-import { pipeline } from 'node:stream/promises';
+import { finished } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
 
@@ -66,13 +69,6 @@ export function frameCount({ duration, orbit, fps }, authored) {
   return count;
 }
 
-export async function* frames({ width, height, fps, orbit }, count, capture) {
-  for (let i = 0; i < count; i++) {
-    const png = await capture({ width, height, time: i / fps, yaw: orbit ? (2 * i) / count : 0 });
-    yield Buffer.from(png, 'base64');
-  }
-}
-
 // Playwright runs these functions in the page. Only the bundle is executable.
 function compile(source) {
   const view = globalThis.Modeler.createModeler({
@@ -91,20 +87,108 @@ function compile(source) {
   return duration;
 }
 
-async function capture({ time, yaw, width, height }) {
-  const view = globalThis.modelerView;
-  view.seek(time);
-  if (yaw) {
-    view.resetCamera();
-    view.orbit(yaw, 0);
+export async function frames(
+  { width, height, fps, orbit, count, token },
+  view = globalThis.modelerView,
+  post = globalThis.fetch,
+) {
+  async function capture(i) {
+    view.seek(i / fps);
+    if (orbit && i > 0) {
+      view.resetCamera();
+      view.orbit((2 * i) / count, 0);
+    }
+    return view.exportPNG(width, height);
   }
-  const blob = await view.exportPNG(width, height);
-  const reader = new FileReader();
-  return new Promise((resolve, reject) => {
-    reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
+  async function send(i, png) {
+    const response = await post(`/${token}/${i}`, {
+      method: 'POST',
+      body: png,
+      redirect: 'error',
+    });
+    if (response.status !== 204)
+      throw Error(`Frame ${i} transfer failed (HTTP ${response.status})`);
+  }
+  let pending;
+  for (let i = 0; i < count; i++) {
+    // Capture one frame ahead while the previous PNG drains to FFmpeg.
+    const [png] = await Promise.all([capture(i), pending]);
+    pending = send(i, png);
+  }
+  await pending;
+}
+
+export async function withFrameReceiver(action) {
+  let origin;
+  let accept;
+  const receiverId = randomUUID();
+  const server = createServer((req, res) => {
+    if (`http://${req.headers.host}` !== origin) return res.writeHead(403).end();
+    if (req.method === 'GET' && req.url === '/') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Cache-Control': 'no-store',
+        'X-Modeler-Receiver': receiverId,
+      });
+      return res.end('<canvas></canvas>');
+    }
+    if (!accept || req.method !== 'POST' || req.headers.origin !== origin) {
+      return res.writeHead(403).end();
+    }
+    accept(req, res);
   });
+
+  async function receive(count, write, produce) {
+    const token = randomUUID();
+    let next = 0;
+    let busy = false;
+    let failure;
+    accept = async (req, res) => {
+      if (
+        busy ||
+        failure ||
+        next >= count ||
+        req.url !== `/${token}/${next}` ||
+        req.headers['content-type'] !== 'image/png' ||
+        !(Number(req.headers['content-length']) > 0)
+      ) {
+        return res.writeHead(409).end();
+      }
+      busy = true;
+      try {
+        for await (const chunk of req) await write(chunk);
+        if (!req.complete) throw Error(`Truncated frame ${next}`);
+        next++;
+        res.writeHead(204).end();
+      } catch (error) {
+        failure = error;
+        res.writeHead(500).end();
+      } finally {
+        busy = false;
+      }
+    };
+    try {
+      await produce(token);
+      if (failure) throw failure;
+      if (next !== count) throw Error(`Unexpected frame count: received ${next} of ${count}`);
+    } catch (error) {
+      throw failure ?? error;
+    } finally {
+      accept = undefined;
+    }
+  }
+
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    origin = `http://127.0.0.1:${server.address().port}`;
+    return await action(origin, receive, receiverId);
+  } finally {
+    const closed = once(server, 'close');
+    server.close();
+    server.closeAllConnections();
+    await closed;
+  }
 }
 
 export function verifyStream(stream, { width, height, fps }, count) {
@@ -120,7 +204,7 @@ export function verifyStream(stream, { width, height, fps }, count) {
   }
 }
 
-async function encode(page, options, count, temp) {
+async function encode(page, options, count, temp, receive) {
   const encoder = run('ffmpeg', [
     '-hide_banner',
     '-loglevel',
@@ -147,11 +231,30 @@ async function encode(page, options, count, temp) {
     '+faststart',
     temp,
   ]);
-  const input = frames(options, count, (pose) => page.evaluate(capture, pose));
-  const [pipe, process] = await Promise.allSettled([pipeline(input, encoder.child.stdin), encoder]);
-  if (pipe.status === 'rejected' && pipe.reason.code !== 'EPIPE') throw pipe.reason;
-  if (process.status === 'rejected') throw process.reason;
-  if (pipe.status === 'rejected') throw pipe.reason;
+  const { width, height, fps, orbit } = options;
+  await feedEncoder(encoder, (write) =>
+    receive(count, write, (token) =>
+      page.evaluate(frames, { width, height, fps, orbit, count, token }),
+    ),
+  );
+}
+
+export async function feedEncoder(encoder, deliver) {
+  const input = encoder.child.stdin;
+  async function pump() {
+    await deliver(promisify(input.write.bind(input)));
+    input.end();
+  }
+  try {
+    await Promise.all([encoder, finished(input), pump()]);
+  } catch (error) {
+    input.destroy();
+    encoder.child.kill();
+    // A broken pipe often arrives before FFmpeg's more useful stderr.
+    const [result] = await Promise.allSettled([encoder]);
+    if (error.code === 'EPIPE' && result.status === 'rejected') throw result.reason;
+    throw error;
+  }
 }
 
 export async function publish(output, renderAndVerify) {
@@ -173,15 +276,19 @@ async function render(options, source, bundle, temp) {
   );
   const session = await launchTestBrowser();
   return withCleanup(
-    async () => {
-      const page = await session.browser.newPage();
-      await page.setContent('<canvas></canvas>');
-      await page.addScriptTag({ path: bundle });
-      const authored = await page.evaluate(compile, source);
-      const count = frameCount(options, authored);
-      await encode(page, options, count, temp);
-      return count;
-    },
+    () =>
+      withFrameReceiver(async (origin, receive, receiverId) => {
+        const page = await session.browser.newPage();
+        const response = await page.goto(origin);
+        // Native Chrome and Node can run on different sides of WSL localhost forwarding.
+        if (!response?.ok() || response.headers()['x-modeler-receiver'] !== receiverId)
+          throw Error('Could not open the local video receiver');
+        await page.addScriptTag({ path: bundle });
+        const authored = await page.evaluate(compile, source);
+        const count = frameCount(options, authored);
+        await encode(page, options, count, temp, receive);
+        return count;
+      }),
     () => session.close(),
   );
 }

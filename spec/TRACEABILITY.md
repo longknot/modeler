@@ -171,6 +171,8 @@
 | EXP-R009 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
 | EXP-R010 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
 | EXP-R011 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
+| EXP-R012 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
+| EXP-R013 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
 | EXPR-R001 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/lexing.test.ts` |
 | EXPR-R002 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/operators.test.ts` |
 | EXPR-R003 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/variables.test.ts` |
