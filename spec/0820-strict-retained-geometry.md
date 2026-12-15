@@ -43,7 +43,7 @@ Dynamic is permission to rebuild, not a requirement to defeat safe reuse.
 
 ## Requirements
 
-- **ANIM-R050** (MUST) Only explicit `rigidchecks relaxed` MUST skip the per-triangle conditioning test on retained LINETO sweeps, including rigid parts of mixed scenes. This exception to ANIM-R046/R047 covers edge lengths, area, aspect, summed normals, winding projection and their error margins. All other checks and failure codes MUST remain in force, including finite geometry, aggregate precision, safe sweep, topology, dependencies and bone capacity. The mode MUST reset on each compilation.
+- **ANIM-R050** (MUST) Omitted `rigidchecks` and explicit `rigidchecks relaxed` MUST skip the per-triangle conditioning test on retained LINETO sweeps, including rigid parts of mixed scenes. This exception to ANIM-R046/R047 covers edge lengths, area, aspect, summed normals, winding projection and their error margins. All other checks and failure codes MUST remain in force, including finite geometry, aggregate precision, safe sweep, topology, dependencies and bone capacity. Explicit `rigidchecks strict` MUST enforce the per-triangle test. Each compilation MUST resolve the mode independently.
 
 - **ANIM-R046** (MUST) Root/default rigid and explicit rigid reset MUST forbid silent reference geometry rebuilding. Fixed scenes MUST use a retained plan; unsupported rigid dependencies, varying topology/attributes/pruning, cross-scope connected geometry, or capacity/numeric failures MUST return ANIM-E005 at compile. Existing varying-profile ANIM-E003 remains. No fallback may infer dynamic from geometry complexity.
 - **ANIM-R047** (MUST) Fixed geometry sharing a varying root MUST bake once in root-local coordinates and share its root binding, including static taper, twist, caps, profiles and BALLs. Connected independent moving roots MUST retain distinct hierarchical bindings. Static geometry uses identity zero. Pure rigid playback/seek MUST perform zero post-compile evaluator/geometry-build calls and zero vertex uploads, preserving existing numeric/order/material tolerances. Explicit dynamic-only scenes MAY use reference evaluation.
@@ -54,7 +54,7 @@ Dynamic is permission to rebuild, not a requirement to defeat safe reuse.
 
 ## Grammar and Interface
 
-SPEC-0010 defines the scene directive `rigidchecks strict` (default) or `rigidchecks relaxed`. Preserve rigid/dynamic modifier syntax and lexical
+SPEC-0010 defines the scene directive `rigidchecks relaxed` (default) or `rigidchecks strict`. Preserve rigid/dynamic modifier syntax and lexical
 scope from SPEC0550. Add only the optional RenderBackend method above.
 A strict plan distinguishes retained, explicit dynamic, and mixed geometry;
 null cannot mean unrestricted rigid CPU fallback. ANIM-E005 identifies an
@@ -106,7 +106,7 @@ its partition protocol is implemented and verified.
 
 ## Acceptance Criteria
 
-Given an otherwise admissible animated sweep with a nearly collapsed pole, default and explicit strict compilation return ANIM-E005. Relaxed compilation retains a moving bone without reupload on seek. Given an unsupported dependency or exhausted palette, relaxed compilation still returns ANIM-E005.
+Given an otherwise admissible animated sweep with a nearly collapsed pole, explicit strict compilation returns ANIM-E005. Compiling again without a directive or with explicit relaxed mode retains a moving bone without reupload on seek. Given an unsupported dependency or exhausted palette, relaxed compilation still returns ANIM-E005.
 
 Aster and isolated equivalent fixtures retain tapered/twisted sweeps plus many
 BALLs under one root. Multiple connected bones preserve independent motion with
@@ -120,7 +120,7 @@ resources; incapable custom/tracer backends reject mixed submission explicitly.
 
 ## Test Plan
 
-ANIM-R050 — `test/conformance/animation/rigid-groups.test.ts` covers pole admission, playback, mixed scenes, strict reset and remaining rejection cases.
+ANIM-R050 — `test/conformance/animation/rigid-groups.test.ts` covers pole admission, playback, mixed scenes, reset to relaxed and remaining rejection cases.
 
 | Requirement | Evidence |
 | --- | --- |
@@ -148,6 +148,10 @@ Partition support on non-raster backends is an explicit capability diagnostic,
 not an implicit full-mesh fallback. Public library release remains separate.
 
 ## Changelog
+
+- 2026-12-15 — Implemented and verified the relaxed default with ANIM-R050, independent conformance review, Node 24 library checks and WebGL2 PNG comparisons.
+
+- 2026-12-15 — Approved under ADR-0009 after self-review and independent review. The owner requested relaxed sweep checks by default so nearly collapsed poles can render without annotation. Explicit strict mode preserves the previous checks.
 
 - 2026-12-15 — Implemented and verified the rigidchecks amendment with tagged conformance tests, Node 24 library checks and WebGL2 pose captures.
 

@@ -165,7 +165,7 @@ function conditioned(
   }
   const error = inputError * (1 + extent);
   if (!floatSafe(anchorBound + extent, error) || !normalSafe(normalError)) return false;
-  // The opt-in only waives individual face margins, never the sweep or group bounds.
+  // Relaxed mode only waives individual face margins, never the sweep or group bounds.
   if (rigidchecks === 'relaxed') return true;
   for (let i = 0; i < positions.length; i += 12) {
     const p = (offset: number): Vec3 => [
@@ -218,7 +218,7 @@ export function localizeRigidGroups(
   analysis: ProgramAnalysis,
   allocate: (root: FrameProgram) => number | null,
   options: GeometryOptions = {},
-  rigidchecks: Settings['rigidchecks'] = 'strict',
+  rigidchecks: Settings['rigidchecks'] = 'relaxed',
 ): readonly Command[] | null {
   // Preserve the original uniform/leaf subset, including static vertex triples
   // interleaved with ribbons. Group-boundary checks apply only to the extension.

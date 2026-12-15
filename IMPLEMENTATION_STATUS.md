@@ -5,6 +5,15 @@
 
 ## Handover
 
+### Relaxed sweep checks by default — 2026-12-15
+
+- The owner chose relaxed per-triangle checks for retained LINETO sweeps when the scene setting is absent, including older serialized scenes. Use `rigidchecks strict` to enforce the former margins. Thin faces can flicker or shade differently. Other validation remains active.
+- Updated IR-R039 and ANIM-R050 semantics. Independent reviews and Node 24 `npm run check` passed with 1,083 tests passing and 18 skipped. Tests cover both relaxed paths, strict rejection, mode reset, mixed partitions and preserved guards.
+- In headless Chromium WebGL2 with SwiftShader, the unchanged Rainforest Pool produced identical PNGs to the previous explicit relaxed captures at 0, 5, 12 and 5 seconds. The rigid-groups and solar-hierarchy fixtures matched strict PNGs at three poses each.
+- Local library commit only. No pending task or open decision. External models unchanged.
+
+## Historical handovers
+
 ### Opt-in rigid sweep checks — 2026-12-15
 
 - Added `rigidchecks relaxed` to admit nearly collapsed LINETO faces under rigid animation. Omitted or explicit `strict` keeps all checks. Group precision, sweep, dependency and capacity guards remain active. Thin faces can flicker or shade differently.
@@ -12,7 +21,6 @@
 - Headless Chromium WebGL2 with SwiftShader rejected the original Rainforest Pool under strict checks and rendered the in-memory relaxed version at 0, 5 and 12 seconds. Seeking back to 5 produced byte-identical PNG output. The external model is unchanged.
 - Local library commit only. No pending implementation tasks. Keep strict as the default pending owner review of visual quality and compatibility.
 
-## Historical handovers
 
 ### Video export skill — 2026-12-14
 

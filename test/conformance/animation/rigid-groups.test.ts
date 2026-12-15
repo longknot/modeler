@@ -362,52 +362,60 @@ rule ARC {VERTEX {x -1 y -1 rz -90 ry 90} VERTEX {ry 90}}
 );
 const relaxed = 'rigidchecks relaxed\n';
 
-it('[ANIM-R050] opts into retained pole triangles per compile and reuses their mesh on seek', () => {
-  const { view, backend, buffers } = compile(relaxed + pole);
-  expect(new Set(buffers.bones)).toEqual(new Set([1]));
-  expect(buffers.positions.every(Number.isFinite)).toBe(true);
-  expect(buffers.normals.every(Number.isFinite)).toBe(true);
-  const pose = (t: number) => {
-    view.seek(t);
-    return last(backend.state.renders).bones?.[1]?.slice();
-  };
-  const first = pose(0.25);
-  expect(pose(1)).not.toEqual(first);
-  expect(pose(0.25)).toEqual(first);
-  expect(backend.state.uploads).toHaveLength(1);
-  for (const mode of ['', 'rigidchecks strict\n']) {
-    expect(view.compile(mode + pole)).toMatchObject({
+it.each(['', relaxed])(
+  '[ANIM-R050] retains pole triangles and reuses their mesh on seek with mode %j',
+  (mode) => {
+    const { view, backend, buffers } = compile(mode + pole);
+    expect(new Set(buffers.bones)).toEqual(new Set([1]));
+    expect(buffers.positions.every(Number.isFinite)).toBe(true);
+    expect(buffers.normals.every(Number.isFinite)).toBe(true);
+    const pose = (t: number) => {
+      view.seek(t);
+      return last(backend.state.renders).bones?.[1]?.slice();
+    };
+    const first = pose(0.25);
+    expect(pose(1)).not.toEqual(first);
+    expect(pose(0.25)).toEqual(first);
+    expect(backend.state.uploads).toHaveLength(1);
+    expect(view.compile(`rigidchecks strict\n${pole}`)).toMatchObject({
       ok: false,
       diagnostics: [{ code: 'ANIM-E005' }],
     });
-  }
-  view.dispose();
-});
+    expect(view.compile(pole).ok).toBe(true);
+    view.dispose();
+  },
+);
 
-it('[ANIM-R050] keeps a relaxed pole rigid beside dynamic geometry', () => {
-  const uploadParts = vi.fn();
-  const view = createModeler({ backend: { ...fakeBackend(), uploadParts } });
-  const mixed = `${pole.replace('DOME {}', 'DOME {} OTHER {}')}\nrule OTHER : TURN dynamic {TRI {}}`;
-  expect(view.compile(relaxed + mixed).ok).toBe(true);
-  view.seek(1);
-  expect(uploadParts).toHaveBeenCalledTimes(2);
-  expect(uploadParts.mock.calls[1]?.[0][0]).toBe(uploadParts.mock.calls[0]?.[0][0]);
-  expect(uploadParts.mock.calls[0]?.[0][0].bones[0]).toBe(1);
-  view.dispose();
-});
+it.each(['', relaxed])(
+  '[ANIM-R050] keeps a pole rigid beside dynamic geometry with mode %j',
+  (mode) => {
+    const uploadParts = vi.fn();
+    const view = createModeler({ backend: { ...fakeBackend(), uploadParts } });
+    const mixed = `${pole.replace('DOME {}', 'DOME {} OTHER {}')}\nrule OTHER : TURN dynamic {TRI {}}`;
+    expect(view.compile(mode + mixed).ok).toBe(true);
+    view.seek(1);
+    expect(uploadParts).toHaveBeenCalledTimes(2);
+    expect(uploadParts.mock.calls[1]?.[0][0]).toBe(uploadParts.mock.calls[0]?.[0][0]);
+    expect(uploadParts.mock.calls[0]?.[0][0].bones[0]).toBe(1);
+    view.dispose();
+  },
+);
 
-it('[ANIM-R050] still rejects unsafe sweep steps, split triangles, aggregate precision loss and excess bones', () => {
-  const view = createModeler({ backend: fakeBackend() });
-  for (const scene of [
-    pole.replace('.76537', '.000001'),
-    source('OBJECT {} VERTEX {x .4} VERTEX {y .3}', 'rule OBJECT : TURN {VERTEX {}}'),
-    pole.replace('DOME {}', 'DOME {x 1000000}'),
-    source('32*{x .01} OBJECT {}', 'rule OBJECT : TURN {TRI {}}'),
-  ]) {
-    expect(view.compile(relaxed + scene)).toMatchObject({
-      ok: false,
-      diagnostics: [{ code: 'ANIM-E005' }],
-    });
-  }
-  view.dispose();
-});
+it.each(['', relaxed])(
+  '[ANIM-R050] still rejects unsafe sweep steps, split triangles, aggregate precision loss and excess bones with mode %j',
+  (mode) => {
+    const view = createModeler({ backend: fakeBackend() });
+    for (const scene of [
+      pole.replace('.76537', '.000001'),
+      source('OBJECT {} VERTEX {x .4} VERTEX {y .3}', 'rule OBJECT : TURN {VERTEX {}}'),
+      pole.replace('DOME {}', 'DOME {x 1000000}'),
+      source('32*{x .01} OBJECT {}', 'rule OBJECT : TURN {TRI {}}'),
+    ]) {
+      expect(view.compile(mode + scene)).toMatchObject({
+        ok: false,
+        diagnostics: [{ code: 'ANIM-E005' }],
+      });
+    }
+    view.dispose();
+  },
+);

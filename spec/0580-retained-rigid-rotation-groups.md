@@ -79,7 +79,7 @@ sample selector and supports ?sample=rigid-motion.mdg.
 
 ## Semantics
 
-SPEC-0820 ANIM-R050 supersedes the mandatory per-face margins in ANIM-R039 and the corresponding reference tolerance guarantee in ANIM-R040 only for explicitly relaxed generated sweep triangles. Keep the aggregate position and normal bounds, safe sweep checks and all other proofs in both modes.
+SPEC-0820 ANIM-R050 supersedes the mandatory per-face margins in ANIM-R039 and the corresponding reference tolerance guarantee in ANIM-R040 only for generated sweep triangles in relaxed mode (the default). Keep the aggregate position and normal bounds, safe sweep checks and all other proofs in both modes.
 
 SPEC-0830 supersedes public gallery membership/design obligations: named
 demos are isolated regression fixtures and need not remain shipped samples.
@@ -170,6 +170,10 @@ This extends SPEC0560 eligibility; it does not change authored motion.
 Positive uniform-scale group admission and larger palettes remain future tasks.
 
 ## Changelog
+
+- 2026-12-15 — Implemented and verified the relaxed default with ANIM-R050, independent conformance review, Node 24 library checks and WebGL2 PNG comparisons.
+
+- 2026-12-15 — Approved under ADR-0009 after self-review and independent review. The owner requested relaxed sweep checks by default so nearly collapsed poles can render without annotation. Explicit strict mode preserves the previous checks.
 
 - 2026-12-15 — Implemented and verified the rigidchecks amendment with tagged conformance tests, Node 24 library checks and WebGL2 pose captures.
 
