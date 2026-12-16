@@ -165,6 +165,19 @@ failed image must recover on Retry without opening a scene.
 Metadata remains in ./scene and wrapper state; geometry/IR schema is unchanged.
 Entry activation flows through existing loadSample/openSource compilation.
 
+Under RND-R140 and RND-R143, keep search and categories above the independently
+scrolling grid. Use one horizontally scrollable row of single-select radio chips
+with a visible checked state and keyboard focus. All is initially selected and
+clears only category. Follow with unique categories in catalog order. Touch,
+horizontal gestures and vertical wheel input scroll the strip. Only consume
+vertical wheel input when the strip can move in that direction. Previous and
+next controls appear on overflow and disable at their respective ends. Scrolling
+alone preserves selection. Selection, resizing and reopening reveal the checked
+chip without scrolling the document. Preserve the selected category on retry
+if still present. Given an overflowing row, when a user navigates by keyboard,
+pointer or touch, selection filters immediately and the page stays within its
+width. Test these behaviors in the playground scene gallery browser suite.
+
 ## Errors and Edge Cases
 
 API-E006 for invalid metadata, API-E007 for image resource loading errors. Gallery
@@ -324,3 +337,7 @@ can build on this metadata later.
 - 2026-12-16 — Approved RND-R139/143 under ADR-0009 after self-review and independent approval of the cold-load amendment. Separate browsing metadata and lazy WebPs from portable scene manifests. Preserve legacy catalogs and validation. Plan and tests for RND-R139 cover generator output and hashes in scene/gallery.test.ts, then ordered lazy browsing and RND-R143 retry in browser.test.mjs.
 
 - 2026-12-16 — Implemented and verified RND-R139 and RND-R143 in playground 66e089e after independent conformance review. All 141 hashed WebPs decoded at 192×192. Six gallery and pane browser tests passed, including delayed previews, filtering and retry. Both Pages mounts passed. Both repository checks and workspace traceability passed. No public engine changes.
+
+- 2026-12-16 — Approved under ADR-0009 after self-review and independent spec review. Use horizontal category chips under RND-R140 and RND-R143 to make categories discoverable while preserving thumbnail space.
+
+- 2026-12-16 — Implemented and verified RND-R140 and RND-R143 in playground 977f879. Independent conformance review passed after reserving space for cards on short screens. All seven gallery and pane browser cases passed, including keyboard, wheel, touch, retry, resize and reopening. Playground checks and workspace traceability passed.

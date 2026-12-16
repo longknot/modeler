@@ -5,14 +5,20 @@
 
 ## Handover
 
+### Horizontal gallery category chips — 2026-12-16
+
+- Replaced the gallery category dropdown in playground 977f879. The chip row retains single selection, catalog order and the search query. All resets the category. The header keeps the existing overall count. Short mobile pages can scroll to keep both the gallery and preview usable.
+- Independent SPEC-0660 review and conformance passed for RND-R140 and RND-R143. All seven gallery and pane browser cases passed. Chromium with simulated touch showed 208 CSS pixels of card space at 320×568, 375×667, 390×844, 740×390 and 800×540. Physical devices were not tested.
+- Library check passed with 1089 tests and 18 skips. Playground check passed with 191 tests, 17 skips and three adapter tests. Workspace traceability passed. No library runtime changes or open decisions. Local commits only. Next step is owner review of the interaction before deployment.
+
+## Historical handovers
+
 ### Indexed gallery previews — 2026-12-16
 
 - The owner requested faster cold gallery browsing. Playground commit 66e089e includes Sunbreak and Highmere, the indexed catalog, 141 hashed WebPs and incremental generation. The gallery loads cards from metadata and starts previews within 200 CSS pixels of the grid. Legacy catalogs and portable scene PNGs remain supported.
 - Independent SPEC-0660 review and conformance passed for RND-R139 and RND-R143. Library check passed with 1089 tests and 18 skips. Playground check passed with 191 tests, 17 skips and three adapter tests. Six separate gallery browser cases, Pages at both mounts and workspace traceability passed. The focused gallery rerun includes the final blank-tag regression.
 - Cold local Chromium at 1440×900 fetched 11 catalog, manifest and preview responses totaling 134330 decoded bytes, down from 143 and 4751905 bytes including the initial model manifest. All WebPs decoded at 192×192. A second index run produced identical output. These measurements exclude the rest of the application and do not predict network timing.
 - The library contains only the spec and handover change. No push or deployment. No open issues. For future metadata changes run npm run gallery:index in the playground. Model changes still need rendered preview generation. Ship the thumbnails directory with the index.
-
-## Historical handovers
 
 ### Binary MP4 frame delivery — 2026-12-15
 
