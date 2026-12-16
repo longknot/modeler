@@ -4,7 +4,7 @@ title: Searchable Webapp Scene Gallery
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-16
 ---
 
 # SPEC-0660 — Searchable Webapp Scene Gallery
@@ -51,7 +51,10 @@ non-array tags, non-string or whitespace-only tags with API-E006. Empty tag arra
 and empty title/description strings remain valid metadata. Existing v1 manifests,
 presets and all lazy-loading semantics remain compatible; no new public function.
 
-Bundled catalog: /samples/gallery.json, version:1, entries:[{sample,manifest}].
+Bundled gallery.json retains version 1 and adds indexed: true. Each entry has
+sample, manifest, title, description, tags, alt and thumbnail (relative
+./thumbnails/<SHA256 of WebP bytes>.webp, lowercase hex). Category derives
+from sample. Catalogs without the flag keep the legacy sample/manifest pair.
 Sample IDs retain existing selector/query values. Manifests use relative source and
 image resources (including embedded data:image/png;base64 thumbnails). All current
 sample IDs are centralized in one host module. Flat historical trace-* IDs resolve
@@ -89,7 +92,15 @@ Changing pane/filter does not compile, pause/seek, replace canvas/backend, mutat
 source/history/parameters or change fonts/environment/disclosure settings.
 
 Gallery loads metadata once on first use; a failed catalog request exposes Retry.
-Manifest requests use bounded concurrency (at most6). Invalid/duplicate/unrecognized
+For indexed catalogs RND-R139 requires searchable ordered cards from that one
+request, without waiting for images or fetching any browsing manifests. Use
+fixed-size placeholders. Start loading WebPs only as cards approach the scroll
+viewport (one row or about 200 CSS pixels ahead, including after filtering).
+Keep the existing byte checks, error/retry and disposal behavior. Validate
+metadata types and constrain preview paths to the hash pattern. Invalid
+thumbnail paths keep usable cards and expose retry without fetching them.
+The independent startup preview and explicit sample opens still use manifests.
+For legacy catalogs manifest requests use bounded concurrency (at most6). Invalid/duplicate/unrecognized
 catalog entries or manifests are reported and omitted; valid siblings remain usable.
 First valid occurrence of a sample ID wins; invalid entries do not reserve IDs.
 Manifest failure permits Retry, which replaces metadata without duplicating cards.
@@ -140,6 +151,14 @@ sample settings, saved into the manifest image resource as data PNG (external im
 resources remain supported). A regeneration script and per-entry source/dependency hashes plus
 render settings provenance file accompany assets; CPU checks detect source/hash,
 missing/invalid manifest or empty/non-PNG thumbnail drift. No external image service.
+
+Full and selected generation also produce the complete index and separate
+192×192 WebP derivatives from the embedded PNGs. Index-only regeneration
+preserves all scene files byte for byte. Reuse unchanged derivatives across
+selected updates. Audit metadata, source PNG hashes and WebP content hashes.
+Given a cold indexed gallery with delayed images, all cards must be searchable
+before image completion, distant images must wait until approached, and a
+failed image must recover on Retry without opening a scene.
 
 ## IR Mapping
 
@@ -301,3 +320,7 @@ can build on this metadata later.
 - 2026-12-14 — Owner approved SPEC-0830 gallery lifecycle: remove permanent historical inventory/absence checks, retain per-selectable manifest/thumbnail/source/dependency provenance and validate the current registry. Browser behavior uses stable fixture assets.
 
 - 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.
+
+- 2026-12-16 — Approved RND-R139/143 under ADR-0009 after self-review and independent approval of the cold-load amendment. Separate browsing metadata and lazy WebPs from portable scene manifests. Preserve legacy catalogs and validation. Plan and tests for RND-R139 cover generator output and hashes in scene/gallery.test.ts, then ordered lazy browsing and RND-R143 retry in browser.test.mjs.
+
+- 2026-12-16 — Implemented and verified RND-R139 and RND-R143 in playground 66e089e after independent conformance review. All 141 hashed WebPs decoded at 192×192. Six gallery and pane browser tests passed, including delayed previews, filtering and retry. Both Pages mounts passed. Both repository checks and workspace traceability passed. No public engine changes.

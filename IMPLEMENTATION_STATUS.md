@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Indexed gallery previews — 2026-12-16
+
+- The owner requested faster cold gallery browsing. Playground commit 66e089e includes Sunbreak and Highmere, the indexed catalog, 141 hashed WebPs and incremental generation. The gallery loads cards from metadata and starts previews within 200 CSS pixels of the grid. Legacy catalogs and portable scene PNGs remain supported.
+- Independent SPEC-0660 review and conformance passed for RND-R139 and RND-R143. Library check passed with 1089 tests and 18 skips. Playground check passed with 191 tests, 17 skips and three adapter tests. Six separate gallery browser cases, Pages at both mounts and workspace traceability passed. The focused gallery rerun includes the final blank-tag regression.
+- Cold local Chromium at 1440×900 fetched 11 catalog, manifest and preview responses totaling 134330 decoded bytes, down from 143 and 4751905 bytes including the initial model manifest. All WebPs decoded at 192×192. A second index run produced identical output. These measurements exclude the rest of the application and do not predict network timing.
+- The library contains only the spec and handover change. No push or deployment. No open issues. For future metadata changes run npm run gallery:index in the playground. Model changes still need rendered preview generation. Ship the thumbnails directory with the index.
+
+## Historical handovers
+
 ### Binary MP4 frame delivery — 2026-12-15
 
 - The owner requested faster local video exports. SPEC-0860 adds EXP-R012 and EXP-R013. The skill sends PNG blobs from the browser over a private IPv4 loopback connection and captures at most one frame ahead of the encoder. No CLI, rendering engine, dependency or output setting changes.
 - Independent spec and conformance reviews passed. Node 24 `npm run check` passed with 1,089 tests passing and 18 skipped. All ten video tests passed in both native Chrome on NVIDIA and Chromium with SwiftShader. An early encoder exit preserved the diagnostic and left no partial output.
 - A four-second Sakura clip at 960×960 and 24 fps matched the previous MP4 byte for byte. Elapsed time dropped from 22.87 s to 14.03 s in one native run. Performance depends on the system and scene.
 - Local library commit only. No pending task or open question. The browser must reach the ephemeral loopback port, including across Windows and WSL for native mode.
-
-## Historical handovers
 
 ### Relaxed sweep checks by default — 2026-12-15
 
