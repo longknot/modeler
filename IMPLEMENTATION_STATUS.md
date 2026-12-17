@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Crank-slider closure — 2026-12-17
+
+- Playground 224cc80 adds Crank Slider to Motion using SPEC-0880 and existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). No engine changes. The crank and rod share a pivot. The piston and rod orientation use coefficients fitted offline for radius .56 and length 2.18.
+- Over a three-second cycle at 960 Hz, the crank gap was zero and maximum sampled piston gap was 1.232e-7 or less. Checked half-cycle shift, loop closure and one upload over 721 mock renders. Chromium verified playback. Parent workspace files mdg-quaternion-motion.md, linkage-closure.html and crank-slider.mp4 contain measurements, a comparison and the SwiftShader preview.
+- Both checks and workspace traceability passed. Library reported 1102 passed and 18 skipped. Playground reported 200 passed and 17 skipped plus three passing adapter cases.
+- No open decisions. A possible next experiment is varying the ratio and testing coefficient sensitivity. Preserve the existing uncommitted Infinite Clockwork work. Local commits only.
+
+## Historical handovers
+
 ### Fourier heart — 2026-12-17
 
 - Playground fbf97ec adds Fourier Heart under existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). The sample uses relative turns and fixed Fourier coefficients computed offline. No engine changes.
 - Against 4096 samples of the mirrored cubic path documented in the MDG, maximum deviations for one, four and eight arms were 23.75%, 5.37% and 0.71% of width. Verified 361 guide points per preset against the Fourier sum and sampled tip alignment and joint continuity. Each mock playback uploaded once over 721 renders.
 - Chromium verified all presets and playback. The parent workspace contains fourier-heart.mp4 and fourier-heart-comparison.mp4 rendered with SwiftShader. Library and playground checks passed (1102 and 199 tests respectively, plus three adapter cases). Workspace traceability passed.
 - No open questions. An asymmetric outline with complex coefficients would test generalization. Existing Infinite Clockwork work is uncommitted. Local commits only.
-
-## Historical handovers
 
 ### Fourier epicycles — 2026-12-17
 
