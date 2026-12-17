@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Fourier heart — 2026-12-17
+
+- Playground fbf97ec adds Fourier Heart under existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). The sample uses relative turns and fixed Fourier coefficients computed offline. No engine changes.
+- Against 4096 samples of the mirrored cubic path documented in the MDG, maximum deviations for one, four and eight arms were 23.75%, 5.37% and 0.71% of width. Verified 361 guide points per preset against the Fourier sum and sampled tip alignment and joint continuity. Each mock playback uploaded once over 721 renders.
+- Chromium verified all presets and playback. The parent workspace contains fourier-heart.mp4 and fourier-heart-comparison.mp4 rendered with SwiftShader. Library and playground checks passed (1102 and 199 tests respectively, plus three adapter cases). Workspace traceability passed.
+- No open questions. An asymmetric outline with complex coefficients would test generalization. Existing Infinite Clockwork work is uncommitted. Local commits only.
+
+## Historical handovers
+
 ### Fourier epicycles — 2026-12-17
 
 - Playground 43ffdb4 adds Fourier Epicycles with three rotating arms, a shared indexed guide and timed playback under SPEC-0880 and existing SPEC-0660 and SPEC-0830 coverage (RND-R139 and RND-R176). No engine changes.
 - For six configurations, checked 361 guide points against the Fourier sum and sampled tip and marker positions against the close-key interpolation formula within 6e-15. Each mock playback uploaded once over 721 renders. Chromium verified all three presets and playback. The parent workspace contains epicycles.mp4 and epicycles-comparison.mp4 rendered with SwiftShader.
 - Both checks and workspace traceability passed. Playground reported 198 tests passed and 17 skipped plus three passing adapter cases.
 - No open questions. An optional next experiment is fitting Fourier coefficients to a specific outline. Existing Infinite Clockwork work is uncommitted. Local commits only. Use a library build with inverse tracks for deployment.
-
-## Historical handovers
 
 ### Trochoids — 2026-12-17
 
