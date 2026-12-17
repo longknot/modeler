@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Two animated gallery additions — 2026-12-17
+
+- Playground commit 5eac47a adds The Infinite Clockwork under Mechanical and The Temple of the Seven Rays under Sacred Geometry. Both use the supplied sources and generated previews. SPEC-0830 covers editorial additions. No runtime or fixture changes.
+- Independent review passed for RND-R139 and RND-R176. Both scenes compiled and each search matched one card in its category. Library and playground checks passed (1089 and 193 tests respectively, plus three adapter tests). Workspace traceability passed. Pages verified 143 manifests and 442 URLs at both mounts with SwiftShader.
+- Local commits only. No open questions. Next step is owner review before deployment. Preview checks cover the opening frames only.
+
+## Historical handovers
+
 ### Horizontal gallery category chips — 2026-12-16
 
 - Replaced the gallery category dropdown in playground 977f879. The chip row retains single selection, catalog order and the search query. All resets the category. The header keeps the existing overall count. Short mobile pages can scroll to keep both the gallery and preview usable.
 - Independent SPEC-0660 review and conformance passed for RND-R140 and RND-R143. All seven gallery and pane browser cases passed. Chromium with simulated touch showed 208 CSS pixels of card space at 320×568, 375×667, 390×844, 740×390 and 800×540. Physical devices were not tested.
 - Library check passed with 1089 tests and 18 skips. Playground check passed with 191 tests, 17 skips and three adapter tests. Workspace traceability passed. No library runtime changes or open decisions. Local commits only. Next step is owner review of the interaction before deployment.
-
-## Historical handovers
 
 ### Indexed gallery previews — 2026-12-16
 
