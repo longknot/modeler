@@ -5,6 +5,15 @@
 
 ## Handover
 
+### Quaternion regulator in the Clockwork experiment — 2026-12-17
+
+- Standalone ../infinite-clockwork-connect-pendulum.mdg preserves the prior connected scene except for SWING and TICK. The two tracks shrank from 19,452 to 833 bytes. Full source is 55,823 bytes. The escape wheel repeats its 16-pose beat. The pendulum starts at center, using symmetric inverse rotations composed 64 times per phase to limit drift.
+- Compared 513 poses per track. Maximum pendulum orientation difference from the table was below 0.000005 degrees. Escape wheel difference was below 1e-12 degrees. At 2,049 full-scene times all 27 bone matrices matched within 8e-8 per entry. Each scene used one upload.
+- Exported ../clockwork-regulator.mp4 as a four-second close-up using Chromium with SwiftShader. In four 480×480 camera tour comparisons at 18.25, 19.625, 20.4375 and 21.875 seconds, at most one channel of one pixel changed by one level per frame. Library npm run check passed. Existing verified animation and inverse semantics suffice. No new requirements or runtime changes.
+- No open decisions. Leave the working gallery original and its pending changes intact. The combined experiment and preview are standalone workspace files available for comparison. No publishing.
+
+## Historical handovers
+
 ### Infinite Clockwork linkage with connect — 2026-12-17
 
 - Playground d377215 adds Clockwork Linkage to Motion under existing SPEC-0660 and SPEC-0830 registry checks. Uses SPEC-0890 with no engine changes. The first constraint locates the piston. In crank coordinates a second connection to a radial arc supplies the third vertex of an equilateral triangle. Undo 60 degrees to orient the rod. Inverse tracks mirror the other linkage.
@@ -12,8 +21,6 @@
 - The separate ../infinite-clockwork-connect.mdg copy reduces the working gallery source from 134,449 to 74,442 bytes. Over all 513 original key times the largest absolute bone matrix entry difference was below 5e-7. The full copy also ran for 961 seeks with one upload. Sampling is approximate between keys.
 - Both npm run check suites and workspace traceability passed. Library reported 1114 passed and 18 skipped. Playground reported 202 passed and 17 skipped plus three passing adapter cases.
 - No open decisions. If requested, consider adopting the linkage in the gallery original. Preserve the existing uncommitted Infinite Clockwork work. The full copy and MP4 are workspace artifacts. Local commits only, no publication.
-
-## Historical handovers
 
 ### Native distance-constrained tracks — 2026-12-17
 
