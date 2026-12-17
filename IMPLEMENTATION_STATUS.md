@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Motion gallery pendulum — 2026-12-17
+
+- Playground commit 3d3170f introduces Motion with a two-second pendulum composed from four uniform rotations. Editorial addition under SPEC-0830 and SPEC-0660. No engine or fixture changes.
+- Chromium with SwiftShader verified the Motion filter, preview, URL and playback. All 33 generated poses were checked against a cosine swing with maximum orientation deviation below 0.013°. Playground check passed with 194 tests, 17 skips and three adapter tests. Library check passed with 1096 tests and 18 skips after unsetting the browser override for the default launcher tests. Workspace traceability passed.
+- The owner's existing Infinite Clockwork MDG edit remains untouched. Its regenerated gallery metadata and thumbnail are separate uncommitted changes alongside that edit. Pendulum commit independently matches the tracked sources. No push or deployment. No open questions. Next optional example is the cosine slider.
+
+## Historical handovers
+
 ### Timed spline tracks — 2026-12-17
 
 - Implemented and verified SPEC-0870 (ANIM-R051–054). The requested timed FRAME syntax supports both camera motion and geometry iteration. Cubic Hermite positions and aligned normalized quaternion interpolation bake into ordinary fixed-rate tracks. Iteration is uniform in time. Keep key times on sample boundaries for exact hits.
 - Independent specification and conformance reviews passed. Seven new focused tests passed. Library check passed with 1096 tests and 18 skips. Chromium with SwiftShader rendered the README camera and compared six frames of the original and trial Clockwork scenes. All 513 trial poses were checked numerically. A mock backend recorded one upload during the seek sweep.
 - Library changes only. A separate trial file infinite-clockwork-spline.mdg was left in the parent workspace, outside the repositories. Gallery remains unchanged. No publication or deployment. Next step is owner review of camera feel before adopting a reduced route. No open implementation questions.
-
-## Historical handovers
 
 ### Two animated gallery additions — 2026-12-17
 
