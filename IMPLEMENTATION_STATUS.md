@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Fourier epicycles — 2026-12-17
+
+- Playground 43ffdb4 adds Fourier Epicycles with three rotating arms, a shared indexed guide and timed playback under SPEC-0880 and existing SPEC-0660 and SPEC-0830 coverage (RND-R139 and RND-R176). No engine changes.
+- For six configurations, checked 361 guide points against the Fourier sum and sampled tip and marker positions against the close-key interpolation formula within 6e-15. Each mock playback uploaded once over 721 renders. Chromium verified all three presets and playback. The parent workspace contains epicycles.mp4 and epicycles-comparison.mp4 rendered with SwiftShader.
+- Both checks and workspace traceability passed. Playground reported 198 tests passed and 17 skipped plus three passing adapter cases.
+- No open questions. An optional next experiment is fitting Fourier coefficients to a specific outline. Existing Infinite Clockwork work is uncommitted. Local commits only. Use a library build with inverse tracks for deployment.
+
+## Historical handovers
+
 ### Trochoids — 2026-12-17
 
 - Playground d8be336 adds the Motion sample Trochoids. Three presets share the same timed and indexed rotation tracks under SPEC-0880 and existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). No engine changes.
 - Checked all 361 guide points and sampled the moving tip and upright marker for all 17 integer speeds. Maximum coordinate error was below 5e-15. Each mock playback uploaded once over 721 renders. Chromium verified all presets and playback. The parent workspace has trochoids.mp4 and trochoids-comparison.mp4 rendered with SwiftShader.
 - Library and playground checks and workspace traceability passed. Playground reported 197 tests passed and 17 skipped plus three passing adapter cases.
 - No open questions. An optional next experiment is adding a third rotating arm. Existing Infinite Clockwork work is uncommitted. Local commits only. Use a library build with inverse tracks for deployment.
-
-## Historical handovers
 
 ### Elliptical orbit — 2026-12-17
 
