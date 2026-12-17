@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Trochoids — 2026-12-17
+
+- Playground d8be336 adds the Motion sample Trochoids. Three presets share the same timed and indexed rotation tracks under SPEC-0880 and existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). No engine changes.
+- Checked all 361 guide points and sampled the moving tip and upright marker for all 17 integer speeds. Maximum coordinate error was below 5e-15. Each mock playback uploaded once over 721 renders. Chromium verified all presets and playback. The parent workspace has trochoids.mp4 and trochoids-comparison.mp4 rendered with SwiftShader.
+- Library and playground checks and workspace traceability passed. Playground reported 197 tests passed and 17 skipped plus three passing adapter cases.
+- No open questions. An optional next experiment is adding a third rotating arm. Existing Infinite Clockwork work is uncommitted. Local commits only. Use a library build with inverse tracks for deployment.
+
+## Historical handovers
+
 ### Elliptical orbit — 2026-12-17
 
 - Playground 139db5c adds Elliptical Orbit with an adjustable second arm and indexed guide. It uses SPEC-0880 under existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). No engine changes.
 - Verified all 64 guide points and 241 tip and marker positions for four lengths including equal arms. Maximum coordinate error was below 3e-15. The mock backend uploaded once for 241 renders. Chromium verified the parameter and playback. The parent workspace contains elliptical-orbit.mp4 rendered with SwiftShader.
 - Library check passed with 1102 tests and 18 skips. Playground check passed with 196 tests and 17 skips plus three adapter cases. Workspace traceability passed.
 - No open questions. An optional next experiment is unequal angular speeds. Existing Infinite Clockwork work is uncommitted. Local commits only. Use a library build with inverse tracks for deployment.
-
-## Historical handovers
 
 ### Cosine slider motion study — 2026-12-17
 
