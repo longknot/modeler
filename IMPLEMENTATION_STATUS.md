@@ -5,14 +5,20 @@
 
 ## Handover
 
+### Infinite Clockwork gallery update — 2026-12-18
+
+- Playground 4da9ada updates the existing Mechanical entry in place, as requested. The source matches ../infinite-clockwork-connect-pendulum.mdg (55,823 bytes) and includes the pending camera spline. The preceding working source matches ../infinite-clockwork-spline-24.mdg. The related preview and catalog edits are included. No new library behavior or requirements.
+- Regenerated the gallery preview and provenance under SPEC-0660 and SPEC-0830. Chromium with SwiftShader found one matching card, decoded its 192 px thumbnail, compiled the 32-second tour, sought to 20.44 seconds and resumed playback. Both repository checks and workspace traceability passed.
+- No open decisions. When deploying, the playground Pages workflow needs a library revision with native connect support (a87ebd2 or later on main). Local commits only. No push or deployment.
+
+## Historical handovers
+
 ### Quaternion regulator in the Clockwork experiment — 2026-12-17
 
 - Standalone ../infinite-clockwork-connect-pendulum.mdg preserves the prior connected scene except for SWING and TICK. The two tracks shrank from 19,452 to 833 bytes. Full source is 55,823 bytes. The escape wheel repeats its 16-pose beat. The pendulum starts at center, using symmetric inverse rotations composed 64 times per phase to limit drift.
 - Compared 513 poses per track. Maximum pendulum orientation difference from the table was below 0.000005 degrees. Escape wheel difference was below 1e-12 degrees. At 2,049 full-scene times all 27 bone matrices matched within 8e-8 per entry. Each scene used one upload.
 - Exported ../clockwork-regulator.mp4 as a four-second close-up using Chromium with SwiftShader. In four 480×480 camera tour comparisons at 18.25, 19.625, 20.4375 and 21.875 seconds, at most one channel of one pixel changed by one level per frame. Library npm run check passed. Existing verified animation and inverse semantics suffice. No new requirements or runtime changes.
 - No open decisions. Leave the working gallery original and its pending changes intact. The combined experiment and preview are standalone workspace files available for comparison. No publishing.
-
-## Historical handovers
 
 ### Infinite Clockwork linkage with connect — 2026-12-17
 
