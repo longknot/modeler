@@ -9,7 +9,7 @@
 
 - Updated @longknot/modeler from 0.1.3 to 0.2.0 under existing SPEC-0100 API-R001, synchronizing package.json, both root lockfile versions and the exported VERSION. Dependency versions are unchanged.
 - Node 24 npm run check and npm run test:package passed. SPEC-0810 verification installed the tarball in a fresh project, checked all five ESM entrypoints and strict NodeNext and Bundler types, and rendered the UMD bundle in software Chromium. The installed package also ran the gallery's Infinite Clockwork through 961 seeks with one upload in a mock backend.
-- Verified tarball SHA256 67c77ecb65edc26e3dd101b76a9480d695ec05bff1c92d69eb5c9db9054fd36e. No open decisions. Local version bump only. No tag, push or publication. For a future release, verify the artifact again if its contents change.
+- Verified tarball SHA256 67c77ecb65edc26e3dd101b76a9480d695ec05bff1c92d69eb5c9db9054fd36e. Published the verified tarball to the public npm registry. The registry confirmed 0.2.0 as latest with matching SHA-512 integrity. Public tarball requests still returned HTTP 404 when the owner ended monitoring. Check download availability if needed. Do not republish this version. No Git tag or push.
 
 ## Historical handovers
 
