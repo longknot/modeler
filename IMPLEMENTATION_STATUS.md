@@ -5,13 +5,20 @@
 
 ## Handover
 
+### Cosine slider motion study — 2026-12-17
+
+- Playground 2cc3fa7 adds a Motion gallery sample showing how two counter-rotating offsets produce horizontal translation with a fixed orientation. It uses SPEC-0880 inverse tracks and existing gallery coverage under SPEC-0660 and SPEC-0830 (RND-R139 and RND-R176). No engine changes.
+- Across 241 timestamps the slider and its upright marker matched the analytic positions within 2e-15 world units. The mock backend recorded one geometry upload. Chromium verified gallery navigation and playback. The two-second SwiftShader preview is in the parent workspace as cosine-slider.mp4.
+- Library check passed with 1102 tests and 18 skips. Playground check passed with 195 tests and 17 skips plus three adapter cases. Workspace traceability passed.
+- No open decisions. A possible next experiment is elliptical motion using unequal offsets. Existing Infinite Clockwork changes remain uncommitted. Local commits only. Deploy with a library build that supports inverse tracks.
+
+## Historical handovers
+
 ### Inverse track clauses — 2026-12-17
 
 - SPEC-0880 verified with independent reviews. Both `* ~T` and `: ~T` invert transforms in forward order. Timed attachments invert after sampling. Indexed uses only check consumed keys. Singular scales report ANIM-E007. Existing renderer limits apply.
 - Six new tests. Library check passed with 1102 tests and 18 skips. Playground check passed with 194 tests and 17 skips plus three adapter cases. Chromium verified playback and the Motion filter. All 33 pendulum orientations matched within 8e-16 up to sign.
 - Playground 5ab8e87 includes only the rewritten pendulum and its checksum. Existing Infinite Clockwork work is still uncommitted. No open decisions, no pushes or npm publication. When releasing, deploy the updated library with the new sample.
-
-## Historical handovers
 
 ### Motion gallery pendulum — 2026-12-17
 
