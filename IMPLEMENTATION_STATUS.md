@@ -5,6 +5,16 @@
 
 ## Handover
 
+### Infinite Clockwork linkage with connect — 2026-12-17
+
+- Playground d377215 adds Clockwork Linkage to Motion under existing SPEC-0660 and SPEC-0830 registry checks. Uses SPEC-0890 with no engine changes. The first constraint locates the piston. In crank coordinates a second connection to a radial arc supplies the third vertex of an equilateral triangle. Undo 60 degrees to orient the rod. Inverse tracks mirror the other linkage.
+- At crank radii .30, .56 and .64 over 2,881 times per cycle, maximum sampled joint gap was below 7e-6 local units and each run used one geometry upload. Chromium with SwiftShader verified slider changes and playback. The three-second preview is ../clockwork-linkage.mp4.
+- The separate ../infinite-clockwork-connect.mdg copy reduces the working gallery source from 134,449 to 74,442 bytes. Over all 513 original key times the largest absolute bone matrix entry difference was below 5e-7. The full copy also ran for 961 seeks with one upload. Sampling is approximate between keys.
+- Both npm run check suites and workspace traceability passed. Library reported 1114 passed and 18 skipped. Playground reported 202 passed and 17 skipped plus three passing adapter cases.
+- No open decisions. If requested, consider adopting the linkage in the gallery original. Preserve the existing uncommitted Infinite Clockwork work. The full copy and MP4 are workspace artifacts. Local commits only, no publication.
+
+## Historical handovers
+
 ### Native distance-constrained tracks — 2026-12-17
 
 - SPEC-0890 adds contextual `: connect(GUIDE, length)` to named drivers. Independent specification and conformance reviews passed. All five requirements have coverage in 12 new tests. The README crank example also ran against the built ES library for 361 seeks with one upload.
@@ -12,8 +22,6 @@
 - Playground b86bf9d adds Connect Two Paths in Motion. At Reach 1.05, 1.2 and 1.4, maximum distance error over 193 times per setting was 4.45e-16 or less. Each 481-render mock run used one upload. Verified playback and parameter changes in Chromium with SwiftShader. Exported a four-second preview at ../connect.mp4.
 - Both npm run check suites and workspace traceability passed. Library reported 1114 passed and 18 skipped. Playground reported 201 passed and 17 skipped plus three passing adapter cases.
 - No open decisions. Use a library build containing SPEC-0890 for the next playground deployment. Preserve unrelated uncommitted Infinite Clockwork work. Local commits only, no publication.
-
-## Historical handovers
 
 ### Distance-constrained track sampling spike — 2026-12-17
 
