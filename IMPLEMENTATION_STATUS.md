@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Distance-constrained track sampling spike — 2026-12-17
+
+- Isolated experiment in `spikes/connect` only. A prototype adapter accepts one final `rule OUT * A : connect(B, radius) { FRAME {} }`. No production grammar or runtime changes. The guide supplies its first intersection in path order and the destination orientation.
+- Built the standalone `../connect-demo.html` and tested all five examples, reversal, error recovery and playback in Chromium. Spike checks, strict TypeScript checks and library `npm run check` passed. See the spike README for reproduction.
+- Over 193 crank samples the live maximum distance error was 8.88e-16 versus 0.00030646 when interpolating solved keys. The driver still follows chords. Applying an offset after rotation sampling gave a maximum analytical height error of 1.33e-15.
+- Before promotion decide how to represent a live origin, handle missing hits and branch changes, and integrate with retained playback. A production change needs an approved specification. Local work only. Preserve existing playground edits.
+
+## Historical handovers
+
 ### Crank-slider closure — 2026-12-17
 
 - Playground 224cc80 adds Crank Slider to Motion using SPEC-0880 and existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). No engine changes. The crank and rod share a pivot. The piston and rod orientation use coefficients fitted offline for radius .56 and length 2.18.
 - Over a three-second cycle at 960 Hz, the crank gap was zero and maximum sampled piston gap was 1.232e-7 or less. Checked half-cycle shift, loop closure and one upload over 721 mock renders. Chromium verified playback. Parent workspace files mdg-quaternion-motion.md, linkage-closure.html and crank-slider.mp4 contain measurements, a comparison and the SwiftShader preview.
 - Both checks and workspace traceability passed. Library reported 1102 passed and 18 skipped. Playground reported 200 passed and 17 skipped plus three passing adapter cases.
 - No open decisions. A possible next experiment is varying the ratio and testing coefficient sensitivity. Preserve the existing uncommitted Infinite Clockwork work. Local commits only.
-
-## Historical handovers
 
 ### Fourier heart — 2026-12-17
 
