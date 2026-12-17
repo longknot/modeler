@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Elliptical orbit — 2026-12-17
+
+- Playground 139db5c adds Elliptical Orbit with an adjustable second arm and indexed guide. It uses SPEC-0880 under existing SPEC-0660 and SPEC-0830 gallery coverage (RND-R139 and RND-R176). No engine changes.
+- Verified all 64 guide points and 241 tip and marker positions for four lengths including equal arms. Maximum coordinate error was below 3e-15. The mock backend uploaded once for 241 renders. Chromium verified the parameter and playback. The parent workspace contains elliptical-orbit.mp4 rendered with SwiftShader.
+- Library check passed with 1102 tests and 18 skips. Playground check passed with 196 tests and 17 skips plus three adapter cases. Workspace traceability passed.
+- No open questions. An optional next experiment is unequal angular speeds. Existing Infinite Clockwork work is uncommitted. Local commits only. Use a library build with inverse tracks for deployment.
+
+## Historical handovers
+
 ### Cosine slider motion study — 2026-12-17
 
 - Playground 2cc3fa7 adds a Motion gallery sample showing how two counter-rotating offsets produce horizontal translation with a fixed orientation. It uses SPEC-0880 inverse tracks and existing gallery coverage under SPEC-0660 and SPEC-0830 (RND-R139 and RND-R176). No engine changes.
 - Across 241 timestamps the slider and its upright marker matched the analytic positions within 2e-15 world units. The mock backend recorded one geometry upload. Chromium verified gallery navigation and playback. The two-second SwiftShader preview is in the parent workspace as cosine-slider.mp4.
 - Library check passed with 1102 tests and 18 skips. Playground check passed with 195 tests and 17 skips plus three adapter cases. Workspace traceability passed.
 - No open decisions. A possible next experiment is elliptical motion using unequal offsets. Existing Infinite Clockwork changes remain uncommitted. Local commits only. Deploy with a library build that supports inverse tracks.
-
-## Historical handovers
 
 ### Inverse track clauses — 2026-12-17
 
