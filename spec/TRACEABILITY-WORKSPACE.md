@@ -59,6 +59,10 @@
 | ANIM-R052 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
 | ANIM-R053 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
 | ANIM-R054 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
+| ANIM-R055 | 0880-inverse-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/inverse.test.ts` |
+| ANIM-R056 | 0880-inverse-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/inverse.test.ts` |
+| ANIM-R057 | 0880-inverse-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/inverse.test.ts` |
+| ANIM-R058 | 0880-inverse-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/inverse.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |

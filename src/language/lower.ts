@@ -581,6 +581,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
     iterators: rule.iterators.map((iterator) => ({
       name: iterator.name,
       mode: iterator.mode,
+      ...(iterator.inverse ? { inverse: true } : {}),
     })),
     fps,
     body: lowerShape(rule.body, context),

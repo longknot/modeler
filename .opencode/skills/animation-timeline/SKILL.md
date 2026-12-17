@@ -42,6 +42,11 @@ Owns `src/animation/`, `src/evaluator/` track collection, `spec/0070-animation.m
   positions and sign-aligned normalized quaternion curves at the collecting
   track rate. Preserve ordinary sampling and use all generated frames for `*`.
 
+- SPEC-0880: `* ~T` and `: ~T` invert poses without reversing time. Invert
+  after interpolation for timed attachments and only at consumed indices for
+  discrete use. Reject noninvertible scales with ANIM-E007. Bound reciprocal
+  scale and transformed position during retained analysis.
+
 ## Rules
 
 - Use the injected `Scheduler`. No direct `requestAnimationFrame` or `Date.now()`

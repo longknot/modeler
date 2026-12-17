@@ -4,7 +4,7 @@ title: Rule Evaluator
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-05
+updated: 2026-12-17
 ---
 
 # SPEC-0040 — Rule Evaluator
@@ -151,6 +151,8 @@ fallback/retained-animation semantics supplement the contracts below.
   sampling MUST be deterministic.
 
 ## Grammar and Interface
+
+SPEC-0880. After selecting the indexed or timed pose, apply its inverse for a marked iterator clause. The order and indices stay unchanged.
 
 ```ts
 export interface Rng {
@@ -514,6 +516,8 @@ weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
 in reachable track/profile definitions is explicitly rejected.
 
 ## Changelog
+
+- 2026-12-17 — Extend track composition with inverse clauses under SPEC-0880.
 
 - 2026-11-28 — Recorded SPEC-0200 material authoring/storage integration; shading
   remains a separate delivery. Existing material-free semantics are preserved.

@@ -53,6 +53,14 @@ export function trackBounds(track: Track): FrameBounds {
         ),
     };
   }
+  if (track.inverse) {
+    return {
+      ...result,
+      scaleMin: 1 / result.scaleMax,
+      scaleMax: 1 / result.scaleMin,
+      position: result.position / minScale(result),
+    };
+  }
   return result;
 }
 

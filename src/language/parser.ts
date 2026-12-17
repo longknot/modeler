@@ -451,9 +451,12 @@ class Parser {
     const iterators: RuleIterator[] = [];
     while (this.isPunctuation(':') || this.isPunctuation('*')) {
       const modeToken = this.advance();
+      const inverse = this.isPunctuation('~');
+      if (inverse) this.advance();
       const iteratorName = this.expectIdentifier();
       iterators.push({
         name: iteratorName.text,
+        ...(inverse ? { inverse: true } : {}),
         mode: modeToken.text === ':' ? 'attach' : 'iterate',
         span: makeSpan(modeToken.span, iteratorName.span),
       });

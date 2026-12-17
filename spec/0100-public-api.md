@@ -221,6 +221,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+SPEC-0880. The public AST and SceneDef RuleIterator gain optional boolean `inverse`. Singular inverse track application reports ANIM-E007.
+
 SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
 
 ```ts
@@ -744,6 +746,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-17 — Extend track composition with inverse clauses under SPEC-0880.
 
 - 2026-12-17 — Extend rules with optional timed spline tracks under SPEC-0870, keeping ordinary FRAME and playback unchanged.
 

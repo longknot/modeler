@@ -1,14 +1,66 @@
 import { fail } from '../evaluator/errors.js';
-import type { Frame } from '../ir/index.js';
-import { normalizeQuat, rotationSpeedBound, slerpQuat } from '../math/quaternions.js';
+import type { Frame, Quat, Vec4 } from '../ir/index.js';
+import { normalizeQuat, rotateVector, rotationSpeedBound, slerpQuat } from '../math/quaternions.js';
 import { lerp, lerpVec3, lerpVec4 } from '../math/vectors.js';
 
 export interface Track {
+  /** For timed inverse attachments keep the original keys until after interpolation. */
+  readonly inverse?: boolean;
   readonly frames: readonly Frame[];
   readonly rate: number;
 }
 
 export function sampleTrack(track: Track, t: number): Frame | null {
+  const frame = sampleForward(track, t);
+  return frame && track.inverse ? inverseFrame(frame) : frame;
+}
+
+function reciprocal(scale: number): number {
+  const result = 1 / scale;
+  if (!Number.isFinite(result) || result === 0)
+    fail('ANIM-E007', 'Cannot invert a track with singular or non-finite scale');
+  return result;
+}
+
+/** Timed tracks visit the intervals too. Indexed consumption only visits individual keys. */
+export function inverseAttachment(track: Track): Track {
+  let previous: number | undefined;
+  for (const frame of track.frames) {
+    reciprocal(frame.scale);
+    if (previous !== undefined && Math.sign(previous) !== Math.sign(frame.scale))
+      fail('ANIM-E007', 'Cannot invert a track whose scale crosses zero');
+    previous = frame.scale;
+  }
+  return { ...track, inverse: true };
+}
+
+function negate([a, b, c, d]: Vec4): Vec4 {
+  return [-a, -b, -c, -d];
+}
+
+export function inverseFrame(frame: Frame): Frame {
+  const scale = reciprocal(frame.scale);
+  const q = normalizeQuat(frame.orientation);
+  if (!q) fail('ANIM-E004', 'Invalid inverse track orientation');
+  const orientation: Quat = [-q[0], -q[1], -q[2], q[3]];
+  const [x, y, z] = rotateVector(orientation, frame.position);
+  const result: Frame = {
+    orientation,
+    scale,
+    position: [-x * scale, -y * scale, -z * scale],
+    color: negate(frame.color),
+    weight: negate(frame.weight),
+  };
+  if (
+    !result.position.every(Number.isFinite) ||
+    !result.color.every(Number.isFinite) ||
+    !result.weight.every(Number.isFinite)
+  )
+    fail('ANIM-E007', 'Non-finite inverse track frame');
+  return result;
+}
+
+function sampleForward(track: Track, t: number): Frame | null {
   const frames = track.frames;
   if (frames.length === 0) return null;
   if (frames.length === 1 || t <= 0) return normalizedFrame(frames[0]);

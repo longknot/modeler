@@ -115,6 +115,43 @@ Export the selected pose as **STL** or capture the scene as **PNG** at a request
 resolution. PNG capture preserves the current scene time, and path-traced captures
 can use a separate sample budget from the interactive preview.
 
+### Inverse tracks
+
+Prefix a track name with `~` after `*` or `:` to undo its transformation at
+the same index or playback time. For example, this marker orbits the origin
+and stays upright as it moves.
+
+```mdg
+startshape MARKER
+duration 2
+camerarule CAMERA
+lightrule STUDIO
+rule CAMERA { FRAME {z -4} }
+rule STUDIO { LIGHT {x -2 y 3 z -4 R 1 G 1 B 1} }
+
+rule TURN fps 16 { /32*[rz 360] FRAME {} }
+rule OFFSET { FRAME {x 1} }
+rule MARKER : TURN : OFFSET : ~TURN {
+  BALL {s .15 R .2 G .7 B 1}
+  BALL {y .22 s .06 R 1 G .6 B .1}
+}
+```
+
+The first rotation turns the offset. The inverse cancels the rotation of the
+marker. Timing stays forward. A timed attachment inverts the interpolated
+pose, so `: TURN : ~TURN` also cancels between keys.
+
+Use `* ~TURN` to visit all inverse poses in the original order. Inside a
+`*` iteration, each following `:` reads the matching index. For example,
+`rule TILTED * TURN : TILT : ~TURN { FRAME {} }` rotates the axis of a
+tilt. Supply one TILT frame per TURN frame, since missing indices contribute
+no transform.
+
+Inversion undoes translation in the rotated, scaled coordinate system, takes
+the reciprocal scale and negates additive colour and weight channels. A zero
+scale has no inverse. Timed inversion also rejects a scale that crosses zero
+between samples (`ANIM-E007`).
+
 ### Timed camera paths
 
 Use a spline for a camera that should move through a few specific poses.

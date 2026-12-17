@@ -1,5 +1,11 @@
 import { type TrackBuilder, appendSpline } from '../animation/spline.js';
-import { type Track, sampleTrack, trackVaries } from '../animation/tracks.js';
+import {
+  type Track,
+  inverseAttachment,
+  inverseFrame,
+  sampleTrack,
+  trackVaries,
+} from '../animation/tracks.js';
 import { glyphProfilePoints } from '../fonts/profile.js';
 import { warpProfile } from '../geometry/rail-warp.js';
 import type {
@@ -12,6 +18,7 @@ import type {
   LineProfilePoint,
   Repeat,
   Rule,
+  RuleIterator,
   SceneDef,
   Shape,
   ShapeItem,
@@ -236,6 +243,7 @@ class EvalState {
   private readonly savedFrames: MutableFrame[] = [];
   private readonly queue: Invocation[] = [];
   private readonly tracks = new Map<string, Track>();
+  private readonly inverseTracks = new Map<string, Track>();
   private readonly collectingTracks = new Set<string>();
   private readonly maxiter: number;
   private readonly pathIdsEnabled: boolean;
@@ -588,27 +596,8 @@ class EvalState {
     }
     if (clause.mode === 'attach') {
       const next = cloneFrame(frame);
-      if (
-        frameIndex === null &&
-        this.mode === 'profile' &&
-        this.profileName &&
-        trackVaries(this.collectTrack(clause.name))
-      )
-        this.contracts.varyingProfiles.add(this.profileName);
-      const sampled =
-        frameIndex === null
-          ? this.sampleTrack(clause.name, this.options.t)
-          : this.trackFrameAt(clause.name, frameIndex);
+      const { sampled, track } = this.attachment(clause, frameIndex);
       if (sampled !== null) {
-        const track = frameIndex === null ? this.tracks.get(clause.name) : undefined;
-        if (
-          this.recording !== undefined &&
-          this.mode === 'profile' &&
-          track !== undefined &&
-          trackVaries(track)
-        ) {
-          /* Consumer mode is validated by AnimationContracts. */
-        }
         if (this.recording && this.mode === 'geometry' && track && trackVaries(track))
           this.recording.timeDependentGeometry = true;
         applyTrackFrame(next, sampled, this.recording === undefined ? undefined : track);
@@ -622,7 +611,7 @@ class EvalState {
       const sampled = track.frames[i];
       if (sampled === undefined) break;
       const next = cloneFrame(frame);
-      applyTrackFrame(next, sampled);
+      applyTrackFrame(next, clause.inverse ? inverseFrame(sampled) : sampled);
       this.expandIteratorClauses(rule, index + 1, next, depth, i);
     }
   }
@@ -726,19 +715,8 @@ class EvalState {
     }
     if (clause.mode === 'attach') {
       const next = cloneFrame(frame);
-      if (
-        frameIndex === null &&
-        this.mode === 'profile' &&
-        this.profileName &&
-        trackVaries(this.collectTrack(clause.name))
-      )
-        this.contracts.varyingProfiles.add(this.profileName);
-      const sampled =
-        frameIndex === null
-          ? this.sampleTrack(clause.name, this.options.t)
-          : this.trackFrameAt(clause.name, frameIndex);
+      const { sampled, track } = this.attachment(clause, frameIndex);
       if (sampled !== null) {
-        const track = frameIndex === null ? this.tracks.get(clause.name) : undefined;
         // Generating keyframes from a time-driven nested attachment is not a cached track.
         if (this.recording !== undefined && track !== undefined && trackVaries(track))
           this.recording.eligible = false;
@@ -752,7 +730,7 @@ class EvalState {
       const sampled = track.frames[i];
       if (sampled === undefined) break;
       const next = cloneFrame(frame);
-      applyTrackFrame(next, sampled);
+      applyTrackFrame(next, clause.inverse ? inverseFrame(sampled) : sampled);
       this.collectTrackIterators(rule, index + 1, next, depth, output, i);
     }
     return frame;
@@ -848,10 +826,23 @@ class EvalState {
     return frame;
   }
 
-  private trackFrameAt(name: string, index: number): Frame | null {
-    const track = this.collectTrack(name);
-    if (index < 0 || index >= track.frames.length) return null;
-    return track.frames[index] ?? null;
+  private attachment(
+    clause: RuleIterator,
+    index: number | null,
+  ): { sampled: Frame | null; track?: Track } {
+    const source = this.collectTrack(clause.name);
+    if (index !== null) {
+      const key = source.frames[index];
+      return { sampled: key && clause.inverse ? inverseFrame(key) : (key ?? null) };
+    }
+    let track = source;
+    if (clause.inverse) {
+      track = this.inverseTracks.get(clause.name) ?? inverseAttachment(source);
+      this.inverseTracks.set(clause.name, track);
+    }
+    if (this.mode === 'profile' && this.profileName && trackVaries(track))
+      this.contracts.varyingProfiles.add(this.profileName);
+    return { sampled: sampleTrack(track, this.options.t), track };
   }
 
   private sampleTrack(name: string, t: number): Frame | null {

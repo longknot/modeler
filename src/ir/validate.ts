@@ -172,6 +172,7 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
     const iteratorPath = `${path}.iterators[${index}]`;
     const record = asRecord(iterator, iteratorPath);
     asString(record.name, `${iteratorPath}.name`);
+    if (record.inverse !== undefined) asBoolean(record.inverse, `${iteratorPath}.inverse`);
     validateEnum(record.mode, ['attach', 'iterate'], `${iteratorPath}.mode`);
   });
   const fps = asNullableFiniteNumber(rule.fps, `${path}.fps`);

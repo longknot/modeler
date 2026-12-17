@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Inverse track clauses — 2026-12-17
+
+- SPEC-0880 verified with independent reviews. Both `* ~T` and `: ~T` invert transforms in forward order. Timed attachments invert after sampling. Indexed uses only check consumed keys. Singular scales report ANIM-E007. Existing renderer limits apply.
+- Six new tests. Library check passed with 1102 tests and 18 skips. Playground check passed with 194 tests and 17 skips plus three adapter cases. Chromium verified playback and the Motion filter. All 33 pendulum orientations matched within 8e-16 up to sign.
+- Playground 5ab8e87 includes only the rewritten pendulum and its checksum. Existing Infinite Clockwork work is still uncommitted. No open decisions, no pushes or npm publication. When releasing, deploy the updated library with the new sample.
+
+## Historical handovers
+
 ### Motion gallery pendulum — 2026-12-17
 
 - Playground commit 3d3170f introduces Motion with a two-second pendulum composed from four uniform rotations. Editorial addition under SPEC-0830 and SPEC-0660. No engine or fixture changes.
 - Chromium with SwiftShader verified the Motion filter, preview, URL and playback. All 33 generated poses were checked against a cosine swing with maximum orientation deviation below 0.013°. Playground check passed with 194 tests, 17 skips and three adapter tests. Library check passed with 1096 tests and 18 skips after unsetting the browser override for the default launcher tests. Workspace traceability passed.
 - The owner's existing Infinite Clockwork MDG edit remains untouched. Its regenerated gallery metadata and thumbnail are separate uncommitted changes alongside that edit. Pendulum commit independently matches the tracked sources. No push or deployment. No open questions. Next optional example is the cosine slider.
-
-## Historical handovers
 
 ### Timed spline tracks — 2026-12-17
 

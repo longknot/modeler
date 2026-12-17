@@ -27,6 +27,7 @@ export interface Rule {
 }
 
 export interface RuleIterator {
+  readonly inverse?: boolean;
   readonly name: string;
   readonly mode: 'attach' | 'iterate';
   readonly span: Span;

@@ -17,6 +17,7 @@ const PUNCTUATION: ReadonlySet<string> = new Set([
   ',',
   '*',
   ':',
+  '~',
   '/',
   '+',
   '-',
