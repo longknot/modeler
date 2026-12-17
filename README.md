@@ -115,6 +115,39 @@ Export the selected pose as **STL** or capture the scene as **PNG** at a request
 resolution. PNG capture preserves the current scene time, and path-traced captures
 can use a separate sample budget from the interactive preview.
 
+### Timed camera paths
+
+Use a spline for a camera that should move through a few specific poses.
+Times are seconds, starting at zero and increasing strictly. Each key starts
+from the same incoming transform, so omitted rotations return to their
+inherited values. Ordinary untimed `FRAME` commands remain cumulative.
+
+```mdg
+startshape SCENE
+duration 4
+camerarule TOUR
+
+lightrule STUDIO
+rule STUDIO { LIGHT {x -2 y 3 z -4 R 1 G 1 B 1} }
+rule SCENE { BALL {R .9 G .45 B .2} }
+rule TOUR fps 24 spline {
+  FRAME(0) {x -2 z -6 ry 18}
+  FRAME(2) {y 1 z -4 rx 14}
+  FRAME(4) {x 2 z -6 ry -18}
+}
+```
+
+Position and orientation ease in and out using cubic Hermite interpolation.
+You can aim the camera independently of its direction of travel. The engine
+samples the curve at the outer track's `fps` (otherwise scene `fps`, then 24).
+Place keys on sample boundaries for exact timing. An off-grid final pose
+lands on the next sample. The scene's `duration` still controls playback.
+
+Use `rule MARKERS * TOUR { BALL {s .05} }` to place a marker at every
+sample (97 here), or `rule RIDER : TOUR { BALL {s .2} }` for one moving
+object. Samples are equally spaced in time, so markers bunch up where the
+camera slows down. Include the desired rule in your start shape to draw it.
+
 ## Add it to your application
 
 The library provides the modeling and rendering engine; your application supplies

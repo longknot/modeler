@@ -10,6 +10,8 @@ export interface Program {
 export type TopLevel = Rule | Selector | Directive | Isosurface | Import | Param | Preset;
 
 export interface Rule {
+  /** Absolute seconds aligned with transform-only FRAME items on spline rules. */
+  readonly splineTimes?: readonly number[];
   readonly animationMode?: 'rigid' | 'dynamic';
   readonly kind: 'rule';
   readonly name: string;

@@ -37,6 +37,11 @@ Owns `src/animation/`, `src/evaluator/` track collection, `spec/0070-animation.m
   invocations; non-`FRAME` drawables are ignored. Recursive cycles and runaway
   depth fail with `EVAL-E003`.
 
+- SPEC-0870 adds `rule PATH fps 24 spline { FRAME(0){} FRAME(1){x 1} }`.
+  Each key is independent from the same incoming transform. Bake cubic Hermite
+  positions and sign-aligned normalized quaternion curves at the collecting
+  track rate. Preserve ordinary sampling and use all generated frames for `*`.
+
 ## Rules
 
 - Use the injected `Scheduler`. No direct `requestAnimationFrame` or `Date.now()`

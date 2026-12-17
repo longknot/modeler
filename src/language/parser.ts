@@ -461,6 +461,7 @@ class Parser {
 
     let weight = 1;
     let weightParam: string | undefined;
+    const weightStart = this.index;
     const weightToken = this.peek();
     if (weightToken.kind === 'number') {
       weight = this.parseSignedNumber().value;
@@ -483,6 +484,7 @@ class Parser {
 
     let fps: number | null = null;
     let fpsParam: string | undefined;
+    const hasWeight = this.index !== weightStart;
     const fpsToken = this.peek();
     if (fpsToken.kind === 'identifier' && fpsToken.text === 'fps') {
       this.advance();
@@ -495,6 +497,27 @@ class Parser {
         }
         fps = parsed.value;
       }
+    }
+
+    const header = this.peek();
+    if (header.kind === 'identifier' && header.text === 'spline') {
+      if (iterators.length || hasWeight)
+        fail('LANG-E009', 'Spline rules cannot have iterators or weights', header.span);
+      this.advance();
+      if (!this.isPunctuation('{'))
+        fail('LANG-E009', 'Expected a body immediately after spline', this.peek().span);
+      const { body, splineTimes } = this.parseSpline();
+      return {
+        kind: 'rule',
+        name: nameToken.text,
+        weight,
+        iterators,
+        fps,
+        ...(fpsParam === undefined ? {} : { fpsParam }),
+        body,
+        splineTimes,
+        span: makeSpan(start.span, body.span),
+      };
     }
 
     let animationMode: 'rigid' | 'dynamic' | undefined;
@@ -525,6 +548,36 @@ class Parser {
       body,
       span: makeSpan(start.span, body.span),
     };
+  }
+
+  private parseSpline(): { body: Shape; splineTimes: number[] } {
+    const open = this.expectPunctuation('{');
+    const items: Command[] = [];
+    const splineTimes: number[] = [];
+    while (!this.isPunctuation('}')) {
+      const key = this.peek();
+      if (key.kind !== 'identifier' || key.text.toUpperCase() !== 'FRAME')
+        fail('LANG-E009', 'Expected a timed FRAME in spline rule', key.span);
+      this.advance();
+      this.expectPunctuation('(');
+      const time = this.parseSignedNumber();
+      const previous = splineTimes.at(-1);
+      if (
+        !Number.isFinite(time.value) ||
+        (previous === undefined ? time.value !== 0 : time.value <= previous)
+      )
+        fail('LANG-E013', 'Spline times must start at zero and strictly increase', time.span);
+      this.expectPunctuation(')');
+      const body = this.parseShape();
+      for (const item of body.items)
+        if (item.kind !== 'transform')
+          fail('LANG-E009', 'Spline poses accept only transforms', item.span);
+      splineTimes.push(time.value);
+      items.push({ kind: 'command', name: 'FRAME', body, span: makeSpan(key.span, body.span) });
+    }
+    const close = this.advance();
+    if (items.length < 2) fail('LANG-E013', 'A spline needs at least two timed frames', close.span);
+    return { body: { kind: 'shape', items, span: makeSpan(open.span, close.span) }, splineTimes };
   }
 
   private parseShape(): Shape {

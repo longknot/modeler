@@ -179,7 +179,41 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
     fail('IR-E002', `${path}.fps`, 'Rule fps must be positive');
   }
   validateShape(rule.body, `${path}.body`, sources);
+  if (rule.splineTimes !== undefined) validateSpline(rule, path);
   validateOptionalSourceRef(rule.source, `${path}.source`, sources);
+}
+
+function validateSpline(rule: Record<string, unknown>, path: string): void {
+  const times = asArray(rule.splineTimes, `${path}.splineTimes`);
+  const items = asArray(asRecord(rule.body, path).items, path);
+  if (
+    times.length < 2 ||
+    times.length !== items.length ||
+    rule.weight !== 1 ||
+    rule.animationMode !== undefined ||
+    asArray(rule.iterators, path).length
+  )
+    fail('IR-E002', path, 'Invalid spline header or frame count');
+  let previous = 0;
+  for (let i = 0; i < times.length; i++) {
+    const t = times[i];
+    if (typeof t !== 'number' || !Number.isFinite(t) || (i === 0 ? t !== 0 : t <= previous))
+      fail('IR-E002', `${path}.splineTimes[${i}]`, 'Expected increasing seconds from zero');
+    previous = t;
+    const keyPath = `${path}.body.items[${i}]`;
+    const item = asRecord(items[i], keyPath);
+    if (
+      item.kind !== 'command' ||
+      item.name !== 'FRAME' ||
+      item.profile !== undefined ||
+      item.rails !== undefined ||
+      item.continuation !== undefined ||
+      asArray(asRecord(item.body, keyPath).items, keyPath).some(
+        (t) => asRecord(t, keyPath).kind !== 'transform',
+      )
+    )
+      fail('IR-E002', keyPath, 'Expected transform-only FRAME');
+  }
 }
 
 function validateSelector(value: unknown, path: string, sources: Map<number, number>): void {

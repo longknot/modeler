@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-13
+updated: 2026-12-17
 ---
 
 # SPEC-0100 — Public API
@@ -220,6 +220,8 @@ fallback/retained-animation semantics supplement the contracts below.
   tolerances and deterministic within-plan byte requirements.
 
 ## Grammar and Interface
+
+SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
 
 ```ts
 import type { RenderBackend } from '../render/index.js';
@@ -742,6 +744,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-17 — Extend rules with optional timed spline tracks under SPEC-0870, keeping ordinary FRAME and playback unchanged.
 
 - 2026-11-29 — Approved SPEC0260 photonMapping API/cross-reference after independent review; alternative to targeted reflection replacement, compatible with diffuse maps.
 

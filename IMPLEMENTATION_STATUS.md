@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Timed spline tracks — 2026-12-17
+
+- Implemented and verified SPEC-0870 (ANIM-R051–054). The requested timed FRAME syntax supports both camera motion and geometry iteration. Cubic Hermite positions and aligned normalized quaternion interpolation bake into ordinary fixed-rate tracks. Iteration is uniform in time. Keep key times on sample boundaries for exact hits.
+- Independent specification and conformance reviews passed. Seven new focused tests passed. Library check passed with 1096 tests and 18 skips. Chromium with SwiftShader rendered the README camera and compared six frames of the original and trial Clockwork scenes. All 513 trial poses were checked numerically. A mock backend recorded one upload during the seek sweep.
+- Library changes only. A separate trial file infinite-clockwork-spline.mdg was left in the parent workspace, outside the repositories. Gallery remains unchanged. No publication or deployment. Next step is owner review of camera feel before adopting a reduced route. No open implementation questions.
+
+## Historical handovers
+
 ### Two animated gallery additions — 2026-12-17
 
 - Playground commit 5eac47a adds The Infinite Clockwork under Mechanical and The Temple of the Seven Rays under Sacred Geometry. Both use the supplied sources and generated previews. SPEC-0830 covers editorial additions. No runtime or fixture changes.
 - Independent review passed for RND-R139 and RND-R176. Both scenes compiled and each search matched one card in its category. Library and playground checks passed (1089 and 193 tests respectively, plus three adapter tests). Workspace traceability passed. Pages verified 143 manifests and 442 URLs at both mounts with SwiftShader.
 - Local commits only. No open questions. Next step is owner review before deployment. Preview checks cover the opening frames only.
-
-## Historical handovers
 
 ### Horizontal gallery category chips — 2026-12-16
 

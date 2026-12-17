@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-15
+updated: 2026-12-17
 ---
 
 # SPEC-0010 — Language Grammar
@@ -160,6 +160,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
+
 ### Lexical grammar
 
 ```ebnf
@@ -208,7 +210,10 @@ preset       = "preset" , ident , "{" ,
 assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
-rule         = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
+rule         = spline_rule | ordinary_rule ;
+spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , "spline" , "{", timed_frame, timed_frame, { timed_frame }, "}" ;
+timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
+ordinary_rule = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
                [ "fps" , numeric_value ] , [ "rigid" | "dynamic" ] , shape ;
 iterator_clause = ( ":" | "*" ) , ident ;
 shape        = "{" , { shape_item } , "}" ;
@@ -613,6 +618,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-17 — Extend rules with optional timed spline tracks under SPEC-0870, keeping ordinary FRAME and playback unchanged.
 
 - 2026-12-15 — Implemented and verified the rigidchecks amendment with tagged conformance tests, Node 24 library checks and WebGL2 pose captures.
 

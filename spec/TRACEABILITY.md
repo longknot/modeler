@@ -55,6 +55,10 @@
 | ANIM-R048 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | ANIM-R049 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts` |
 | ANIM-R050 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/rigid-groups.test.ts` |
+| ANIM-R051 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
+| ANIM-R052 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
+| ANIM-R053 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
+| ANIM-R054 | 0870-spline-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/spline.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |

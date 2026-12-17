@@ -35,6 +35,8 @@ export interface SceneDef {
 }
 
 export interface Rule {
+  /** Absolute seconds aligned with transform-only FRAME items on spline rules. */
+  readonly splineTimes?: readonly number[];
   readonly animationMode?: 'rigid' | 'dynamic';
   readonly kind: 'rule';
   readonly name: string;

@@ -1,3 +1,4 @@
+import { type TrackBuilder, appendSpline } from '../animation/spline.js';
 import { type Track, sampleTrack, trackVaries } from '../animation/tracks.js';
 import { glyphProfilePoints } from '../fonts/profile.js';
 import { warpProfile } from '../geometry/rail-warp.js';
@@ -675,7 +676,7 @@ class EvalState {
 
       const rate = this.trackRate(selected);
       const frames: Frame[] = [];
-      this.collectTrackRule(selected, rootFrame(), 0, frames);
+      this.collectTrackRule(selected, rootFrame(), 0, { frames, rate });
       const track: Track = { frames, rate };
       this.tracks.set(name, track);
       return track;
@@ -689,15 +690,23 @@ class EvalState {
     rule: Rule,
     input: MutableFrame,
     depth: number,
-    frames: Frame[],
+    output: TrackBuilder,
   ): MutableFrame {
     if (depth > Math.min(this.limits.depth, TRACK_DEPTH_LIMIT)) {
       fail('EVAL-E003', `Depth limit exceeded in track rule "${rule.name}"`, rule.name);
     }
-    if (rule.iterators.length === 0) {
-      return this.collectTrackShape(rule.body, input, depth, frames);
+    if (rule.splineTimes !== undefined) {
+      appendSpline(output, rule.splineTimes, this.maxiter, (index) => {
+        const key = rule.body.items[index];
+        if (key?.kind !== 'command') fail('EVAL-E008', 'Invalid spline frame', rule.name);
+        return freezeFrame(applyBody(key.body, input));
+      });
+      return input;
     }
-    return this.collectTrackIterators(rule, 0, input, depth, frames, null);
+    if (rule.iterators.length === 0) {
+      return this.collectTrackShape(rule.body, input, depth, output);
+    }
+    return this.collectTrackIterators(rule, 0, input, depth, output, null);
   }
 
   private collectTrackIterators(
@@ -705,12 +714,12 @@ class EvalState {
     index: number,
     frame: MutableFrame,
     depth: number,
-    frames: Frame[],
+    output: TrackBuilder,
     frameIndex: number | null,
   ): MutableFrame {
     const clause = rule.iterators[index];
     if (clause === undefined) {
-      return this.collectTrackShape(rule.body, frame, depth, frames);
+      return this.collectTrackShape(rule.body, frame, depth, output);
     }
     if (!this.groups.has(clause.name)) {
       fail('EVAL-E006', `Unknown track rule "${clause.name}"`, clause.name);
@@ -735,7 +744,7 @@ class EvalState {
           this.recording.eligible = false;
         applyTrackFrame(next, sampled);
       }
-      return this.collectTrackIterators(rule, index + 1, next, depth, frames, frameIndex);
+      return this.collectTrackIterators(rule, index + 1, next, depth, output, frameIndex);
     }
 
     const track = this.collectTrack(clause.name);
@@ -744,7 +753,7 @@ class EvalState {
       if (sampled === undefined) break;
       const next = cloneFrame(frame);
       applyTrackFrame(next, sampled);
-      this.collectTrackIterators(rule, index + 1, next, depth, frames, i);
+      this.collectTrackIterators(rule, index + 1, next, depth, output, i);
     }
     return frame;
   }
@@ -761,12 +770,12 @@ class EvalState {
     shape: Shape,
     input: MutableFrame,
     depth: number,
-    frames: Frame[],
+    output: TrackBuilder,
   ): MutableFrame {
     let frame = cloneFrame(input);
     this.remember(frame);
     for (const item of shape.items) {
-      if (frames.length >= this.maxiter) return frame;
+      if (output.frames.length >= this.maxiter) return frame;
       this.adoptContinuation(item, frame);
       if (item.kind === 'transform') {
         applyTransform(frame, item);
@@ -774,12 +783,12 @@ class EvalState {
         continue;
       }
       if (item.kind === 'repeat') {
-        frame = this.collectTrackRepeat(item, frame, depth, frames);
+        frame = this.collectTrackRepeat(item, frame, depth, output);
         continue;
       }
       if (item.name.toUpperCase() === 'FRAME') {
         const target = applyBody(item.body, frame);
-        frames.push(this.freeze(target));
+        output.frames.push(this.freeze(target));
         replaceFrame(frame, target);
         this.remember(frame);
         continue;
@@ -793,7 +802,7 @@ class EvalState {
           depth: depth + 1,
         });
         if (child !== null) {
-          this.collectTrackRule(child, target, depth + 1, frames);
+          this.collectTrackRule(child, target, depth + 1, output);
         }
         continue;
       }
@@ -811,14 +820,14 @@ class EvalState {
     repeat: Repeat,
     input: MutableFrame,
     depth: number,
-    frames: Frame[],
+    output: TrackBuilder,
   ): MutableFrame {
     if (repeat.iterations > this.maxiter) {
       fail('EVAL-E011', `Repeat count ${repeat.iterations} exceeds maxiter ${this.maxiter}`);
     }
     let frame = cloneFrame(input);
     if (repeat.includeZero) {
-      frame = this.collectTrackShape(repeat.body, frame, depth, frames);
+      frame = this.collectTrackShape(repeat.body, frame, depth, output);
     }
     for (let i = 0; i < repeat.iterations; i++) {
       const first = repeat.body.items[0];
@@ -833,8 +842,8 @@ class EvalState {
       for (const transform of repeat.transforms) {
         applyRepeatTransform(frame, transform, repeat.total);
       }
-      frame = this.collectTrackShape(repeat.body, frame, depth, frames);
-      if (frames.length >= this.maxiter) break;
+      frame = this.collectTrackShape(repeat.body, frame, depth, output);
+      if (output.frames.length >= this.maxiter) break;
     }
     return frame;
   }

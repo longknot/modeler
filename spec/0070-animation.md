@@ -4,7 +4,7 @@ title: Animation and Timeline
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-13
+updated: 2026-12-17
 ---
 
 # SPEC-0070 — Animation and Timeline
@@ -88,6 +88,8 @@ We make time an explicit input so seeking and playback agree exactly.
   emits no geometry.
 
 ## Grammar and Interface
+
+SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
 
 ```ts
 export interface Scheduler {
@@ -188,6 +190,8 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-17 — Extend rules with optional timed spline tracks under SPEC-0870, keeping ordinary FRAME and playback unchanged.
 
 - 2026-11-18 — SPEC-0160 execution layer Verified with shared track sampling,
   frame composition and camera resolution. Component-wise interpolation and

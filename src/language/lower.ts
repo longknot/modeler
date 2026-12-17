@@ -575,6 +575,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
   return {
     kind: 'rule',
     name: rule.name,
+    ...(rule.splineTimes === undefined ? {} : { splineTimes: rule.splineTimes }),
     ...(rule.animationMode === undefined ? {} : { animationMode: rule.animationMode }),
     weight,
     iterators: rule.iterators.map((iterator) => ({
