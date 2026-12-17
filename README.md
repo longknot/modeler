@@ -152,6 +152,54 @@ the reciprocal scale and negates additive colour and weight channels. A zero
 scale has no inverse. Timed inversion also rejects a scale that crosses zero
 between samples (`ANIM-E007`).
 
+### Connecting two paths
+
+Use `: connect(GUIDE, length)` after a named driver to keep a point on
+a guide at a fixed distance from the driver. This length is a 3D straight-line
+distance in their shared local coordinates. Only the driver supplies timing.
+
+```mdg
+param float Reach = 2.18 [2.1, 2.4]
+startshape SCENE
+duration 3
+camerarule CAMERA
+lightrule STUDIO
+rule CAMERA { FRAME {y 1.15 z 5.6 ry 180} }
+rule STUDIO { LIGHT {x -2 y 3 z 4 R 1 G 1 B 1} }
+
+rule POSE { FRAME {} }
+rule CRANK fps 16 { /48*[rz 360] POSE {y .56} }
+rule GUIDE fps 1 spline {
+  FRAME(0) {y 1.5}
+  FRAME(1) {y 3}
+}
+rule PISTON * CRANK : connect(GUIDE, $Reach) { FRAME {} }
+
+rule SCENE { PIN {} HEAD {} }
+rule PIN : CRANK { BALL {s .1 R .1 G .8 B .9} }
+rule HEAD : PISTON { BALL {s .12 R 1 G .55 B .1} }
+```
+
+A guide is an open sequence of line segments between sampled keys. The first
+intersection in guide order wins, including a tangent or endpoint. Reverse
+the guide to search from the other end. The destination inherits the guide's
+interpolated orientation, scale, color and weight. Orienting a rod toward that
+point is a separate operation. You can chain links by appending another
+`: connect(OTHER, length)`.
+
+A single linked star with only `FRAME {}` forwards the driver clock.
+`: PISTON` samples the driver first and solves the constraint at playback time.
+Use `* PISTON` for one pose per driver key. An explicit `fps` on PISTON
+retimes those keys. You can also write `rule HEAD : CRANK : connect(GUIDE, 2.18)`
+directly. A more complex track body bakes ordinary keyframes.
+
+The link holds relative to the sampled path. For example, the crank pin
+travels along short chords between keys. Increase the crank sampling rate
+for a closer circle. A curved guide also depends on its sampling density.
+A branch can change abruptly, and an unreachable guide reports `ANIM-E008`
+at the affected sample, including during a seek. Keep the guide long enough
+over the full driver cycle.
+
 ### Timed camera paths
 
 Use a spline for a camera that should move through a few specific poses.

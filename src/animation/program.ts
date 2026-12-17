@@ -16,7 +16,14 @@ export type FrameProgram =
 export function samplePrograms(
   outputs: readonly FrameProgram[],
   t: number,
+  connections?: ReadonlySet<Track>,
 ): readonly MutableFrame[] {
+  // A missed link must also fail when its body emitted no geometry. Reuse
+  // these checks across all retained outputs belonging to this sample.
+  const resolved = connections?.size ? new Map<Track, Frame | null>() : undefined;
+  if (connections && resolved) {
+    for (const track of connections) resolved.set(track, sampleTrack(track, t));
+  }
   const sampled = new Map<FrameProgram, MutableFrame>();
   for (const output of outputs) {
     const pending = [output];
@@ -40,7 +47,10 @@ export function samplePrograms(
       const frame = cloneFrame(parent);
       if (node.kind === 'transform') applyTransform(frame, node.transform);
       else {
-        const track = node.kind === 'track' ? sampleTrack(node.track, t) : node.frame;
+        const track =
+          node.kind === 'track'
+            ? (resolved?.get(node.track) ?? sampleTrack(node.track, t))
+            : node.frame;
         if (track !== null) applyTrackFrame(frame, track);
       }
       sampled.set(node, frame);

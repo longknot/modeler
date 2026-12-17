@@ -1,10 +1,12 @@
 import { type TrackBuilder, appendSpline } from '../animation/spline.js';
 import {
   type Track,
+  indexedFrame,
   inverseAttachment,
   inverseFrame,
   sampleTrack,
   trackVaries,
+  validateLiveConnections,
 } from '../animation/tracks.js';
 import { glyphProfilePoints } from '../fonts/profile.js';
 import { warpProfile } from '../geometry/rail-warp.js';
@@ -243,6 +245,7 @@ class EvalState {
   private readonly savedFrames: MutableFrame[] = [];
   private readonly queue: Invocation[] = [];
   private readonly tracks = new Map<string, Track>();
+  private readonly linkedTracks = new Map<RuleIterator, Track>();
   private readonly inverseTracks = new Map<string, Track>();
   private readonly collectingTracks = new Set<string>();
   private readonly maxiter: number;
@@ -606,12 +609,15 @@ class EvalState {
       return;
     }
 
-    const track = this.collectTrack(clause.name);
+    const track = this.clauseTrack(clause);
     for (let i = 0; i < track.frames.length; i++) {
-      const sampled = track.frames[i];
-      if (sampled === undefined) break;
+      const sampled = indexedFrame(track, i);
+      if (!sampled) break;
       const next = cloneFrame(frame);
-      applyTrackFrame(next, clause.inverse ? inverseFrame(sampled) : sampled);
+      applyTrackFrame(
+        next,
+        clause.inverse && !clause.connections ? inverseFrame(sampled) : sampled,
+      );
       this.expandIteratorClauses(rule, index + 1, next, depth, i);
     }
   }
@@ -642,10 +648,40 @@ class EvalState {
     return frame;
   }
 
+  private clauseTrack(clause: RuleIterator): Track {
+    if (!clause.connections) return this.collectTrack(clause.name);
+    const cached = this.linkedTracks.get(clause);
+    if (cached) return cached;
+    const source = this.collectTrack(clause.name);
+    const connections = [...(source.connections ?? [])];
+    for (const [index, link] of clause.connections.entries()) {
+      const guide = this.collectTrack(link.name);
+      const frames = guide.connections
+        ? guide.frames.map((_, i) => {
+            const key = indexedFrame(guide, i);
+            if (!key) fail('EVAL-E008', 'Invalid guide key', link.name);
+            return key;
+          })
+        : guide.frames;
+      connections.push({
+        name: link.name,
+        radius: link.radius,
+        guide: frames,
+        invertInput: index === 0 && !!clause.inverse,
+      });
+    }
+    const result = { frames: source.frames, rate: source.rate, connections };
+    this.linkedTracks.set(clause, result);
+    return result;
+  }
+
   private collectTrack(name: string): Track {
     this.rejectMaterialContext(name);
     const cached = this.tracks.get(name);
     if (cached !== undefined) return cached;
+    if (!this.groups.has(name)) fail('EVAL-E006', `Unknown track rule "${name}"`, name);
+    if (this.collectingTracks.size > Math.min(this.limits.depth, TRACK_DEPTH_LIMIT))
+      fail('EVAL-E003', 'Track depth limit exceeded', name);
     if (this.collectingTracks.has(name)) {
       fail('EVAL-E003', `Recursive track "${name}"`, name);
     }
@@ -663,6 +699,25 @@ class EvalState {
         return empty;
       }
 
+      // A pure forwarding rule must not bake the solved positions and
+      // interpolate away the constraint when later sampled by time.
+      const [driver] = selected.iterators;
+      const [item] = selected.body.items;
+      if (
+        selected.iterators.length === 1 &&
+        driver?.mode === 'iterate' &&
+        driver.connections &&
+        selected.body.items.length === 1 &&
+        item?.kind === 'command' &&
+        item.name.toUpperCase() === 'FRAME' &&
+        !item.continuation &&
+        item.body?.items.length === 0
+      ) {
+        const source = this.clauseTrack(driver);
+        const track = { ...source, rate: selected.fps ?? source.rate };
+        this.tracks.set(name, track);
+        return track;
+      }
       const rate = this.trackRate(selected);
       const frames: Frame[] = [];
       this.collectTrackRule(selected, rootFrame(), 0, { frames, rate });
@@ -725,12 +780,15 @@ class EvalState {
       return this.collectTrackIterators(rule, index + 1, next, depth, output, frameIndex);
     }
 
-    const track = this.collectTrack(clause.name);
+    const track = this.clauseTrack(clause);
     for (let i = 0; i < track.frames.length; i++) {
-      const sampled = track.frames[i];
-      if (sampled === undefined) break;
+      const sampled = indexedFrame(track, i);
+      if (!sampled) break;
       const next = cloneFrame(frame);
-      applyTrackFrame(next, clause.inverse ? inverseFrame(sampled) : sampled);
+      applyTrackFrame(
+        next,
+        clause.inverse && !clause.connections ? inverseFrame(sampled) : sampled,
+      );
       this.collectTrackIterators(rule, index + 1, next, depth, output, i);
     }
     return frame;
@@ -830,23 +888,27 @@ class EvalState {
     clause: RuleIterator,
     index: number | null,
   ): { sampled: Frame | null; track?: Track } {
-    const source = this.collectTrack(clause.name);
+    const source = this.clauseTrack(clause);
     if (index !== null) {
-      const key = source.frames[index];
-      return { sampled: key && clause.inverse ? inverseFrame(key) : (key ?? null) };
+      const key = indexedFrame(source, index);
+      return { sampled: key && clause.inverse && !clause.connections ? inverseFrame(key) : key };
     }
     let track = source;
-    if (clause.inverse) {
+    validateLiveConnections(source);
+    if (clause.inverse && !clause.connections) {
       track = this.inverseTracks.get(clause.name) ?? inverseAttachment(source);
       this.inverseTracks.set(clause.name, track);
     }
     if (this.mode === 'profile' && this.profileName && trackVaries(track))
       this.contracts.varyingProfiles.add(this.profileName);
+    if (track.connections) this.recording?.liveConnections.add(track);
     return { sampled: sampleTrack(track, this.options.t), track };
   }
 
   private sampleTrack(name: string, t: number): Frame | null {
-    return sampleTrack(this.collectTrack(name), t);
+    const track = this.collectTrack(name);
+    validateLiveConnections(track);
+    return sampleTrack(track, t);
   }
 
   private pruned(invocation: Invocation): boolean {

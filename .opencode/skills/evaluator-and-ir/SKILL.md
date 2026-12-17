@@ -13,6 +13,10 @@ has no implicit `t`. Repeat expressions and iterator clauses expand in the
 evaluator; track rules capture `FRAME` keyframes. Params are bound during
 lowering. The legacy quantized hash constants are specified in `spec/0040-evaluator.md`.
 
+SPEC-0890. Connected clauses solve in the local coordinates of the driver,
+replace its pose with the first guide intersection and apply the result once.
+Report an unreachable guide as ANIM-E008.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

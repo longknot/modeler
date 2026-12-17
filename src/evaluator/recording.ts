@@ -12,6 +12,7 @@ export class EvaluationRecording {
   readonly dynamicFrames = new WeakSet<Frame>();
   readonly dynamicBoundaries: number[] = [];
   readonly frames = new WeakMap<Frame, FrameProgram>();
+  readonly liveConnections = new Set<Track>();
   readonly lights: FrameProgram[] = [];
   readonly guards: FrameProgram[] = [];
   camera: { readonly name: string; readonly track: Track } | undefined;

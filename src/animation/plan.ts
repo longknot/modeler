@@ -128,6 +128,7 @@ export function createAnimationPlan(
     !cameraTargetIsSafe(recording.camera.track, recording.target.track)
   )
     return null;
+  const liveConnections = recording.liveConnections;
   const boneCount = outputs.length;
   outputs.push(...recording.lights);
   const cameraTrack = recording.camera;
@@ -137,7 +138,7 @@ export function createAnimationPlan(
     plan: {
       kind: boneCount === 0 ? 'uniform' : 'bones',
       sample(t) {
-        const frames = samplePrograms(outputs, t);
+        const frames = samplePrograms(outputs, t, liveConnections);
         const bones: Float32Array[] = [new Float32Array(IDENTITY_MATRIX)];
         for (let i = 0; i < boneCount; i++) {
           const frame = frames[i];

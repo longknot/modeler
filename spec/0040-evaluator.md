@@ -152,6 +152,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+SPEC-0890. Solve each link in driver coordinates and apply the final guide pose once to the caller.
+
 SPEC-0880. After selecting the indexed or timed pose, apply its inverse for a marked iterator clause. The order and indices stay unchanged.
 
 ```ts
@@ -516,6 +518,8 @@ weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
 in reachable track/profile definitions is explicitly rejected.
 
 ## Changelog
+
+- 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 
 - 2026-12-17 — Extend track composition with inverse clauses under SPEC-0880.
 

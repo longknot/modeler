@@ -6,6 +6,8 @@ import { angularSpeedBound, sampleTrack } from './tracks.js';
 
 /** Certify look-at validity between keys using a derivative bound, not sampling alone. */
 export function cameraTargetIsSafe(camera: Track, target: Track): boolean {
+  // A different first intersection can appear discontinuously.
+  if (camera.connections || target.connections) return false;
   const times = new Set([0]);
   for (const track of [camera, target]) {
     for (let i = 0; i < track.frames.length; i++) {

@@ -2,8 +2,18 @@ import { fail } from '../evaluator/errors.js';
 import type { Frame, Quat, Vec4 } from '../ir/index.js';
 import { normalizeQuat, rotateVector, rotationSpeedBound, slerpQuat } from '../math/quaternions.js';
 import { lerp, lerpVec3, lerpVec4 } from '../math/vectors.js';
+import { firstIntersection } from './connect.js';
+
+export interface Connection {
+  readonly name: string;
+  readonly radius: number;
+  readonly guide: readonly Frame[];
+  readonly invertInput: boolean;
+}
 
 export interface Track {
+  /** Keep original driver keys. Solving after interpolation preserves the constraint. */
+  readonly connections?: readonly Connection[];
   /** For timed inverse attachments keep the original keys until after interpolation. */
   readonly inverse?: boolean;
   readonly frames: readonly Frame[];
@@ -12,7 +22,50 @@ export interface Track {
 
 export function sampleTrack(track: Track, t: number): Frame | null {
   const frame = sampleForward(track, t);
-  return frame && track.inverse ? inverseFrame(frame) : frame;
+  return frame && resolvePose(track, frame);
+}
+
+export function indexedFrame(track: Track, index: number): Frame | null {
+  const key = track.frames[index];
+  return key ? resolvePose(track, key) : null;
+}
+
+/** All possible outputs lie on the last guide, even if the driver keys
+ * alone would miss a scale or attribute change between solutions. */
+export function poseRange(track: Track): readonly Frame[] {
+  return track.connections?.at(-1)?.guide ?? track.frames;
+}
+
+function resolvePose(track: Track, input: Frame): Frame {
+  const frame = track.connections ? followLinks(input, track.connections) : input;
+  return track.inverse ? inverseFrame(frame) : frame;
+}
+
+function followLinks(input: Frame, links: readonly Connection[]): Frame {
+  let frame = input;
+  for (const link of links) {
+    if (link.invertInput) frame = inverseFrame(frame);
+    const { a, b, fraction } = firstIntersection(
+      frame.position,
+      link.guide,
+      link.radius,
+      link.name,
+    );
+    frame =
+      fraction === 0
+        ? normalizedFrame(a)
+        : fraction === 1
+          ? normalizedFrame(b)
+          : interpolateFrame(a, b, fraction);
+    if (
+      !frame.position.every(Number.isFinite) ||
+      !Number.isFinite(frame.scale) ||
+      !frame.color.every(Number.isFinite) ||
+      !frame.weight.every(Number.isFinite)
+    )
+      fail('EVAL-E008', 'Nonfinite connection pose', link.name);
+  }
+  return frame;
 }
 
 function reciprocal(scale: number): number {
@@ -24,14 +77,27 @@ function reciprocal(scale: number): number {
 
 /** Timed tracks visit the intervals too. Indexed consumption only visits individual keys. */
 export function inverseAttachment(track: Track): Track {
+  validateScaleRange(poseRange(track));
+  return { ...track, inverse: true };
+}
+
+export function validateLiveConnections(track: Track): void {
+  if (!track.connections) return;
+  let range = track.frames;
+  for (const link of track.connections) {
+    if (link.invertInput) validateScaleRange(range);
+    range = link.guide;
+  }
+}
+
+function validateScaleRange(frames: readonly Frame[]): void {
   let previous: number | undefined;
-  for (const frame of track.frames) {
+  for (const frame of frames) {
     reciprocal(frame.scale);
     if (previous !== undefined && Math.sign(previous) !== Math.sign(frame.scale))
       fail('ANIM-E007', 'Cannot invert a track whose scale crosses zero');
     previous = frame.scale;
   }
-  return { ...track, inverse: true };
 }
 
 function negate([a, b, c, d]: Vec4): Vec4 {
@@ -86,6 +152,8 @@ export function trackVaries(track: Track): boolean {
   );
 }
 
+function normalizedFrame(frame: Frame): Frame;
+function normalizedFrame(frame: Frame | undefined): Frame | null;
 function normalizedFrame(frame: Frame | undefined): Frame | null {
   if (frame === undefined) return null;
   const orientation = normalizeQuat(frame.orientation);

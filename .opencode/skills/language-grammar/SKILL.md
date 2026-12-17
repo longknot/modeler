@@ -18,6 +18,10 @@ Expressions are specified separately in `spec/0015-expression-language.md`; the
 parser should parse `{function ...}` bodies into that AST using the same token
 stream. Parse errors are returned as values with `LANG-E###` or `EXPR-E###` diagnostics.
 
+SPEC-0890. Lowercase `: connect(guide, radius)` is a contextual suffix on an
+existing iterator. Preserve its span and order, resolve parameter radii during
+lowering and reject negative lengths.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

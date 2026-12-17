@@ -8,6 +8,7 @@ import { cross, dot, length, subtract } from '../math/vectors.js';
 import { type ProgramAnalysis, finiteBounds, maxScale, minScale } from './analysis.js';
 import { samplePrograms } from './program.js';
 import type { FrameProgram } from './program.js';
+import { poseRange } from './tracks.js';
 
 type TrackNode = Extract<FrameProgram, { readonly kind: 'track' }>;
 interface LocalFrame {
@@ -54,10 +55,10 @@ class Groups {
     for (const item of pending.reverse()) {
       let safe = item.kind === 'constant' || this.invariant.get(item.input) === true;
       if (item.kind === 'track') {
-        const first = item.track.frames[0];
+        const frames = poseRange(item.track);
+        const first = frames[0];
         safe &&=
-          first !== undefined &&
-          item.track.frames.every((frame) => Object.is(frame.scale, first.scale));
+          first !== undefined && frames.every((frame) => Object.is(frame.scale, first.scale));
       }
       this.invariant.set(item, safe);
       this.depths.set(item, item.kind === 'constant' ? 0 : (this.depths.get(item.input) ?? 0) + 1);

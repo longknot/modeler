@@ -173,6 +173,19 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
     const record = asRecord(iterator, iteratorPath);
     asString(record.name, `${iteratorPath}.name`);
     if (record.inverse !== undefined) asBoolean(record.inverse, `${iteratorPath}.inverse`);
+    if (record.connections !== undefined) {
+      const links = asArray(record.connections, `${iteratorPath}.connections`);
+      if (!links.length)
+        fail('IR-E002', `${iteratorPath}.connections`, 'Expected a nonempty connection list');
+      for (const [index, entry] of links.entries()) {
+        const path = `${iteratorPath}.connections[${index}]`;
+        const link = asRecord(entry, path);
+        if (!asString(link.name, `${path}.name`))
+          fail('IR-E002', `${path}.name`, 'Expected a guide name');
+        if (asFiniteNumber(link.radius, `${path}.radius`) < 0)
+          fail('IR-E002', `${path}.radius`, 'Expected a nonnegative radius');
+      }
+    }
     validateEnum(record.mode, ['attach', 'iterate'], `${iteratorPath}.mode`);
   });
   const fps = asNullableFiniteNumber(rule.fps, `${path}.fps`);

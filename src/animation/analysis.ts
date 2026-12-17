@@ -1,7 +1,7 @@
 import type { Frame } from '../ir/index.js';
 import { normalizeQuat } from '../math/quaternions.js';
 import type { FrameProgram } from './program.js';
-import type { Track } from './tracks.js';
+import { type Track, poseRange } from './tracks.js';
 
 export interface FrameBounds {
   readonly scaleMin: number;
@@ -33,11 +33,12 @@ function constantBounds(frame: Frame): FrameBounds {
 }
 
 export function trackBounds(track: Track): FrameBounds {
-  const first = track.frames[0];
+  const frames = poseRange(track);
+  const first = frames[0];
   if (first === undefined) throw new Error('Empty track has no bounds');
   let result = constantBounds(first);
-  for (let i = 1; i < track.frames.length; i++) {
-    const frame = track.frames[i];
+  for (let i = 1; i < frames.length; i++) {
+    const frame = frames[i];
     if (frame === undefined) continue;
     const next = constantBounds(frame);
     result = {

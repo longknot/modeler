@@ -89,6 +89,8 @@ We make time an explicit input so seeking and playback agree exactly.
 
 ## Grammar and Interface
 
+SPEC-0890. Sample the driver before solving a live connection. A simple forwarding rule preserves live sampling.
+
 SPEC-0880. Inverse attachments interpolate before inversion, including during retained replay. Reject singular inverses with ANIM-E007.
 
 SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
@@ -192,6 +194,8 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 
 - 2026-12-17 — Extend track composition with inverse clauses under SPEC-0880.
 

@@ -4,7 +4,7 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-15
+updated: 2026-12-17
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
@@ -91,6 +91,8 @@ replacement; `spec/0020-preprocessor.md` is `Superseded`.
   deterministic for identical input sources and resolver behavior.
 
 ## Grammar and Interface
+
+SPEC-0890. A connect radius accepts a numeric parameter reference and is checked after binding.
 
 Final v1 syntax (this grammar is mirrored in `spec/0010-language-grammar.md`):
 
@@ -392,6 +394,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 
 - 2026-11-15 — Created; replaces the text preprocessor per ADR-0008.
 - 2026-11-15 — Resolved the approval-blocking questions and approved under

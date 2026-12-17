@@ -454,11 +454,34 @@ class Parser {
       const inverse = this.isPunctuation('~');
       if (inverse) this.advance();
       const iteratorName = this.expectIdentifier();
+      const connections = [];
+      let end = iteratorName;
+      while (
+        this.isPunctuation(':') &&
+        this.peekAhead(1)?.text === 'connect' &&
+        this.peekAhead(2)?.text === '('
+      ) {
+        const colon = this.advance();
+        this.advance();
+        this.expectPunctuation('(');
+        const guide = this.expectIdentifier();
+        this.expectPunctuation(',');
+        const radius = this.parseNumericValue();
+        if (radius.kind === 'number' && (!Number.isFinite(radius.value) || radius.value < 0))
+          fail('LANG-E013', 'Connection radius must be finite and nonnegative', radius.span);
+        end = this.expectPunctuation(')');
+        connections.push({
+          name: guide.text,
+          radius: radius.kind === 'number' ? radius.value : radius.name,
+          span: makeSpan(colon.span, end.span),
+        });
+      }
       iterators.push({
         name: iteratorName.text,
         ...(inverse ? { inverse: true } : {}),
         mode: modeToken.text === ':' ? 'attach' : 'iterate',
-        span: makeSpan(modeToken.span, iteratorName.span),
+        span: makeSpan(modeToken.span, end.span),
+        ...(connections.length ? { connections } : {}),
       });
     }
 

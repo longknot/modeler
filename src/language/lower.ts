@@ -582,6 +582,26 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
       name: iterator.name,
       mode: iterator.mode,
       ...(iterator.inverse ? { inverse: true } : {}),
+      ...(iterator.connections
+        ? {
+            connections: iterator.connections.map((link) => {
+              let radius = link.radius;
+              if (typeof radius === 'string') {
+                const resolved = resolveNumericParam(radius, context.values, link.span);
+                if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
+                radius = resolved.value;
+              }
+              if (!Number.isFinite(radius) || radius < 0)
+                failAt(
+                  'LANG-E013',
+                  'Connection radius must be finite and nonnegative',
+                  link.span,
+                  context.sourceId,
+                );
+              return { name: link.name, radius };
+            }),
+          }
+        : {}),
     })),
     fps,
     body: lowerShape(rule.body, context),

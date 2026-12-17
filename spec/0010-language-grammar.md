@@ -160,6 +160,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+SPEC-0890. A named iterator may have contextual `: connect(guide, radius)` suffixes.
+
 SPEC-0880. A single optional `~` punctuation token between an iterator operator and its name requests pose inversion.
 
 SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
@@ -620,6 +622,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 
 - 2026-12-17 — Extend track composition with inverse clauses under SPEC-0880.
 

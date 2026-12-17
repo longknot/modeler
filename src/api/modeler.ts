@@ -13,6 +13,7 @@ import {
   sceneCameraFrame,
   zoomCamera,
 } from '../camera/index.js';
+import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
 import { exportPNG as encodePng, exportSTL as encodeStl } from '../export/index.js';
 import { buildGeometry, joinGeometry } from '../geometry/index.js';
@@ -567,6 +568,7 @@ class ModelerViewImpl implements ModelerView {
         this.submitSample({ ...compiled, ...compiled.plan.sample(t) }, compiled);
       } catch (error) {
         if (error instanceof ModelerError) throw error;
+        if (error instanceof EvalFailure) failure(error.diagnostic.code, error.diagnostic.message);
         failure('API-E004', error instanceof Error ? error.message : 'Animation sampling failed');
       }
       return;

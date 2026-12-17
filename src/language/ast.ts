@@ -27,6 +27,11 @@ export interface Rule {
 }
 
 export interface RuleIterator {
+  readonly connections?: readonly {
+    readonly name: string;
+    readonly radius: number | string;
+    readonly span: Span;
+  }[];
   readonly inverse?: boolean;
   readonly name: string;
   readonly mode: 'attach' | 'iterate';
