@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Modeler 0.2.0 — 2026-12-18
+
+- Updated @longknot/modeler from 0.1.3 to 0.2.0 under existing SPEC-0100 API-R001, synchronizing package.json, both root lockfile versions and the exported VERSION. Dependency versions are unchanged.
+- Node 24 npm run check and npm run test:package passed. SPEC-0810 verification installed the tarball in a fresh project, checked all five ESM entrypoints and strict NodeNext and Bundler types, and rendered the UMD bundle in software Chromium. The installed package also ran the gallery's Infinite Clockwork through 961 seeks with one upload in a mock backend.
+- Verified tarball SHA256 67c77ecb65edc26e3dd101b76a9480d695ec05bff1c92d69eb5c9db9054fd36e. No open decisions. Local version bump only. No tag, push or publication. For a future release, verify the artifact again if its contents change.
+
+## Historical handovers
+
 ### Infinite Clockwork gallery update — 2026-12-18
 
 - Playground 4da9ada updates the existing Mechanical entry in place, as requested. The source matches ../infinite-clockwork-connect-pendulum.mdg (55,823 bytes) and includes the pending camera spline. The preceding working source matches ../infinite-clockwork-spline-24.mdg. The related preview and catalog edits are included. No new library behavior or requirements.
 - Regenerated the gallery preview and provenance under SPEC-0660 and SPEC-0830. Chromium with SwiftShader found one matching card, decoded its 192 px thumbnail, compiled the 32-second tour, sought to 20.44 seconds and resumed playback. Both repository checks and workspace traceability passed.
 - No open decisions. When deploying, the playground Pages workflow needs a library revision with native connect support (a87ebd2 or later on main). Local commits only. No push or deployment.
-
-## Historical handovers
 
 ### Quaternion regulator in the Clockwork experiment — 2026-12-17
 
