@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Gallery curation and Text category — 2026-12-18
+
+- Playground e547eaf removes 14 samples and their unused previews under SPEC-0830. The gallery now has 142 entries. The Experimental Branching Coral was removed and the Biology version remains. Frozen fixtures are unchanged.
+- The three font samples now live under `text/`. Chromium with SwiftShader confirmed all three opened from the Text filter and their previous flat `?sample=` links. The Pages smoke test verified 142 manifests and 439 built URLs at each mount.
+- Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 192 passed and 17 skipped plus three passing adapter tests. No open decisions or further implementation tasks. Local commits only. Deployment remains separate.
+
+## Historical handovers
+
 ### Procedural Ribbon — 2026-12-18
 
 - Playground 01fa068 adds experimental/procedural-ribbon.mdg and gallery assets under SPEC-0830. This static trefoil combines all five SPEC-0910 selectors at 721 indices. A one-key delay converts positions to ALINETO displacements. The winding projection controls taper and tilt. Generic weights carry UV plus native H/L tints without an external texture.
 - Checked all three presets and three parameter extremes against the analytic path and expected widths. Each mesh had 28,800 nondegenerate triangles. The seam closed within 5e-15, with V wrapping from 1 to 0. No transverse triangle intersections were detected. Chromium with SwiftShader loaded the Experimental entry, switched presets and orbited the scene. The 2160 × 2160 preview is ../procedural-ribbon.png outside the repositories.
 - Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 206 passed and 17 skipped plus three passing adapter tests. No open decisions. Requires library cf885e3 or later. Local commits only.
-
-## Historical handovers
 
 ### Robotic Arm — 2026-12-18
 
