@@ -4,7 +4,7 @@ title: WebGPU Progressive Path Tracer
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-06
+updated: 2026-12-19
 ---
 
 # SPEC-0190 — WebGPU Progressive Path Tracer
@@ -2616,6 +2616,18 @@ by this Draft.
 
 ## Changelog
 
+- 2026-12-19 — Implemented and verified RND-R088 in playground 1328e4a.
+  Independent conformance review, both project checks and workspace traceability
+  passed. Chromium with SwiftShader verified raster projection, rectangular
+  tracing and export, fixed sizes, rejected resizes and DPR changes. Software
+  tracing at full size needed extended waits for capture and 128-sample startup.
+
+- 2026-12-19 — Approved the RND-R088 amendment under ADR-0009 after independent
+  review and self-review. The requested full-container playground viewer needs
+  independent axis sizing and CAM-R007 projection on the initial frame and
+  after resize. This supersedes the inset square in automatic modes while
+  preserving explicit square tracing presets, raster PNG size and gallery art.
+
 - 2026-12-05 — SPEC-0620 adds optional HDR environment maps and specifies the
   normal-map-cache bypass before implementation; constant-only baseline remains
   the behavior when environmentMap is omitted.
@@ -3317,12 +3329,18 @@ and getPhotonMappingStats() to ./render. It is independent of diffuse maps and
 mutually exclusive with targeted reflection replacement. Existing modes/defaults
 remain unchanged; SPEC-0260 defines caustic replacement and cache lifecycle.
 
-### Canvas-sized wrapper preview (2026-11-29)
+### Canvas-sized wrapper preview (2026-12-19)
 
 - **RND-R088** (MUST) The wrapper resolution selector MUST retain its fixed sizes
-  including384, offer Canvas 1x and Canvas native, and default to Canvas 1x. For the existing square
-  canvas CSS side=max(1,floor(min(viewportWidth,viewportHeight)-16)), 1x MUST use
-  that side and native MUST use max(1,round(side*devicePixelRatio)). The accepted
+  including 384, offer Canvas 1x and Canvas native, and default to Canvas 1x.
+  WebGL2 and WebGPU raster and both canvas-sized tracing modes MUST fill the
+  playground's #view rectangle without an inset. Each backing axis independently
+  uses max(1, round(cssExtent * factor)), with factor 1 for Canvas 1x and
+  devicePixelRatio for native and raster. Numeric tracing presets MUST retain
+  their selected square backing and fit a centered square to the shorter
+  container side. On initial display and each accepted backing change the
+  playground MUST use the accepted width/height for camera projection (CAM-R007)
+  without recompiling the scene or resetting camera or playback. The accepted
   backing dimensions MUST be displayed and ray-traced PNG exports MUST use those
   accepted dimensions, including after a rejected resize. Fixed exports remain
   at their accepted selected dimensions. Automatic viewport/DPR resize MUST be
@@ -3332,16 +3350,24 @@ remain unchanged; SPEC-0260 defines caustic replacement and cache lifecycle.
   pending automatic work. Unchanged rounded dimensions MUST NOT reset accumulation.
   DPR-only changes MUST be observed without relying on a window resize event.
   Explicit selector changes MUST apply immediately. Failed resize MUST report an
-  error and preserve the backend's last accepted render and displayed dimensions.
+  error and preserve the last accepted backing dimensions, aspect and image.
   Timers, animation frames and DPR listeners MUST be removed on teardown. Raster
-  preview/export behavior and backend rendering APIs remain unchanged.
+  PNG exports remain 1024 × 1024. Gallery generation MUST continue to capture
+  square compositions for 192 × 192 previews without stretching the image.
+  Backend APIs and the library camera model remain unchanged.
 Webapp startup resolution/sample defaults are Canvas1×/128 under SPEC0640; the
 library backend's own omitted-option defaults are unchanged.
 
-Test: ../webapp/test/conformance/pathtracer/canvas-resolution.test.ts — [RND-R088] wrapper
-resolution arithmetic and optional native browser witness; webapp/test/browser.test.mjs
-checks fixed/1x/native backing sizes at DPR1/2, resize debounce, failed resize,
-PNG dimensions and backend switches. Numeric/DPR change arithmetic has CPU checks.
+Given a 760 × 420 container at DPR 2, when a raster or native preview opens,
+then its backing is 1520 × 840. Canvas 1x uses 760 × 420 and fixed 384 uses
+384 × 384. Given a change to 420 × 760, when resizing settles, then both
+automatic axes follow the new rectangle and a sphere still projects as a circle.
+
+Test: ../modeler-playground/test/conformance/pathtracer/canvas-resolution.test.ts — [RND-R088] wrapper
+resolution arithmetic and optional native browser witness. The playground's
+test/browser.test.mjs checks full-container sizing, circular projection,
+fixed/1x/native backing sizes at DPR1/2, resize debounce, failed resize,
+PNG dimensions and backend switches. Verify a square render during gallery generation.
 
 Changelog: 2026-11-29 — Draft owner-requested wrapper amendment; independent review
 pending before implementation. No backend API/DSL changes.

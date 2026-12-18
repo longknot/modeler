@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Full-container playground preview and North Pole Toy Factory — 2026-12-19
+
+- Playground 7bebd27 adds the supplied north-pole-factory.mdg unchanged after Happy Christmas Tree. The updated catalog has 143 entries. Playground 1328e4a fills the preview pane in both raster backends and automatic tracing modes under SPEC-0190 RND-R088. Commit the camera aspect only after backend resize succeeds. Explicit fixed tracing presets, raster PNG exports and gallery art retain square framing. Expanded tracing controls scroll to keep the scene visible.
+- Chromium with SwiftShader verified the Christmas search, animation playback and the factory at eight seconds through desktop, portrait and phone resizes. Four raster browser tests passed, including circular projection, failed compilation recovery and PNG export. The full-size tracing resize test needed a longer software-rendering wait for download. It passed with a 1140 × 449 capture, DPR change, expanded controls, rejected resize recovery and backend switching.
+- Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 194 passed and 17 skipped plus three passing adapter tests. Verified 128-sample startup at DPR 1 and 2 in separate runs with extra time for software rendering. The optional browser tests retain the usual 30-second waits, which can time out on SwiftShader. No library runtime changes. Local commits only. Deployment remains separate.
+
+## Historical handovers
+
 ### Modeler 0.2.1 — 2026-12-18
 
 - Bumped @longknot/modeler to 0.2.1 under SPEC-0100 API-R001. The package manifest, both root lockfile versions and exported VERSION agree. Dependencies are unchanged.
 - Node 24 npm run check passed with 1,131 tests passing and 18 skipped. npm run test:package verified all five ESM entrypoints, strict NodeNext and Bundler types, and UMD rendering in Chromium with SwiftShader. The fresh installation also played Vanguard through 289 seeks with one geometry upload and exact loop closure on a mock backend.
-- Verified tarball SHA256 0ab52a40c4ebf3972fdfe03f243dd0023b44e25935c50e53c46b9614979c228a. Local version bump only. No tag, push or npm publication. Publication is a separate step if requested.
-
-## Historical handovers
+- Published the verified tarball to npm with public access. The registry reported 0.2.1 as latest and its SHA-512 integrity matched. After propagation the public download matched the local tarball byte for byte (SHA256 0ab52a40c4ebf3972fdfe03f243dd0023b44e25935c50e53c46b9614979c228a). No Git tag or push.
 
 ### Vanguard radial engine — 2026-12-18
 
