@@ -465,14 +465,18 @@ class Parser {
         this.advance();
         this.expectPunctuation('(');
         const guide = this.expectIdentifier();
-        this.expectPunctuation(',');
-        const radius = this.parseNumericValue();
-        if (radius.kind === 'number' && (!Number.isFinite(radius.value) || radius.value < 0))
-          fail('LANG-E013', 'Connection radius must be finite and nonnegative', radius.span);
+        let radius: number | string | undefined;
+        if (this.isPunctuation(',')) {
+          this.advance();
+          const value = this.parseNumericValue();
+          if (value.kind === 'number' && (!Number.isFinite(value.value) || value.value < 0))
+            fail('LANG-E013', 'Connection radius must be finite and nonnegative', value.span);
+          radius = value.kind === 'number' ? value.value : value.name;
+        }
         end = this.expectPunctuation(')');
         connections.push({
           name: guide.text,
-          radius: radius.kind === 'number' ? radius.value : radius.name,
+          ...(radius !== undefined ? { radius } : {}),
           span: makeSpan(colon.span, end.span),
         });
       }

@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # SPEC-0010 — Language Grammar
@@ -162,6 +162,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 SPEC-0890. A named iterator may have contextual `: connect(guide, radius)` suffixes.
 
+SPEC-0900 permits the one-argument form `: connect(guide)` for closest-point projection.
+
 SPEC-0880. A single optional `~` punctuation token between an iterator operator and its name requests pose inversion.
 
 SPEC-0870 adds optional `readonly splineTimes?: readonly number[]` to spline Rules in AST and SceneDef. Timed FRAME poses are independent within these rules. Their expansion produces ordinary constant-rate samples for the existing runtime and API.
@@ -219,7 +221,8 @@ spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , "spline" , "{", time
 timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
 ordinary_rule = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
                [ "fps" , numeric_value ] , [ "rigid" | "dynamic" ] , shape ;
-iterator_clause = ( ":" | "*" ) , [ "~" ] , ident ;
+iterator_clause = ( ":" | "*" ) , [ "~" ] , ident , { link } ;
+link         = ":" , "connect" , "(" , ident , [ "," , numeric_value ] , ")" ;
 shape        = "{" , { shape_item } , "}" ;
 shape_item   = transform | repeat | command | rule_ref ;
 command      = profile_command | ident , [ shape ] ;
@@ -622,6 +625,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-18 — Extend connections with closest-point projection under SPEC-0900.
 
 - 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 

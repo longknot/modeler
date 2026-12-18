@@ -200,6 +200,47 @@ A branch can change abruptly, and an unreachable guide reports `ANIM-E008`
 at the affected sample, including during a seek. Keep the guide long enough
 over the full driver cycle.
 
+### Projecting onto a guide
+
+Use `: connect(GUIDE)` to take the complete pose at the **closest point**
+on the sampled guide. Modeler checks every segment in 3D, clamps to the
+ends and takes the earliest point in traversal order on ties. A single key
+works as a point. An empty guide reports `ANIM-E008`. Writing
+`: connect(GUIDE, 0)` still requires the driver to touch the guide.
+
+This pendulum uses the same horizontal line twice. The first projection
+gives translation alone. The second also interpolates between −15° and
++15°. Undoing the first translation keeps the pivot stationary.
+
+```mdg
+startshape SCENE
+duration 2
+camerarule CAMERA
+lightrule LIGHTS
+rule CAMERA { FRAME {y -1 z -4} }
+rule LIGHTS { LIGHT {x -2 y 2 z -3 R 1 G 1 B 1} }
+rule POSE { FRAME {} }
+rule DRIVER fps 16 { 32*[rz -11.25] POSE {y 1} }
+rule AXIS { POSE {x -1} POSE {x 1} }
+rule GUIDE { POSE {x -1 rz -15} POSE {x 1 rz 15} }
+rule SLIDE * DRIVER : connect(AXIS) { FRAME {} }
+rule SWING * DRIVER : connect(GUIDE) { FRAME {} }
+
+rule SCENE { BALL {s .1 R 1 G .6 B .2} PENDULUM {} }
+rule PENDULUM : ~SLIDE : SWING {
+  ROD {rx 90 R 1 G .6 B .2}
+  BALL {y -2 s .24 R .05 G .77 B .85}
+}
+rule ROD { MOVETO {} LINETO(ROUND) {z 2} }
+rule ROUND { 12*{rz 30} VERTEX {x .027 ry 90} CLOSE }
+```
+
+The driver starts above the center. At each driver key the angle in
+degrees is `15 sin(πt)` for time in seconds. Between keys the projection
+follows the chords of the sampled circle. Increase the driver's sample
+density for smoother motion. A curved guide can switch branches abruptly
+where two different points are equally close.
+
 ### Timed camera paths
 
 Use a spline for a camera that should move through a few specific poses.

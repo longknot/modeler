@@ -5,13 +5,20 @@
 
 ## Handover
 
+### Closest-point guide projection — 2026-12-18
+
+- SPEC-0900 verified after independent reviews. Omit the radius in connect(GUIDE) to project onto the nearest point of the open sampled guide. Earliest traversal wins ties. A supplied zero still requires coincidence. The README includes a pendulum with a fixed pivot.
+- Seven new tests cover ANIM-R064 through ANIM-R066, including crossed guides, distant drivers and out-of-order retained seeks. npm run check passed with 1,121 tests passing and 18 skipped. Workspace traceability passed.
+- Standalone ../infinite-clockwork-projection.mdg keeps the pivot stationary with maximum angular error below 1.4e-13 degrees at 513 keys. The driver follows chords between keys. Compared to the gallery quaternion version, only the pendulum matrix changed above 1e-12 across 2,049 times. Both used one upload. Rendered ../projected-pendulum.mdg to ../projected-pendulum.mp4 with SwiftShader.
+- No open decisions. Gallery files unchanged. The new operator requires a build after npm 0.2.0. No version bump, push or publication.
+
+## Historical handovers
+
 ### Modeler 0.2.0 — 2026-12-18
 
 - Updated @longknot/modeler from 0.1.3 to 0.2.0 under existing SPEC-0100 API-R001, synchronizing package.json, both root lockfile versions and the exported VERSION. Dependency versions are unchanged.
 - Node 24 npm run check and npm run test:package passed. SPEC-0810 verification installed the tarball in a fresh project, checked all five ESM entrypoints and strict NodeNext and Bundler types, and rendered the UMD bundle in software Chromium. The installed package also ran the gallery's Infinite Clockwork through 961 seeks with one upload in a mock backend.
 - Verified tarball SHA256 67c77ecb65edc26e3dd101b76a9480d695ec05bff1c92d69eb5c9db9054fd36e. Published the verified tarball to the public npm registry. The registry confirmed 0.2.0 as latest with matching SHA-512 integrity. Public tarball requests still returned HTTP 404 when the owner ended monitoring. Check download availability if needed. Do not republish this version. No Git tag or push.
-
-## Historical handovers
 
 ### Infinite Clockwork gallery update — 2026-12-18
 

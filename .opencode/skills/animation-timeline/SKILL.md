@@ -15,6 +15,8 @@ SPEC-0890. Forwarding rules keep driver keys and solve live connections after
 sampling. Use the final guide range for retained bounds. Check live misses
 before submission even if a clause emits no geometry.
 
+SPEC-0900. Project after sampling the driver. Interpolate the complete pose of the nearest guide segment. Replay independently of previous seeks.
+
 ## Model
 
 - SPEC-0570 uses unit orientation, shortest-path SLERP and independent linear

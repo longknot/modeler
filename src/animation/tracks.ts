@@ -2,11 +2,11 @@ import { fail } from '../evaluator/errors.js';
 import type { Frame, Quat, Vec4 } from '../ir/index.js';
 import { normalizeQuat, rotateVector, rotationSpeedBound, slerpQuat } from '../math/quaternions.js';
 import { lerp, lerpVec3, lerpVec4 } from '../math/vectors.js';
-import { firstIntersection } from './connect.js';
+import { closestPoint, firstIntersection } from './connect.js';
 
 export interface Connection {
   readonly name: string;
-  readonly radius: number;
+  readonly radius: number | undefined;
   readonly guide: readonly Frame[];
   readonly invertInput: boolean;
 }
@@ -45,12 +45,10 @@ function followLinks(input: Frame, links: readonly Connection[]): Frame {
   let frame = input;
   for (const link of links) {
     if (link.invertInput) frame = inverseFrame(frame);
-    const { a, b, fraction } = firstIntersection(
-      frame.position,
-      link.guide,
-      link.radius,
-      link.name,
-    );
+    const { a, b, fraction } =
+      link.radius === undefined
+        ? closestPoint(frame.position, link.guide, link.name)
+        : firstIntersection(frame.position, link.guide, link.radius, link.name);
     frame =
       fraction === 0
         ? normalizedFrame(a)

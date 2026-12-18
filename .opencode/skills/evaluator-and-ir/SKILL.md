@@ -17,6 +17,8 @@ SPEC-0890. Connected clauses solve in the local coordinates of the driver,
 replace its pose with the first guide intersection and apply the result once.
 Report an unreachable guide as ANIM-E008.
 
+SPEC-0900. When radius is absent, project onto the closest point of the open sampled guide. Break ties in traversal order. An empty guide reports ANIM-E008.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

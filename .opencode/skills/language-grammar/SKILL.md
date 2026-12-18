@@ -22,6 +22,8 @@ SPEC-0890. Lowercase `: connect(guide, radius)` is a contextual suffix on an
 existing iterator. Preserve its span and order, resolve parameter radii during
 lowering and reject negative lengths.
 
+SPEC-0900. For `: connect(guide)` omit radius from the AST and IR. A comma requires a numeric value. Preserve explicit zero.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

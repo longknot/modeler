@@ -586,6 +586,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
         ? {
             connections: iterator.connections.map((link) => {
               let radius = link.radius;
+              if (radius === undefined) return { name: link.name };
               if (typeof radius === 'string') {
                 const resolved = resolveNumericParam(radius, context.values, link.span);
                 if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);

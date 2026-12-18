@@ -182,7 +182,7 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
         const link = asRecord(entry, path);
         if (!asString(link.name, `${path}.name`))
           fail('IR-E002', `${path}.name`, 'Expected a guide name');
-        if (asFiniteNumber(link.radius, `${path}.radius`) < 0)
+        if (link.radius !== undefined && asFiniteNumber(link.radius, `${path}.radius`) < 0)
           fail('IR-E002', `${path}.radius`, 'Expected a nonnegative radius');
       }
     }
