@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Vanguard radial engine — 2026-12-18
+
+- Playground 34e2e8c replaces the 14 motion tables in mechanical/vanguard.mdg with bore intersections and radial projection for rod orientation under SPEC-0830 and SPEC-0890 through SPEC-0910. The source shrank from 38,433 to 13,222 bytes. Throw ranges from .25 to .48 with the original .45 default. The 96 Hz mechanism drives three turns in 12 seconds.
+- At 2,305 times per throw for the default and both extremes, the maximum rod joint mismatch was below 0.000001 engine units. Loops closed exactly with one geometry upload per compile. Default positions, normals, colors and bone indices matched the original buffers byte for byte. Original 24 fps pose positions matched within 0.00000031 engine units. Between those frames the finer sampling changed positions by up to 0.000327 units.
+- Chromium with SwiftShader loaded the Mechanical card, exercised Throw and resumed playback. Verified ../vanguard.mp4 outside both repositories at 1080×1080, 120 frames at 30 fps. Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 192 passed and 17 skipped plus three passing adapter tests. No open decisions or outstanding implementation tasks. Local commits only.
+
+## Historical handovers
+
 ### Gallery curation and Text category — 2026-12-18
 
 - Playground e547eaf removes 14 samples and their unused previews under SPEC-0830. The gallery now has 142 entries. The Experimental Branching Coral was removed and the Biology version remains. Frozen fixtures are unchanged.
 - The three font samples now live under `text/`. Chromium with SwiftShader confirmed all three opened from the Text filter and their previous flat `?sample=` links. The Pages smoke test verified 142 manifests and 439 built URLs at each mount.
 - Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 192 passed and 17 skipped plus three passing adapter tests. No open decisions or further implementation tasks. Local commits only. Deployment remains separate.
-
-## Historical handovers
 
 ### Procedural Ribbon — 2026-12-18
 
