@@ -5,14 +5,21 @@
 
 ## Handover
 
+### The Infinite Clockwork in the gallery — 2026-12-18
+
+- Playground 25d1164 uses position(PIN) for the crank and rotation(SWING) for the projected pendulum. The existing mechanical/infinite-clockwork.mdg is eight lines shorter. Regenerating the preview changed only the source hash in gallery provenance.
+- Compared with playground 7034a80 at 2,049 times over 32 seconds, crank matrices matched exactly. Only the pendulum matrix changed, by at most 5.23e-7 per element. Both versions used one geometry upload. Chromium with SwiftShader loaded the Mechanical entry, rendered at 12, 18.5 and 19.5 seconds and resumed playback.
+- Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 203 passed and 17 skipped plus three passing adapter tests.
+- No open decisions. Deploy the gallery with library cf885e3 or later for SPEC-0910 support. Local commits only, no publication.
+
+## Historical handovers
+
 ### Track component selectors — 2026-12-18
 
 - SPEC-0910 verified after independent reviews. MDG iterators accept rotation, position, scale, color and weight on a named track. Resolve the track first, select the component, invert if requested and then apply suffix links. Rotation preserves quaternion orientation. Varying color or weight on geometry still requires dynamic.
 - Ten new tests cover ANIM-R067 through ANIM-R070. Both npm run check suites passed. Library results were 1,131 passed and 18 skipped. Playground results were 203 passed and 17 skipped plus three passing adapter tests. Workspace traceability passed.
 - Playground 7034a80 uses position(SWING) for the cursor and rotation(SWING) for the pendulum. Compared with the original ../projected-pendulum.mdg, all four bone matrices matched exactly at 513 times over four seconds with one geometry upload per version. Chromium with SwiftShader matched three previous screenshots byte for byte and resumed playback.
 - No open questions. Deploy the library with SPEC-0910 alongside the updated gallery. npm 0.2.0 predates these selectors and closest-point projection. Local commits only, no version bump or publication.
-
-## Historical handovers
 
 ### Projected Pendulum in the gallery — 2026-12-18
 
