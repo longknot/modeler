@@ -5,14 +5,20 @@
 
 ## Handover
 
+### Projected Pendulum in the gallery — 2026-12-18
+
+- Playground 330c706 adds motion/projected-pendulum.mdg next to Pendulum under Motion. The source matches ../projected-pendulum.mdg byte for byte. The original Pendulum and Infinite Clockwork are unchanged. Existing SPEC-0660 and SPEC-0830 registry checks cover this addition.
+- Chromium with SwiftShader decoded the new 192 px thumbnail, opened the sample via Motion search, rendered at 0, 0.5 and 1.5 seconds and resumed playback on its four-second timeline. Both repositories passed npm run check and workspace traceability passed.
+- No open decisions. For deployment use a library revision with SPEC-0900 one-argument connect support (b5d6b02 or later on main). Local commits only, no publication.
+
+## Historical handovers
+
 ### Closest-point guide projection — 2026-12-18
 
 - SPEC-0900 verified after independent reviews. Omit the radius in connect(GUIDE) to project onto the nearest point of the open sampled guide. Earliest traversal wins ties. A supplied zero still requires coincidence. The README includes a pendulum with a fixed pivot.
 - Seven new tests cover ANIM-R064 through ANIM-R066, including crossed guides, distant drivers and out-of-order retained seeks. npm run check passed with 1,121 tests passing and 18 skipped. Workspace traceability passed.
 - Standalone ../infinite-clockwork-projection.mdg keeps the pivot stationary with maximum angular error below 1.4e-13 degrees at 513 keys. The driver follows chords between keys. Compared to the gallery quaternion version, only the pendulum matrix changed above 1e-12 across 2,049 times. Both used one upload. Rendered ../projected-pendulum.mdg to ../projected-pendulum.mp4 with SwiftShader.
 - No open decisions. Gallery files unchanged. The new operator requires a build after npm 0.2.0. No version bump, push or publication.
-
-## Historical handovers
 
 ### Modeler 0.2.0 — 2026-12-18
 
