@@ -5,14 +5,20 @@
 
 ## Handover
 
+### Procedural Ribbon — 2026-12-18
+
+- Playground 01fa068 adds experimental/procedural-ribbon.mdg and gallery assets under SPEC-0830. This static trefoil combines all five SPEC-0910 selectors at 721 indices. A one-key delay converts positions to ALINETO displacements. The winding projection controls taper and tilt. Generic weights carry UV plus native H/L tints without an external texture.
+- Checked all three presets and three parameter extremes against the analytic path and expected widths. Each mesh had 28,800 nondegenerate triangles. The seam closed within 5e-15, with V wrapping from 1 to 0. No transverse triangle intersections were detected. Chromium with SwiftShader loaded the Experimental entry, switched presets and orbited the scene. The 2160 × 2160 preview is ../procedural-ribbon.png outside the repositories.
+- Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 206 passed and 17 skipped plus three passing adapter tests. No open decisions. Requires library cf885e3 or later. Local commits only.
+
+## Historical handovers
+
 ### Robotic Arm — 2026-12-18
 
 - Playground aa7b9c1 adds motion/robotic-arm.mdg under SPEC-0830. Two distance connections scan opposing arcs with exchanged radii. One locates the elbow and the other gives the forearm direction. The wrist follows a prescribed transfer and release cycle. The cell follows the transfer path independently while the jaws open and retract.
 - At 1,921 times each for the three presets and two additional length extremes, the elbow stayed on one branch, all loops closed, the wrist paths matched and each compile used one geometry upload. The sampled guides gave a maximum joint mismatch below 0.000011 model units. Keep the target inside the two-link workspace and within the authored guide arcs when editing.
 - Chromium with SwiftShader switched all presets in Motion and resumed playback. Verified ../robotic-arm.mp4 at 1080×1080, 240 frames at 30 fps. This preview stays outside the repositories.
 - Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 205 passed and 17 skipped plus three passing adapter tests. No open decisions. Requires library cf885e3 or later. Local commits only.
-
-## Historical handovers
 
 ### Lissajous Drawing Machine — 2026-12-18
 
