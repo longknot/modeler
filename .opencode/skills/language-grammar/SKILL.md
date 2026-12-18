@@ -24,6 +24,8 @@ lowering and reject negative lengths.
 
 SPEC-0900. For `: connect(guide)` omit radius from the AST and IR. A comma requires a numeric value. Preserve explicit zero.
 
+SPEC-0910. Allow rotation(T), position(T), scale(T), color(T) and weight(T) as contextual iterator operands after optional ~. Preserve bare identifiers. Store the selector in component and the source identifier in name.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

@@ -19,6 +19,8 @@ Report an unreachable guide as ANIM-E008.
 
 SPEC-0900. When radius is absent, project onto the closest point of the open sampled guide. Break ties in traversal order. An empty guide reports ANIM-E008.
 
+SPEC-0910. Preserve the optional iterator component in SceneDef v1. Select the resolved pose before inversion and suffix links. Keep inverse caches distinct for different selected tracks sharing a source.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

@@ -38,6 +38,8 @@ A link modifies the preceding named driver clause. The driver and guide use the 
     iterator = ( "*" | ":" ), [ "~" ], ident, { link } ;
     link = ":", "connect", "(", ident, ",", numeric_value, ")" ;
 
+SPEC-0910 permits component selection on the named driver, before clause inversion and suffix links.
+
 SPEC-0900 extends this production with an optional radius. The sphere intersection rules below apply when the radius is supplied.
 
 Lowercase connect followed by a left parenthesis is contextual. Bare connect remains a legal track name. No star or tilde on the link itself. Whitespace follows the normal lexer. Numeric values accept signed literals and unsigned numeric parameter references under SPEC-0025. A radius is a nonnegative finite Euclidean length in local units, never time or arc length.
@@ -79,6 +81,8 @@ New operator with no legacy equivalent. No legacy corpus changes.
 None.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-18 — Extend connections with closest-point projection under SPEC-0900.
 

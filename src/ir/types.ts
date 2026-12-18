@@ -47,7 +47,11 @@ export interface Rule {
   readonly source?: SourceRef;
 }
 
+export const TRACK_COMPONENTS = ['rotation', 'position', 'scale', 'color', 'weight'] as const;
+export type TrackComponent = (typeof TRACK_COMPONENTS)[number];
+
 export interface RuleIterator {
+  readonly component?: TrackComponent;
   readonly connections?: readonly { readonly name: string; readonly radius?: number }[];
   readonly inverse?: boolean;
   readonly name: string;

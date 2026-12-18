@@ -1,5 +1,5 @@
 import { fail } from '../evaluator/errors.js';
-import type { Frame, Quat, Vec4 } from '../ir/index.js';
+import type { Frame, Quat, TrackComponent, Vec4 } from '../ir/index.js';
 import { normalizeQuat, rotateVector, rotationSpeedBound, slerpQuat } from '../math/quaternions.js';
 import { lerp, lerpVec3, lerpVec4 } from '../math/vectors.js';
 import { closestPoint, firstIntersection } from './connect.js';
@@ -8,10 +8,13 @@ export interface Connection {
   readonly name: string;
   readonly radius: number | undefined;
   readonly guide: readonly Frame[];
+  readonly inputComponent?: TrackComponent;
   readonly invertInput: boolean;
 }
 
 export interface Track {
+  /** Applied after resolving any connections and before inversion. */
+  readonly component?: TrackComponent;
   /** Keep original driver keys. Solving after interpolation preserves the constraint. */
   readonly connections?: readonly Connection[];
   /** For timed inverse attachments keep the original keys until after interpolation. */
@@ -30,20 +33,37 @@ export function indexedFrame(track: Track, index: number): Frame | null {
   return key ? resolvePose(track, key) : null;
 }
 
+const identity: Frame = {
+  position: [0, 0, 0],
+  orientation: [0, 0, 0, 1],
+  scale: 1,
+  color: [0, 0, 0, 0],
+  weight: [0, 0, 0, 0],
+};
+
+function selectComponent(frame: Frame, component: TrackComponent): Frame {
+  const key = component === 'rotation' ? 'orientation' : component;
+  return { ...identity, [key]: frame[key] };
+}
+
 /** All possible outputs lie on the last guide, even if the driver keys
  * alone would miss a scale or attribute change between solutions. */
 export function poseRange(track: Track): readonly Frame[] {
-  return track.connections?.at(-1)?.guide ?? track.frames;
+  const frames = track.connections?.at(-1)?.guide ?? track.frames;
+  const component = track.component;
+  return component ? frames.map((frame) => selectComponent(frame, component)) : frames;
 }
 
 function resolvePose(track: Track, input: Frame): Frame {
-  const frame = track.connections ? followLinks(input, track.connections) : input;
+  let frame = track.connections ? followLinks(input, track.connections) : input;
+  if (track.component) frame = selectComponent(frame, track.component);
   return track.inverse ? inverseFrame(frame) : frame;
 }
 
 function followLinks(input: Frame, links: readonly Connection[]): Frame {
   let frame = input;
   for (const link of links) {
+    if (link.inputComponent) frame = selectComponent(frame, link.inputComponent);
     if (link.invertInput) frame = inverseFrame(frame);
     const { a, b, fraction } =
       link.radius === undefined
@@ -83,7 +103,8 @@ export function validateLiveConnections(track: Track): void {
   if (!track.connections) return;
   let range = track.frames;
   for (const link of track.connections) {
-    if (link.invertInput) validateScaleRange(range);
+    if (link.invertInput && (!link.inputComponent || link.inputComponent === 'scale'))
+      validateScaleRange(range);
     range = link.guide;
   }
 }
@@ -139,14 +160,34 @@ function sampleForward(track: Track, t: number): Frame | null {
 }
 
 export function trackVaries(track: Track): boolean {
-  const first = track.frames[0];
-  if (first === undefined) return false;
-  return track.frames.some(
+  if (!track.connections) return framesVary(track.frames, track.component);
+  if (!framesVary(track.frames)) return false;
+
+  let range = track.frames;
+  for (const link of track.connections) {
+    // A link only reads its input position. The other selectors give it
+    // a fixed origin, including when the selected pose is inverted.
+    if (
+      link.inputComponent &&
+      (link.inputComponent !== 'position' || !framesVary(range, 'position'))
+    )
+      return false;
+    range = link.guide;
+  }
+  return !track.component || framesVary(range, track.component);
+}
+
+function framesVary(frames: readonly Frame[], component?: TrackComponent): boolean {
+  const first = frames[0];
+  if (!first) return false;
+  if (component === 'scale') return frames.some((frame) => !Object.is(frame.scale, first.scale));
+  const keys = component
+    ? [component === 'rotation' ? ('orientation' as const) : component]
+    : (['position', 'orientation', 'color', 'weight'] as const);
+  return frames.some(
     (frame) =>
-      !Object.is(frame.scale, first.scale) ||
-      (['position', 'orientation', 'color', 'weight'] as const).some((key) =>
-        frame[key].some((v, i) => !Object.is(v, first[key][i])),
-      ),
+      (!component && !Object.is(frame.scale, first.scale)) ||
+      keys.some((key) => frame[key].some((v, i) => !Object.is(v, first[key][i]))),
   );
 }
 

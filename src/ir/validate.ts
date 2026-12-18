@@ -1,5 +1,12 @@
 import { validateMaterialPatch } from '../materials/index.js';
-import { type CommandStream, type Document, IR_VERSION, type Vec3, type Vec4 } from './types.js';
+import {
+  type CommandStream,
+  type Document,
+  IR_VERSION,
+  TRACK_COMPONENTS,
+  type Vec3,
+  type Vec4,
+} from './types.js';
 
 export interface IrDiagnostic {
   readonly code: string;
@@ -171,7 +178,11 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
   asArray(rule.iterators, `${path}.iterators`).forEach((iterator, index) => {
     const iteratorPath = `${path}.iterators[${index}]`;
     const record = asRecord(iterator, iteratorPath);
-    asString(record.name, `${iteratorPath}.name`);
+    const name = asString(record.name, `${iteratorPath}.name`);
+    if (record.component !== undefined) {
+      validateEnum(record.component, TRACK_COMPONENTS, `${iteratorPath}.component`);
+      if (!name) fail('IR-E002', `${iteratorPath}.name`, 'Expected a track name');
+    }
     if (record.inverse !== undefined) asBoolean(record.inverse, `${iteratorPath}.inverse`);
     if (record.connections !== undefined) {
       const links = asArray(record.connections, `${iteratorPath}.connections`);

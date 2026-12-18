@@ -17,6 +17,8 @@ before submission even if a clause emits no geometry.
 
 SPEC-0900. Project after sampling the driver. Interpolate the complete pose of the nearest guide segment. Replay independently of previous seeks.
 
+SPEC-0910. Sample a named track with its own connections before selecting a component. Copy only that field into an identity pose, then invert and apply suffix links. Check retained variation on the selected output and preserve live connection failures.
+
 ## Model
 
 - SPEC-0570 uses unit orientation, shortest-path SLERP and independent linear

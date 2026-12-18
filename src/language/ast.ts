@@ -1,3 +1,4 @@
+import type { TrackComponent } from '../ir/types.js';
 import type { ExprNode } from './expression.js';
 import type { Span } from './token.js';
 
@@ -27,6 +28,7 @@ export interface Rule {
 }
 
 export interface RuleIterator {
+  readonly component?: TrackComponent;
   readonly connections?: readonly {
     readonly name: string;
     readonly radius?: number | string;

@@ -152,6 +152,31 @@ the reciprocal scale and negates additive colour and weight channels. A zero
 scale has no inverse. Timed inversion also rejects a scale that crosses zero
 between samples (`ANIM-E007`).
 
+### Selecting a track component
+
+Use one part of a track's pose while leaving the other parts of the
+caller's frame unchanged. For example, a vehicle can follow one path
+and take its orientation from another.
+
+```mdg
+rule VEHICLE : position(ROUTE) : rotation(ATTITUDE) { BODY {} }
+```
+
+| Selector | What it contributes |
+| --- | --- |
+| `rotation(T)` | Quaternion orientation |
+| `position(T)` | Local XYZ translation |
+| `scale(T)` | Signed uniform scale |
+| `color(T)` | Additive RGBA values |
+| `weight(T)` | Additive u, v, H and L values |
+
+Selectors work with timed attachments (`:`) and indexed iteration (`*`).
+Modeler resolves the named track, including its connections, then selects
+the component. Inversion applies next, so `: ~position(T)` negates just
+the translation. A following `: connect(...)` uses that result as its driver.
+Use `dynamic` on geometry with changing color or weight, for example
+`rule LAMP : color(PALETTE) dynamic { BALL {} }`.
+
 ### Connecting two paths
 
 Use `: connect(GUIDE, length)` after a named driver to keep a point on
@@ -208,9 +233,9 @@ ends and takes the earliest point in traversal order on ties. A single key
 works as a point. An empty guide reports `ANIM-E008`. Writing
 `: connect(GUIDE, 0)` still requires the driver to touch the guide.
 
-This pendulum uses the same horizontal line twice. The first projection
-gives translation alone. The second also interpolates between −15° and
-+15°. Undoing the first translation keeps the pivot stationary.
+The horizontal guide maps position to an angle between −15° and +15°.
+The pendulum takes only the rotation, keeping its pivot fixed. A separate
+marker could use `position(SWING)` to show the same projection on the guide.
 
 ```mdg
 startshape SCENE
@@ -221,13 +246,11 @@ rule CAMERA { FRAME {y -1 z -4} }
 rule LIGHTS { LIGHT {x -2 y 2 z -3 R 1 G 1 B 1} }
 rule POSE { FRAME {} }
 rule DRIVER fps 16 { 32*[rz -11.25] POSE {y 1} }
-rule AXIS { POSE {x -1} POSE {x 1} }
 rule GUIDE { POSE {x -1 rz -15} POSE {x 1 rz 15} }
-rule SLIDE * DRIVER : connect(AXIS) { FRAME {} }
 rule SWING * DRIVER : connect(GUIDE) { FRAME {} }
 
 rule SCENE { BALL {s .1 R 1 G .6 B .2} PENDULUM {} }
-rule PENDULUM : ~SLIDE : SWING {
+rule PENDULUM : rotation(SWING) {
   ROD {rx 90 R 1 G .6 B .2}
   BALL {y -2 s .24 R .05 G .77 B .85}
 }

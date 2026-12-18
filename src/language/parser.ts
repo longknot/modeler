@@ -1,3 +1,4 @@
+import { TRACK_COMPONENTS, type TrackComponent } from '../ir/types.js';
 import { MATERIAL_PROPERTIES } from '../materials/index.js';
 import type {
   AxisName,
@@ -453,9 +454,17 @@ class Parser {
       const modeToken = this.advance();
       const inverse = this.isPunctuation('~');
       if (inverse) this.advance();
-      const iteratorName = this.expectIdentifier();
-      const connections = [];
+      let iteratorName = this.expectIdentifier();
       let end = iteratorName;
+      let component: TrackComponent | undefined;
+      if (this.isPunctuation('(')) {
+        component = TRACK_COMPONENTS.find((name) => name === iteratorName.text);
+        if (!component) fail('LANG-E014', 'Unknown track component', iteratorName.span);
+        this.advance();
+        iteratorName = this.expectIdentifier();
+        end = this.expectPunctuation(')');
+      }
+      const connections = [];
       while (
         this.isPunctuation(':') &&
         this.peekAhead(1)?.text === 'connect' &&
@@ -482,6 +491,7 @@ class Parser {
       }
       iterators.push({
         name: iteratorName.text,
+        ...(component ? { component } : {}),
         ...(inverse ? { inverse: true } : {}),
         mode: modeToken.text === ':' ? 'attach' : 'iterate',
         span: makeSpan(modeToken.span, end.span),

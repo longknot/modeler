@@ -5,13 +5,20 @@
 
 ## Handover
 
+### Track component selectors — 2026-12-18
+
+- SPEC-0910 verified after independent reviews. MDG iterators accept rotation, position, scale, color and weight on a named track. Resolve the track first, select the component, invert if requested and then apply suffix links. Rotation preserves quaternion orientation. Varying color or weight on geometry still requires dynamic.
+- Ten new tests cover ANIM-R067 through ANIM-R070. Both npm run check suites passed. Library results were 1,131 passed and 18 skipped. Playground results were 203 passed and 17 skipped plus three passing adapter tests. Workspace traceability passed.
+- Playground 7034a80 uses position(SWING) for the cursor and rotation(SWING) for the pendulum. Compared with the original ../projected-pendulum.mdg, all four bone matrices matched exactly at 513 times over four seconds with one geometry upload per version. Chromium with SwiftShader matched three previous screenshots byte for byte and resumed playback.
+- No open questions. Deploy the library with SPEC-0910 alongside the updated gallery. npm 0.2.0 predates these selectors and closest-point projection. Local commits only, no version bump or publication.
+
+## Historical handovers
+
 ### Projected Pendulum in the gallery — 2026-12-18
 
 - Playground 330c706 adds motion/projected-pendulum.mdg next to Pendulum under Motion. The source matches ../projected-pendulum.mdg byte for byte. The original Pendulum and Infinite Clockwork are unchanged. Existing SPEC-0660 and SPEC-0830 registry checks cover this addition.
 - Chromium with SwiftShader decoded the new 192 px thumbnail, opened the sample via Motion search, rendered at 0, 0.5 and 1.5 seconds and resumed playback on its four-second timeline. Both repositories passed npm run check and workspace traceability passed.
 - No open decisions. For deployment use a library revision with SPEC-0900 one-argument connect support (b5d6b02 or later on main). Local commits only, no publication.
-
-## Historical handovers
 
 ### Closest-point guide projection — 2026-12-18
 

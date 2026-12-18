@@ -4,7 +4,7 @@ title: Retained Animation and Hierarchical Bones
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # SPEC-0160 — Retained Animation and Hierarchical Bones
@@ -147,6 +147,8 @@ fallback/retained-animation semantics supplement the contracts below.
 ## Grammar and Interface
 
 SPEC-0890. Replay connected tracks after driver sampling. Use guide pose bounds and decline connected look-at proofs.
+
+SPEC-0910 bounds and replays selected tracks using the selected channels. Existing retention restrictions apply.
 
 No new syntax or exported public symbols. Existing `:`, `*`, `FRAME`, track
 `fps`, `duration`, `seek`, `play`, `pause`, `exportSTL` and `exportPNG` remain
@@ -480,6 +482,8 @@ definitions is deferred with MAT-E004. Existing varying-RGBA fallback remains
 conservative when RGB supplies an explicit material base color.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 

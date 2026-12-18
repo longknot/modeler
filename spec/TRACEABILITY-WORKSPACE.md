@@ -71,6 +71,10 @@
 | ANIM-R064 | 0900-guide-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
 | ANIM-R065 | 0900-guide-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
 | ANIM-R066 | 0900-guide-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
+| ANIM-R067 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
+| ANIM-R068 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
+| ANIM-R069 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
+| ANIM-R070 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |

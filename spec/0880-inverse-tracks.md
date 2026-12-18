@@ -4,7 +4,7 @@ title: Inverse transformation tracks
 status: Verified
 owners: [core]
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Inverse transformation tracks
@@ -35,6 +35,8 @@ A timed attachment is a colon outside iteration. An indexed clause is a star or 
 ## Grammar and Interface
 
     iterator_clause = ( ":" | "*" ) , [ "~" ] , ident ;
+
+SPEC-0910 permits a component operand in place of ident. Invert the selected pose and check its scale.
 
 Whitespace follows ordinary token rules. Tilde is punctuation. The operator is confined to iterator clauses. Missing names and doubled tildes fail with LANG-E014 at the offending token. Other misplaced tokens use standard syntax diagnostics.
 
@@ -69,6 +71,8 @@ New MDG extension. No legacy syntax or file changes.
 None.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-17 — Proposed inverse clauses for symmetric track composition.
 - 2026-12-17 — Approved under ADR-0009 after self-review and independent approval. Invert after sampling to preserve cancellation between keys without changing interpolation.

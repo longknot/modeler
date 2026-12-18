@@ -245,8 +245,8 @@ class EvalState {
   private readonly savedFrames: MutableFrame[] = [];
   private readonly queue: Invocation[] = [];
   private readonly tracks = new Map<string, Track>();
-  private readonly linkedTracks = new Map<RuleIterator, Track>();
-  private readonly inverseTracks = new Map<string, Track>();
+  private readonly clauseTracks = new Map<RuleIterator, Track>();
+  private readonly inverseTracks = new Map<Track, Track>();
   private readonly collectingTracks = new Set<string>();
   private readonly maxiter: number;
   private readonly pathIdsEnabled: boolean;
@@ -649,10 +649,15 @@ class EvalState {
   }
 
   private clauseTrack(clause: RuleIterator): Track {
-    if (!clause.connections) return this.collectTrack(clause.name);
-    const cached = this.linkedTracks.get(clause);
+    const cached = this.clauseTracks.get(clause);
     if (cached) return cached;
     const source = this.collectTrack(clause.name);
+    if (!clause.connections) {
+      if (!clause.component) return source;
+      const selected = { ...source, component: clause.component };
+      this.clauseTracks.set(clause, selected);
+      return selected;
+    }
     const connections = [...(source.connections ?? [])];
     for (const [index, link] of clause.connections.entries()) {
       const guide = this.collectTrack(link.name);
@@ -667,11 +672,14 @@ class EvalState {
         name: link.name,
         radius: link.radius,
         guide: frames,
+        // The source may already contain links. Only the first new link
+        // consumes this clause's selected (and optionally inverted) pose.
+        ...(index === 0 && clause.component ? { inputComponent: clause.component } : {}),
         invertInput: index === 0 && !!clause.inverse,
       });
     }
     const result = { frames: source.frames, rate: source.rate, connections };
-    this.linkedTracks.set(clause, result);
+    this.clauseTracks.set(clause, result);
     return result;
   }
 
@@ -896,8 +904,8 @@ class EvalState {
     let track = source;
     validateLiveConnections(source);
     if (clause.inverse && !clause.connections) {
-      track = this.inverseTracks.get(clause.name) ?? inverseAttachment(source);
-      this.inverseTracks.set(clause.name, track);
+      track = this.inverseTracks.get(source) ?? inverseAttachment(source);
+      this.inverseTracks.set(source, track);
     }
     if (this.mode === 'profile' && this.profileName && trackVaries(track))
       this.contracts.varyingProfiles.add(this.profileName);

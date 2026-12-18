@@ -223,6 +223,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 SPEC-0890. Public AST and SceneDef RuleIterator gain optional connections. Missing intersections report ANIM-E008, including at seek time.
 
+SPEC-0910 adds optional component to public AST and SceneDef v1 RuleIterator for rotation, position, scale, color or weight.
+
 SPEC-0900 makes the connection radius optional in the public AST and SceneDef v1. Omission selects closest-point projection.
 
 SPEC-0880. The public AST and SceneDef RuleIterator gain optional boolean `inverse`. Singular inverse track application reports ANIM-E007.
@@ -750,6 +752,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-18 — Extend connections with closest-point projection under SPEC-0900.
 

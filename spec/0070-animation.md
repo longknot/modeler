@@ -4,7 +4,7 @@ title: Animation and Timeline
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # SPEC-0070 — Animation and Timeline
@@ -90,6 +90,8 @@ We make time an explicit input so seeking and playback agree exactly.
 ## Grammar and Interface
 
 SPEC-0890. Sample the driver before solving a live connection. A simple forwarding rule preserves live sampling.
+
+SPEC-0910 applies a component selector to the resolved pose at the current time or index.
 
 SPEC-0880. Inverse attachments interpolate before inversion, including during retained replay. Reject singular inverses with ANIM-E007.
 
@@ -194,6 +196,8 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 

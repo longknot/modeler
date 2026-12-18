@@ -581,6 +581,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
     iterators: rule.iterators.map((iterator) => ({
       name: iterator.name,
       mode: iterator.mode,
+      ...(iterator.component ? { component: iterator.component } : {}),
       ...(iterator.inverse ? { inverse: true } : {}),
       ...(iterator.connections
         ? {

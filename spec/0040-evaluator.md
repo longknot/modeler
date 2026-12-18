@@ -4,7 +4,7 @@ title: Rule Evaluator
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # SPEC-0040 — Rule Evaluator
@@ -153,6 +153,8 @@ fallback/retained-animation semantics supplement the contracts below.
 ## Grammar and Interface
 
 SPEC-0890. Solve each link in driver coordinates and apply the final guide pose once to the caller.
+
+SPEC-0910 selects the requested field after sampling and before inversion and suffix links.
 
 SPEC-0880. After selecting the indexed or timed pose, apply its inverse for a marked iterator clause. The order and indices stay unchanged.
 
@@ -518,6 +520,8 @@ weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
 in reachable track/profile definitions is explicitly rejected.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 

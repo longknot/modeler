@@ -162,6 +162,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 SPEC-0890. A named iterator may have contextual `: connect(guide, radius)` suffixes.
 
+SPEC-0910 extends iterator operands with five contextual component selectors.
+
 SPEC-0900 permits the one-argument form `: connect(guide)` for closest-point projection.
 
 SPEC-0880. A single optional `~` punctuation token between an iterator operator and its name requests pose inversion.
@@ -221,7 +223,9 @@ spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , "spline" , "{", time
 timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
 ordinary_rule = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
                [ "fps" , numeric_value ] , [ "rigid" | "dynamic" ] , shape ;
-iterator_clause = ( ":" | "*" ) , [ "~" ] , ident , { link } ;
+iterator_clause = ( ":" | "*" ) , [ "~" ] , operand , { link } ;
+operand      = ident | component , "(" , ident , ")" ;
+component    = "rotation" | "position" | "scale" | "color" | "weight" ;
 link         = ":" , "connect" , "(" , ident , [ "," , numeric_value ] , ")" ;
 shape        = "{" , { shape_item } , "}" ;
 shape_item   = transform | repeat | command | rule_ref ;
@@ -625,6 +629,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
 - 2026-12-18 — Extend connections with closest-point projection under SPEC-0900.
 
