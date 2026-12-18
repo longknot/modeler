@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Lissajous Drawing Machine — 2026-12-18
+
+- Playground 5118923 adds motion/lissajous-drawing-machine.mdg and its gallery assets under SPEC-0830. Two projected slides drive the ink by index and the pen by time. The default 2:3 loop lasts six seconds. FigureEight, ThreeByFour and Circle demonstrate other frequency and phase settings.
+- All four presets and a 5:4 stress case matched the ink centers at 1,441 keys, closed the loop to within 1e-6 and used one upload each. Chromium with SwiftShader opened the Motion entry, switched presets and resumed playback. Verified ../lissajous-drawing-machine.mp4 at 1248×864, 180 frames at 30 fps. This local preview stays outside the repositories.
+- Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 204 passed and 17 skipped plus three passing adapter tests.
+- No open decisions. Deploy with library cf885e3 or later for SPEC-0910. No publication or engine changes.
+
+## Historical handovers
+
 ### The Infinite Clockwork in the gallery — 2026-12-18
 
 - Playground 25d1164 uses position(PIN) for the crank and rotation(SWING) for the projected pendulum. The existing mechanical/infinite-clockwork.mdg is eight lines shorter. Regenerating the preview changed only the source hash in gallery provenance.
 - Compared with playground 7034a80 at 2,049 times over 32 seconds, crank matrices matched exactly. Only the pendulum matrix changed, by at most 5.23e-7 per element. Both versions used one geometry upload. Chromium with SwiftShader loaded the Mechanical entry, rendered at 12, 18.5 and 19.5 seconds and resumed playback.
 - Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 203 passed and 17 skipped plus three passing adapter tests.
 - No open decisions. Deploy the gallery with library cf885e3 or later for SPEC-0910 support. Local commits only, no publication.
-
-## Historical handovers
 
 ### Track component selectors — 2026-12-18
 
