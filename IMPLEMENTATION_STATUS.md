@@ -5,14 +5,21 @@
 
 ## Handover
 
+### Robotic Arm — 2026-12-18
+
+- Playground aa7b9c1 adds motion/robotic-arm.mdg under SPEC-0830. Two distance connections scan opposing arcs with exchanged radii. One locates the elbow and the other gives the forearm direction. The wrist follows a prescribed transfer and release cycle. The cell follows the transfer path independently while the jaws open and retract.
+- At 1,921 times each for the three presets and two additional length extremes, the elbow stayed on one branch, all loops closed, the wrist paths matched and each compile used one geometry upload. The sampled guides gave a maximum joint mismatch below 0.000011 model units. Keep the target inside the two-link workspace and within the authored guide arcs when editing.
+- Chromium with SwiftShader switched all presets in Motion and resumed playback. Verified ../robotic-arm.mp4 at 1080×1080, 240 frames at 30 fps. This preview stays outside the repositories.
+- Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 205 passed and 17 skipped plus three passing adapter tests. No open decisions. Requires library cf885e3 or later. Local commits only.
+
+## Historical handovers
+
 ### Lissajous Drawing Machine — 2026-12-18
 
 - Playground 5118923 adds motion/lissajous-drawing-machine.mdg and its gallery assets under SPEC-0830. Two projected slides drive the ink by index and the pen by time. The default 2:3 loop lasts six seconds. FigureEight, ThreeByFour and Circle demonstrate other frequency and phase settings.
 - All four presets and a 5:4 stress case matched the ink centers at 1,441 keys, closed the loop to within 1e-6 and used one upload each. Chromium with SwiftShader opened the Motion entry, switched presets and resumed playback. Verified ../lissajous-drawing-machine.mp4 at 1248×864, 180 frames at 30 fps. This local preview stays outside the repositories.
 - Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 204 passed and 17 skipped plus three passing adapter tests.
 - No open decisions. Deploy with library cf885e3 or later for SPEC-0910. No publication or engine changes.
-
-## Historical handovers
 
 ### The Infinite Clockwork in the gallery — 2026-12-18
 
