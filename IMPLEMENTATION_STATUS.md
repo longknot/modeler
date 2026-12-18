@@ -5,13 +5,19 @@
 
 ## Handover
 
+### Modeler 0.2.1 — 2026-12-18
+
+- Bumped @longknot/modeler to 0.2.1 under SPEC-0100 API-R001. The package manifest, both root lockfile versions and exported VERSION agree. Dependencies are unchanged.
+- Node 24 npm run check passed with 1,131 tests passing and 18 skipped. npm run test:package verified all five ESM entrypoints, strict NodeNext and Bundler types, and UMD rendering in Chromium with SwiftShader. The fresh installation also played Vanguard through 289 seeks with one geometry upload and exact loop closure on a mock backend.
+- Verified tarball SHA256 0ab52a40c4ebf3972fdfe03f243dd0023b44e25935c50e53c46b9614979c228a. Local version bump only. No tag, push or npm publication. Publication is a separate step if requested.
+
+## Historical handovers
+
 ### Vanguard radial engine — 2026-12-18
 
 - Playground 34e2e8c replaces the 14 motion tables in mechanical/vanguard.mdg with bore intersections and radial projection for rod orientation under SPEC-0830 and SPEC-0890 through SPEC-0910. The source shrank from 38,433 to 13,222 bytes. Throw ranges from .25 to .48 with the original .45 default. The 96 Hz mechanism drives three turns in 12 seconds.
 - At 2,305 times per throw for the default and both extremes, the maximum rod joint mismatch was below 0.000001 engine units. Loops closed exactly with one geometry upload per compile. Default positions, normals, colors and bone indices matched the original buffers byte for byte. Original 24 fps pose positions matched within 0.00000031 engine units. Between those frames the finer sampling changed positions by up to 0.000327 units.
 - Chromium with SwiftShader loaded the Mechanical card, exercised Throw and resumed playback. Verified ../vanguard.mp4 outside both repositories at 1080×1080, 120 frames at 30 fps. Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 192 passed and 17 skipped plus three passing adapter tests. No open decisions or outstanding implementation tasks. Local commits only.
-
-## Historical handovers
 
 ### Gallery curation and Text category — 2026-12-18
 
