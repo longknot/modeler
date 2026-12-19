@@ -1,7 +1,10 @@
 export {
+  compileGeometry,
   createModeler,
   ModelerError,
   type CameraView,
+  type CompileGeometryOptions,
+  type CompileGeometryResult,
   type CompileResult,
   type Diagnostic,
   type ModelerOptions,
@@ -19,7 +22,7 @@ export {
   type OrbitControlsOptions,
   type Vec3,
 } from './camera/index.js';
-export { ExportError } from './export/index.js';
+export { ExportError, exportGLB } from './export/index.js';
 export { RenderError } from './render/index.js';
 
 export const VERSION = '0.2.1';

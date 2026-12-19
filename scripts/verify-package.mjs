@@ -89,7 +89,7 @@ assert.deepEqual(actual.publishConfig, {
 console.log('[API-R034] Installed public-registry metadata and version match.');
 const importTest = `
 import assert from 'node:assert/strict';
-import {VERSION, createModeler, attachOrbitControls} from '@longknot/modeler';
+import {VERSION, compileGeometry, exportGLB, createModeler, attachOrbitControls} from '@longknot/modeler';
 import {parse} from '@longknot/modeler/language';
 import {createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend} from '@longknot/modeler/render';
 import {parseSceneManifest} from '@longknot/modeler/scene';
@@ -98,6 +98,10 @@ assert.equal(VERSION, ${JSON.stringify(pkg.version)});
 for (const fn of [createModeler,attachOrbitControls,parse,createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend,parseSceneManifest,loadFont]) assert.equal(typeof fn,'function');
 assert.equal(parse('startshape S\\nrule S { BALL { s .2 } }').ok,true);
 assert.equal(parse('rule {').ok,false);
+const snapshot = compileGeometry('startshape S\\nrule S { BALL { s .2 } }');
+assert.equal(snapshot.ok,true);
+assert.equal(new DataView(exportGLB(snapshot.geometry).buffer).getUint32(0,true),0x46546c67);
+console.log('[API-R038] Installed ESM compiled and exported a GLB in Node.');
 console.log('All five ESM entrypoints and valid/malformed parsing passed.');
 `;
 await writeFile(join(consumer, 'imports.mjs'), importTest);
@@ -109,7 +113,7 @@ console.log(
   }).trim(),
 );
 const types = `
-import { VERSION, createModeler, attachOrbitControls, type ModelerView } from '@longknot/modeler';
+import { VERSION, compileGeometry, exportGLB, type CompileGeometryOptions, type CompileGeometryResult, createModeler, attachOrbitControls, type ModelerView } from '@longknot/modeler';
 import { parse } from '@longknot/modeler/language';
 import { createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend } from '@longknot/modeler/render';
 import { parseSceneManifest } from '@longknot/modeler/scene';
@@ -117,6 +121,10 @@ import { loadFont, type FontResource } from '@longknot/modeler/fonts';
 const version: string = VERSION;
 declare const canvas: HTMLCanvasElement;
 const view: ModelerView = createModeler({ element: canvas });
+const options: CompileGeometryOptions = { time: 0 };
+const result: CompileGeometryResult = compileGeometry('', options);
+const glbs: Uint8Array[] = [exportGLB(result.ok ? result.geometry : view.getGeometry()), view.exportGLB()];
+void glbs;
 const detach: () => void = attachOrbitControls(view, canvas);
 const font: FontResource = { outline: () => [] };
 void [version,view,detach,font,parse(''),parseSceneManifest('{}'),loadFont(new ArrayBuffer(0)),createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend];
@@ -189,15 +197,26 @@ try {
     const canvas = document.querySelector('canvas');
     const view = Modeler.createModeler({ element: canvas });
     try {
-      const compiled = view.compile(`startshape S
+      const source = `startshape S
 rule S {
   LINETO { x .5 y .5 R 1 G .4 B .1 }
   LINETO { x .5 y -.5 R 1 G .4 B .1 }
   LINETO { x -.5 y -.5 R 1 G .4 B .1 }
   LINETO { x -.5 y .5 R 1 G .4 B .1 }
   LINETO { x .5 y .5 R 1 G .4 B .1 }
-}`);
+}`;
+      const compiled = view.compile(source);
       if (!compiled.ok) throw Error(JSON.stringify(compiled.diagnostics));
+      const snapshot = Modeler.compileGeometry(source);
+      if (!snapshot.ok) throw Error(JSON.stringify(snapshot.diagnostics));
+      const glb = Modeler.exportGLB(snapshot.geometry);
+      const posed = view.exportGLB();
+      if (
+        new DataView(glb.buffer).getUint32(0, true) !== 0x46546c67 ||
+        glb.length !== posed.length ||
+        !glb.every((value, i) => value === posed[i])
+      )
+        throw Error('Installed UMD geometry and current pose GLBs differ');
       const gl = canvas.getContext('webgl2');
       const pixels = new Uint8Array(canvas.width * canvas.height * 4);
       gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);

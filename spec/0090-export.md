@@ -4,7 +4,7 @@ title: Export (STL and PNG)
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-22
+updated: 2026-12-19
 ---
 
 # SPEC-0090 — Export (STL and PNG)
@@ -36,7 +36,7 @@ so they can be validated byte-for-byte.
 
 **Non-goals**
 
-- ASCII STL, OBJ, glTF, or other formats (future).
+- ASCII STL and OBJ. Static GLB is specified separately in SPEC-0920.
 - Pixel-perfect PNG comparison except where specified.
 
 ## Terminology
@@ -202,6 +202,8 @@ and 50-byte facet layout. Intentional divergences:
 - Whether to expose configurable capture formats (e.g. WebP) later.
 
 ## Changelog
+
+- 2026-12-19 — Linked static GLB export to SPEC-0920.
 
 - 2026-11-22 — Extend with native BALL under SPEC-0210, preserving existing
   non-BALL layouts/behavior and raster/STL fallback compatibility.

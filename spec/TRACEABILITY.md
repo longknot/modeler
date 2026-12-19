@@ -112,6 +112,10 @@
 | API-R035 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
 | API-R036 | 0810-npm-release-package.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/npm-package.test.ts` |
 | API-R037 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/strict-retention.test.ts`<br>`modeler-v2/test/conformance/render-contract/partitions.test.ts` |
+| API-R038 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| API-R039 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| API-R040 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| API-R041 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -193,6 +197,10 @@
 | EXP-R011 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
 | EXP-R012 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
 | EXP-R013 | 0860-video-export-skill.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/video.test.mjs` |
+| EXP-R014 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| EXP-R015 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| EXP-R016 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| EXP-R017 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | EXPR-R001 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/lexing.test.ts` |
 | EXPR-R002 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/operators.test.ts` |
 | EXPR-R003 | 0015-expression-language.md | Verified | modeler-v2 | `modeler-v2/test/conformance/expressions/variables.test.ts` |

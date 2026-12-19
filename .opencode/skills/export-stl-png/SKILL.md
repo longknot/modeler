@@ -1,15 +1,21 @@
 ---
 name: export-stl-png
-description: Work on exporting rendered scenes. Use when implementing binary STL export, PNG capture, download helpers, or validating exported file structure.
+description: Work on exporting rendered scenes. Use when implementing static GLB, geometry snapshots, binary STL export, PNG capture, download helpers, or validating exported file structure.
 ---
 
-# Export (STL / PNG)
+# Export (GLB / STL / PNG)
 
-Owns `src/export/`, `spec/0090-export.md`.
+Owns `src/export/`, `spec/0090-export.md` and `spec/0920-geometry-glb.md`.
 
 **v1 contract (ADR-0006).** Reject non-finite vertices (`EXP-E001`); PNG capture
 renders to an offscreen framebuffer, reads pixels back, encodes, and restores the
 viewport so it is independent of the visible canvas.
+
+## Static GLB and snapshots
+
+- Share the current pose and multipart sample between headless compilation and live views. Detach all attributes and material tables. Bake bones and normals, keeping BALL fallback geometry once.
+- Use the native indexed GLB writer with normalized normals, linear RGBA8, and basic PBR materials. Keep renderer buffers non-indexed.
+- Verify binary layout, seams, typed errors, [API-R038] through [API-R041] and [EXP-R014] through [EXP-R017]. Run Khronos validation in tests only. Check both package entry formats.
 
 ## STL
 

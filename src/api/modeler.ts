@@ -1,4 +1,4 @@
-import { bakePose } from '../animation/bake.js';
+import { bakePose, snapshotPose } from '../animation/bake.js';
 import { type Scheduler, type Timeline, createTimeline } from '../animation/index.js';
 import type { AnimationPlan } from '../animation/plan.js';
 import { IDENTITY_MATRIX } from '../animation/program.js';
@@ -15,7 +15,8 @@ import {
 } from '../camera/index.js';
 import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
-import { exportPNG as encodePng, exportSTL as encodeStl } from '../export/index.js';
+import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
+import { BONE_CAP } from '../geometry/constants.js';
 import { buildGeometry, joinGeometry } from '../geometry/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { CameraPose, CommandStream, SceneDef } from '../ir/index.js';
@@ -34,6 +35,8 @@ import { assertMaterialSupport } from '../render/validation.js';
 import { ModelerError } from './errors.js';
 import { createMulberry32 } from './rng.js';
 import type {
+  CompileGeometryOptions,
+  CompileGeometryResult,
   CompileResult,
   Diagnostic,
   ModelerOptions,
@@ -153,7 +156,7 @@ function toDiagnostics(
 }
 
 class ModelerViewImpl implements ModelerView {
-  private readonly backend: RenderBackend;
+  private readonly backend: RenderBackend | null;
   private readonly resolver: ModuleResolver | undefined;
   private readonly hostCanvas: HTMLCanvasElement | null;
   private readonly rng = createMulberry32();
@@ -169,7 +172,7 @@ class ModelerViewImpl implements ModelerView {
   private disposed = false;
 
   constructor(
-    backend: RenderBackend,
+    backend: RenderBackend | null,
     params: Params,
     resolver: ModuleResolver | undefined,
     hostCanvas: HTMLCanvasElement | null,
@@ -236,7 +239,7 @@ class ModelerViewImpl implements ModelerView {
 
     let maxBones: number;
     try {
-      maxBones = boneCapacity(this.backend.getCapabilities?.());
+      maxBones = this.backend ? boneCapacity(this.backend.getCapabilities?.()) : BONE_CAP;
     } catch (error) {
       this.clearCompiled();
       failure('API-E004', error instanceof Error ? error.message : 'Invalid backend capacity');
@@ -250,7 +253,7 @@ class ModelerViewImpl implements ModelerView {
         { isosurfaces: lowered.document.scene.settings.isosurfaces, meshes },
         { params: this.params, seed: 0, t: 0, rng: this.rng, fonts },
         maxBones,
-        typeof this.backend.uploadParts === 'function',
+        !this.backend || typeof this.backend.uploadParts === 'function',
       );
     } catch (error) {
       this.clearCompiled();
@@ -279,7 +282,7 @@ class ModelerViewImpl implements ModelerView {
       presets: lowered.presets,
     };
     this.timeline = this.createTimelineFor(lowered.document.scene);
-    if (this.backend.isAvailable()) {
+    if (this.backend?.isAvailable()) {
       this.ensureUploaded();
       this.backend.render(this.frame());
     }
@@ -391,8 +394,19 @@ class ModelerViewImpl implements ModelerView {
     this.assertActive();
     if (!isPositiveFinite(width) || !isPositiveFinite(height) || !isPositiveFinite(dpr)) return;
     if (this.hostCanvas === null) this.injectedAspect = width / height;
-    this.backend.resize(width, height, dpr);
+    this.backend?.resize(width, height, dpr);
     this.renderCamera();
+  }
+
+  getGeometry(): GeometryBuffers {
+    this.assertActive();
+    const compiled = this.compiled;
+    if (compiled === null) failure('API-E004', 'No compiled scene is available for export');
+    return snapshotPose(compiled.parts ?? [compiled.buffers], compiled.bones);
+  }
+
+  exportGLB(): Uint8Array {
+    return exportGLB(this.getGeometry());
   }
 
   exportSTL(): Uint8Array {
@@ -413,7 +427,7 @@ class ModelerViewImpl implements ModelerView {
   exportPNG(width: number, height: number): Promise<Blob> {
     this.assertActive();
     const compiled = this.compiled;
-    if (compiled === null || !this.backend.isAvailable()) {
+    if (compiled === null || !this.backend?.isAvailable()) {
       failure('API-E004', 'No compiled scene or renderer is available for export');
     }
     this.ensureUploaded(compiled.plan === null);
@@ -439,7 +453,7 @@ class ModelerViewImpl implements ModelerView {
     this.uploadedBuffers = null;
     this.uploadedParts = null;
     try {
-      this.backend.dispose();
+      this.backend?.dispose();
     } catch {
       return;
     }
@@ -468,12 +482,13 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private renderCamera(): void {
-    if (this.compiled === null || !this.backend.isAvailable()) return;
+    if (this.compiled === null || !this.backend?.isAvailable()) return;
     this.ensureUploaded();
     this.backend.render(this.frame());
   }
 
   private ensureUploaded(force = false): void {
+    if (!this.backend) return;
     if (this.compiled?.parts) {
       if (this.uploadedParts !== this.compiled.parts) {
         if (!this.backend.uploadParts) failure('ANIM-E006', 'Backend cannot submit geometry parts');
@@ -519,7 +534,7 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private submitSample(next: CompiledState, previous: CompiledState): void {
-    if (this.backend.isAvailable()) {
+    if (this.backend?.isAvailable()) {
       try {
         if (next.parts) {
           if (!this.backend.uploadParts)
@@ -674,14 +689,52 @@ function validateScheduler(value: unknown): asserts value is Scheduler {
   }
 }
 
-export function createModeler(options: ModelerOptions): ModelerView {
+function compileParams(options: CompileGeometryOptions): Params {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
     failure('API-E004', 'ModelerOptions must be an object');
   }
-  const input = options;
+  const params = options.params === undefined ? {} : validateParams(options.params);
+  if (options.resolver !== undefined) validateResolver(options.resolver);
+  return params;
+}
 
-  const params = input.params === undefined ? {} : validateParams(input.params);
-  if (input.resolver !== undefined) validateResolver(input.resolver);
+/** Compile and sample once without creating a canvas, renderer or playback loop. */
+export function compileGeometry(
+  source: string,
+  options: CompileGeometryOptions = {},
+): CompileGeometryResult {
+  let view: ModelerViewImpl | undefined;
+  try {
+    const params = compileParams(options);
+    if (options.time !== undefined && !Number.isFinite(options.time))
+      failure('API-E004', 'seek time must be a finite number');
+    view = new ModelerViewImpl(
+      null,
+      params,
+      options.resolver,
+      null,
+      createDefaultScheduler(),
+      options.fonts ?? {},
+      options.meshes ?? {},
+    );
+    const result = view.compile(source);
+    if (!result.ok) return { ...result, geometry: null };
+    if (options.time !== undefined && options.time !== 0) view.seek(options.time);
+    return { ok: true, geometry: view.getGeometry(), diagnostics: [] };
+  } catch (error) {
+    if (!(error instanceof ModelerError)) throw error;
+    return {
+      ok: false,
+      geometry: null,
+      diagnostics: [{ code: error.code, message: error.message }],
+    };
+  } finally {
+    view?.dispose();
+  }
+}
+
+export function createModeler(input: ModelerOptions): ModelerView {
+  const params = compileParams(input);
   if (input.scheduler !== undefined) validateScheduler(input.scheduler);
   const resolver = input.resolver;
   const scheduler = input.scheduler ?? createDefaultScheduler();

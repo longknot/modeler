@@ -111,9 +111,41 @@ enforce geometry validation, sweep and group bounds, topology and bone limits.
 Scene-authored cameras and targets work alongside orbit, pan, and zoom controls.
 Lights can follow rules and animation tracks, making lighting part of the design.
 
-Export the selected pose as **STL** or capture the scene as **PNG** at a requested
+Export the selected pose as **GLB** or **STL**, or capture the scene as **PNG** at a requested
 resolution. PNG capture preserves the current scene time, and path-traced captures
 can use a separate sample budget from the interactive preview.
+
+### Static GLB and geometry snapshots
+
+Compile MDG in Node or a browser without a renderer. Pass the contents of
+`field-oak.mdg` to this function to get a GLB ready to save or download.
+
+```js
+import { compileGeometry, exportGLB } from '@longknot/modeler';
+
+function exportOak(source, leafSize = 9) {
+  const result = compileGeometry(source, { params: { LeafSize: leafSize }, time: 0 });
+  if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
+  return exportGLB(result.geometry);
+}
+```
+
+Time is in seconds and follows `seek()` bounds. The default is zero.
+`compileGeometry` also accepts the same `resolver`, `fonts` and `meshes` as
+`createModeler`. In a compiled view, use `view.exportGLB()` for the current
+pose or `view.getGeometry()` for a detached copy you can edit and pass to
+`exportGLB`. Both export functions return a `Uint8Array`.
+
+Snapshots contain non-indexed world-space triangles, including BALL fallback
+meshes. Positions (xyzw), normals (xyz), colors (RGBA with offset alpha) and
+weights (uvHL) are Float32 arrays. Bone transforms are baked and indices reset
+to zero. Optional material IDs correspond to triangles.
+
+GLB export indexes vertices, preserves normal and color seams, and converts
+materials to basic metallic-roughness shading. It bakes linear vertex color
+and opacity to RGBA8. Textures, UVs, transmission, IOR, reflectivity,
+cameras, lights and animation tracks are omitted. Empty or incomplete
+triangles and unbaked bone indices raise `ExportError` with code `EXP-E001`.
 
 ### Inverse tracks
 

@@ -1,7 +1,9 @@
 export { ModelerError } from './errors.js';
-export { createModeler } from './modeler.js';
+export { compileGeometry, createModeler } from './modeler.js';
 export type {
   CameraView,
+  CompileGeometryOptions,
+  CompileGeometryResult,
   CompileResult,
   Diagnostic,
   ModelerOptions,

@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # SPEC-0100 — Public API
@@ -221,6 +221,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+SPEC-0920 adds root compileGeometry(source, options?), exportGLB(geometry), CompileGeometryOptions and CompileGeometryResult. It defines the snapshot and lifecycle rules for getGeometry and exportGLB.
+
 SPEC-0890. Public AST and SceneDef RuleIterator gain optional connections. Missing intersections report ANIM-E008, including at seek time.
 
 SPEC-0910 adds optional component to public AST and SceneDef v1 RuleIterator for rotation, position, scale, color or weight.
@@ -332,6 +334,8 @@ export interface ModelerView {
   zoom(delta: number): void;
   resetCamera(): void;
   resize(width: number, height: number, dpr?: number): void;
+  getGeometry(): GeometryBuffers;
+  exportGLB(): Uint8Array;
   exportSTL(): Uint8Array;
   exportPNG(width: number, height: number): Promise<Blob>;
   dispose(): void;
@@ -752,6 +756,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-19 — Added the headless geometry and GLB surface specified by SPEC-0920.
 
 - 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 

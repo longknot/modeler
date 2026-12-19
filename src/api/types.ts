@@ -1,6 +1,7 @@
 import type { Scheduler } from '../animation/index.js';
 import type { CameraView } from '../camera/types.js';
 import type { FontResources } from '../fonts/types.js';
+import type { GeometryBuffers } from '../geometry/index.js';
 import type { ModuleResolver } from '../language/index.js';
 import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
@@ -43,6 +44,14 @@ export type CompileResult =
   | { readonly ok: true; readonly diagnostics: [] }
   | { readonly ok: false; readonly diagnostics: Diagnostic[] };
 
+export type CompileGeometryOptions = Pick<
+  ModelerOptions,
+  'params' | 'resolver' | 'fonts' | 'meshes'
+> & { readonly time?: number };
+export type CompileGeometryResult =
+  | { readonly ok: true; readonly geometry: GeometryBuffers; readonly diagnostics: [] }
+  | { readonly ok: false; readonly geometry: null; readonly diagnostics: Diagnostic[] };
+
 export interface ModelerView {
   compile(source: string): CompileResult;
   play(): void;
@@ -60,6 +69,10 @@ export interface ModelerView {
   zoom(delta: number): void;
   resetCamera(): void;
   resize(width: number, height: number, dpr?: number): void;
+  /** Detached world-space triangles at the current pose. */
+  getGeometry(): GeometryBuffers;
+  /** Static binary glTF 2.0 at the current pose. */
+  exportGLB(): Uint8Array;
   exportSTL(): Uint8Array;
   exportPNG(width: number, height: number): Promise<Blob>;
   dispose(): void;

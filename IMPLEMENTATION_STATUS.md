@@ -5,13 +5,20 @@
 
 ## Handover
 
+### Native GLB and headless geometry — 2026-12-19
+
+- SPEC-0920 is verified. Root compileGeometry(source, options) and view.getGeometry() expose detached world-space triangle snapshots. Root exportGLB(geometry) and view.exportGLB() serialize one pose to a self-contained indexed GLB. The native writer adds 2,342 bytes gzip to the UMD build (75,640 to 77,982 bytes). The Khronos validator is a dev dependency only.
+- npm run check passed with 1,141 tests passing and 18 skipped. Both traceability audits passed with all eight new IDs covered. npm run test:package verified an isolated npm installation in Node, strict NodeNext and Bundler types, and equivalent live and headless GLBs in software Chromium. Independent spec and conformance reviews passed.
+- The 18,064,088-byte Field Oak file contains 408,870 triangles. Every decoded position matched the third-party capture. Khronos validation reported zero warnings or errors for this file and for robotic-arm poses at 0 and 2.25 seconds. Resampling time zero reproduced the original bytes.
+- The library retains version 0.2.1 locally. No publication, push or playground changes. A future release needs a fresh version and rebuilt package. No open questions for static export. It approximates basic PBR materials and excludes textures, UVs and animation tracks. Explicit surface assignments drive grouping, with a single default material for legacy triangles.
+
+## Historical handovers
+
 ### Full-container playground preview and North Pole Toy Factory — 2026-12-19
 
 - Playground 7bebd27 adds the supplied north-pole-factory.mdg unchanged after Happy Christmas Tree. The updated catalog has 143 entries. Playground 1328e4a fills the preview pane in both raster backends and automatic tracing modes under SPEC-0190 RND-R088. Commit the camera aspect only after backend resize succeeds. Explicit fixed tracing presets, raster PNG exports and gallery art retain square framing. Expanded tracing controls scroll to keep the scene visible.
 - Chromium with SwiftShader verified the Christmas search, animation playback and the factory at eight seconds through desktop, portrait and phone resizes. Four raster browser tests passed, including circular projection, failed compilation recovery and PNG export. The full-size tracing resize test needed a longer software-rendering wait for download. It passed with a 1140 × 449 capture, DPR change, expanded controls, rejected resize recovery and backend switching.
 - Both npm run check suites and workspace traceability passed. Library results were 1,131 passed and 18 skipped. Playground results were 194 passed and 17 skipped plus three passing adapter tests. Verified 128-sample startup at DPR 1 and 2 in separate runs with extra time for software rendering. The optional browser tests retain the usual 30-second waits, which can time out on SwiftShader. No library runtime changes. Local commits only. Deployment remains separate.
-
-## Historical handovers
 
 ### Modeler 0.2.1 — 2026-12-18
 

@@ -56,6 +56,24 @@ export function snapshotGeometry(
   previous: GeometryBuffers | null,
   maxBones = BONE_CAP,
 ): GeometryBuffers {
+  const validated = validateGeometry(buffers, previous, maxBones);
+  if (validated === previous) return previous;
+  return {
+    ...validated,
+    positions: validated.positions.slice(),
+    normals: validated.normals.slice(),
+    colors: validated.colors.slice(),
+    weights: validated.weights.slice(),
+    bones: validated.bones.slice(),
+  };
+}
+
+/** For synchronous consumers only. Attribute arrays still belong to the caller. */
+export function validateGeometry(
+  buffers: GeometryBuffers,
+  previous: GeometryBuffers | null,
+  maxBones = BONE_CAP,
+): GeometryBuffers {
   if (buffers === null || typeof buffers !== 'object')
     invalid('Geometry must contain typed attribute arrays');
   const { positions, normals, colors, weights, bones } = buffers;
@@ -118,11 +136,11 @@ export function snapshotGeometry(
     if (positions[offset] !== 1) invalid('Position W must be 1');
   return {
     ...materialData,
-    positions: positions.slice(),
-    normals: normals.slice(),
-    colors: colors.slice(),
-    weights: weights.slice(),
-    bones: bones.slice(),
+    positions,
+    normals,
+    colors,
+    weights,
+    bones,
     ...(primitives === undefined ? {} : { primitives }),
   };
 }
