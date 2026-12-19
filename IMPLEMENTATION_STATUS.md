@@ -5,14 +5,20 @@
 
 ## Handover
 
+### Modeler 0.2.2 — 2026-12-19
+
+- Synchronized the manifest, both root lockfile versions and exported VERSION under SPEC-0100 API-R001. Independent review passed. Dependencies are unchanged. This version includes the native GLB and headless geometry APIs.
+- npm run check passed with 1,141 tests passing and 18 skipped. npm run test:package verified an isolated Node installation, ESM and UMD GLB export, strict NodeNext and Bundler types, and software Chromium rendering.
+- Verified local tarball `/tmp/modeler-npm-release-qJl0y5/artifacts/longknot-modeler-0.2.2.tgz` with SHA256 `58b0b6feb60feac51181c079394c4adf8873818fcb520a94828155e807a3362f`. Local commit only. Publication, tagging and pushing remain separate. No open questions for the version bump.
+
+## Historical handovers
+
 ### Native GLB and headless geometry — 2026-12-19
 
 - SPEC-0920 is verified. Root compileGeometry(source, options) and view.getGeometry() expose detached world-space triangle snapshots. Root exportGLB(geometry) and view.exportGLB() serialize one pose to a self-contained indexed GLB. The native writer adds 2,342 bytes gzip to the UMD build (75,640 to 77,982 bytes). The Khronos validator is a dev dependency only.
 - npm run check passed with 1,141 tests passing and 18 skipped. Both traceability audits passed with all eight new IDs covered. npm run test:package verified an isolated npm installation in Node, strict NodeNext and Bundler types, and equivalent live and headless GLBs in software Chromium. Independent spec and conformance reviews passed.
 - The 18,064,088-byte Field Oak file contains 408,870 triangles. Every decoded position matched the third-party capture. Khronos validation reported zero warnings or errors for this file and for robotic-arm poses at 0 and 2.25 seconds. Resampling time zero reproduced the original bytes.
 - The library retains version 0.2.1 locally. No publication, push or playground changes. A future release needs a fresh version and rebuilt package. No open questions for static export. It approximates basic PBR materials and excludes textures, UVs and animation tracks. Explicit surface assignments drive grouping, with a single default material for legacy triangles.
-
-## Historical handovers
 
 ### Full-container playground preview and North Pole Toy Factory — 2026-12-19
 
