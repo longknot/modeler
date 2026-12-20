@@ -5,13 +5,80 @@
 
 ## Handover
 
+### Modeler 0.2.3 — 2026-12-20
+
+- Prepared the local patch release with attached camera replay (a8451ff),
+  WebGL2 base-color images and spherical BALL UVs (ec3a23a). API-R001 and
+  API-R034 cover the package name and synchronized version. Dependencies
+  are unchanged. Independent specification and conformance reviews passed.
+- Node 24 passed npm run check with 1,147 tests passing and 18 skipped.
+  Workspace traceability passed. The separate playground last passed 203
+  tests and three adapter tests, including the updated Earth and Moon scene.
+- npm run test:package verified an isolated install, five ESM entry points,
+  GLB export, strict NodeNext and Bundler types, and UMD rendering under
+  Chromium with SwiftShader. The verified archive is
+  `/tmp/modeler-npm-release-VKGOwj/artifacts/longknot-modeler-0.2.3.tgz`.
+  The workspace copy at `../outputs/longknot-modeler-0.2.3.tgz` has the same
+  SHA-256 `1746213458b4a1b59965b4904b17f581e00c601834ddf568c97f078bd412875c`.
+- Local commits only. No tag, push or npm publication. The playground
+  changes remain separate and the Field Oak spike remains untracked.
+  Publication awaits the owner's decision. No open implementation issues.
+
+## Historical handovers
+
+### Gallery additions — 2026-12-20
+
+- Moved Earth and Moon and its two maps into Nature. Added The Harmonic
+  Garden to Nature and The Mechanical Weaver to Mechanical. All three have
+  rendered thumbnails and open through the category filters in native Chrome.
+- Both check suites passed with 1,147 library and 203 playground tests passing,
+  plus three adapter tests. Workspace traceability and independent review
+  passed. The gallery now has 150 entries. The earlier texture changes remain
+  local. No outstanding gallery work or release actions.
+
+### WebGL2 base-color textures and spherical UVs — 2026-12-20
+
+- SPEC-0930 and SPEC-0940 add opt-in WebGL2 Phong image mapping, generated
+  spherical coordinates on textured BALL meshes for both raster backends,
+  and a separate Earth and Moon gallery demonstration. Existing untextured
+  weights, custom shaders and the original From Atom to Galaxy source are intact.
+- The playground forwards mixed uploads, caches the initial preview rig and
+  preserves raster selection for ordinary texture scenes. The thumbnail
+  generator uses a pixel-aligned viewport to avoid fractional cropping.
+- Both npm run check suites passed. The library had 1,147 passing and 18
+  skipped. The playground had 201 passing and 17 skipped plus three passing
+  tracer adapter tests. Run the suites separately to avoid contention on
+  timed gallery checks. Workspace traceability covered all seven new IDs.
+- Independent review passed after two regression fixes for partial triangles
+  and Buffer snapshots. Four targeted native Chrome texture tests passed.
+  Verified portable save, reopening and PNG capture of the rotating globe on
+  both backends. Its embedded maps match the shipped bytes.
+- The npm release remains 0.2.2. Choose a new version before distribution.
+  No release, commit or push. Prior camera changes and unrelated untracked
+  files remain in place. No open decisions for this slice. Ray-traced
+  textures and more advanced optical properties remain separate work.
+
+### Attached camera replay for VS Code — 2026-12-19
+
+- The extension's VSC-R017 regression showed that a one-frame camera riding
+  an animated driver held its initial pose with the published 0.2.2 library.
+  SPEC-0160 now covers replaying the frame program after sampling the driver.
+  The correction is scoped to a single FRAME without a look-at target.
+- The new ANIM-R011/027 and EVAL-R026 test reproduced the problem and now
+  matches the direct evaluator at and between keys. Full npm run check
+  passed with 1,142 passing and 18 skipped. Independent reviews passed.
+  The extension's historical rollercoaster smoke test also passed.
+- The VS Code snapshot uses the corrected local 0.2.2 build with SHA-256
+  `9d6df802fba481aa82e5b26129a39191c813a6af8335050dfb93fb795a180679`.
+  This differs from npm. Use a fresh version for a future npm release.
+  No publication or push. Existing untracked Field Oak spike left intact.
+  No open decisions for the extension update.
+
 ### Modeler 0.2.2 — 2026-12-19
 
 - Synchronized the manifest, both root lockfile versions and exported VERSION under SPEC-0100 API-R001. Independent review passed. Dependencies are unchanged. This version includes the native GLB and headless geometry APIs.
 - npm run check passed with 1,141 tests passing and 18 skipped. npm run test:package verified an isolated Node installation, ESM and UMD GLB export, strict NodeNext and Bundler types, and software Chromium rendering.
 - Verified local tarball `/tmp/modeler-npm-release-qJl0y5/artifacts/longknot-modeler-0.2.2.tgz` with SHA256 `58b0b6feb60feac51181c079394c4adf8873818fcb520a94828155e807a3362f`. Local commit only. Publication, tagging and pushing remain separate. No open questions for the version bump.
-
-## Historical handovers
 
 ### Native GLB and headless geometry — 2026-12-19
 

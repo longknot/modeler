@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.m
 
 it('[API-R034] configures a public npm release with repository metadata and fresh prepack build', () => {
   const pkg = JSON.parse(read('package.json'));
+  expect(pkg.name).toBe('@longknot/modeler');
   expect(pkg.private).not.toBe(true);
   expect(pkg.publishConfig).toEqual({ access: 'public', registry: 'https://registry.npmjs.org/' });
   expect(pkg.repository).toEqual({
