@@ -182,7 +182,7 @@
 | EVAL-R023 | 0310-font-profile-resources.md | Verified | modeler-v2 | `modeler-v2/test/conformance/fonts/loader.test.ts`<br>`modeler-v2/test/conformance/fonts/profiles.test.ts` |
 | EVAL-R024 | 0330-two-rail-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/two-rail.test.ts` |
 | EVAL-R025 | 0340-knots-sample.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/additive-line.test.ts` |
-| EVAL-R026 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/continuations.test.ts` |
+| EVAL-R026 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/retained.test.ts`<br>`modeler-v2/test/conformance/evaluator/continuations.test.ts` |
 | EVAL-R027 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/continuations.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-normals.test.ts` |

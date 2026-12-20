@@ -783,7 +783,12 @@ class EvalState {
         // Generating keyframes from a time-driven nested attachment is not a cached track.
         if (this.recording !== undefined && track !== undefined && trackVaries(track))
           this.recording.eligible = false;
-        applyTrackFrame(next, sampled);
+        // A camera's local FRAME can ride a cached driver. Preserve its
+        // operations so the retained plan can replay the offset after sampling.
+        const camera = this.scene.settings.camerarule;
+        const recordPose =
+          this.recording !== undefined && camera && this.collectingTracks.has(camera);
+        applyTrackFrame(next, sampled, recordPose ? track : undefined);
       }
       return this.collectTrackIterators(rule, index + 1, next, depth, output, frameIndex);
     }

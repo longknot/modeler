@@ -133,6 +133,16 @@ export function createAnimationPlan(
   outputs.push(...recording.lights);
   const cameraTrack = recording.camera;
   const targetTrack = recording.target;
+  // Only an untargeted, single-key camera can use its pose program directly.
+  // Multi-key interpolation and the look-at proof operate on complete tracks.
+  const key = cameraTrack?.track.frames[0];
+  const cameraProgram =
+    key && cameraTrack?.track.frames.length === 1 && !cameraTrack.track.connections && !targetTrack
+      ? recording.frames.get(key)
+      : undefined;
+  if (cameraProgram && !finiteBounds(analysis.bounds(cameraProgram))) return null;
+  const cameraIndex = outputs.length;
+  if (cameraProgram) outputs.push(cameraProgram);
   return {
     stream: { ...stream, commands },
     plan: {
@@ -146,7 +156,7 @@ export function createAnimationPlan(
             bones.push(poseMatrix(bindingKinds[i] === 'rigid' ? { ...frame, scale: 1 } : frame));
           }
         }
-        const lights: Light[] = frames.slice(boneCount).map((frame) => ({
+        const lights: Light[] = frames.slice(boneCount, cameraIndex).map((frame) => ({
           radius: Math.abs(frame.scale),
           position: [...frame.position],
           color: [frame.color[0], frame.color[1], frame.color[2]],
@@ -154,7 +164,10 @@ export function createAnimationPlan(
         const camera =
           cameraTrack === undefined
             ? null
-            : cameraFromSample(cameraTrack.name, sampleTrack(cameraTrack.track, t));
+            : cameraFromSample(
+                cameraTrack.name,
+                frames[cameraIndex] ?? sampleTrack(cameraTrack.track, t),
+              );
         const target =
           targetTrack === undefined
             ? null

@@ -4,7 +4,7 @@ title: Retained Animation and Hierarchical Bones
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # SPEC-0160 — Retained Animation and Hierarchical Bones
@@ -92,6 +92,9 @@ fallback/retained-animation semantics supplement the contracts below.
 - **ANIM-R011** (MUST) For uniform-plan playback and seeks, the view MUST reuse
   the initially uploaded mesh without geometry work or backend `upload` calls;
   camera and lights MUST still reflect the requested scene time.
+  This includes a camera with a single FRAME and no look-at target, attached
+  by `:` to a time-independent sequence of keys. Sample the driver at scene
+  time before applying the local FRAME transforms, including rotated offsets.
 - **ANIM-R012** (MUST) Distinct animated invocation instances MUST have
   independent scope identities even when they share a rule or track name, with
   parent scope following invocation and iterator-clause order rather than names.
@@ -352,6 +355,11 @@ explicit test cases. Dynamic fallback must not hide later reference errors.
 ## Acceptance Criteria
 
 ```gherkin
+Given a one-frame camera attached to a continued path without a look-at target
+When seeking between keys, to the endpoint and back to the start
+Then the pose matches direct evaluation with the local offset applied after sampling
+And the mesh is uploaded once and the path is never regenerated during playback
+
 Given the existing tendrils scene with its camera orbit and following light
 When a successful compile is followed by seeks and scheduled playback ticks
 Then camera/light frame inputs change without geometry work or upload calls
@@ -482,6 +490,24 @@ definitions is deferred with MAT-E004. Existing varying-RGBA fallback remains
 conservative when RGB supplies an explicit material base color.
 
 ## Changelog
+
+- 2026-12-19 — Implemented and verified ANIM-R011/027 and EVAL-R026.
+  The new retained camera test first reproduced a frozen intermediate pose,
+  then matched direct evaluation on all six seeks. Independent conformance
+  review passed. Full library check passed with 1,142 tests passing and
+  18 skipped. The extension's original VSC-R017 test and an unmodified
+  historical rollercoaster camera passed with this local build.
+
+- 2026-12-19 — Approved under ADR-0009 after independent spec review and
+  self-review. Replay the cached pose operations to preserve the local
+  offset and deterministic seeks without rebuilding geometry or tracks.
+
+- 2026-12-19 — Proposed ANIM-R011 clarification after the extension's
+  VSC-R017 test reproduced a frozen attached camera. Given a continued
+  path and a one-frame camera riding it, out-of-order seeks must reproduce
+  evaluator poses at keys and between keys with one geometry upload.
+  Test in retained.test.ts. Preserve existing look-at safety checks,
+  diagnostic codes and ANIM-R027 cached playback.
 
 - 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 

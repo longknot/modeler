@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withDynamicRoot } from './retained-helpers.js';
 
 import { createMulberry32 } from '../../../src/api/rng.js';
+import { createDefaultCamera, sceneCameraFrame } from '../../../src/camera/index.js';
 import * as evaluator from '../../../src/evaluator/index.js';
 import { EvaluationRecording } from '../../../src/evaluator/recording.js';
 import { exportSTL } from '../../../src/export/index.js';
@@ -32,6 +33,36 @@ function compile(source: string) {
 }
 
 describe('retained animation', () => {
+  it('[ANIM-R011] [ANIM-R027] [EVAL-R026] replays an attached camera offset after sampling a continued path', () => {
+    const source = String.raw`startshape SCENE
+duration 2
+fps 1
+camerarule RIDE
+rule SCENE { BALL {} }
+rule COURSE { STEP {} \ STEP {} \ STEP {} }
+rule STEP { FRAME { z 1 ry 45 } }
+rule RIDE : COURSE { FRAME { x .3 z -.4 rx 15 } }`;
+    const definition = scene(source);
+    const samples = [0, 0.5, 2, 1, 0.5, 0].map((t) => {
+      const oracle = evaluator.evaluate(definition, { seed: 0, t, rng: createMulberry32() });
+      if (!oracle.ok || !oracle.stream.camera) throw new Error('Missing reference camera');
+      return { t, ...sceneCameraFrame(oracle.stream.camera, createDefaultCamera(), 1) };
+    });
+    const { view, backend } = compile(source);
+    const freeze = vi.spyOn(EvaluationRecording.prototype, 'freeze');
+    const build = vi.spyOn(geometry, 'buildGeometry');
+    for (const sample of samples) {
+      view.seek(sample.t);
+      const frame = backend.state.renders.at(-1);
+      expect(frame?.cameraPosition).toEqual(sample.cameraPosition);
+      expect(frame?.viewProjection).toEqual(sample.viewProjection);
+    }
+    expect(backend.state.uploads).toHaveLength(1);
+    expect(freeze).not.toHaveBeenCalled();
+    expect(build).not.toHaveBeenCalled();
+    view.dispose();
+  });
+
   it('[ANIM-R010] [ANIM-R011] [ANIM-R027] retains geometry and samples auxiliary tracks without expansion or scanning', () => {
     const { view, backend, buffers } = compile(UNIFORM);
     const evaluate = vi.spyOn(evaluator, 'evaluate');
