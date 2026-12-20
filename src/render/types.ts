@@ -45,6 +45,8 @@ export interface BackendOptions {
 }
 
 export interface WebGL2BackendOptions extends BackendOptions {
+  /** Opt into Phong base-color materials and named images with the built-in shader. */
+  readonly images?: import('./texture-images.js').TextureImages;
   readonly shaderLanguage?: 'glsl-es-300';
   readonly shaders?: ShaderSources;
 }

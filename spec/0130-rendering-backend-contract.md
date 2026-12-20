@@ -4,12 +4,16 @@ title: Rendering Backend Contract
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-11-28
+updated: 2026-12-20
 ---
 
 # SPEC-0130 — Rendering Backend Contract
 
 ## Summary
+
+Under SPEC-0930 WebGL2 with `images` advertises `phong-basecolor` and
+`supportedMaterialTextures`. Both raster image profiles accept textured
+BALL triangles under SPEC-0940.
 
 Defines the common boundary between model evaluation and rendering, independent
 of graphics API and rendering technique. It preserves the existing six-method
@@ -481,6 +485,10 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
+
+- 2026-12-20 — Proposed raster texture extensions for portable textured spheres under SPEC-0930/0940.
 
 - 2026-11-28 — SPEC-0230 extends light records/evaluation/transport with scale-based
   radius; previous point-only assumptions are superseded for the path tracer.

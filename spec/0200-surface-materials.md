@@ -4,12 +4,16 @@ title: Backend-Independent Surface Materials
 status: Verified
 owners: [core]
 created: 2026-11-19
-updated: 2026-12-05
+updated: 2026-12-20
 ---
 
 # SPEC-0200 — Backend-Independent Surface Materials
 
 ## Summary
+
+SPEC-0930 extends base-color texture support to the built-in WebGL2 Phong
+shader for hosts supplying `images`. SPEC-0940 defines spherical coordinates
+for textured BALLs on both raster backends.
 
 Owner-approved authoring model: base color, glossiness, reflectivity, metallicity,
 transmission, IOR and emission. This delivery implements DSL evaluation, resolved
@@ -66,11 +70,11 @@ relative material arithmetic and named material declarations.
   authoring in reachable track/profile definitions MUST return MAT-E004 rather
   than be silently dropped or incorrectly classified as bone-only animation.
 - **MAT-R011** (MUST) Alpha and existing weights MUST remain independent of
-  transmission and all other material properties.
+  transmission and all other material properties except generated BALL fallback weight.xy under GEO-R072.
 - **MAT-R012** (MUST) Emission MUST preserve finite HDR values independently of
   basecolor and MUST NOT synthesize or reorder LIGHT outputs.
 - **MAT-R013** (MUST) Material-only changes MUST preserve non-material geometry
-  and STL for fixed execution plans; static materials MUST preserve eligible
+  and STL for fixed execution plans except for generated BALL fallback weight.xy under GEO-R072; static materials MUST preserve eligible
   retained rigid animation, including material records on retained BALLs.
 - **MAT-R014** (MUST) Built-in default/no-map backend capability metadata MUST declare no support
   for surface-v1 until an approved shading profile is implemented; material table
@@ -294,6 +298,10 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
+
+- 2026-12-20 — Proposed raster texture extensions for portable textured spheres under SPEC-0930/0940.
 
 - 2026-12-05 — SPEC0650 authorizes surface-v1 on the opt-in WebGPU environment
   profile. MAT-R014 continues to govern no-map/default raster and WebGL2; no

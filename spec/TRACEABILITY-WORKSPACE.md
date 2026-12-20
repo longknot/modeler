@@ -279,6 +279,7 @@
 | GEO-R069 | 0690-skirt-dancer.md | Superseded | webapp | — |
 | GEO-R070 | 0770-fantasy-scenes.md | Superseded | webapp | — |
 | GEO-R071 | 0770-fantasy-scenes.md | Superseded | webapp | — |
+| GEO-R072 | 0940-spherical-uv.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/ball-uv.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
@@ -435,7 +436,7 @@
 | RND-R012 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/capabilities.test.ts` |
 | RND-R013 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/selection.test.ts` |
 | RND-R014 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/initialization.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
-| RND-R015 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/geometry.test.ts` |
+| RND-R015 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/geometry.test.ts`<br>`modeler-v2/test/conformance/render/textures.test.ts` |
 | RND-R016 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/frames.test.ts` |
 | RND-R017 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/sizing.test.ts` |
 | RND-R018 | 0130-rendering-backend-contract.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/submission.test.ts` |
@@ -597,3 +598,9 @@
 | RND-R174 | 0800-playground-pages.md | Verified | webapp | `modeler-playground/test/conformance/deployment/pages.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R175 | 0820-strict-retained-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render-contract/partitions.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R176 | 0830-gallery-test-isolation.md | Verified | webapp | `modeler-playground/test/conformance/scene/sample-compilation.test.ts` |
+| RND-R177 | 0930-webgl2-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/textures.test.ts` |
+| RND-R178 | 0930-webgl2-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/textures.test.ts` |
+| RND-R179 | 0930-webgl2-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/textures.test.ts` |
+| RND-R180 | 0930-webgl2-textures.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/browser-harness/preview-lighting.test.ts` |
+| RND-R181 | 0940-spherical-uv.md | Verified | modeler-v2 | `modeler-playground/test/browser.test.mjs`<br>`modeler-v2/test/conformance/materials/textures.test.ts` |
+| RND-R182 | 0940-spherical-uv.md | Verified | webapp | `modeler-playground/test/conformance/materials/textures.test.ts` |

@@ -67,7 +67,7 @@ it('[MAT-R018] snapshots bounded image bytes and builds linear-light odd-dimensi
   ).toThrow();
 });
 
-it('[RND-R164] [RND-R165] preserves ordered material binding runs and rejects missing images/BALL/backend admission', () => {
+it('[RND-R164] [RND-R165] [RND-R181] preserves ordered material binding runs including BALL and rejects missing images and unsupported backends', () => {
   const g = geometry(
     source(
       `MATERIAL {texture "A"} ${TRI} MATERIAL {texture "B"} ${TRI} MATERIAL {texture "A"} ${TRI}`,
@@ -81,9 +81,10 @@ it('[RND-R164] [RND-R165] preserves ordered material binding runs and rejects mi
     [6, 3, 'A'],
   ]);
   expect(() => textureDrawRuns(g, {})).toThrow('A');
-  expect(() =>
-    textureDrawRuns(geometry(source('MATERIAL {texture "A"} BALL {}')), images),
-  ).toThrow();
+  const ball = geometry(source('MATERIAL {texture "A"} BALL {}'));
+  expect(textureDrawRuns(ball, images)).toMatchObject([{ first: 0, count: 2880, texture: 'A' }]);
+  expect(() => textureDrawRuns(ball, {})).toThrow('Missing texture image A');
+  expect(() => assertMaterialSupport(ball, undefined)).toThrow('texture');
   expect(() =>
     assertMaterialSupport(g, {
       contractVersion: 1,

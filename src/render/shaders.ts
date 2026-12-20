@@ -1,8 +1,9 @@
 import { NATIVE_TINT_GLSL } from './color-tints.js';
 import type { ShaderSources } from './types.js';
 
-export const DEFAULT_SHADERS: ShaderSources = {
-  vertex: `#version 300 es
+function phongShaders(images: boolean): ShaderSources {
+  return {
+    vertex: `#version 300 es
 precision highp float;
 precision highp int;
 
@@ -36,7 +37,7 @@ void main() {
   vCameraPos = uCameraPos;
 }
 `,
-  fragment: `#version 300 es
+    fragment: `#version 300 es
 precision highp float;
 
 in vec3 vNormal;
@@ -50,6 +51,20 @@ uniform vec3 uLightColor[4];
 uniform int uLightCount;
 
 out vec4 outColor;
+${
+  images
+    ? `
+uniform highp sampler2D uMaterialImage;
+uniform int uMaterialMode;
+uniform vec3 uBaseColor;
+uniform vec4 uUVTransform;
+vec3 encodeSRGB(vec3 rgb) {
+  vec3 c = max(rgb, vec3(0.0));
+  return mix(1.055 * pow(c,vec3(1.0/2.4)) - 0.055, 12.92*c, lessThanEqual(c,vec3(0.0031308)));
+}
+`
+    : ''
+}
 
 ${NATIVE_TINT_GLSL}
 
@@ -61,6 +76,17 @@ void main() {
     normal = -normal;
   }
   vec3 base = nativeTint(vColor.rgb, vWeight.zw);
+  ${
+    images
+      ? `
+  if (uMaterialMode != 0) base = uBaseColor;
+  if (uMaterialMode == 2) {
+    vec2 uv = vWeight.xy * uUVTransform.xy + uUVTransform.zw;
+    base *= texture(uMaterialImage, vec2(uv.x, 1.0 - uv.y)).rgb;
+  }
+  `
+      : ''
+  }
   vec3 color = base * 0.15;
   vec3 viewDir = normalize(vCameraPos - vWorldPosition);
   for (int i = 0; i < 4; i++) {
@@ -73,7 +99,11 @@ void main() {
     float specular = pow(max(dot(reflectDir, viewDir), 0.0), 24.0);
     color += uLightColor[i] * (base * lambertian + vec3(specular));
   }
+  ${images ? 'if (uMaterialMode != 0) color = encodeSRGB(color);' : ''}
   outColor = vec4(color, clamp(1.0 + vColor.a, 0.0, 1.0));
 }
 `,
-};
+  };
+}
+export const DEFAULT_SHADERS = phongShaders(false);
+export const IMAGE_SHADERS = phongShaders(true);

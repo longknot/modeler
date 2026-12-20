@@ -48,6 +48,8 @@ export function validateOptions(options: WebGL2BackendOptions): ShaderSources {
       'WebGL2 supports raster mode without optional features, using glsl-es-300',
     );
   }
+  if (options.images !== undefined && shaders !== undefined)
+    throw new RenderError('RND-E006', 'Material images require the built-in WebGL2 shaders');
   return { ...(shaders ?? DEFAULT_SHADERS) };
 }
 
@@ -228,6 +230,24 @@ export function assertMaterialSupport(
   const models = capabilities?.supportedMaterialModels ?? [];
   if (!Array.isArray(models) || !models.every((m) => typeof m === 'string'))
     invalid('Invalid material capability metadata');
+  if (capabilities?.technology === 'webgl2' && models.includes('phong-basecolor')) {
+    const used = new Set(buffers.materialIds);
+    for (const id of used) {
+      if (id === LEGACY_MATERIAL_ID) continue;
+      const m = buffers.materials?.[id];
+      if (
+        !m ||
+        m.metallicity !== 0 ||
+        m.transmission !== 0 ||
+        m.ior !== 1.5 ||
+        m.glossiness !== 0.5 ||
+        m.emission.some((value) => value !== 0) ||
+        (m.reflectivity !== 0 && Math.abs(m.reflectivity - 0.04) > Number.EPSILON)
+      )
+        throw new RenderError('RND-E006', 'WebGL2 Phong supports base color and textures only');
+    }
+    return;
+  }
   if (!models.includes('surface-v1'))
     throw new RenderError('RND-E006', 'Backend does not support surface-v1 materials');
 }

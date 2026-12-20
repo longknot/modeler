@@ -14,6 +14,10 @@ value validation and offscreen PNG capture. SPEC-0590 stores matrices in the
 RGBA32F `uBoneTexture` table with Uint16 bone indices and device-bounded
 `maxBones`, independent of vertex uniform-vector limits.
 
+SPEC-0930 enables the built-in Phong base-color profile when `images` is
+supplied. Preserve unit 0 for bones and share unit 1 image handles across
+parts, captures and redraws. Custom shader overrides retain their original ABI.
+
 ## Principles
 
 - The renderer consumes `GeometryBuffers` and `RenderFrame`; it does not know

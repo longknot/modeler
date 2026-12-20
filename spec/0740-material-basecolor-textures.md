@@ -4,15 +4,18 @@ title: Material-bound Base-color Textures
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-20
 ---
 
 # SPEC-0740 — Material-bound Base-color Textures
 
 ## Summary
 
+SPEC-0930 extends this contract to WebGL2 through the optional `images`
+table. SPEC-0940 supplies local UVs to textured BALLs on both raster backends.
+
 Promote base-color image mapping to production material records, image resources,
-WebGPU raster and webapp Assets/portable scenes. Other backends reject textures.
+both raster profiles and playground Assets/portable scenes.
 
 ## Motivation
 
@@ -22,8 +25,8 @@ first production slice after the isolated WebGL2 spike demonstrated feasibility.
 ## Goals and Non-goals
 
 Goals: named per-material images, explicit UVs, bounded immutable resources, correct
-sRGB/mips, WebGPU rendering/capture, Assets and portable scenes. Non-goals: WebGL2/
-ray texture rendering, alpha blending/cutouts, automatic UV generation/BALL wrapping,
+sRGB/mips, raster rendering/capture, Assets and portable scenes. Non-goals include
+ray texture rendering, alpha blending/cutouts, automatic UV generation beyond BALL,
 normal/roughness maps, atlases, backend pixel parity or a new general material editor.
 
 ## Terminology
@@ -37,7 +40,7 @@ profile, using the existing mapped surface shader with actual or black environme
 - **MAT-R017** (MUST) MATERIAL MUST accept texture, uvscale, uvoffset, wrap and filter, preserve scoped/inherited state and material deduplication, and reject malformed values through existing MAT error values without changing old material records.
 - **MAT-R018** (MUST) Named image resources MUST be validated/snapshotted with finite bounded dimensions/bytes and complete sRGB-correct mip chains; caller mutation MUST NOT affect accepted pixels or material bindings.
 - **RND-R164** (MUST) WebGPU raster MUST sample each material's named image using interpolated u/v, UV transforms, repeat/clamp and nearest/linear mip filtering, multiply resolved linear base color, ignore texture alpha and render/capture mixed materials in original triangle order.
-- **RND-R165** (MUST) Unsupported backends, custom-shader combinations, missing images, textured BALL and device/size-limit violations MUST report clear typed errors before accepting invalid texture geometry; failed uploads MUST preserve accepted drawable resources.
+- **RND-R165** (MUST) Unsupported backends, custom-shader combinations, missing images and device/size-limit violations MUST report clear typed errors before accepting invalid texture geometry; failed uploads MUST preserve accepted drawable resources.
 - **RND-R166** (MUST) Assets MUST add/replace named PNG/JPEG image resources, validate used texture dependencies, preserve edits through Save scene/reopen and prevent stale decoding from replacing newer source/assets.
 - **RND-R167** (MUST) Texture resources MUST follow backend initialization/upload/capture/loss/disposal lifecycles, with bounded draw bindings and no texture resource leaks; scenes not opting into texture images MUST retain existing shader/material behavior.
 
@@ -71,7 +74,7 @@ material identity. No URLs or pixel bytes in MATERIAL.
 WebGPUBackendOptions.images?:Readonly<Record<string,TextureImage>>, where TextureImage
 is {width,height,data:Uint8Array} sRGB RGBA8. Export type/snapshot/mip helpers from
 render entry point. Capabilities.supportedMaterialTextures?:boolean defaults false;
-WebGPU images profile advertises true. No ModelerOptions image field needed: backend
+Both raster image profiles advertise true. No ModelerOptions image field needed: backend
 owns decoded snapshots, MATERIAL transports references. Public API spec amended.
 
 ## Semantics
@@ -105,8 +108,8 @@ raster profile. Untextured siblings use the same profile, consistently with mapp
 surface rendering. Without images option, default/custom/environment behavior is
 unchanged. This is explicit opt-in, not global replacement of the raster shader.
 
-Material upload validates resource existence and BALL unsupported mapping before
-allocating draw resources. WebGL2 and ray tracing reject any used material texture
+Material upload validates resource existence before allocating draw resources.
+WebGL2 without images and ray tracing reject any used material texture
 with RND-E006, including direct backend upload (not only Modeler admission). Unused
 material records may be validated but need not trigger unsupported errors. Images
 alone do not add geometry. Missing image is RND-E008 with resource name. No silent
@@ -116,8 +119,7 @@ images profile (including empty images:{}) instead rejects an absent name RND-E0
 Bounds/snapshot validation precedes admission/resource checks; no device work occurs
 for invalid factory image options. Both actual/black environment profiles inherit
 SPEC0650 geometry/frame/IOR bounds (including abs(weights)<=1e6), so transformed
-UV magnitude remains finite (<=~1e12). Used textured BALL rejects RND-E006 before
-binding creation, after geometry validation and before missing-resource validation.
+UV magnitude remains finite (<=~1e12). Textured BALL follows the same checks as textured triangles under SPEC-0940.
 
 Webapp decodes referenced PNG/JPEG bytes through browser image APIs. Check encoded
 magic/header dimensions before decode, encoded<=16MiB, decoded<=4096/16M pixels,
@@ -158,7 +160,7 @@ scenes remain compatible. Material data snapshots/hash retain new fields.
 ## Errors and Edge Cases
 
 Malformed image/resource, duplicate names, opaque-only decoder, unavailable WebGPU,
-missing UV variation on BALL, stale loads, invalid sampler names, degenerate/negative
+generated pole and seam coordinates on BALL, stale loads, invalid sampler names, degenerate/negative
 UV transforms, odd image dimensions, capture restore and device loss have explicit
 tests. Zero/hidden bones remain handled by existing bone ABI. No texture state is
 baked into vertex colors/STL. Rejected uploads do not delete the accepted texture set.
@@ -168,7 +170,7 @@ baked into vertex colors/STL. Rejected uploads do not delete the accepted textur
 Given two material-bound images, render distinct correct colors in one scene and PNG.
 Given explicit-UV sweep, preserve seam/repeat/filter behavior. Given sample changes,
 resource replacement and save/reopen, restore mappings without mutating input bytes.
-Given WebGL2/rays/BALL/missing image, fail clearly; switching back to supported mode
+Given a backend without texture support or a missing image, fail clearly; switching back to supported mode
 recovers. Given old untextured scenes, existing native/CPU regressions remain green.
 
 ## Test Plan
@@ -192,10 +194,14 @@ and backend images. Existing generic u/v data are not globally reinterpreted.
 
 ## Open Questions
 
-None for this slice. Later: generated spherical UVs, WebGL/ray rendering, image alpha,
+None for this slice. Later: ray rendering, image alpha,
 normal/roughness textures and cache-aware textured transport.
 
 ## Changelog
+
+- 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
+
+- 2026-12-20 — Proposed raster texture extensions for portable textured spheres under SPEC-0930/0940.
 
 - 2026-12-05 — Proposed owner-approved material texture production slice, bounded
   images/mips/WebGPU draw bindings, explicit UVs and portable Assets integration.

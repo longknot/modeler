@@ -4,7 +4,7 @@ title: Shared Webapp Preview Lighting Rig
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-20
 ---
 
 # SPEC-0720 — Shared Webapp Preview Lighting Rig
@@ -56,6 +56,8 @@ of evaluated lights alone. An existing environment disables fallback even at int
 Do not treat a camera/background as lighting. Authored input frames and nested records
 are not mutated. Lighting mode Scene intensities controls authored ray-light conversion;
 it does not remove a generated rig when a scene has no lighting to interpret.
+
+Under SPEC-0930, mixed uploadParts calls are one upload for lighting purposes per compile. Use all parts for initial bounds. Subsequent part updates preserve the rig. Ordinary upload still invalidates it.
 
 At geometry upload remember the geometry; on its first render compute bounds once.
 Transform mesh XYZ through its vertex's first-frame bone matrix. Without a palette
@@ -147,6 +149,8 @@ None. No new UI toggle in this scope; declared lighting/environment is the expli
 scene mechanism for opting out of host fallback.
 
 ## Changelog
+
+- 2026-12-20 — Approved mixed lighting clarification under ADR-0009 after independent review and self-review. Keep the rig fixed for retained ticks.
 
 - 2026-12-05 — Proposed owner-selected shared preview rig with explicit scene
   precedence, initial-pose bounds, backend power calibration and host-only injection.

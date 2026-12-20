@@ -12,6 +12,9 @@ coordinates/normals (`GEO-E003`); bone indices use the full `uint16` range (65,5
 (`GEO-E004` for invalid command-frame indices). Backend `maxBones` includes
 identity slot zero and can be smaller than the geometry representation limit.
 
+SPEC-0940 adds local spherical UVs to weight.xy only on textured BALL meshes.
+Keep seam duplicates, pole midpoints, analytic metadata and untextured weights.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

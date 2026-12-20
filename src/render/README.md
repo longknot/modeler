@@ -2,7 +2,11 @@
 
 WebGL2 backend: context, programs, buffers, bones, sizing, disposal.
 
-Spec: `spec/0060-renderer-webgl2.md`. Skill: `webgl2-renderer`.
+See SPEC-0060 and the `webgl2-renderer` skill. Supplying `images` enables
+SPEC-0930 Phong base-color shading. The backend owns the image snapshots and
+mip chains shared by its parts. Unit 0 holds bone poses and unit 1 holds the
+current material image. SPEC-0940 provides local spherical UVs for textured
+BALL geometry on both raster backends.
 
 Swappable behind `RenderBackend`; explicit `dispose()`; context-loss safe.
 

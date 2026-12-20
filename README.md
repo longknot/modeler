@@ -63,12 +63,12 @@ capture specific poses, and export reproducible results.
 ## Choose how the scene looks
 
 Use the default WebGL2 renderer for an interactive preview, choose WebGPU raster
-for environment-lit materials and image textures, or use WebGPU path tracing for
+for environment-lit materials, or use WebGPU path tracing for
 progressively refined lighting and reflections.
 
 | Renderer | Main capabilities |
 | --- | --- |
-| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and custom GLSL shaders. |
+| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and a choice of built-in Phong image mapping or custom GLSL shaders. |
 | WebGPU raster | Real-time rendering, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
 | WebGPU path tracer | Progressive rendering, soft shadows, indirect lighting, glossy and metallic reflections, smooth clear glass, HDR environments, and optional mirror-caustic photon mapping. |
 
@@ -83,13 +83,45 @@ rule SILVER_BALL {
 ```
 
 Material support depends on the renderer. The WebGPU raster environment profile
-approximates reflections and glass from the panorama; path tracing can reflect
-scene geometry and trace refraction. Image textures currently require WebGPU
-raster and geometry with UVs. Glass supports smooth surfaces in air, with opaque
-shadow rays; nested media and full refractive caustics are outside its current scope.
+approximates reflections and glass from the panorama. Path tracing can reflect
+scene geometry and trace refraction through smooth glass in air. The path tracer
+currently uses opaque shadow rays and supports neither image textures nor nested media.
 
 WebGPU requires a compatible browser and GPU. Backend selection is explicit,
 so your application controls which rendering experience it offers.
+
+### Wrap an image around a sphere
+
+Both raster backends accept named images. In WebGL2, pass an image table to
+enable the built-in Phong base-color shader. Supply opaque sRGB RGBA8 pixels as
+a `Uint8Array`, starting with the top row. The backend copies the data.
+
+```ts
+import { createWebGL2Backend } from '@longknot/modeler/render'
+
+const backend = createWebGL2Backend(canvas, {
+  images: { Earth: { width, height, data } },
+})
+```
+
+Match the name in MDG. White keeps the map's own colors under the scene lights.
+
+```mdg
+startshape WORLD
+rule WORLD {
+  MATERIAL { basecolor 1 1 1 texture "Earth" wrap "clamp" filter "linear" }
+  BALL {}
+}
+```
+
+A textured `BALL` generates spherical UVs automatically. Use a 2:1 equirectangular
+map with north at the top. The center faces local +Z and the seam runs along
+−Z. Clamp keeps the two poles separate. For other shapes, supply UVs on
+vertices, sweep profiles or imported OBJ meshes.
+
+WebGL2 keeps its usual Phong highlights. Leave optical properties at their
+defaults or set `reflectivity 0`. Custom GLSL and the image profile are mutually
+exclusive. Omitting `images` preserves the original WebGL2 material restrictions.
 
 ## Animate, explore, and export
 

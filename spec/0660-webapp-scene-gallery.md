@@ -4,7 +4,7 @@ title: Searchable Webapp Scene Gallery
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 
 # SPEC-0660 — Searchable Webapp Scene Gallery
@@ -233,6 +233,11 @@ None for this delivery. User libraries, presets as cards and persistent preferen
 can build on this metadata later.
 
 ## Changelog
+
+- 2026-12-20 — Gallery maintenance under RND-R139 and RND-R176. Move Earth
+  and Moon with its maps to Nature. Register The Harmonic Garden in Nature
+  and The Mechanical Weaver in Mechanical. The existing live registry tests
+  cover all three scenes without changing gallery behavior.
 
 - 2026-12-13 — Owner-requested asset maintenance under existing RND-R139: register
   city/bus-on-road.mdg, city/skyscraper-city.mdg and city/train-on-track.mdg,

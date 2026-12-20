@@ -4,12 +4,14 @@ title: Native BALL Primitive
 status: Verified
 owners: [core]
 created: 2026-11-22
-updated: 2026-12-04
+updated: 2026-12-20
 ---
 
 # SPEC-0210 — Native BALL Primitive
 
 ## Summary
+
+SPEC-0940 replaces textured BALL rejection with generated local UVs in fallback weights.xy. Untextured BALL is unchanged.
 
 Adds built-in BALL as a unit-radius sphere, retaining analytic identity alongside
 its deterministic triangle fallback. Extends existing IR, geometry, backend and
@@ -221,6 +223,10 @@ None blocking. Ellipsoids, configurable fallback detail and curved-reflector pro
 sampling remain future specifications.
 
 ## Changelog
+
+- 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
+
+- 2026-12-20 — Proposed raster texture extensions for portable textured spheres under SPEC-0930/0940.
 
 - 2026-12-04 — Approved amendment under ADR0009 to align BALL metadata with
   SPEC0590's full Uint16 representation ceiling and separate backend capacity.

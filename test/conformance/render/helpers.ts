@@ -14,6 +14,15 @@ function object(kind: string): { readonly kind: string; readonly id: number } {
 export class FakeGL {
   readonly MAX_TEXTURE_SIZE = 0x0d33;
   readonly TEXTURE0 = 0x84c0;
+  readonly TEXTURE1 = 0x84c1;
+  readonly SRGB8_ALPHA8 = 0x8c43;
+  readonly REPEAT = 0x2901;
+  readonly LINEAR = 0x2601;
+  readonly LINEAR_MIPMAP_LINEAR = 0x2703;
+  readonly NEAREST_MIPMAP_NEAREST = 0x2700;
+  uniform4f(...args: unknown[]): void {
+    this.record('uniform4f', ...args);
+  }
   readonly TEXTURE_2D = 0x0de1;
   readonly RGBA32F = 0x8814;
   readonly TEXTURE_MIN_FILTER = 0x2801;

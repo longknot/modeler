@@ -211,14 +211,17 @@ class Builder {
     if (this.positions.length % 12 !== 0)
       fail('GEO-E001', 'BALL requires complete preceding triangle triples', index);
     const firstTriangle = this.positions.length / 12;
-    for (const local of ballMesh()) {
+    for (const { direction: local, u, v } of ballMesh()) {
       const n = rotateVector(orientation, local);
       const position: Vec3 = [
         frame.position[0] + n[0] * radius,
         frame.position[1] + n[1] * radius,
         frame.position[2] + n[2] * radius,
       ];
-      this.emit(position, n, frame.color, frame.weight, frame.bone, index, frame.material);
+      const weight: Vec4 = frame.material?.texture
+        ? [u + frame.weight[0], v + frame.weight[1], frame.weight[2], frame.weight[3]]
+        : frame.weight;
+      this.emit(position, n, frame.color, weight, frame.bone, index, frame.material);
     }
     this.primitives.push({
       kind: 'ball',

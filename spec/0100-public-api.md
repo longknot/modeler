@@ -4,12 +4,17 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+SPEC-0930 adds optional `WebGL2BackendOptions.images?: TextureImages`.
+Pass the image table to `createWebGL2Backend` to opt into the
+`phong-basecolor` profile. SPEC-0940 provides local spherical UVs in
+`weights.xy` on textured BALL meshes.
 
 SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
 Only explicit dynamic constructions may rebuild geometry; unsupported rigid
@@ -756,6 +761,10 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
+
+- 2026-12-20 — Proposed raster texture extensions for portable textured spheres under SPEC-0930/0940.
 
 - 2026-12-19 — Added the headless geometry and GLB surface specified by SPEC-0920.
 
