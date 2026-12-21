@@ -613,3 +613,4 @@
 | RND-R186 | 0960-scene-audio.md | Verified | webapp | External ownership; not audited |
 | RND-R187 | 0960-scene-audio.md | Verified | webapp | External ownership; not audited |
 | RND-R188 | 0960-scene-audio.md | Verified | webapp | External ownership; not audited |
+| RND-R189 | 0140-renderer-webgpu.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts`<br>`modeler-v2/test/conformance/webgpu/browser.test.ts` |

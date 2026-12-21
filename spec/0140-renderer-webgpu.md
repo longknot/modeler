@@ -29,7 +29,8 @@ shadows, AO, progressive refinement, device recovery and webapp backend UI.
 
 ## Terminology
 
-Device: exclusively owned GPUDevice. Target: color and depth texture pair.
+Device: exclusively owned GPUDevice. Target: single-sample color output,
+depth texture and, at four samples, a multisampled color attachment.
 
 SPEC0590 supersedes all fixed32/31-slot limits and fixed uniform-array shader
 ABI statements below: BONE_CAP is65,536, actual maxBones is advertised by each
@@ -68,6 +69,9 @@ All geometry/animation semantics and non-capacity safeguards remain unchanged.
   real WebGPU pixel tests for orientation, depth, normals, weights, alpha,
   capture isolation and ready injection. Browser absence is an explicit skip,
   and MUST NOT establish Verified visual conformance.
+- **RND-R189** (MUST) WebGPU raster preview and capture MUST use four-sample
+  multisample antialiasing (MSAA) by default and honor an explicit sampleCount
+  of 1 or 4 for all raster profiles.
 
 ## Grammar and Interface
 
@@ -75,6 +79,7 @@ The final count vec4 may equivalently be declared as count: vec3<f32> followed b
 
 ```ts
 interface WebGPUBackendOptions extends BackendOptions {
+  readonly sampleCount?: 1 | 4;
   readonly shaderLanguage?: 'wgsl';
   readonly shader?: string;
 }
@@ -105,6 +110,19 @@ struct State {
 ```
 
 ## Semantics
+
+Snapshot sampleCount before adapter acquisition. Omission or undefined selects
+4. Reject any other value besides numeric 1 and 4 with RND-E008 before acquisition.
+Keep the canvas size and capture dimensions unchanged. The scene pipeline,
+custom WGSL, texture and environment profiles (including the background pass)
+use the selected sample count for both color and depth. All geometry parts
+share color and depth, with a single initial clear. At 4×, resolve the complete
+scene once to a single-sample rgba8unorm texture. At 1×, draw directly to that
+texture without allocating multisample attachments. Use that single-sample
+result for both the existing premultiplied presentation pass and straight
+RGBA capture. Apply RND-R030–032 allocation, rollback and disposal rules to
+all attachments. No change to WebGL2, path tracing, shader interfaces or
+capability flags.
 
 GPU bindings, error scopes and readback follow the
 [WebGPU standard](https://www.w3.org/TR/webgpu/).
@@ -146,6 +164,11 @@ Then the near green triangle occludes red with the canonical orientation
 Given an outstanding capture
 When geometry, frame and size are replaced or the backend is disposed
 Then the capture retains its starting pixels or rejects RND-E005 on disposal
+
+Given a solid triangle with a diagonal edge against black
+When captured at the same size with the default and with sampleCount 1
+Then the default shows partial edge coverage and 1 shows binary coverage
+And fully covered interior pixels agree
 ```
 
 ## Test Plan
@@ -159,6 +182,7 @@ Then the capture retains its starting pixels or rejects RND-E005 on disposal
 | RND-R031 | `test/conformance/webgpu/backend.test.ts` — padded asynchronous capture |
 | RND-R032 | `test/conformance/webgpu/backend.test.ts` — loss/disposal/error lifecycle |
 | RND-R033 | `test/conformance/webgpu/browser.test.ts` — real API conformance |
+| RND-R189 | `test/conformance/webgpu/backend.test.ts` — default and explicit counts, validation, final resolve, environment, parts and cleanup. `test/conformance/webgpu/browser.test.ts` — real edge coverage at 4× and 1× |
 
 Implement tagged failing tests, shared host validators, WGSL/pipeline, lifecycle,
 capture, then browser verification. Browser integration opt-in MODELER_WEBGPU_BROWSER=1.
@@ -181,6 +205,14 @@ mapping is added. Physical GPU performance is not implied by software GPU tests.
 Effects and progressive modes require separate specifications. No blocking questions.
 
 ## Changelog
+
+- 2026-12-21 — Verified RND-R189 after conformance review and the full library check. Native Chrome on NVIDIA measured 25 partially covered green edge pixels at 4× and zero at 1×. Single and multipart captures matched byte for byte.
+
+- 2026-12-21 — Implemented RND-R189 with shared multisample attachments, single-sample opt-out and pixel tests. Aligned the browser fixture with the existing ambient floor and SPEC-0320 lightness channel.
+
+- 2026-12-21 — Approved under ADR-0009 after independent and self-review. Resolve after all parts to keep depth and edge coverage consistent across profiles and captures.
+
+- 2026-12-21 — Proposed 4× MSAA after the Cathedral preview showed four coverage samples on WebGL2 and one on WebGPU at the same resolution. Keep a single-sample setting for memory-sensitive hosts.
 
 - 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 

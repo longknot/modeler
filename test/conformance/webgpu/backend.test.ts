@@ -7,6 +7,14 @@ function environment() {
   let lose: (value: unknown) => void = () => {};
   let mapResolve: () => void = () => {};
   let hold = false;
+  const beginRenderPass = vi.fn((_descriptor: GPURenderPassDescriptor) => ({
+    setPipeline: vi.fn(),
+    setBindGroup: vi.fn(),
+    setVertexBuffer: vi.fn(),
+    draw: vi.fn(),
+    end: vi.fn(),
+  }));
+  const copyTextureToBuffer = vi.fn();
   const device = {
     limits: {
       maxTextureDimension2D: 4096,
@@ -23,7 +31,9 @@ function environment() {
     popErrorScope: vi.fn(async () => null),
     queue: { writeBuffer: vi.fn(), submit: vi.fn() },
     createShaderModule: vi.fn(() => ({ getCompilationInfo: async () => ({ messages: [] }) })),
-    createRenderPipelineAsync: vi.fn(async () => ({ getBindGroupLayout: () => ({}) })),
+    createRenderPipelineAsync: vi.fn(async (_descriptor: GPURenderPipelineDescriptor) => ({
+      getBindGroupLayout: () => ({}),
+    })),
     createBindGroup: vi.fn(() => ({})),
     createBuffer: vi.fn((descriptor: { size: number }) => {
       const resource = {
@@ -46,20 +56,15 @@ function environment() {
       resources.push(resource);
       return resource;
     }),
-    createTexture: vi.fn(() => {
-      const resource = { destroy: vi.fn(), createView: () => ({}) };
+    createTexture: vi.fn((_descriptor?: GPUTextureDescriptor) => {
+      const view = {};
+      const resource = { destroy: vi.fn(), createView: () => view };
       resources.push(resource);
       return resource;
     }),
     createCommandEncoder: () => ({
-      beginRenderPass: () => ({
-        setPipeline: vi.fn(),
-        setBindGroup: vi.fn(),
-        setVertexBuffer: vi.fn(),
-        draw: vi.fn(),
-        end: vi.fn(),
-      }),
-      copyTextureToBuffer: vi.fn(),
+      beginRenderPass,
+      copyTextureToBuffer,
       finish: () => ({}),
     }),
   };
@@ -73,6 +78,8 @@ function environment() {
   vi.stubGlobal('navigator', { gpu });
   return {
     device,
+    beginRenderPass,
+    copyTextureToBuffer,
     context,
     canvas: canvas as unknown as HTMLCanvasElement,
     gpu,
@@ -85,6 +92,63 @@ function environment() {
   };
 }
 afterEach(() => vi.unstubAllGlobals());
+it.each([undefined, 4, 1] as const)(
+  '[RND-R189] matches preview and capture sample counts and resolves once for parts (%s)',
+  async (count) => {
+    const e = environment();
+    const b = await createWebGPUBackend(
+      e.canvas,
+      count === undefined ? {} : { sampleCount: count },
+    );
+    const samples = count ?? 4;
+    expect(
+      e.device.createRenderPipelineAsync.mock.calls.map(([p]) => p.multisample?.count ?? 1),
+    ).toEqual([samples, 1]);
+    b.uploadParts?.([geometryBuffers(), geometryBuffers()]);
+    b.render(frame());
+    await b.capturePixels(3, 2);
+    const targets = e.device.createTexture.mock.calls.map(([d], i) => ({
+      format: d?.format,
+      samples: d?.sampleCount ?? 1,
+      texture: e.device.createTexture.mock.results[i]?.value,
+    }));
+    const stride = samples === 4 ? 3 : 2;
+    expect(targets).toHaveLength(2 * stride);
+    for (const [offset, index] of [
+      [0, 0],
+      [stride, 2],
+    ] as const) {
+      const textures = targets.slice(offset, offset + stride);
+      const output = textures.find((t) => t.format === 'rgba8unorm' && t.samples === 1)?.texture;
+      const color = textures.find(
+        (t) => t.format === 'rgba8unorm' && t.samples === samples,
+      )?.texture;
+      const depth = textures.find(
+        (t) => t.format === 'depth24plus' && t.samples === samples,
+      )?.texture;
+      const pass = e.beginRenderPass.mock.calls[index]?.[0];
+      const attachment = Array.from(pass?.colorAttachments ?? [])[0];
+      expect(attachment?.view).toBe(color.createView());
+      expect(attachment?.resolveTarget).toBe(samples === 4 ? output.createView() : undefined);
+      expect(pass?.depthStencilAttachment?.view).toBe(depth.createView());
+      expect(e.beginRenderPass.mock.results[index]?.value.draw).toHaveBeenCalledTimes(2);
+      if (offset) expect(e.copyTextureToBuffer.mock.calls[0]?.[0].texture).toBe(output);
+    }
+    expect(e.beginRenderPass).toHaveBeenCalledTimes(3);
+    b.dispose();
+    expect(e.resources.every((r) => r.destroy.mock.calls.length === 1)).toBe(true);
+  },
+);
+
+it('[RND-R189] rejects invalid sample counts before acquiring a device', async () => {
+  const e = environment();
+  for (const sampleCount of [0, 2, 8, '4', null, false, Number.NaN]) {
+    await expect(createWebGPUBackend(e.canvas, { sampleCount } as never)).rejects.toMatchObject({
+      code: 'RND-E008',
+    });
+  }
+  expect(e.gpu.requestAdapter).not.toHaveBeenCalled();
+});
 it('[RND-R027] initializes asynchronously, rejects unsupported options before acquisition and exposes capabilities', async () => {
   const e = environment();
   await expect(createWebGPUBackend(e.canvas, { mode: 'path-traced' })).rejects.toMatchObject({
@@ -226,22 +290,31 @@ it('[RND-R028] [RND-R019] detects reused geometry values and preserves deep fram
   expect(palette[12]).toBe(0);
   b.dispose();
 });
-it('[RND-R030] keeps old size/resources after partial target allocation failure', async () => {
-  const e = environment();
-  const b = await createWebGPUBackend(e.canvas);
-  const create = e.device.createTexture.getMockImplementation();
-  if (!create) throw new Error('Missing factory');
-  let count = 0;
-  e.device.createTexture.mockImplementation(() => {
-    count++;
-    if (count === 2) throw new Error('OOM');
-    return create();
-  });
-  expect(() => b.resize(100, 80, 1)).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
-  expect([e.canvas.width, e.canvas.height]).toEqual([20, 10]);
-  expect(b.isAvailable()).toBe(true);
-  b.dispose();
-});
+it.each([2, 3])(
+  '[RND-R030] [RND-R189] keeps old size/resources after partial target allocation failure at %i',
+  async (failure) => {
+    const e = environment();
+    const b = await createWebGPUBackend(e.canvas);
+    const create = e.device.createTexture.getMockImplementation();
+    if (!create) throw new Error('Missing factory');
+    const before = e.resources.length;
+    let count = 0;
+    e.device.createTexture.mockImplementation(() => {
+      count++;
+      if (count === failure) throw new Error('OOM');
+      return create();
+    });
+    expect(() => b.resize(100, 80, 1)).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
+    expect([e.canvas.width, e.canvas.height]).toEqual([20, 10]);
+    expect(b.isAvailable()).toBe(true);
+    const partial = e.resources.slice(before);
+    expect(partial).toHaveLength(failure - 1);
+    expect(partial.every((r) => r.destroy.mock.calls.length === 1)).toBe(true);
+    b.render(frame());
+    b.dispose();
+    expect(e.resources.every((r) => r.destroy.mock.calls.length === 1)).toBe(true);
+  },
+);
 it('[RND-R032] uncaptured GPU errors make submissions unavailable and pending capture fail', async () => {
   const e = environment();
   const b = await createWebGPUBackend(e.canvas);
@@ -297,7 +370,7 @@ it('[RND-R123] bounds storage capacity, clears attempted slots and owns its matr
   expect(table.destroy).toHaveBeenCalledTimes(1);
 });
 
-it('[RND-R165] [RND-R167] owns texture resources through failed upload, capture, loss and disposal', async () => {
+it('[RND-R165] [RND-R167] [RND-R189] owns texture resources through failed upload, capture, loss and disposal', async () => {
   const env = environment();
   Object.assign(env.device, {
     createBindGroupLayout: vi.fn(() => ({})),
@@ -307,6 +380,9 @@ it('[RND-R165] [RND-R167] owns texture resources through failed upload, capture,
   Object.assign(env.device.queue, { writeTexture: vi.fn() });
   const img = { width: 1, height: 1, data: new Uint8Array([255, 0, 0, 255]) };
   const backend = await createWebGPUBackend(env.canvas, { images: { A: img } });
+  expect(
+    env.device.createRenderPipelineAsync.mock.calls.map(([p]) => p.multisample?.count ?? 1),
+  ).toEqual([4, 4, 1]);
   expect(backend.getCapabilities().supportedMaterialTextures).toBe(true);
   const material = {
     model: 'surface-v1',

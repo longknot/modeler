@@ -442,7 +442,10 @@ const view = createModeler({ backend });
 ```
 
 For WebGPU raster, use `await createWebGPUBackend(canvas)` from the same entry
-point instead.
+point. Preview and PNG capture use **4× multisample antialiasing (MSAA)** by
+default. This smooths geometry edges at the requested resolution and uses
+additional GPU memory for color and depth. To use one sample per pixel,
+call `await createWebGPUBackend(canvas, { sampleCount: 1 })`.
 
 ## Bring your own assets
 

@@ -5,6 +5,27 @@
 
 ## Handover
 
+### WebGPU raster antialiasing — 2026-12-21
+
+- Verified SPEC-0140 RND-R189 after independent specification and
+  conformance reviews. WebGPU preview and capture now default to 4× MSAA.
+  All parts share a depth attachment and resolve once. Set sampleCount to 1
+  to reduce GPU memory use. WebGL2 and path tracing are unchanged.
+- Library check passed with 1,162 passing and 18 skipped. All 32 WebGPU
+  tests passed with native browser tests enabled, including environment
+  rendering. Three playground Chrome tests passed for exports, animation,
+  textures and scene shaders. Both traceability audits cover RND-R189.
+- Native Chrome on NVIDIA showed 4× color and depth at 821 × 621 for
+  Cathedral of Light. Compare ../outputs/cathedral-webgpu-1x.png and
+  ../outputs/cathedral-webgpu-4x.png. The fixture checks equal interior
+  colors, partial edge coverage and identical multipart output.
+- Local library change only. No outstanding questions. Include in the next
+  release when requested. Preserve the untracked Field Oak spike and the
+  playground's staged Coral Cathedral and unstaged Atlantis and Cathedral
+  of Light work.
+
+## Historical handovers
+
 ### Synchronized scene audio — 2026-12-21
 
 - Verified SPEC-0960 after independent specification and conformance
@@ -25,8 +46,6 @@
   No outstanding implementation questions. Future gallery deployment needs
   the updated scene parser. Spatial audio, synthesis and analysis remain
   deferred for later discussion.
-
-## Historical handovers
 
 ### Parameter editing and playback — 2026-12-21
 

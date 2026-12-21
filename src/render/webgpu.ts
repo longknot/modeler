@@ -31,6 +31,7 @@ interface Target {
   width: number;
   height: number;
   color: GPUTexture;
+  multisampledColor: GPUTexture | null;
   depth: GPUTexture;
 }
 function quiet(action: () => void): void {
@@ -44,7 +45,9 @@ function quiet(action: () => void): void {
 export function validateWebGPUOptions(options: WebGPUBackendOptions) {
   if (options === null || typeof options !== 'object' || Array.isArray(options))
     throw new RenderError('RND-E008', 'Expected backend options object');
-  const { mode, features, shaderLanguage, shader } = options;
+  const { mode, features, shaderLanguage, shader, sampleCount = 4 } = options;
+  if (sampleCount !== 1 && sampleCount !== 4)
+    throw new RenderError('RND-E008', 'WebGPU sampleCount must be 1 or 4');
   if (
     (mode !== undefined && typeof mode !== 'string') ||
     (shaderLanguage !== undefined && typeof shaderLanguage !== 'string') ||
@@ -81,6 +84,7 @@ export function validateWebGPUOptions(options: WebGPUBackendOptions) {
     });
   return {
     images,
+    sampleCount,
     shader:
       images !== undefined
         ? WEBGPU_TEXTURE_SHADER
@@ -126,6 +130,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     private readonly device: GPUDevice,
     private readonly environment: AcceptedEnvironmentMap | undefined,
     private readonly images: TextureImages | undefined,
+    private readonly sampleCount: 1 | 4,
     private readonly isPart = false,
   ) {
     this.textures = images === undefined ? undefined : new WebGPUTextures(device, images);
@@ -188,6 +193,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     try {
       this.pipeline = await device.createRenderPipelineAsync({
         layout,
+        multisample: { count: this.sampleCount },
         vertex: {
           module,
           entryPoint: 'vs',
@@ -234,6 +240,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       if (this.environment)
         this.background = await device.createRenderPipelineAsync({
           layout,
+          multisample: { count: this.sampleCount },
           vertex: { module, entryPoint: 'backgroundVertex' },
           fragment: {
             module,
@@ -385,6 +392,7 @@ class WebGPUBackend implements DescribedRenderBackend {
             this.device,
             this.environment,
             this.images,
+            this.sampleCount,
             true,
           );
           // Parts share immutable pipelines and frame uniforms, but own vertex/material resources.
@@ -533,6 +541,7 @@ class WebGPUBackend implements DescribedRenderBackend {
   }
   private createTarget(width: number, height: number): Target {
     let color: GPUTexture | null = null;
+    let multisampledColor: GPUTexture | null = null;
     try {
       color = this.device.createTexture({
         size: { width, height },
@@ -540,14 +549,25 @@ class WebGPUBackend implements DescribedRenderBackend {
         usage: TEXTURE.RENDER_ATTACHMENT | TEXTURE.COPY_SRC | TEXTURE.TEXTURE_BINDING,
       });
       this.resources.add(color);
+      if (this.sampleCount > 1) {
+        multisampledColor = this.device.createTexture({
+          size: { width, height },
+          format: 'rgba8unorm',
+          sampleCount: this.sampleCount,
+          usage: TEXTURE.RENDER_ATTACHMENT,
+        });
+        this.resources.add(multisampledColor);
+      }
       const depth = this.device.createTexture({
         size: { width, height },
         format: 'depth24plus',
+        sampleCount: this.sampleCount,
         usage: TEXTURE.RENDER_ATTACHMENT,
       });
       this.resources.add(depth);
-      return { color, depth, width, height };
+      return { color, multisampledColor, depth, width, height };
     } catch (error) {
+      if (multisampledColor) this.release(multisampledColor);
       if (color) this.release(color);
       throw error;
     }
@@ -557,34 +577,43 @@ class WebGPUBackend implements DescribedRenderBackend {
   }
   private releaseTarget(target: Target): void {
     this.release(target.color);
+    if (target.multisampledColor) this.release(target.multisampledColor);
     this.release(target.depth);
   }
-  private draw(
-    encoder: GPUCommandEncoder,
-    target: Target,
-    frame: RenderFrame | null,
-    clear = true,
-  ): void {
-    if (this.parts?.length) {
-      this.parts.forEach((part, index) => part.draw(encoder, target, frame, clear && index === 0));
-      return;
-    }
+  private draw(encoder: GPUCommandEncoder, target: Target, frame: RenderFrame | null): void {
+    const output = target.color.createView();
+    const msaa = target.multisampledColor;
     const pass = encoder.beginRenderPass({
       colorAttachments: [
         {
-          view: target.color.createView(),
+          view: msaa ? msaa.createView() : output,
+          ...(msaa ? { resolveTarget: output } : {}),
           clearValue: { r: 0, g: 0, b: 0, a: 1 },
-          loadOp: clear ? 'clear' : 'load',
-          storeOp: 'store',
+          loadOp: 'clear',
+          storeOp: msaa ? 'discard' : 'store',
         },
       ],
       depthStencilAttachment: {
         view: target.depth.createView(),
         depthClearValue: 1,
-        depthLoadOp: clear ? 'clear' : 'load',
-        depthStoreOp: 'store',
+        depthLoadOp: 'clear',
+        depthStoreOp: 'discard',
       },
     });
+    // Keep per-sample depth across parts and resolve only the complete scene.
+    if (this.parts?.length) {
+      this.parts.forEach((part, index) => part.drawPart(pass, target, frame, index === 0));
+    } else {
+      this.drawPart(pass, target, frame, true);
+    }
+    pass.end();
+  }
+  private drawPart(
+    pass: GPURenderPassEncoder,
+    target: Target,
+    frame: RenderFrame | null,
+    first: boolean,
+  ): void {
     if (
       frame &&
       (this.environment || (this.geometry && this.geometry.bones.length > 0)) &&
@@ -626,7 +655,7 @@ class WebGPUBackend implements DescribedRenderBackend {
         state[109] = this.environment.rotation;
       }
       this.device.queue.writeBuffer(this.uniform, 0, state);
-      if (this.background && clear) {
+      if (this.background && first) {
         pass.setPipeline(this.background);
         pass.setBindGroup(0, this.group);
         if (this.textures) pass.setBindGroup(1, this.textures.fallback);
@@ -640,7 +669,6 @@ class WebGPUBackend implements DescribedRenderBackend {
         else pass.draw(this.geometry.bones.length);
       }
     }
-    pass.end();
   }
 }
 
@@ -648,7 +676,7 @@ export async function createWebGPUBackend(
   canvas: HTMLCanvasElement,
   options: WebGPUBackendOptions = {},
 ): Promise<DescribedRenderBackend> {
-  const { shader, environmentMap, images } = validateWebGPUOptions(options);
+  const { shader, environmentMap, images, sampleCount } = validateWebGPUOptions(options);
   let device: GPUDevice | null = null;
   let backend: WebGPUBackend | null = null;
   try {
@@ -661,7 +689,7 @@ export async function createWebGPUBackend(
     if (!context) throw new Error('WebGPU canvas unavailable');
     device.pushErrorScope('out-of-memory');
     device.pushErrorScope('validation');
-    backend = new WebGPUBackend(canvas, context, device, environmentMap, images);
+    backend = new WebGPUBackend(canvas, context, device, environmentMap, images, sampleCount);
     let initializationError: unknown;
     try {
       await backend.initialize(shader);

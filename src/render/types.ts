@@ -54,6 +54,8 @@ export interface WebGL2BackendOptions extends BackendOptions {
 }
 
 export interface WebGPUBackendOptions extends BackendOptions {
+  /** Raster coverage samples per pixel for preview and capture. Defaults to 4. */
+  readonly sampleCount?: 1 | 4;
   readonly images?: import('./texture-images.js').TextureImages;
   readonly environmentMap?: EnvironmentMap;
   readonly shaderLanguage?: 'wgsl';

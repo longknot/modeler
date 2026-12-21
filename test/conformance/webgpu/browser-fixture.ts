@@ -75,6 +75,41 @@ export async function runWebGPUContract(create: typeof createWebGPUBackend) {
     `Orientation/blue/alpha ${bottom}`,
   );
   check(empty.join(',') === '0,0,0,255', `Opaque background ${empty}`);
+  // The unlit green triangle has constant shading, so intermediate green
+  // values measure subpixel coverage along its edges.
+  const green = top[1] ?? 0;
+  const edgeCount = (pixels: Uint8Array) =>
+    pixels.filter((v, i) => i % 4 === 1 && v > 0 && v < green).length;
+  const edges = edgeCount(image);
+  check(edges > 0, 'Default WebGPU capture has no partial edge coverage');
+  const single = await create(document.createElement('canvas'), { sampleCount: 1 });
+  try {
+    single.upload(geometry);
+    single.render(frame);
+    const aliased = await single.capturePixels(32, 32);
+    check(aliased[(8 * 32 + 8) * 4 + 1] === green, 'MSAA changed interior shading');
+    check(edgeCount(aliased) === 0, 'Single-sample edges should have binary coverage');
+  } finally {
+    single.dispose();
+  }
+  // Split the near and far triangles across draws. A clear between parts
+  // would expose the far triangle or lose coverage from the near triangle.
+  const part = (start: number, end: number) => ({
+    positions: positions.slice(start * 4, end * 4),
+    normals: normals.slice(start * 3, end * 3),
+    colors: colors.slice(start * 4, end * 4),
+    weights: weights.slice(start * 4, end * 4),
+    bones: geometry.bones.slice(start, end),
+  });
+  if (!backend.uploadParts) throw new Error('Missing multipart support');
+  backend.uploadParts([part(0, 3), part(3, 9)]);
+  backend.render(frame);
+  const partitioned = await backend.capturePixels(32, 32);
+  check(
+    partitioned.every((v, i) => v === image[i]),
+    'Multipart depth or coverage changed',
+  );
+  backend.upload(geometry);
   check(canvas.width === 200 && canvas.height === 140, 'Capture changed newer visible dimensions');
   // Explicit lights, normals, front winding and nonzero weights exercise shading
   // transport beyond the ambient-only orientation fixture.
@@ -90,7 +125,7 @@ export async function runWebGPUContract(create: typeof createWebGPUBackend) {
   backend.upload(geometry);
   backend.render(litFrame);
   const dark = await backend.capturePixels(32, 32);
-  check((dark[(8 * 32 + 8) * 4 + 1] ?? 0) < 20, 'Normal sign ignored');
+  check(dark[(8 * 32 + 8) * 4 + 1] === green, 'Reversed normal should leave only ambient light');
   const first = positions.slice(0, 4);
   positions.copyWithin(0, 4, 8);
   positions.set(first, 4);
@@ -101,13 +136,18 @@ export async function runWebGPUContract(create: typeof createWebGPUBackend) {
   positions.copyWithin(4, 0, 4);
   positions.set(first, 0);
   for (let vertex = 0; vertex < 3; vertex++) normals[vertex * 3 + 2] = 1;
-  for (let vertex = 6; vertex < 9; vertex++) weights[vertex * 4] = 2 / 3;
+  // SPEC-0320 uses weight.w for lightness. Blue lightened by 2/3 gains
+  // equal red and green while retaining its full blue component.
+  for (let vertex = 6; vertex < 9; vertex++) weights[vertex * 4 + 3] = 2 / 3;
   backend.upload(geometry);
   backend.render(frame);
   const weighted = await backend.capturePixels(32, 32);
+  const offset = (24 * 32 + 24) * 4;
   check(
-    (weighted[(24 * 32 + 24) * 4 + 2] ?? 0) > (bottom[2] ?? 0) + 15,
-    'Nonzero weight transport',
+    Math.abs((weighted[offset] ?? 0) - (2 * (bottom[2] ?? 0)) / 3) <= 1 &&
+      weighted[offset + 1] === weighted[offset] &&
+      weighted[offset + 2] === bottom[2],
+    'Nonzero lightness weight transport',
   );
   for (let vertex = 6; vertex < 9; vertex++) colors[vertex * 4 + 3] = -0.5;
   backend.upload(geometry);
@@ -195,7 +235,7 @@ export async function runWebGPUContract(create: typeof createWebGPUBackend) {
   check(backend.getCapabilities().mode === 'raster', 'Disposed capability query');
   return {
     renderer,
-
+    edges,
     top,
     bottom,
     checks:

@@ -226,6 +226,10 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+The render entry accepts `WebGPUBackendOptions.sampleCount?: 1 | 4` under
+SPEC-0140. WebGPU raster preview and capture default to 4× MSAA. Set 1
+to disable it. Other values reject with RND-E008 before acquiring a device.
+
 The ./scene entry supports SceneAudioTrack, SceneAudio, optional SceneManifest.audio and audio resources under SPEC-0960.
 
 RenderFrame.time adds optional playback seconds. The scene entry exports SceneShaderReferences, SceneShaders and loadSceneShaders with optional SceneRender.shaders and shader resources. See SPEC-0950.
@@ -765,6 +769,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — Expose the raster sample count in WebGPUBackendOptions under SPEC-0140 to allow single-sample rendering alongside the 4× default.
 
 - 2026-12-21 — Extend the scene contract for synchronized audio under SPEC-0960.
 
