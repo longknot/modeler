@@ -65,11 +65,11 @@ capture specific poses, and export reproducible results.
 Use `await createModelerAsync({ element: canvas })` for an interactive preview.
 It tries WebGPU raster first and falls back to WebGL2 if preparation fails or
 takes more than ten seconds. Read `view.technology` to see which one started.
-Both preview textured and untextured materials without an environment map.
+Both preview textured and untextured materials with studio lighting or an HDR panorama.
 
 | Renderer | Main capabilities |
 | --- | --- |
-| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and textured studio materials, Phong image mapping or custom GLSL shaders. |
+| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, HDR lighting, textured studio materials, Phong image mapping or custom GLSL shaders. |
 | WebGPU raster | Real-time material preview, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
 | WebGPU path tracer | Progressive rendering, soft shadows, indirect lighting, glossy and metallic reflections, smooth clear glass, HDR environments, and optional mirror-caustic photon mapping. |
 
@@ -96,8 +96,7 @@ and can be declared later in the file or in imported modules. Parameters
 and image texture bindings work in named and anonymous blocks alike.
 Names are resolved before rendering and do not become shader identifiers.
 
-Material support depends on the renderer. The WebGPU raster environment profile
-approximates reflections and glass from the panorama. Path tracing can reflect
+Material support depends on the renderer. Both raster backends approximate reflections and glass from the panorama. Path tracing can reflect
 scene geometry and trace refraction through smooth glass in air. The path tracer
 currently uses opaque shadow rays and supports neither image textures nor nested media.
 
@@ -145,9 +144,27 @@ For explicit backend factories pass `{ images, materialPreview: true }`
 to either raster backend for studio lighting. The same options work with
 synchronous `createModeler({ element: canvas, images, materialPreview: true })`.
 With `images` alone WebGL2 retains Phong shading and its base-color restrictions,
-and WebGPU keeps the mapped shader. For WebGPU HDR lighting use
+and WebGPU keeps the mapped shader. For HDR lighting on either raster backend use
 `{ images, environmentMap }`. Custom shaders and the path tracer cannot use
 these image bindings.
+
+## HDR environment lighting
+
+Pass a decoded equirectangular panorama as `environmentMap`. The async view
+preserves the map and optional `images` on WebGL2 fallback. Synchronous
+`createModeler` and both built-in raster factories accept the same map.
+Omit `materialPreview` and custom shaders when using HDR.
+
+```ts
+// pixels is a top-first Float32Array with three linear RGB values per pixel.
+const environmentMap = { width, height, pixels, intensity: 1, rotation: Math.PI / 4 };
+const view = await createModelerAsync({ element: canvas, environmentMap });
+```
+
+Rotation is in radians. A positive turn samples increasing longitude.
+Intensity affects the background, diffuse illumination, reflections and
+refraction. At zero intensity, authored lights and emission still contribute.
+Use a scene manifest in the playground to load a Radiance HDR file.
 
 ## Animate, explore, and export
 
@@ -459,7 +476,7 @@ require host recovery on a fresh canvas.
 
 The synchronous `createModeler({ element: canvas })` keeps its original WebGL2
 behavior. Pass `materialPreview: true` for studio materials with optional images.
-For HDR maps, custom shaders or ray tracing, supply a backend explicitly.
+For HDR pass `environmentMap` instead. For ray tracing supply a backend explicitly.
 
 ```ts
 import { createModeler } from '@longknot/modeler';

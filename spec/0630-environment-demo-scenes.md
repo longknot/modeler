@@ -4,7 +4,7 @@ title: Webapp Environment Mapping Demos
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 # SPEC-0630 — Webapp Environment Mapping Demos
@@ -38,7 +38,7 @@ Active environment is host-owned map data retained across compilation/backend ch
 
 Historical RND-R129 is retired in SPEC-0840.
 
-- **RND-R130** (MUST) Selecting or directly linking a demo MUST atomically prepare its source/environment through the existing scene APIs, select ray tracing and illuminate it without injected preview lights; failures/stale loads MUST preserve the previously accepted source/environment.
+- **RND-R130** (MUST) Selecting or directly linking a demo MUST atomically prepare its source/environment through the existing scene APIs, honor the selected renderer under SPEC-1000 and illuminate it without injected preview lights; failures/stale loads MUST preserve the previously accepted source/environment.
 - **RND-R131** (MUST) Ray-tracing controls MUST expose the active environment name, intensity and rotation, recreating the backend with retained source/settings on valid changes, rejecting invalid values, and removing the environment when a plain source sample/file is loaded.
 
 ## Grammar and Interface
@@ -52,12 +52,13 @@ Bundled samples under modeler-playground/public/samples/environments/:
 | Environment · Glass gallery | 03-glass-gallery.scene.json | 03-glass-gallery.mdg | studio.hdr |
 
 `?sample=environments/01-studio-metals.scene.json` (and corresponding other paths)
-is supported, with optional existing backend URL selection. A demo overrides
-an initial raster backend selection to ray tracing. The source editor displays
+is supported, with optional existing backend URL selection. A demo retains the selected raster or tracing backend under SPEC-1000. The source editor displays
 the loaded DSL rather than manifest JSON. Manifest source/HDR URIs are relative.
 No new library exports or DSL directives.
 
 ## Semantics
+
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
 
 SPEC-0830 supersedes collection names/counts/design obligations throughout this
 document. RND-R130/RND-R131 apply to environment-bearing scenes generally; named
@@ -90,10 +91,7 @@ Demo rendering passes the map via environmentMap; tracerPreviewFrame injects no
 default lights when a map is active, regardless of preview-lighting selector.
 Authored lights remain honoured for subsequent edits. Source edits/compilation,
 quality changes, PNG capture, hide/show editor and raster/tracer switching retain
-the active map. Raster backends do not consume it; these surface-v1 demos retain
-the existing unsupported-material diagnostics (RND-E006) for WebGL2 and no-map
-WebGPU. SPEC0650 adds mapped WebGPU raster admission and shared controls, and
-honours current/explicit backend=webgpu for demo selection. Switching back to
+the active map. SPEC-0650 and SPEC-1000 provide mapped lighting and controls on both raster backends. Switching back to
 ray tracing restores the retained map/settings.
 A plain sample or
 file clears the map and returns to existing lighting semantics. Failed loads and
@@ -119,7 +117,7 @@ map enters WebGPUPathTracerOptions. All integration/UI is wrapper-owned.
 
 ## Errors and Edge Cases
 
-Existing API-E006/E007 diagnose manifest/resource failures. Unsupported WebGPU
+Existing API-E006/E007 diagnose manifest/resource failures. Explicitly selected but unsupported WebGPU
 uses existing Unavailable/recovery UI; no silent raster imitation of mapping.
 Rapid demo/plain selection must not leak a stale map. Loading/editing workflows
 remain enabled after a failed dependency load. Existing unrelated sample-path
@@ -128,7 +126,7 @@ issues are recorded separately and are not bypassed by weakening tests.
 ## Acceptance Criteria
 
 Given each demo, when loaded from selector or direct URL, then DSL compiles with
-finite bounded geometry, ray tracing is selected and the named map is active.
+finite bounded geometry, the selected renderer is retained and the named map is active.
 Given studio/glass views, when rotation changes, then their background/reflections
 change. Given intensity0 without authored/emissive lights, captures become black;
 restoring intensity restores lighting. Repeated fixed-budget PNG exports match.
@@ -159,6 +157,8 @@ New optional wrapper examples using current DSL; legacy is unchanged.
 Future: general manifest picker, external HDR upload, raster IBL and importance sampling.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-05 — SPEC0650 extends demo hosting to opt-in mapped WebGPU raster,
   preserving tracer defaults and unsupported WebGL2/no-map behavior.

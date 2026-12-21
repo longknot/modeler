@@ -5,6 +5,41 @@
 
 ## Handover
 
+### HDR environment lighting and 0.3.0 — 2026-12-21
+
+- SPEC-1000 covers API-R047 and RND-R196 through RND-R199. Independent
+  specification and conformance reviews passed. Both raster backends and
+  library-created views accept environmentMap with optional images.
+  Omit materialPreview for HDR. Automatic fallback keeps both resources.
+- Mapped WebGL2 shares the SH and GGX preparation with WebGPU and uses
+  texture units 2 and 3. Shared lighting survives context restoration.
+  The playground retains the selected renderer and environment controls.
+  Both plugin templates provide createEnvironmentMap alongside
+  createTextureImages. Only untextured models can switch to tracing.
+- Library check passed with 1,179 tests passing and 18 skipped. All 39
+  WebGPU suite cases passed with the two native gates enabled. The installed
+  package passed strict consumer checks and UMD panorama pixel tests on
+  WebGL2 and WebGPU. The runtime, manifest and both lockfile values match
+  0.3.0. The package check retained the tarball under
+  /tmp/modeler-npm-release-UnYl8H/artifacts/longknot-modeler-0.3.0.tgz
+  with SHA256 01bcf002deeb92ceb661cf9ec2b6fc859284dc73ab460ecbe08edd88acd19f02.
+- The full playground check passed with 211 tests passing, 17 skipped
+  and three adapter tests passing. Running Vitest with two forks avoided
+  gallery timeouts during simultaneous checks. Workspace audit passed.
+- Eight playground browser cases passed across runs. The demo light probe
+  begins after the unrelated starter scene finishes tracing. WebGL2 and
+  WebGPU Studio Metals screenshots had normalized mean absolute error
+  below 0.00003 on this device.
+- Ten plugin package checks and all 17 browser tests passed with the local
+  0.3.0 build, including the documented HDR recipe with textures on both
+  raster APIs and a successful untextured HDR switch to ray tracing.
+- Local library changes only for the commit. Preserve staged and unstaged
+  sibling work. No push, publication, CDN or live ChatGPT verification.
+  Next coordinate npm publication and deployment of the updated viewers.
+  No open implementation questions.
+
+## Historical handovers
+
 ### Studio textures — 2026-12-21
 
 - Verified SPEC-0990 after independent specification and conformance
@@ -32,7 +67,6 @@
   Ray-traced image sampling and WebGL2 HDR remain separate. No open
   implementation questions.
 
-## Historical handovers
 
 ### Automatic raster preview — 2026-12-21
 

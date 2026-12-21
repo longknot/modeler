@@ -805,7 +805,13 @@ export async function createWebGPUBackend(
   canvas: HTMLCanvasElement,
   options: WebGPUBackendOptions = {},
 ): Promise<DescribedRenderBackend> {
-  const backend = await prepareBackend(canvas, validateWebGPUOptions(options));
+  return startWebGPUBackend(canvas, validateWebGPUOptions(options));
+}
+async function startWebGPUBackend(
+  canvas: HTMLCanvasElement,
+  options: ReturnType<typeof validateWebGPUOptions>,
+) {
+  const backend = await prepareBackend(canvas, options);
   const ready = await attach(canvas, backend, false);
   if (!ready) throw new RenderError('RND-E007', 'WebGPU canvas unavailable');
   return ready;
@@ -814,13 +820,12 @@ export async function createWebGPUBackend(
 /** Internal selection policy for createModelerAsync. */
 export async function tryWebGPUBackend(
   canvas: HTMLCanvasElement,
-  images?: TextureImages,
+  options: ReturnType<typeof validateWebGPUOptions>,
+  automatic: boolean,
 ): Promise<DescribedRenderBackend | null> {
+  if (!automatic) return startWebGPUBackend(canvas, options);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const pending = prepareBackend(canvas, {
-    ...validateWebGPUOptions({ materialPreview: true }),
-    images,
-  }).catch(() => null);
+  const pending = prepareBackend(canvas, options).catch(() => null);
   try {
     const backend = await Promise.race([
       pending,

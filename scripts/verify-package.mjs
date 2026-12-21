@@ -123,6 +123,10 @@ declare const canvas: HTMLCanvasElement;
 const view: ModelerView = createModeler({ element: canvas });
 const raster: AsyncModelerOptions = { element: canvas, backend: 'auto', images: { Tile: {width:1,height:1,data:new Uint8Array(4)} } };
 const ready: Promise<AsyncModelerView> = createModelerAsync(raster);
+const environmentMap = { width: 1, height: 1, pixels: new Float32Array([1, 2, 3]) };
+void createModelerAsync({ ...raster, environmentMap });
+void createModeler({ element:canvas, environmentMap });
+void createWebGL2Backend(canvas, {environmentMap});
 const options: CompileGeometryOptions = { time: 0 };
 const result: CompileGeometryResult = compileGeometry('', options);
 const glbs: Uint8Array[] = [exportGLB(result.ok ? result.geometry : view.getGeometry()), view.exportGLB()];
@@ -254,6 +258,26 @@ rule S { BALL { material GOLD } }`);
   console.log(
     `[API-R045] [API-R046] Installed UMD compiled a textured named material on ${technology}.`,
   );
+  for (const backend of ['webgl2', technology === 'webgpu' ? 'webgpu' : 'auto']) {
+    const sky = await page.evaluate(async (backend) => {
+      const element = document.createElement('canvas');
+      const environmentMap = { width: 1, height: 1, pixels: new Float32Array([0, 0, 2]) };
+      const view = await Modeler.createModelerAsync({ element, backend, environmentMap });
+      try {
+        const result = view.compile('startshape S\nrule S { BALL { material { metallicity 1 } } }');
+        if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+        const bitmap = await createImageBitmap(await view.exportPNG(32, 32));
+        const ctx = new OffscreenCanvas(32, 32).getContext('2d');
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return [...ctx.getImageData(0, 0, 1, 1).data];
+      } finally {
+        view.dispose();
+      }
+    }, backend);
+    assert.ok(sky[0] === 0 && sky[2] > 230, `Installed HDR panorama on ${backend}`);
+    console.log(`[API-R047] Installed UMD rendered the HDR panorama on ${backend}`);
+  }
   assert.deepEqual(errors, []);
   console.log(
     `[API-R036] Installed classic UMD compiled/rendered ${result.colored} colored pixels; disposed; GL_NO_ERROR (software browser).`,

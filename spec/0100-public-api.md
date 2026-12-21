@@ -365,6 +365,8 @@ export function createModeler(options: ModelerOptions): ModelerView;
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 SPEC-0180 makes optional CameraView.rotation authoritative after orbit input,
 with deep-copied snapshots and legacy yaw/pitch fallback. Reset omits the
 rotation tuple; current-view interaction has no pitch limit.
@@ -775,6 +777,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 

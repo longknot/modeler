@@ -236,6 +236,8 @@ explicit backend factory; injecting a backend does not reinterpret this field.
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 ### Adoption and compatibility
 
 `SPEC-0060` defines the concrete WebGL2 raster implementation of this contract.
@@ -489,6 +491,8 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 

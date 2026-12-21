@@ -49,7 +49,9 @@ export interface BackendOptions {
 export interface WebGL2BackendOptions extends BackendOptions {
   /** Use studio lighting for surfaces, including named base-color textures. */
   readonly materialPreview?: boolean;
-  /** Named images select Phong shading unless materialPreview is true. */
+  /** Linear RGB panorama. Incompatible with studio lighting and custom GLSL. */
+  readonly environmentMap?: EnvironmentMap;
+  /** Named images alone select Phong shading. */
   readonly images?: import('./texture-images.js').TextureImages;
   readonly shaderLanguage?: 'glsl-es-300';
   readonly shaders?: ShaderSources;

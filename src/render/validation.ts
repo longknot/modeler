@@ -23,6 +23,11 @@ export function validateOptions(options: WebGL2BackendOptions): ShaderSources {
   const { mode, features, shaderLanguage, shaders, materialPreview } = options;
   if (materialPreview !== undefined && typeof materialPreview !== 'boolean')
     invalid('Expected boolean materialPreview');
+  if (options.environmentMap !== undefined && (materialPreview || shaders !== undefined))
+    throw new RenderError(
+      'RND-E006',
+      'Environment maps require built-in shading without studio lighting',
+    );
   if (materialPreview && shaders !== undefined)
     throw new RenderError('RND-E006', 'Material preview requires the built-in shader');
   if (mode !== undefined && typeof mode !== 'string') invalid('Mode must be a string');

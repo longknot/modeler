@@ -121,6 +121,7 @@
 | API-R044 | 0960-scene-audio.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/audio.test.ts` |
 | API-R045 | 0980-automatic-raster-preview.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | API-R046 | 0990-studio-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| API-R047 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -626,3 +627,7 @@
 | RND-R193 | 0990-studio-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts`<br>`modeler-v2/test/conformance/webgpu/browser.test.ts` |
 | RND-R194 | 0990-studio-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts`<br>`modeler-v2/test/conformance/webgpu/browser.test.ts` |
 | RND-R195 | 0990-studio-textures.md | Verified | webapp | `modeler-playground/test/browser.test.mjs` |
+| RND-R196 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts` |
+| RND-R197 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/browser.test.ts` |
+| RND-R198 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts` |
+| RND-R199 | 1000-raster-hdr.md | Verified | webapp | `modeler-playground/test/browser.test.mjs` |

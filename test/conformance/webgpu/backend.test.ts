@@ -657,3 +657,31 @@ it('[RND-R194] uses studio textures without a panorama and rolls back invalid up
   b.dispose();
   for (const r of e.resources) expect(r.destroy).toHaveBeenCalledTimes(1);
 });
+
+it('[API-R047] automatic map snapshot survives caller mutation and adapter failure', async () => {
+  const { createModelerAsync } = await import('../../../src/index.js');
+  const e = environment();
+  const c = fakeCanvas();
+  const element = c.asCanvas();
+  const environmentMap = { width: 1, height: 1, pixels: new Float32Array([2, 1, 0]) };
+  await expect(
+    createModelerAsync({ element, environmentMap: { ...environmentMap, intensity: -1 } }),
+  ).rejects.toMatchObject({ code: 'RND-E008' });
+  expect(e.gpu.requestAdapter).not.toHaveBeenCalled();
+  e.gpu.requestAdapter.mockRejectedValueOnce(Error('No adapter'));
+  const pending = createModelerAsync({
+    element,
+    environmentMap,
+    images: { Tile: { width: 1, height: 1, data: new Uint8Array([255, 0, 0, 255]) } },
+  });
+  environmentMap.pixels.fill(0);
+  const view = await pending;
+  expect(view.technology).toBe('webgl2');
+  expect(
+    view.compile('startshape S\nrule S { BALL { material { texture "Tile" metallicity 1 } } }').ok,
+  ).toBe(true);
+  expect(
+    c.gl.callsNamed('texImage2D').some((call) => (call.args[8] as Float32Array)?.[0] === 2),
+  ).toBe(true);
+  view.dispose();
+});

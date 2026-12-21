@@ -4,7 +4,7 @@ title: Collapsible Webapp Control Panels
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 # SPEC-0640 — Collapsible Webapp Control Panels
@@ -53,6 +53,8 @@ No manual duplicate aria-expanded state or application visibility preference.
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 On fresh loads and reloads, Font controls default expanded and Ray-tracing
 controls default collapsed. The webapp ray defaults are128 samples and Canvas1×
 resolution (one backing pixel per CSS preview pixel, independent of DPR). Library
@@ -68,7 +70,7 @@ or change control values. Existing ResizeObserver may resize/redraw/reset refine
 when available canvas dimensions change, as already specified for resize. With a
 fixed ray-tracer resolution, accepted pixel dimensions/sample target remain fixed.
 Raster backends hide the entire ray disclosure, including its summary, without
-changing its open state, except for SPEC0650 mapped WebGPU: the same disclosure
+changing its open state, except for mapped WebGPU and WebGL2 (SPEC-0650 and SPEC-1000), where the same disclosure
 shows Environment controls and shared environment fields, hiding tracer-only
 fields. Switching back restores that state even when collapsed.
 The font disclosure follows the source pane's visibility; Editor/Gallery/none
@@ -126,6 +128,8 @@ Wrapper presentation only; existing library and legacy implementation unchanged.
 None. Page-local native disclosure state is intentional.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-05 — Ray-default amendment Verified after independent conformance PASS,
   native5/5 with zero skips, DPR1/2 screenshot inspection and full npm run check

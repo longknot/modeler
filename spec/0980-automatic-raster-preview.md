@@ -57,14 +57,16 @@ Injected backends retain ownership of their shading policy.
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 Validate arguments before acquisition. createModeler remains synchronous.
 Omitting backend on createModelerAsync is auto. For auto, try the default
-WebGPU raster backend and fall back to WebGL2 with materialPreview on
+WebGPU raster backend and fall back to WebGL2 with materialPreview (environmentMap instead when supplied) on
 missing API, adapter, device or failed preparation. Bound the asynchronous
 WebGPU preparation to ten seconds. Acquire the caller's WebGPU canvas
 context only after successful preparation. A late result must release its
 device and never claim the canvas. Never replace the caller's canvas. A
-failure after the canvas is locked to WebGPU is terminal. Explicit WebGL2 also enables materialPreview. Explicit choices
+failure after the canvas is locked to WebGPU is terminal. Explicit WebGL2 also enables materialPreview without a map. Explicit choices
 do not retry or use the automatic timeout. The returned view owns the backend, uses the canvas aspect,
 and supports the existing resize, compile, capture and disposal contracts.
 
@@ -139,9 +141,11 @@ An additive host API. Existing synchronous callers retain WebGL2.
 
 ## Open Questions
 
-None. Full WebGL2 environment lighting remains separate.
+None.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 

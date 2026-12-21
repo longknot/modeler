@@ -27,6 +27,8 @@ export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | '
 export interface ModelerOptions {
   /** Named top-first sRGB RGBA8 images for a library-created raster backend. */
   readonly images?: import('../render/texture-images.js').TextureImages;
+  /** Linear RGB panorama for built-in raster lighting and background. */
+  readonly environmentMap?: import('../environment/index.js').EnvironmentMap;
   readonly materialPreview?: boolean;
   readonly meshes?: MeshResources;
   readonly element?: HTMLElement;

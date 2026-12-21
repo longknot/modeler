@@ -46,14 +46,16 @@ No change to texture syntax, render subpath exports or shader override inputs.
 
 ## Semantics
 
-Async views always request studio lighting for raster images. Synchronous
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
+Without environmentMap, async views request studio lighting for raster images. Synchronous
 createModeler passes images and materialPreview through for a library-created
 WebGL2 backend. An injected backend retains ownership and ignores these options.
 Validate and copy the image table using SPEC-0740 limits before acquiring a
 device or context. Keep the copy for any WebGL2 retry. No change to API-R045
 timeouts, actual technology reporting, explicit choices or canvas ownership.
 
-Direct backends with images and absent/false materialPreview keep SPEC-0930
+Direct backends without environmentMap but with images and absent/false materialPreview keep SPEC-0930
 Phong or SPEC-0740 mapped lighting. With true and images, both advertise
 surface-v1 and supportedMaterialTextures. True alone retains SPEC-0980.
 An actual WebGPU environment selects mapped lighting and is incompatible with
@@ -76,7 +78,7 @@ disposal and restoration/loss behavior under SPEC-0740/0930.
 
 Playground passes the existing decoded images to the studio profiles,
 including WebGL2 fallback. Use the same raster preview light intensities
-with or without images. With a panorama use the WebGPU mapped path.
+with or without images. With a panorama use the selected mapped path per SPEC-1000.
 Keep existing Assets and save/reopen behavior. Tracing textured geometry
 continues to fail explicitly.
 
@@ -125,6 +127,8 @@ Additive host options with no legacy grammar changes.
 None.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — Verified after independent conformance review, both project checks, package verification, native WebGPU and WebGL2 pixel captures, and six playground browser cases. Checked HDR texture sampling, shared uploads, rollback, restored bindings and the original quadrant color thresholds.
 

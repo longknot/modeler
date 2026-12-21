@@ -150,6 +150,26 @@ export async function runWebGPUContract(
     );
   }
   preview.dispose();
+  for (const rotation of [0, Math.PI]) {
+    const mapped = gl(document.createElement('canvas'), {
+      environmentMap: {
+        width: 2,
+        height: 1,
+        rotation,
+        pixels: new Float32Array([0, 0, 3, 2, 0, 0]),
+      },
+    });
+    const before = await mapped.capturePixels(3, 5);
+    check(before[0] === 0 && before[2] === 0, 'Pre-frame HDR capture');
+    mapped.render({ viewProjection: identity });
+    const sky = await mapped.capturePixels(3, 5);
+    const channel = rotation === 0 ? 0 : 2;
+    check(
+      (sky[channel] ?? 0) > 230 && sky[2 - channel] === 0,
+      `Rotated HDR sky ${sky.slice(0, 4)}`,
+    );
+    mapped.dispose();
+  }
   const options = {
     materialPreview: true,
     images: {
@@ -162,6 +182,10 @@ export async function runWebGPUContract(
   };
   for (const raster of [
     gl(document.createElement('canvas'), options),
+    gl(document.createElement('canvas'), {
+      images: options.images,
+      environmentMap: { width: 1, height: 1, pixels: new Float32Array([0.6, 0.6, 0.6]) },
+    }),
     await create(document.createElement('canvas'), options),
     await create(document.createElement('canvas'), {
       images: options.images,

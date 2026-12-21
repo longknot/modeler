@@ -2,7 +2,9 @@ import { NATIVE_TINT_GLSL } from './color-tints.js';
 import { STUDIO_GLSL } from './studio.js';
 import type { ShaderSources } from './types.js';
 
-function phongShaders(images: boolean, preview = false): ShaderSources {
+import { HDR_GLSL } from './webgl2-environment-shader.js';
+
+function phongShaders(images: boolean, preview = false, mapped = false): ShaderSources {
   return {
     vertex: `#version 300 es
 precision highp float;
@@ -40,6 +42,7 @@ void main() {
 `,
     fragment: `#version 300 es
 precision highp float;
+precision highp int;
 
 in vec3 vNormal;
 in vec3 vWorldPosition;
@@ -68,7 +71,7 @@ vec3 encodeSRGB(vec3 rgb) {
 }
 
 ${NATIVE_TINT_GLSL}
-${preview ? STUDIO_GLSL : ''}
+${mapped ? HDR_GLSL : preview ? STUDIO_GLSL : ''}
 
 void main() {
   // Native H/L color tint; lighting remains Phong.
@@ -100,7 +103,10 @@ void main() {
   }`
       : ''
   }
-  vec3 color = base * 0.15;
+  ${
+    mapped
+      ? 'outColor = vec4(shadeHDR(base),uMaterialMode == 0 ? clamp(1.+vColor.a,0.,1.) : 1.);'
+      : `  vec3 color = base * 0.15;
   vec3 viewDir = normalize(vCameraPos - vWorldPosition);
   for (int i = 0; i < 4; i++) {
     if (i >= uLightCount) {
@@ -113,7 +119,8 @@ void main() {
     color += uLightColor[i] * (base * lambertian + vec3(specular));
   }
   ${images ? 'if (uMaterialMode != 0) color = encodeSRGB(color);' : ''}
-  outColor = vec4(color, clamp(1.0 + vColor.a, 0.0, 1.0));
+  outColor = vec4(color, clamp(1.0 + vColor.a, 0.0, 1.0));`
+  }
 }
 `,
   };
@@ -121,3 +128,4 @@ void main() {
 export const DEFAULT_SHADERS = phongShaders(false);
 export const IMAGE_SHADERS = phongShaders(true);
 export const PREVIEW_SHADERS = phongShaders(true, true);
+export const MAPPED_SHADERS = phongShaders(true, false, true);

@@ -1,6 +1,6 @@
 import type { GeometryBuffers } from '../geometry/index.js';
 import { packedBones, requiredBones } from './bones.js';
-import { IMAGE_SHADERS, PREVIEW_SHADERS } from './shaders.js';
+import { IMAGE_SHADERS, MAPPED_SHADERS, PREVIEW_SHADERS } from './shaders.js';
 import { type TextureRun, snapshotTextureImages, textureDrawRuns } from './texture-images.js';
 import {
   BONE_CAP,
@@ -14,7 +14,9 @@ import {
 } from './types.js';
 import { assertMaterialSupport } from './validation.js';
 import { snapshotFrame, snapshotGeometry, validateOptions } from './validation.js';
+import { WebGL2Environment, locateEnvironment } from './webgl2-environment.js';
 import { type ImageUniforms, WebGL2Images } from './webgl2-images.js';
+import { validateMappedFrame, validateMappedGeometry } from './webgpu-environment.js';
 
 interface AttributeLocations {
   readonly position: number;
@@ -26,6 +28,7 @@ interface AttributeLocations {
 
 interface UniformLocations {
   readonly images?: ImageUniforms;
+  readonly environment?: ReturnType<typeof locateEnvironment>;
   readonly projection: WebGLUniformLocation;
   readonly bones: WebGLUniformLocation;
   readonly camera: WebGLUniformLocation;
@@ -61,6 +64,7 @@ class WebGL2Backend implements DescribedRenderBackend {
   private readonly gl: WebGL2RenderingContext;
   private readonly shaders: ShaderSources;
 
+  private readonly environment: WebGL2Environment | undefined;
   private readonly images: WebGL2Images | undefined;
   private runs: readonly TextureRun[] = [];
   private readonly maxBones: number;
@@ -122,14 +126,21 @@ class WebGL2Backend implements DescribedRenderBackend {
     options: WebGL2BackendOptions = {},
     private readonly isPart = false,
     sharedImages?: WebGL2Images,
+    sharedEnvironment?: WebGL2Environment,
   ) {
     const shaders = validateOptions(options);
+    this.environment =
+      sharedEnvironment ??
+      (options.environmentMap === undefined
+        ? undefined
+        : new WebGL2Environment(options.environmentMap));
+    const preview = !!this.environment || options.materialPreview;
     this.images =
       sharedImages ??
-      (options.images !== undefined || options.materialPreview
+      (options.images !== undefined || preview
         ? new WebGL2Images(
             options.images === undefined ? undefined : snapshotTextureImages(options.images),
-            options.materialPreview,
+            preview,
           )
         : undefined);
     const gl = canvas.getContext('webgl2');
@@ -138,7 +149,13 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
     this.canvas = canvas;
     this.gl = gl;
-    this.shaders = this.images?.preview ? PREVIEW_SHADERS : this.images ? IMAGE_SHADERS : shaders;
+    this.shaders = this.environment
+      ? MAPPED_SHADERS
+      : this.images?.preview
+        ? PREVIEW_SHADERS
+        : this.images
+          ? IMAGE_SHADERS
+          : shaders;
     const textureLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (!Number.isInteger(textureLimit) || textureLimit < 4)
       throw new RenderError('RND-E003', 'Invalid bone texture limit');
@@ -236,6 +253,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     const snapshot = snapshotGeometry(buffers, this.lastBuffers, this.maxBones);
     assertMaterialSupport(snapshot, this.getCapabilities());
     if (snapshot === this.lastBuffers) return;
+    if (this.environment) validateMappedGeometry(snapshot);
     const runs = this.images
       ? textureDrawRuns(
           snapshot,
@@ -267,7 +285,13 @@ class WebGL2Backend implements DescribedRenderBackend {
         if (next.has(source)) continue;
         let part = this.partSources.get(source);
         if (!part) {
-          part = new WebGL2Backend(this.canvas, { shaders: this.shaders }, true, this.images);
+          part = new WebGL2Backend(
+            this.canvas,
+            { shaders: this.shaders },
+            true,
+            this.images,
+            this.environment,
+          );
           next.set(source, part);
           part.upload(source);
         } else next.set(source, part);
@@ -293,7 +317,7 @@ class WebGL2Backend implements DescribedRenderBackend {
   render(frame: RenderFrame): void {
     if (!this.isAvailable()) return;
     const snapshot = snapshotFrame(frame, this.maxBones);
-    if (this.vertexCount > 0 || this.parts !== null) {
+    if (this.environment || this.vertexCount > 0 || this.parts !== null) {
       try {
         this.draw(snapshot, this.packBones(snapshot.bones));
         this.checkError('RND-E008');
@@ -355,7 +379,8 @@ class WebGL2Backend implements DescribedRenderBackend {
       gl.viewport(0, 0, width, height);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (frame !== null && this.vertexCount > 0) this.draw(frame, this.packBones(frame.bones));
+      if (frame !== null && (this.environment || this.vertexCount > 0))
+        this.draw(frame, this.packBones(frame.bones));
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       this.checkError('RND-E005');
       if (!this.isAvailable() || contextRevision !== this.contextRevision)
@@ -423,20 +448,31 @@ class WebGL2Backend implements DescribedRenderBackend {
   }
 
   private draw(frame: RenderFrame, packedBones: Float32Array, clear = true): void {
+    const gl = this.gl;
+    if (clear) {
+      const inverse = this.environment && validateMappedFrame(frame);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (inverse) this.environment?.drawSky(gl, inverse);
+    }
+    if (this.parts?.length === 0 || (this.environment && this.vertexCount === 0)) return;
     if (this.parts?.length) {
-      this.parts.forEach((part, index) =>
-        part.draw(frame, part.packBones(frame.bones), clear && index === 0),
-      );
+      for (const part of this.parts) part.draw(frame, part.packBones(frame.bones), false);
       return;
     }
     const locations = this.locations;
     if (locations === null || this.program === null || this.vao === null) return;
 
-    const gl = this.gl;
     gl.useProgram(this.program);
     gl.bindVertexArray(this.vao);
 
-    gl.uniformMatrix4fv(locations.uniforms.projection, false, frame.viewProjection);
+    if (locations.uniforms.environment) this.environment?.bind(gl, locations.uniforms.environment);
+    const magnitude = this.environment ? Math.max(...frame.viewProjection.map(Math.abs)) : 1;
+    gl.uniformMatrix4fv(
+      locations.uniforms.projection,
+      false,
+      this.environment ? frame.viewProjection.map((v) => v / magnitude) : frame.viewProjection,
+    );
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
     gl.texSubImage2D(
@@ -467,10 +503,6 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.uniform1i(locations.uniforms.lightCount, lights.length);
     if (locations.uniforms.time !== null) gl.uniform1f(locations.uniforms.time, frame.time ?? 0);
 
-    if (clear) {
-      gl.clearColor(0, 0, 0, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    }
     if (this.images && locations.uniforms.images)
       this.images.draw(gl, locations.uniforms.images, this.runs);
     else gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
@@ -482,7 +514,10 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.locations = this.locateContract(program);
     this.createGeometryResources();
     const gl = this.gl;
-    if (!this.isPart) this.images?.create(gl);
+    if (!this.isPart) {
+      this.images?.create(gl);
+      this.environment?.create(gl, (v, f) => this.linkProgram(v, f));
+    }
     this.boneTexture = gl.createTexture();
     if (!this.boneTexture) throw new RenderError('RND-E003', 'Unable to allocate bone texture');
     gl.activeTexture(gl.TEXTURE0);
@@ -600,6 +635,7 @@ class WebGL2Backend implements DescribedRenderBackend {
         bone: attribute('aBone'),
       },
       uniforms: {
+        ...(this.environment ? { environment: locateEnvironment(uniform) } : {}),
         ...(this.images
           ? {
               images: {
@@ -743,7 +779,10 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.program = null;
     this.vao = null;
     this.locations = null;
-    if (!this.isPart) this.images?.release(gl);
+    if (!this.isPart) {
+      this.images?.release(gl);
+      this.environment?.release(gl);
+    }
     const texture = this.boneTexture;
     this.boneTexture = null;
     if (texture !== null) safely(() => gl.deleteTexture(texture));

@@ -147,3 +147,70 @@ it('[RND-R193] combines studio and image bindings, validates every UV and restor
   expect(view.compile(source(`material {texture "Tile" metallicity 1} ${TRI}`)).ok).toBe(true);
   view.dispose();
 });
+
+it('[RND-R196] mapped admission and rollback preserve the accepted geometry and projection', async () => {
+  const c = fakeCanvas();
+  const environmentMap = { width: 1, height: 1, pixels: new Float32Array([3, 1, 1]) };
+  for (const conflict of [{ materialPreview: true }, { shaders: DEFAULT_SHADERS }])
+    expect(() => createWebGL2Backend(c.asCanvas(), { environmentMap, ...conflict })).toThrowError(
+      expect.objectContaining({ code: 'RND-E006' }),
+    );
+  expect(() =>
+    createWebGL2Backend(c.asCanvas(), {
+      environmentMap: { ...environmentMap, rotation: Number.NaN },
+    }),
+  ).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
+  expect(c.contextRequests).toEqual([]);
+  const b = createWebGL2Backend(c.asCanvas(), { environmentMap });
+  expect(b.getCapabilities().supportedMaterialModels).toEqual(['surface-v1']);
+  expect(b.getCapabilities().supportedMaterialTextures).toBeFalsy();
+  const g = geometry(source(`material {metallicity 1} ${TRI}`));
+  b.upload(g);
+  b.render(frame());
+  const invalid = g.positions.slice();
+  invalid[0] = 1e7;
+  expect(() => b.upload({ ...g, positions: invalid })).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  expect(() => b.render(frame({ viewProjection: new Float32Array(16) }))).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  const n = c.gl.callsNamed('drawArrays').length;
+  await b.capturePixels(7, 8);
+  expect(c.gl.callsNamed('drawArrays')).toHaveLength(n + 2);
+  b.dispose();
+  const view = createModeler({ element: c.asCanvas(), environmentMap });
+  expect(view.compile(source(`material {metallicity 1} ${TRI}`)).ok).toBe(true);
+  view.dispose();
+});
+it('[RND-R198] shared map lifecycle covers retained draws, recovery, disposal and failed creation', async () => {
+  const c = fakeCanvas();
+  const environmentMap = { width: 1, height: 1, pixels: new Float32Array([3, 2, 1]) };
+  const b = createWebGL2Backend(c.asCanvas(), { environmentMap, images: {} });
+  expect(b.getCapabilities().supportedMaterialTextures).toBe(true);
+  const maps = () =>
+    c.gl.callsNamed('texImage2D').filter((call) => call.args[8] instanceof Float32Array);
+  expect(maps()).toHaveLength(2);
+  environmentMap.pixels.fill(0);
+  b.uploadParts?.([geometry(source(TRI)), geometry(source(TRI))]);
+  b.render(frame());
+  expect(c.gl.callsNamed('drawArrays')).toHaveLength(3);
+  await b.capturePixels(9, 8);
+  expect(maps()).toHaveLength(2);
+  c.dispatch('webglcontextlost');
+  c.dispatch('webglcontextrestored');
+  expect(b.isAvailable()).toBe(true);
+  b.render(frame());
+  expect(maps()).toHaveLength(4);
+  expect(maps()[2]?.args[8]).toEqual(new Float32Array([3, 2, 1, 0]));
+  const count = c.gl.createdTextures;
+  b.dispose();
+  b.dispose();
+  expect(c.gl.deletedTextures).toBe(count);
+  const bad = fakeCanvas();
+  bad.gl.maxTextureSize = 32;
+  expect(() => createWebGL2Backend(bad.asCanvas(), { environmentMap })).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  expect(bad.gl.deletedTextures).toBe(bad.gl.createdTextures);
+});

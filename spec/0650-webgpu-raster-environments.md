@@ -61,6 +61,8 @@ WGSL ABI remain SPEC-0140/0590. Map profile uses only built-in shaders.
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 SPEC-0830 explicitly amends RND-R138 and public-demo prose throughout
 this document: named sample sources, collections and manifest resources are
 isolated test-owned feature witnesses, not permanent public inventory/design
@@ -159,13 +161,12 @@ Environment textures belong to the backend; failure/loss/disposal releases them
 exactly once. No-map backends allocate no environment textures and preserve the custom shader binding ABI.
 
 The playground opens environment demos in WebGPU raster on an automatic launch
-and honors an existing WebGPU selection. Other selections open them in the tracer. Passing an active map into createWebGPUBackend selects
+and honors an existing WebGPU, WebGL2 or tracer selection. Passing an active map into createWebGPUBackend selects
 this profile. Existing intensity/rotation controls work for both technologies.
 Reuse the native disclosure: summary is Environment controls in mapped WebGPU,
 Ray-tracing controls in tracer; tracer-only quality/lighting/progress fields are
 hidden in raster, with a concise note describing absent scene reflections/shadows
-and approximate glass. Disclosure open state survives switches. WebGL2 remains
-unsupported for HDR environments. WebGPU without a map follows SPEC-0980.
+and approximate glass. Disclosure open state survives switches. WebGL2 follows SPEC-1000 for HDR environments. WebGPU without a map follows SPEC-0980.
 
 ## IR Mapping
 
@@ -218,10 +219,12 @@ GGX prefilter reference: [Karis/Epic](https://blog.selfshadow.com/publications/s
 
 ## Open Questions
 
-Future: WebGL2 IBL, visibility, BRDF LUT, environment importance sampling, general
+Future: visibility, BRDF LUT, environment importance sampling, general
 surface materials without maps and faster GPU prefiltering for large maps.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0980. A plain playground URL prefers WebGPU. Preserve its selection for environment demos. No-map explicit surfaces use studio preview lighting.
 

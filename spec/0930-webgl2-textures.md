@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+The profiles here apply without environmentMap. SPEC-1000 governs mapped WebGL2.
+
 SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
 SPEC-0980 amendment supersedes conflicting defaults below. Omitting images retains original WebGL2 behavior unless materialPreview is requested.
@@ -38,13 +40,15 @@ A run is a contiguous range of triangles sharing a texture binding, UV transform
 
 ## Grammar and Interface
 
-Add optional `images?: TextureImages` to WebGL2BackendOptions with the same copied top-first RGBA8 data, limits and defaults as SPEC-0740. With images (including {}) and materialPreview absent or false advertise supportedMaterialTextures true and supportedMaterialModels ['phong-basecolor']. Without images or materialPreview retain the original ABI, capabilities and rejection of explicit materials. See SPEC-0990 for studio image support. In the Phong image profile accept only surface-v1 records with metallicity, emission and transmission zero, ior 1.5, glossiness 0.5 and reflectivity either zero or the resolved default. Both reflectivity values use existing Phong highlights. Validate only used IDs for profile admission. No other backend gains this capability implicitly.
+Add optional `images?: TextureImages` to WebGL2BackendOptions with the same copied top-first RGBA8 data, limits and defaults as SPEC-0740. Without environmentMap, with images (including {}) and materialPreview absent or false advertise supportedMaterialTextures true and supportedMaterialModels ['phong-basecolor']. Without environmentMap, images or materialPreview retain the original ABI, capabilities and rejection of explicit materials. See SPEC-0990 for studio image support. In the Phong image profile accept only surface-v1 records with metallicity, emission and transmission zero, ior 1.5, glossiness 0.5 and reflectivity either zero or the resolved default. Both reflectivity values use existing Phong highlights. Validate only used IDs for profile admission. No other backend gains this capability implicitly.
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 Preserve legacy native tint and Phong lighting exactly on legacy triangles. Use resolved linear baseColor for explicit records. Multiply by linear RGB from SRGB8_ALPHA8 when textured, ignore image alpha, preserve vertex opacity. Encode lit explicit RGB to sRGB. Use SPEC-0740 UV transforms then invert V for top-first bytes, wrap and filtering on both axes with linear-light mipmaps. Each distinct combination defining a run is one binding. Reject absolute u or v greater than 1e6 on textured triangles with RND-E008 before transforming coordinates. Limit to 256 distinct bindings and 4096 runs per part. Preserve bone texture unit zero. Share image handles across mixed parts on one backend. Keep the last accepted geometry and runs on rejection. Rebuild on context restore and dispose owned handles.
 
-Keep WebGL2 or WebGPU when loading texture-only scenes. Choose WebGPU when opening one from ray tracing or when a textured environment requires it. Explicitly selecting ray tracing on used textures still fails. Recompile on image changes, including replacements and clearing the last image.
+Keep WebGL2 or WebGPU when loading texture-only scenes. Choose WebGPU when opening one from ray tracing and retain WebGL2 for textured environments under SPEC-1000. Explicitly selecting ray tracing on used textures still fails. Recompile on image changes, including replacements and clearing the last image.
 
 Under SPEC-0820 the playground must forward uploadParts when the active raster backend implements it. Derive shared preview lighting from all parts at the first successful render of each compile. Keep it fixed across mixed ticks without scanning rigid geometry. Preserve existing single-buffer behavior and rollback.
 
@@ -74,6 +78,8 @@ New raster feature. No legacy syntax or shader ABI changes.
 None.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 

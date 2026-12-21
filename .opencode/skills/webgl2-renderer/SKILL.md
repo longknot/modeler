@@ -68,3 +68,11 @@ raster paths with mixed materials and retain texture sampling on fallback.
 - [ ] Backend interface documented in spec.
 - [ ] dispose() path tested (no leaked objects).
 - [ ] Shader/context-loss error paths covered.
+
+## HDR panoramas
+
+SPEC-1000 uses environmentMap instead of studio lighting. Match SPEC-0650
+mapped frame validation, lighting and capture. Units 2 and 3 hold the
+panorama and stacked roughness levels. Share one lighting set across parts.
+Check WebGL2 and WebGPU pixel output with and without images, empty sky,
+context restoration, and playground automatic fallback.

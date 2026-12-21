@@ -173,6 +173,8 @@ Fixed shader contract:
 
 ## Semantics
 
+SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
+
 - Shared options/types are exported through `./render` as in `SPEC-0130`.
   Default and sole supported mode is `raster`; supported/enabled feature sets
   are empty. Explicit other modes/features/shader languages throw `RND-E006`
@@ -373,6 +375,8 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
