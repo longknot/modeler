@@ -4,7 +4,7 @@ title: Animation and Timeline
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 # SPEC-0070 — Animation and Timeline
@@ -70,8 +70,9 @@ We make time an explicit input so seeking and playback agree exactly.
   NOT call `Date.now()` or `requestAnimationFrame` in engine modules.
 - **ANIM-R004** (MUST) Progress callbacks MUST report `(current, total)` and MUST
   NOT alter evaluation.
-- **ANIM-R005** (SHOULD) Pause/resume SHOULD NOT change the timeline mapping; `t`
-  SHOULD be derived from timestamps, not accumulated deltas.
+- **ANIM-R005** (MUST) A scheduled tick MUST NOT move scene time backwards.
+  Pause and resume SHOULD preserve the timeline mapping. Derive `t` from
+  timestamps without accumulating deltas.
 - **ANIM-R006** (MUST) A track rule MUST capture each `FRAME` in evaluation
   order, processing its own iterator clauses and nested rule invocations while
   ignoring non-`FRAME` drawables. Its rate is the rule `fps`, otherwise
@@ -133,6 +134,10 @@ export function createTimeline(deps: TimelineDeps): Timeline;
   sample and render under SPEC-0160.
 - Progress is emitted on meaningful time changes (`seek` and playback ticks),
   not duplicate ticks.
+- A frame timestamp can predate the most recent play, resume or seek. Hold
+  the last sample until the timestamp-derived time exceeds it. Do not shift
+  the clock origin, resample or emit progress for a held tick. Explicit seeks
+  can still go backwards and playing from the end still restarts at zero.
 - Timeline callbacks are invoked from injected scheduler callbacks; the engine
   never reads wall-clock time.
 - `onProgress` callback errors are caught and surfaced without stopping the
@@ -162,6 +167,10 @@ Given a paused timeline
 When seek(2.0) is called
 Then time is 2.0 and exactly one render is requested
 
+Given playback resumed at 2 seconds
+When a frame timestamp predates resume by 100 ms and the next follows it by 50 ms
+Then the first tick holds 2 without callbacks and the second samples 2.05
+
 Given a track with frames at 0, 1/30, and 2/30
 When it is sampled at 0.05
 Then the result interpolates between the second and third frames
@@ -179,7 +188,7 @@ Then their timestamps are 0, 1/30, and 2/30
 | ANIM-R002 | `test/conformance/animation/seek-determinism.test.ts` — `[ANIM-R002] ...` |
 | ANIM-R003 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R003] ...` |
 | ANIM-R004 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R004] ...` |
-| ANIM-R005 | `test/conformance/animation/timeline.test.ts` — `[ANIM-R005] ...` |
+| ANIM-R005 | `test/conformance/animation/timeline.test.ts` — pause, resume, stale frame timestamps, backwards seek and replay |
 | ANIM-R006 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R006] ...` |
 | ANIM-R007 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R007] ...` |
 | ANIM-R008 | `test/conformance/animation/tracks.test.ts` — `[ANIM-R008] ...` |
@@ -196,6 +205,14 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-21 — Verified after independent conformance review, six timeline tests, both check suites and native Chrome playback. Knots advanced from 12.55 to 12.56 seconds on the first changed frame after the rebuild.
+
+- 2026-12-21 — Implemented the scheduled tick floor. The regression test reproduced the 2.0 to 1.9 second jump before the fix and now verifies both sampling and progress.
+
+- 2026-12-21 — Approved under ADR-0009 after independent and self-review. Holding stale ticks protects the restored frame and preserves explicit seeks and clock-based sampling.
+
+- 2026-12-21 — Proposed forward-only scheduled ticks after a Knots parameter rebuild. Chrome delivered a frame timestamp 124 ms before resume, briefly moving the timeline backwards.
 
 - 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 

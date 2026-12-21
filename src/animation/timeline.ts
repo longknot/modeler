@@ -43,7 +43,8 @@ export function createTimeline(deps: TimelineDeps): Timeline {
     if (!playing) return;
     handle = deps.scheduler.request((timestamp) => {
       if (!playing) return;
-      const next = clamp((timestamp - base) / 1000);
+      // The browser's frame timestamp can predate play() or seek() after a long task.
+      const next = Math.max(time, clamp((timestamp - base) / 1000));
       update(next);
       if (next >= deps.duration) {
         playing = false;

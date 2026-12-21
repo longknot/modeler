@@ -4,7 +4,7 @@ title: Webapp Actions Menu and Scene Parameter Overlay
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 # SPEC-0710 — Webapp Actions Menu and Scene Parameter Overlay
@@ -34,7 +34,7 @@ and its popup. Overlay means the parameter region positioned inside the scene wi
 
 - **RND-R151** (MUST) The rightmost top toolbar action MUST be a locally bundled Codicon menu button opening Compile, Export STL and Export PNG actions with descriptive names, retained disabled states and compile shortcut; menu actions MUST support keyboard navigation and dismissal. The menu MUST also include a Documentation anchor to https://longknot.github.io/modeler-docs/, opening a new tab with noopener noreferrer, participating in the same keyboard navigation, Enter/Space activation and selection dismissal, and remaining available during scene loading or compile errors.
 - **RND-R152** (MUST) Presets and parameters MUST live inside a scene overlay shown on mouse/pen hover over the scene window, also operable by a Parameters toggle through keyboard/touch; absent metadata MUST hide the empty overlay and toggle.
-- **RND-R153** (MUST) The overlay MUST place presets before vertically stacked parameters, using bounded numeric sliders with current value readouts while retaining boolean/enum controls; numeric edits and preset applications MUST update the scene and controls without replacing the active slider or losing its focus/drag.
+- **RND-R153** (MUST) The overlay MUST place presets before vertically stacked parameters, using bounded numeric sliders with current value readouts while retaining boolean/enum controls; numeric edits and preset applications MUST update the scene and controls without replacing the active slider or losing its focus/drag. Manual edits MUST preserve other explicit overrides, including those from the selected preset. Slider input MUST update its readout immediately and coalesce the expensive preview work outside the input handler. Successful parameter and preset updates on unchanged source MUST preserve playback time and playing or paused state.
 - **RND-R154** (MUST) Opening/closing the menu or overlay MUST preserve source, parameters, canvas and geometry, leave camera interaction outside the overlay usable, and keep overlays out of PNG/STL exports.
 - **RND-R155** (MUST) Menu and overlay MUST fit desktop, phone and short landscape viewports with scrollable content when needed, usable focus and touch targets, hidden controls excluded from keyboard/AT traversal, and text fallback if the icon font fails.
 
@@ -72,7 +72,33 @@ Numeric/preset updates reuse existing metadata controls when compiling unchanged
 source, synchronize readouts/values, keep focus/node/drag identity and preserve
 selected presets until a manual parameter edit clears selection. Source/backend
 changes may rebuild metadata controls and reset preset selection to the placeholder. The existing setParams/compile operation
-continues producing the scene; no parameter semantics or library API changes.
+continues producing the scene. The wrapper supplies the full override map to
+setParams. Manual numeric, boolean and enum edits replace one key and clear
+preset selection. Selecting a preset still replaces the overrides with the
+preset assignments (SPEC-0100). Never freeze unedited defaults as overrides.
+
+On slider input, update the native control, readout and pending overrides
+synchronously. Restart a 100 ms trailing timer for the entire parameter panel.
+After a quiet interval, compile the latest values once. Timing refers to when
+the timer is scheduled, not a deadline on browser execution. Do not compile
+inside slider input or change events. While waiting, show an updating state,
+pause playback and disable stale geometry/image exports. A boolean or enum
+change commits the accumulated values immediately. Preset selection and
+explicit Compile also supersede the timer. A backend switch cancels the timer
+and keeps the new values. Changing source, beginning a new load or disposing
+the view cancels queued compilation. A new document starts without overrides.
+A source edit during the wait must not re-enable stale exports on undo,
+including after a canceled update and failed load. Disable parameter controls
+during loading and restore them if loading fails and the view is available.
+
+Capture the last sampled time in seconds and play state at the first parameter
+edit. While waiting, keep that position visible with transport controls disabled.
+Reuse this snapshot across the burst, including an immediate parameter or preset
+that supersedes the timer. After a successful parameter rebuild of the same
+source, seek the new timeline to that time, clamped to its duration. Resume
+only if previously playing and before the end. Static scenes keep playback
+disabled. Discard the snapshot on cancellation or failure. Explicit Compile,
+source replacement and backend changes retain their normal reset behavior.
 
 Hover opens the region. Leaving the scene hides it unless pinned by its Parameters
 button or focus remains inside the panel. Button activation toggles pinning (touch
@@ -116,6 +142,12 @@ leaving without focus/pin hides them. Given keyboard/touch activation, then the 
 panel is operable and dismissible. Given empty metadata, then no empty UI remains.
 Given slider keyboard/continuous pointer edits or presets, then values/readouts and
 scene agree, focus/node identity remains, and hiding/reopening retains values.
+Given a multi-value preset and rapid edits to two sliders, readouts change before
+any upload. After the burst only the edited values differ and a single update
+shows the combined result. A superseding preset or load wins over the timer.
+Given a paused animation, slider and preset edits keep the same sampled frame
+time. Given active playback, a slider burst resumes from the held position.
+Given the final frame, a parameter change leaves it paused at the end.
 Given overlays and gestures/exports, then canvas/source identity, correct camera
 behavior and overlay-free output are preserved. Given narrow/short layouts or
 font failure, then content and controls remain usable without page overflow.
@@ -128,7 +160,7 @@ External-link amendment: `../modeler-playground/scripts/check-pages.mjs` verifie
 | --- | --- |
 | RND-R151 | browser-harness/actions-overlay.test.ts tagged native witness: menu pointer/keys/focus/states/compile/exports/shortcut |
 | RND-R152 | same: hover/leave/pin/Escape/outside/keyboard/touch/empty metadata |
-| RND-R153 | same: numeric authored/soft bounds including out-of-fallback defaults/presets, readouts/vertical order, continuous drag/node/focus, preset synchronization and boolean/enum |
+| RND-R153 | same: numeric authored/soft bounds including out-of-fallback defaults/presets, readouts/vertical order, continuous drag/node/focus, preset synchronization and boolean/enum. Tagged actions overlay browser regressions in test/browser.test.mjs check immediate readouts, coalesced uploads, override isolation, cancellation and paused, playing and completed Knots timelines |
 | RND-R154 | same: show/hide zero uploads/source/canvas invariance, camera gestures and PNG/STL; existing action/camera regressions |
 | RND-R155 | same: desktop/phone/short containment/scroll/focus/touch/fallback; local glyph asset test in SPEC0700 |
 
@@ -147,6 +179,22 @@ controls remain; numeric controls keep existing engine bounds and update behavio
 None. Keyboard/touch Parameters toggle complements the requested hover behavior.
 
 ## Changelog
+
+- 2026-12-21 — Verified after independent conformance review, both check suites and twelve native Chrome tests. Knots retained other overrides across three rapid edits with one rebuild and preserved paused, active and completed playback.
+
+- 2026-12-21 — Implemented precise playback restoration on parameter updates. SPEC-0070 covers stale frame timestamps during resume.
+
+- 2026-12-21 — Approved under ADR-0009 after independent and self-review. Restore the last precise progress sample in the wrapper so library compile and explicit source resets keep their existing semantics.
+
+- 2026-12-21 — Proposed keeping the current sampled time and play state across parameter-only recompilation after a reported timeline reset.
+
+- 2026-12-21 — Implemented wrapper override merging, one trailing preview update and cancellation across document and renderer changes.
+
+- 2026-12-21 — Approved under ADR-0009 after conformance review identified failed-load recovery as an additional cancellation case for RND-R153. Protect stale exports on undo and prevent edits to outgoing controls.
+
+- 2026-12-21 — Approved under ADR-0009 after independent review and self-review. Preserve complete explicit overrides and provide immediate readouts while coalescing expensive compilation.
+
+- 2026-12-21 — Proposed RND-R153 clarification after reproducing synchronous rebuilds and lost overrides on the Knots scene. Keep library map replacement and preset semantics unchanged.
 
 - 2026-12-05 — Proposed owner-requested actions menu and hover parameter overlay,
   including accessible alternatives, continuous sliders and unchanged engine behavior.

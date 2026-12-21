@@ -22,11 +22,11 @@ class FakeScheduler implements Scheduler {
     this.callbacks.delete(handle);
   }
 
-  advance(ms: number): void {
+  advance(ms: number, frameLag = 0): void {
     this.nowValue += ms;
     const pending = [...this.callbacks.values()];
     this.callbacks.clear();
-    for (const callback of pending) callback(this.nowValue);
+    for (const callback of pending) callback(this.nowValue - frameLag);
   }
 }
 
@@ -97,6 +97,34 @@ describe('timeline', () => {
       },
     });
     expect(() => failing.seek(1)).not.toThrow();
+  });
+
+  it('[ANIM-R005] holds the restored time for stale frames after resume and seek', () => {
+    const scheduler = new FakeScheduler();
+    const ticks: number[] = [];
+    const progress: number[] = [];
+    const timeline = createTimeline({
+      scheduler,
+      duration: 10,
+      onTick: (t) => ticks.push(t),
+      onProgress: (t) => progress.push(t),
+    });
+    timeline.play();
+    scheduler.advance(2000);
+    timeline.pause();
+    scheduler.advance(500);
+    timeline.play();
+    scheduler.advance(10, 110);
+    expect(timeline.time).toBe(2);
+    expect(ticks).toEqual([2]);
+    expect(progress).toEqual([2]);
+    scheduler.advance(40);
+    expect(timeline.time).toBe(2.05);
+    timeline.seek(1);
+    scheduler.advance(10, 15);
+    scheduler.advance(40);
+    expect(ticks).toEqual([2, 2.05, 1, 1.05]);
+    expect(progress).toEqual(ticks);
   });
 
   it('[ANIM-R005] pause and resume derive time from timestamps', () => {

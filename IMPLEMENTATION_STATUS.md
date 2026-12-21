@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Parameter editing and playback — 2026-12-21
+
+- Verified SPEC-0710 RND-R153 and SPEC-0070 ANIM-R005 after independent
+  specification and conformance reviews. Manual parameter edits preserve
+  other overrides. Sliders update immediately and share a 100 ms delay
+  before the synchronous preview rebuild. Presets replace the override map.
+- Parameter edits hold the last precise playback sample and restore the
+  previous play state. Explicit Compile still starts at zero. The library
+  ignores stale scheduled ticks while allowing backward seeks and replay.
+- Native Chrome passed 12 targeted tests. In Knots, three edits produced one
+  rebuild with preset Z and steps retained. The first changed frame after
+  resume advanced from 12.55 to 12.56 seconds. Before the timeline fix it
+  jumped from 12.55 back to 12.42 seconds.
+- Library checks passed with 1,155 tests and 18 skips. Playground checks
+  passed with 206 tests, 17 skips and three adapter tests. The initial gallery
+  timeout passed in isolation with unchanged limits. Workspace traceability
+  and spec lint passed. No open questions or pending implementation work.
+- Local changes only. Leave the existing Coral Cathedral stage, unstaged
+  Atlantis gallery changes and untracked Field Oak spike separate. A future
+  library release can include the scheduler fix.
+
+## Historical handovers
+
 ### Scene shader defaults — 2026-12-21
 
 - Revised SPEC-0950 and SPEC-0320 for the owner-requested preview default.
@@ -22,8 +45,6 @@
   changes separate from the UI commit. The Field Oak spike remains untracked.
   Local changes only. No pending implementation questions. Future Atlantis
   features remain deferred for discussion.
-
-## Historical handovers
 
 ### Portable raster shaders — 2026-12-21
 
