@@ -1,7 +1,10 @@
 import { NATIVE_TINT_WGSL } from './color-tints.js';
+import { TEXTURE_WGSL } from './webgpu-textures.js';
 
 /** Private mapped-profile ABI; the default/custom WebGPU shader ABI is unchanged. */
-export const WEBGPU_ENVIRONMENT_SHADER = `
+function environmentShader(textured: boolean) {
+  return `
+${textured ? TEXTURE_WGSL : ''}
 struct State {
  projection:mat4x4<f32>,camera:vec4<f32>,
  lightPositions:array<vec4<f32>,4>,lightColors:array<vec4<f32>,4>,count:vec4<f32>,
@@ -61,7 +64,8 @@ ${NATIVE_TINT_WGSL}
  var normal=unit(vertex.normal);if(!front){normal=-normal;}
  let delta=state.camera.xyz-vertex.world;var view=normal;if(length(delta)>0.0){view=unit(delta);}
  if(dot(normal,view)<0.0){normal=-normal;}
- let base=select(nativeTint(vertex.color.rgb,vertex.weight.zw),vertex.base.xyz,vertex.surface.w>0.5);
+ let resolved=select(nativeTint(vertex.color.rgb,vertex.weight.zw),vertex.base.xyz,vertex.surface.w>0.5);
+ let base=${textured ? 'sampleBaseColor(resolved,vertex.weight.xy)' : 'resolved'};
  let metal=vertex.emission.w;let transmission=vertex.surface.y;let ior=vertex.surface.z;
  let opaque=mix(vec3<f32>(vertex.base.w),base,metal);let glass=pow((ior-1.0)/(ior+1.0),2.0);
  let f0=mix(opaque,vec3<f32>(glass),transmission);
@@ -92,3 +96,6 @@ ${NATIVE_TINT_WGSL}
  return vec4<f32>(displayEnvironment(environmentLevel(unit(far.xyz/far.w-near.xyz/near.w),0)),1);
 }
 `;
+}
+export const WEBGPU_ENVIRONMENT_SHADER = environmentShader(false);
+export const WEBGPU_TEXTURE_SHADER = environmentShader(true);

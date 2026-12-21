@@ -95,23 +95,23 @@ export function textureDrawRuns(
   for (let t = 0; t < Math.floor(geometry.bones.length / 3); t++) {
     const m = material(t);
     const last = runs.at(-1);
-    // Consecutive triangles usually reference the same immutable surface.
-    if (profile === 'preview' && last && last.material === m) {
-      last.count += 3;
-      continue;
-    }
     const texture = m?.texture ?? '';
     if (texture && !Object.hasOwn(images, texture))
       throw new RenderError('RND-E008', `Missing texture image ${texture}`);
     // WebGPU uses per-vertex base color. Phong binds the color per draw.
-    if (profile === 'phong' && texture) {
+    if (texture) {
       for (let i = t * 12; i < t * 12 + 12; i += 4) {
         if (
           Math.abs(geometry.weights[i] ?? 0) > 1e6 ||
           Math.abs(geometry.weights[i + 1] ?? 0) > 1e6
         )
-          throw new RenderError('RND-E008', 'Texture coordinate exceeds WebGL2 limits');
+          throw new RenderError('RND-E008', 'Texture coordinate exceeds raster limits');
       }
+    }
+    // Consecutive triangles usually reference the same immutable surface.
+    if (profile === 'preview' && last && last.material === m) {
+      last.count += 3;
+      continue;
     }
     const key =
       profile === 'preview' && m

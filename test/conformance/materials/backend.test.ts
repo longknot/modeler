@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { createModeler } from '../../../src/index.js';
+import { DEFAULT_SHADERS } from '../../../src/render/index.js';
 import { snapshotGeometry } from '../../../src/render/validation.js';
 import { fakeBackend } from '../api/helpers.js';
 import { createWebGL2Backend, fakeCanvas } from '../render-contract/helpers.js';
+import { frame } from '../render/helpers.js';
 import { TRI, geometry, source } from './helpers.js';
 it('[MAT-R007] preflights legacy and described unsupported backends before upload while preserving CPU export', () => {
   for (const described of [false, true]) {
@@ -90,6 +92,58 @@ it('[RND-R191] opts into WebGL2 preview shading and distinguishes material prope
   );
   backend.dispose();
   expect(() =>
-    createWebGL2Backend(canvas.asCanvas(), { materialPreview: true, images: {} }),
+    createWebGL2Backend(canvas.asCanvas(), { materialPreview: true, shaders: DEFAULT_SHADERS }),
   ).toThrowError(expect.objectContaining({ code: 'RND-E006' }));
+});
+
+it('[RND-R193] combines studio and image bindings, validates every UV and restores accepted draws', async () => {
+  const canvas = fakeCanvas();
+  const data = new Uint8Array([0, 255, 0, 255, 255, 0, 0, 255]);
+  const images = { Tile: { width: 2, height: 1, data } };
+  const b = createWebGL2Backend(canvas.asCanvas(), { materialPreview: true, images });
+  expect(b.getCapabilities()).toMatchObject({
+    supportedMaterialTextures: true,
+    supportedMaterialModels: ['surface-v1'],
+  });
+  const g = geometry(
+    source(`material {texture "Tile" metallicity 1} ${TRI} ${TRI} material {glossiness .9} ${TRI}`),
+  );
+  b.upload(g);
+  b.render(frame());
+  const draws = () =>
+    canvas.gl
+      .callsNamed('drawArrays')
+      .slice(-2)
+      .map((c) => c.args.slice(1));
+  expect(draws()).toEqual([
+    [0, 6],
+    [6, 3],
+  ]);
+  const bad = g.weights.slice();
+  bad[12] = 1e7;
+  expect(() => b.upload({ ...g, weights: bad })).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  expect(() => b.upload(geometry(source(`material {texture "missing"} ${TRI}`)))).toThrow(
+    'missing',
+  );
+  await b.capturePixels(8, 8);
+  expect(draws()).toEqual([
+    [0, 6],
+    [6, 3],
+  ]);
+  canvas.dispatch('webglcontextlost');
+  canvas.dispatch('webglcontextrestored');
+  b.render(frame());
+  expect(draws()).toEqual([
+    [0, 6],
+    [6, 3],
+  ]);
+  b.dispose();
+  const empty = createWebGL2Backend(fakeCanvas().asCanvas(), { materialPreview: true, images: {} });
+  expect(() => empty.upload(g)).toThrowError(expect.objectContaining({ code: 'RND-E008' }));
+  empty.dispose();
+  const view = createModeler({ element: fakeCanvas().asCanvas(), images, materialPreview: true });
+  expect(view.compile(source(`material {texture "Tile" metallicity 1} ${TRI}`)).ok).toBe(true);
+  view.dispose();
 });

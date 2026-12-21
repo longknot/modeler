@@ -1,12 +1,11 @@
-/** Fixed studio lighting for untextured surfaces. Keep the two raster profiles in sync. */
+/** Fixed studio lighting for raster surfaces. Keep the two raster profiles in sync. */
 export const STUDIO_WGSL = `
 fn studio(direction:vec3<f32>,gloss:f32)->vec3<f32>{
  let sky=mix(vec3<f32>(.13,.11,.10),vec3<f32>(.64,.74,.92),direction.y*.5+.5);
  let box=max(dot(direction,normalize(vec3<f32>(-.55,.74,.4))),0.0);
  return sky+vec3<f32>(1,.91,.76)*(1.0+gloss*2.0)*pow(box,3.0+gloss*gloss*55.0);
 }
-fn preview(vertex:Vertex,n:vec3<f32>,eye:vec3<f32>)->vec3<f32>{
- let base=vertex.base.xyz;
+fn preview(vertex:Vertex,n:vec3<f32>,eye:vec3<f32>,base:vec3<f32>)->vec3<f32>{
  let metal=vertex.emission.w;
  let gloss=vertex.surface.x;
  let transmission=vertex.surface.y;

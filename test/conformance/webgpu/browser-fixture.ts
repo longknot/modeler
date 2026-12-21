@@ -150,6 +150,83 @@ export async function runWebGPUContract(
     );
   }
   preview.dispose();
+  const options = {
+    materialPreview: true,
+    images: {
+      Tile: {
+        width: 2,
+        height: 2,
+        data: new Uint8Array([255, 0, 0, 0, 0, 0, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]),
+      },
+    },
+  };
+  for (const raster of [
+    gl(document.createElement('canvas'), options),
+    await create(document.createElement('canvas'), options),
+    await create(document.createElement('canvas'), {
+      images: options.images,
+      environmentMap: { width: 1, height: 1, pixels: new Float32Array([0.6, 0.6, 0.6]) },
+    }),
+  ]) {
+    const white = {
+      model: 'surface-v1',
+      baseColor: [1, 1, 1],
+      metallicity: 1,
+      glossiness: 0.7,
+      reflectivity: 1,
+      transmission: 0,
+      ior: 1.5,
+      emission: [0, 0, 0],
+    } as const;
+    const painted = {
+      ...white,
+      texture: 'Tile',
+      textureFilter: 'nearest',
+      textureWrap: 'clamp',
+      uvScale: [1, 1],
+      uvOffset: [0, 0],
+    } as const;
+    const name = raster.getCapabilities().technology;
+    const read = async (u: number, v: number, emission = 0, plain = false) => {
+      const uv = weights.slice();
+      for (let i = 0; i < 9; i++) {
+        uv[i * 4] = u;
+        uv[i * 4 + 1] = v;
+      }
+      raster.upload({
+        ...geometry,
+        weights: uv,
+        materials: [{ ...painted, emission: [0, emission, 0] }, white],
+        materialIds: new Uint32Array(plain ? [1, 1, 1] : [0, 0, 1]),
+      });
+      raster.render({ ...frame, cameraPosition: [0, 0, 5] });
+      const result = await raster.capturePixels(32, 32);
+      const offset = 4 * (32 * 8 + 8);
+      return Array.from(result.slice(offset, offset + 4));
+    };
+    const red = await read(0.25, 0.75);
+    check(
+      (red[0] ?? Number.NaN) > 50 && (red[2] ?? Number.NaN) < 10 && red[3] === 255,
+      `${name} studio red and alpha ${red}`,
+    );
+    const blue = await read(0.25, 0.25);
+    check(
+      (blue[2] ?? Number.NaN) > 50 && (blue[0] ?? Number.NaN) < 10,
+      `${name} studio blue ${blue}`,
+    );
+    const glow = await read(0.75, 0.75, 1);
+    check(
+      (glow[1] ?? Number.NaN) > 180 && (glow[0] ?? Number.NaN) < 10,
+      `${name} emission on black ${glow}`,
+    );
+    const lit = await read(0.75, 0.25);
+    const plain = await read(0.75, 0.25, 0, true);
+    check(
+      lit.every((n, i) => Math.abs(n - (plain[i] ?? Number.NaN)) <= 2),
+      `${name} white texture ${lit} vs ${plain}`,
+    );
+    raster.dispose();
+  }
   backend.upload(geometry);
   // Explicit lights, normals, front winding and nonzero weights exercise shading
   // transport beyond the ambient-only orientation fixture.
@@ -279,6 +356,6 @@ export async function runWebGPUContract(
     top,
     bottom,
     checks:
-      'orientation, depth, winding, normals, lights, weights, RGBA, alpha, matrix, capture isolation, empty geometry',
+      'orientation, depth, winding, normals, lights, weights, RGBA, alpha, matrix, studio and HDR texture sampling, capture isolation, empty geometry',
   };
 }

@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
+
 SPEC-0980 amendment supersedes conflicting defaults below. Automatic selection belongs to the new async host factory and playground. Explicit factories never retry.
 
 Under SPEC-0930 WebGL2 with `images` advertises `phong-basecolor` and
@@ -487,6 +489,8 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-21 — SPEC-0980. Automatic selection belongs to the new async host factory and playground. Explicit factories never retry.
 

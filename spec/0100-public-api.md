@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
+
 SPEC-0980 amendment supersedes conflicting defaults below. Add createModelerAsync, AsyncModelerOptions, AsyncModelerView and optional ModelerOptions.materialPreview. Synchronous createModeler retains WebGL2.
 
 SPEC-0930 adds optional `WebGL2BackendOptions.images?: TextureImages`.
@@ -773,6 +775,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-21 — SPEC-0980. Add createModelerAsync, AsyncModelerOptions, AsyncModelerView and optional ModelerOptions.materialPreview. Synchronous createModeler retains WebGL2.
 

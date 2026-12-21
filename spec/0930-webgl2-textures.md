@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
+
 SPEC-0980 amendment supersedes conflicting defaults below. Omitting images retains original WebGL2 behavior unless materialPreview is requested.
 
 Extend SPEC-0740 to WebGL2 with opt-in Phong shading. SPEC-0940 provides sphere coordinates.
@@ -36,7 +38,7 @@ A run is a contiguous range of triangles sharing a texture binding, UV transform
 
 ## Grammar and Interface
 
-Add optional `images?: TextureImages` to WebGL2BackendOptions with the same copied top-first RGBA8 data, limits and defaults as SPEC-0740. With images (including {}) advertise supportedMaterialTextures true and supportedMaterialModels ['phong-basecolor']. Without images retain the existing ABI, capabilities and rejection of explicit materials. Accept only surface-v1 records with metallicity, emission and transmission zero, ior 1.5, glossiness 0.5 and reflectivity either zero or the resolved default. Both reflectivity values use existing Phong highlights. Validate only used IDs for profile admission. No other backend gains this capability implicitly.
+Add optional `images?: TextureImages` to WebGL2BackendOptions with the same copied top-first RGBA8 data, limits and defaults as SPEC-0740. With images (including {}) and materialPreview absent or false advertise supportedMaterialTextures true and supportedMaterialModels ['phong-basecolor']. Without images or materialPreview retain the original ABI, capabilities and rejection of explicit materials. See SPEC-0990 for studio image support. In the Phong image profile accept only surface-v1 records with metallicity, emission and transmission zero, ior 1.5, glossiness 0.5 and reflectivity either zero or the resolved default. Both reflectivity values use existing Phong highlights. Validate only used IDs for profile admission. No other backend gains this capability implicitly.
 
 ## Semantics
 
@@ -72,6 +74,8 @@ New raster feature. No legacy syntax or shader ABI changes.
 None.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-21 — SPEC-0980. Omitting images retains original WebGL2 behavior unless materialPreview is requested.
 

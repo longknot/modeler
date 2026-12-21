@@ -47,15 +47,17 @@ export interface BackendOptions {
 }
 
 export interface WebGL2BackendOptions extends BackendOptions {
-  /** Studio approximation for untextured surface materials. */
+  /** Use studio lighting for surfaces, including named base-color textures. */
   readonly materialPreview?: boolean;
-  /** Opt into Phong base-color materials and named images with the built-in shader. */
+  /** Named images select Phong shading unless materialPreview is true. */
   readonly images?: import('./texture-images.js').TextureImages;
   readonly shaderLanguage?: 'glsl-es-300';
   readonly shaders?: ShaderSources;
 }
 
 export interface WebGPUBackendOptions extends BackendOptions {
+  /** Use studio lighting for images. Incompatible with HDR maps and custom WGSL. */
+  readonly materialPreview?: boolean;
   /** Raster coverage samples per pixel for preview and capture. Defaults to 4. */
   readonly sampleCount?: 1 | 4;
   readonly images?: import('./texture-images.js').TextureImages;

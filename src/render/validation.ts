@@ -23,8 +23,8 @@ export function validateOptions(options: WebGL2BackendOptions): ShaderSources {
   const { mode, features, shaderLanguage, shaders, materialPreview } = options;
   if (materialPreview !== undefined && typeof materialPreview !== 'boolean')
     invalid('Expected boolean materialPreview');
-  if (materialPreview && (shaders !== undefined || options.images !== undefined))
-    throw new RenderError('RND-E006', 'Material preview requires the built-in untextured shader');
+  if (materialPreview && shaders !== undefined)
+    throw new RenderError('RND-E006', 'Material preview requires the built-in shader');
   if (mode !== undefined && typeof mode !== 'string') invalid('Mode must be a string');
   if (shaderLanguage !== undefined && typeof shaderLanguage !== 'string')
     invalid('Shader language must be a string');

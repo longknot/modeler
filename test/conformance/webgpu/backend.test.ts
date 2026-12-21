@@ -573,3 +573,87 @@ it('[RND-R190] binds material vertices only for assigned parts and preserves cus
   expect(() => custom.upload(painted)).toThrowError(expect.objectContaining({ code: 'RND-E006' }));
   custom.dispose();
 });
+
+it('[API-R046] snapshots images before automatic WebGL2 fallback and rejects malformed tables before acquisition', async () => {
+  const { createModelerAsync } = await import('../../../src/index.js');
+  const e = environment();
+  const c = fakeCanvas();
+  const data = new Uint8Array([200, 90, 10, 255, 70, 30, 10, 255]);
+  const images = { Tile: { width: 2, height: 1, data } };
+  const element = c.asCanvas();
+  await expect(
+    createModelerAsync({ element, images: { Tile: { ...images.Tile, width: 0 } } }),
+  ).rejects.toMatchObject({ code: 'RND-E008' });
+  expect(e.gpu.requestAdapter).not.toHaveBeenCalled();
+  e.gpu.requestAdapter.mockRejectedValueOnce(Error('No adapter'));
+  const expected = data.slice();
+  const pending = createModelerAsync({ element, images });
+  data.fill(0);
+  const view = await pending;
+  expect(view.technology).toBe('webgl2');
+  expect(
+    view.compile(
+      'startshape S\nmaterial M {texture "Tile" metallicity 1} rule S { BALL {material M} }',
+    ).ok,
+  ).toBe(true);
+  expect(
+    c.gl
+      .callsNamed('texImage2D')
+      .find((call) => call.args[2] === c.gl.SRGB8_ALPHA8 && call.args[3] === 2)?.args[8],
+  ).toEqual(expected);
+  view.dispose();
+});
+
+it('[RND-R194] uses studio textures without a panorama and rolls back invalid uploads', async () => {
+  const { geometry, source, TRI } = await import('../materials/helpers.js');
+  const e = environment();
+  const images = { Tile: { width: 1, height: 1, data: new Uint8Array([255, 0, 0, 255]) } };
+  await expect(
+    createWebGPUBackend(e.canvas, { materialPreview: true, shader: 'custom', images }),
+  ).rejects.toMatchObject({ code: 'RND-E006' });
+  await expect(
+    createWebGPUBackend(e.canvas, {
+      materialPreview: true,
+      environmentMap: { width: 1, height: 1, pixels: new Float32Array(3) },
+    }),
+  ).rejects.toMatchObject({ code: 'RND-E006' });
+  await expect(
+    createWebGPUBackend(e.canvas, { materialPreview: 1 as never }),
+  ).rejects.toMatchObject({ code: 'RND-E008' });
+  expect(e.gpu.requestAdapter).not.toHaveBeenCalled();
+  Object.assign(e.device, {
+    createBindGroupLayout: vi.fn(() => ({})),
+    createPipelineLayout: vi.fn(() => ({})),
+    createSampler: vi.fn(() => ({})),
+  });
+  Object.assign(e.device.queue, { writeTexture: vi.fn() });
+  const b = await createWebGPUBackend(e.canvas, { materialPreview: true, images });
+  expect(b.getCapabilities()).toMatchObject({
+    supportedMaterialModels: ['surface-v1'],
+    supportedMaterialTextures: true,
+  });
+  expect(
+    e.device.createTexture.mock.calls.some(([d]) => d?.label?.startsWith('webgpu-environment')),
+  ).toBe(false);
+  const g = geometry(source(`material {texture "Tile" metallicity 1} ${TRI} ${TRI}`));
+  b.upload(g);
+  const bad = g.weights.slice();
+  bad[12] = 1e7;
+  expect(() => b.upload({ ...g, weights: bad })).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  expect(() => b.upload(geometry(source(`material {texture "missing"} ${TRI}`)))).toThrow(
+    'missing',
+  );
+  b.render(frame());
+  expect(e.beginRenderPass.mock.results[0]?.value.draw).toHaveBeenCalledWith(6, 1, 0, 0);
+  b.uploadParts?.([g, geometryBuffers()]);
+  b.uploadParts?.([g, geometryBuffers()]);
+  expect(
+    e.device.createTexture.mock.calls.filter(([d]) => d?.label === 'material-image:Tile'),
+  ).toHaveLength(1);
+  b.render(frame());
+  await b.capturePixels(3, 2);
+  b.dispose();
+  for (const r of e.resources) expect(r.destroy).toHaveBeenCalledTimes(1);
+});

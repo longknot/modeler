@@ -6,35 +6,33 @@ import {
   textureMipmaps,
 } from './texture-images.js';
 import { RenderError } from './types.js';
-import { WEBGPU_ENVIRONMENT_SHADER } from './webgpu-environment-shader.js';
 
-export const WEBGPU_TEXTURE_SHADER = WEBGPU_ENVIRONMENT_SHADER.replace(
-  'const PI=3.141592653589793;',
-  `struct TextureState {transform:vec4<f32>,enabled:vec4<f32>}
- @group(1) @binding(0) var baseImage:texture_2d<f32>;
- @group(1) @binding(1) var baseSampler:sampler;
- @group(1) @binding(2) var<uniform> textureState:TextureState;
- const PI=3.141592653589793;`,
-).replace(
-  'let base=select(nativeTint(vertex.color.rgb,vertex.weight.zw),vertex.base.xyz,vertex.surface.w>0.5);',
-  `var base=select(nativeTint(vertex.color.rgb,vertex.weight.zw),vertex.base.xyz,vertex.surface.w>0.5);
- if(textureState.enabled.x>0.0){let uv=vertex.weight.xy*textureState.transform.xy+textureState.transform.zw;
- base*=textureSample(baseImage,baseSampler,vec2<f32>(uv.x,1.0-uv.y)).rgb;}`,
-);
-interface BoundRun extends TextureRun {
-  group: GPUBindGroup;
+export const TEXTURE_WGSL = `
+struct TextureState {transform:vec4<f32>,enabled:vec4<f32>}
+@group(1) @binding(0) var baseImage:texture_2d<f32>;
+@group(1) @binding(1) var baseSampler:sampler;
+@group(1) @binding(2) var<uniform> textureState:TextureState;
+fn sampleBaseColor(base:vec3<f32>,coordinates:vec2<f32>)->vec3<f32>{
+ if(textureState.enabled.x>0.0){
+   let uv=coordinates*textureState.transform.xy+textureState.transform.zw;
+   return base*textureSample(baseImage,baseSampler,vec2<f32>(uv.x,1.0-uv.y)).rgb;
+ }
+ return base;
 }
-interface Plan {
-  runs: BoundRun[];
-  buffers: GPUBuffer[];
+`;
+
+export interface TexturePlan {
+  draw(pass: GPURenderPassEncoder): void;
+  dispose(): void;
 }
+
+/** One immutable image set per backend. Each geometry owns its draw bindings. */
 export class WebGPUTextures {
   readonly layout: GPUBindGroupLayout;
   readonly fallback: GPUBindGroup;
   private readonly textures = new Map<string, GPUTexture>();
   private readonly samplers = new Map<string, GPUSampler>();
   private readonly permanent: GPUBuffer[] = [];
-  private accepted: Plan = { runs: [], buffers: [] };
   constructor(
     private readonly device: GPUDevice,
     private readonly images: TextureImages,
@@ -123,43 +121,37 @@ export class WebGPUTextures {
       ],
     });
   }
-  prepare(geometry: GeometryBuffers): Plan {
+  prepare(geometry: GeometryBuffers): TexturePlan {
     const runs = textureDrawRuns(geometry, this.images);
     const buffers: GPUBuffer[] = [];
     const groups = new Map<string, GPUBindGroup>();
+    const dispose = () => {
+      for (const buffer of buffers.splice(0)) buffer.destroy();
+    };
     try {
+      const bound = runs.map((run) => {
+        let group = groups.get(run.key);
+        if (!group) {
+          group = run.texture ? this.binding(run, buffers) : this.fallback;
+          groups.set(run.key, group);
+        }
+        return { first: run.first, count: run.count, group };
+      });
       return {
-        buffers,
-        runs: runs.map((run) => {
-          let group = groups.get(run.key);
-          if (!group) {
-            group = run.texture ? this.binding(run, buffers) : this.fallback;
-            groups.set(run.key, group);
+        dispose,
+        draw(pass) {
+          for (const run of bound) {
+            pass.setBindGroup(1, run.group);
+            pass.draw(run.count, 1, run.first, 0);
           }
-          return { ...run, group };
-        }),
+        },
       };
     } catch (error) {
-      for (const buffer of buffers) buffer.destroy();
+      dispose();
       throw error;
     }
   }
-  commit(plan: Plan): void {
-    for (const buffer of this.accepted.buffers) buffer.destroy();
-    this.accepted = plan;
-  }
-  discard(plan: Plan): void {
-    for (const buffer of plan.buffers) buffer.destroy();
-  }
-  draw(pass: GPURenderPassEncoder): void {
-    for (const run of this.accepted.runs) {
-      pass.setBindGroup(1, run.group);
-      pass.draw(run.count, 1, run.first, 0);
-    }
-  }
   dispose(): void {
-    for (const buffer of this.accepted.buffers) buffer.destroy();
-    this.accepted = { runs: [], buffers: [] };
     for (const buffer of this.permanent.splice(0)) buffer.destroy();
     for (const texture of this.textures.values()) texture.destroy();
     this.textures.clear();

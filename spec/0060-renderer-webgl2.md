@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
+
 SPEC-0980 amendment supersedes conflicting defaults below. Opt into untextured material approximation with materialPreview. Omission retains the original contract.
 
 SPEC-0930 enables Phong base-color images through the built-in shaders.
@@ -371,6 +373,8 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-21 — SPEC-0980. Opt into untextured material approximation with materialPreview. Omission retains the original contract.
 

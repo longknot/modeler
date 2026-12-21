@@ -121,7 +121,7 @@ import { loadFont, type FontResource } from '@longknot/modeler/fonts';
 const version: string = VERSION;
 declare const canvas: HTMLCanvasElement;
 const view: ModelerView = createModeler({ element: canvas });
-const raster: AsyncModelerOptions = { element: canvas, backend: 'auto' };
+const raster: AsyncModelerOptions = { element: canvas, backend: 'auto', images: { Tile: {width:1,height:1,data:new Uint8Array(4)} } };
 const ready: Promise<AsyncModelerView> = createModelerAsync(raster);
 const options: CompileGeometryOptions = { time: 0 };
 const result: CompileGeometryResult = compileGeometry('', options);
@@ -237,11 +237,12 @@ rule S {
   assert.equal(result.error, 0);
   const technology = await page.evaluate(async () => {
     const element = document.createElement('canvas');
-    const view = await Modeler.createModelerAsync({ element });
+    const images = { Tile: { width: 1, height: 1, data: new Uint8Array([255, 210, 120, 255]) } };
+    const view = await Modeler.createModelerAsync({ element, images });
     try {
       const result = view.compile(`startshape S
 material METAL { metallicity 1 }
-material GOLD : METAL { basecolor .95 .59 .18 }
+material GOLD : METAL { basecolor .95 .59 .18 texture "Tile" }
 rule S { BALL { material GOLD } }`);
       if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
       return view.technology;
@@ -250,7 +251,9 @@ rule S { BALL { material GOLD } }`);
     }
   });
   assert.ok(['webgpu', 'webgl2'].includes(technology));
-  console.log(`[API-R045] Installed UMD compiled a named material on ${technology}.`);
+  console.log(
+    `[API-R045] [API-R046] Installed UMD compiled a textured named material on ${technology}.`,
+  );
   assert.deepEqual(errors, []);
   console.log(
     `[API-R036] Installed classic UMD compiled/rendered ${result.colored} colored pixels; disposed; GL_NO_ERROR (software browser).`,

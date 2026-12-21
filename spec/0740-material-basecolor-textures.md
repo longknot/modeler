@@ -4,12 +4,14 @@ title: Material-bound Base-color Textures
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # SPEC-0740 — Material-bound Base-color Textures
 
 ## Summary
+
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
 SPEC-0930 extends this contract to WebGL2 through the optional `images`
 table. SPEC-0940 supplies local UVs to textured BALLs on both raster backends.
@@ -101,10 +103,11 @@ resolved baseColor before existing mapped lighting/display transform; alpha come
 from existing material rules. nearest uses nearest mag/min/mip; linear uses linear
 mag/min/trilinear. Mips generated once per image snapshot, not per draw.
 
-Texture profile uses existing mapped surface lighting with actual environment if
-provided, otherwise a black environment with no IBL/background contribution. Host
-shared preview rig uses ray-style inverse-square power calibration for this physical
-raster profile. Untextured siblings use the same profile, consistently with mapped
+With images alone the WebGPU texture profile uses mapped surface lighting
+with the supplied environment or a black environment with no IBL/background
+contribution. Ray-style inverse-square power calibration applies only to
+mapped lighting. The playground uses the SPEC-0990 studio profile and raster
+light intensity for images without a panorama. Untextured siblings use the same profile, consistently with mapped
 surface rendering. Without images option, default/custom/environment behavior is
 unchanged. This is explicit opt-in, not global replacement of the raster shader.
 
@@ -198,6 +201,8 @@ None for this slice. Later: ray rendering, image alpha,
 normal/roughness textures and cache-aware textured transport.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
 

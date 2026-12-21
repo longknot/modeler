@@ -15,7 +15,7 @@ export class WebGL2Images {
   private readonly textures = new Map<string, WebGLTexture>();
 
   constructor(
-    readonly images: TextureImages,
+    readonly images: TextureImages | undefined,
     readonly preview = false,
   ) {}
 
@@ -25,7 +25,7 @@ export class WebGL2Images {
     gl.activeTexture(gl.TEXTURE1);
     try {
       // The sampler needs a complete texture even for legacy draws.
-      for (const [name, image] of [['', white], ...Object.entries(this.images)] as const) {
+      for (const [name, image] of [['', white], ...Object.entries(this.images ?? {})] as const) {
         if (Math.max(image.width, image.height) > limit)
           throw new RenderError('RND-E008', `Texture exceeds device dimensions: ${name}`);
         const handle = gl.createTexture();

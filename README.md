@@ -65,11 +65,11 @@ capture specific poses, and export reproducible results.
 Use `await createModelerAsync({ element: canvas })` for an interactive preview.
 It tries WebGPU raster first and falls back to WebGL2 if preparation fails or
 takes more than ten seconds. Read `view.technology` to see which one started.
-Both preview untextured materials without requiring an environment map.
+Both preview textured and untextured materials without an environment map.
 
 | Renderer | Main capabilities |
 | --- | --- |
-| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and a choice of studio material preview, Phong image mapping or custom GLSL shaders. |
+| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and textured studio materials, Phong image mapping or custom GLSL shaders. |
 | WebGPU raster | Real-time material preview, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
 | WebGPU path tracer | Progressive rendering, soft shadows, indirect lighting, glossy and metallic reflections, smooth clear glass, HDR environments, and optional mirror-caustic photon mapping. |
 
@@ -107,26 +107,33 @@ Use path tracing for reflections of other objects and refracted geometry.
 
 ### Wrap an image around a sphere
 
-Both raster backends accept named images. In WebGL2, pass an image table to
-enable the built-in Phong base-color shader. Supply opaque sRGB RGBA8 pixels as
-a `Uint8Array`, starting with the top row. The backend copies the data.
+Pass named images to `createModelerAsync` for WebGPU studio lighting and
+automatic WebGL2 fallback. Each image contains top-row-first sRGB RGBA8
+pixels in a `Uint8Array`. The view takes a copy before requesting a device.
 
 ```ts
-import { createWebGL2Backend } from '@longknot/modeler/render'
+import { createModelerAsync } from '@longknot/modeler'
 
-const backend = createWebGL2Backend(canvas, {
-  images: { Earth: { width, height, data } },
+const view = await createModelerAsync({
+  element: canvas,
+  images: { Bands: {
+    width: 2, height: 1,
+    data: new Uint8Array([220, 100, 40, 255, 40, 130, 160, 255]),
+  } },
 })
 ```
 
-Match the name in MDG. White keeps the map's own colors under the scene lights.
+Use the same name in MDG. The shader multiplies the sampled RGB by the
+material's base color. Use white to keep the image colors. Emission and
+vertex opacity remain independent of the image.
 
 ```mdg
 startshape WORLD
-rule WORLD {
-  MATERIAL { basecolor 1 1 1 texture "Earth" wrap "clamp" filter "linear" }
-  BALL {}
+material METAL { metallicity 1 glossiness .7 }
+material STRIPES : METAL {
+  basecolor 1 1 1 texture "Bands" uvscale 12 1 filter "nearest"
 }
+rule WORLD { BALL { material STRIPES } }
 ```
 
 A textured `BALL` generates spherical UVs automatically. Use a 2:1 equirectangular
@@ -134,9 +141,13 @@ map with north at the top. The center faces local +Z and the seam runs along
 −Z. Clamp keeps the two poles separate. For other shapes, supply UVs on
 vertices, sweep profiles or imported OBJ meshes.
 
-WebGL2 keeps its usual Phong highlights. Leave optical properties at their
-defaults or set `reflectivity 0`. Custom GLSL and the image profile are mutually
-exclusive. The untextured WebGL2 material preview is a separate profile.
+For explicit backend factories pass `{ images, materialPreview: true }`
+to either raster backend for studio lighting. The same options work with
+synchronous `createModeler({ element: canvas, images, materialPreview: true })`.
+With `images` alone WebGL2 retains Phong shading and its base-color restrictions,
+and WebGPU keeps the mapped shader. For WebGPU HDR lighting use
+`{ images, environmentMap }`. Custom shaders and the path tracer cannot use
+these image bindings.
 
 ## Animate, explore, and export
 
@@ -447,8 +458,8 @@ canvas has acquired its context. Configuration failures and later device loss
 require host recovery on a fresh canvas.
 
 The synchronous `createModeler({ element: canvas })` keeps its original WebGL2
-behavior. Pass `materialPreview: true` for untextured surface materials.
-For image maps, custom shaders or ray tracing, supply a backend explicitly.
+behavior. Pass `materialPreview: true` for studio materials with optional images.
+For HDR maps, custom shaders or ray tracing, supply a backend explicitly.
 
 ```ts
 import { createModeler } from '@longknot/modeler';
@@ -478,7 +489,7 @@ to load a scene from a server, a local bundle, or its own storage system.
 - **Fonts:** load TTF/OTF files with `@longknot/modeler/fonts` and use `GLYPHS` in profiles.
 - **Meshes:** decode OBJ/STL with `parseMesh`, bind them by name, and place them
   with `MESH("Part")` in model source.
-- **Images:** supply decoded images to WebGPU raster and reference them in materials.
+- **Images:** supply decoded images to either raster backend and reference them in materials.
 - **Environments:** load Radiance HDR panoramas for WebGPU lighting and backgrounds.
 
 The `@longknot/modeler/scene` entry point handles manifests and resource loading with a

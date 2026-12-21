@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
+
 Prefer WebGPU for asynchronous views and the playground. Provide visible
 untextured surfaces on both built-in preview paths without requiring an HDR file.
 
@@ -66,8 +68,8 @@ failure after the canvas is locked to WebGPU is terminal. Explicit WebGL2 also e
 do not retry or use the automatic timeout. The returned view owns the backend, uses the canvas aspect,
 and supports the existing resize, compile, capture and disposal contracts.
 
-Built-in no-map WebGPU and preview WebGL2 advertise surface-v1 without
-texture support. Keep the existing unassigned Phong shading and alpha,
+Built-in no-map WebGPU and preview WebGL2 advertise surface-v1 and
+advertise texture support only with an image table under SPEC-0990. Keep the existing unassigned Phong shading and alpha,
 bone transport, winding, sample counts and resource lifetimes. Use the
 resolved base color for explicit surfaces, add emission, and use glossiness
 to narrow highlights. Metal tints reflections and reduces diffuse. Use
@@ -79,8 +81,8 @@ No scene reflections or traced refraction. Maintain source order and
 mixed legacy draws. Apply SPEC-0930 ordered run limits to WebGL2 preview,
 including all surface properties in draw grouping. No additional per-vertex
 material uploads for unassigned WebGPU geometry. Custom shaders retain the
-existing inputs and reject explicit materials. HDR and image profiles are
-unchanged.
+existing inputs and reject explicit materials. HDR and image-only profiles
+retain their original shading.
 
 For ordinary playground loads without an explicit backend, try WebGPU
 and fall back after acquisition rejection or ten seconds, disposing late
@@ -88,7 +90,7 @@ results and using a fresh canvas. Display the actual technology in the
 selector and status. Explicit URL or UI selection disables automatic retry.
 Preserve existing tracer-specific sample rules, texture handling and
 environment-demo selection when WebGPU is already selected. WebGL2 without
-images, environments or custom shaders uses materialPreview. Compilation
+environments or custom shaders uses materialPreview, including with images. Compilation
 errors, bad custom shaders, unsupported profiles and subsequent device loss
 must not cause an automatic retry. Keep prior controls and lifecycle.
 
@@ -104,8 +106,9 @@ still never choose another technology.
 Invalid async backend, shader or preview options yield API-E004. Invalid
 canvas yields API-E002. WebGPU acquisition errors use RND-E007 and pipeline
 failures RND-E002. WebGL2 initialization follows API-E005 for factory views.
-Direct backend invalid preview types use RND-E008, conflicting shaders
-or images RND-E006. Unsupported textures still fail RND-E006. WebGL2
+Direct backend invalid preview types use RND-E008. Conflicting shaders
+or an explicit HDR map with studio lighting yield RND-E006. Using textures
+without supplying an image table still fails with RND-E006. WebGL2
 preview exceeding 256 unique bindings or 4096 runs fails RND-E008.
 
 ## Acceptance Criteria
@@ -139,6 +142,8 @@ An additive host API. Existing synchronous callers retain WebGL2.
 None. Full WebGL2 environment lighting remains separate.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-21 — Verified after independent conformance review. Both repositories passed their checks. The native browser suite verified both raster previews, HDR and custom shader admission. Playground browser tests exercised startup, missing and stalled adapters, explicit choices and named materials. Installed ESM, UMD and declarations passed package checks.
 

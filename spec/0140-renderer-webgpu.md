@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
+
 SPEC-0980 amendment supersedes conflicting defaults below. The built-in no-map pipeline accepts untextured surface-v1 materials. Custom WGSL and unassigned Phong output are unchanged.
 
 SPEC-0650 adds an explicit environmentMap option selecting a separate built-in
@@ -207,6 +209,8 @@ mapping is added. Physical GPU performance is not implied by software GPU tests.
 Effects and progressive modes require separate specifications. No blocking questions.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 
 - 2026-12-21 — SPEC-0980. The built-in no-map pipeline accepts untextured surface-v1 materials. Custom WGSL and unassigned Phong output are unchanged.
 

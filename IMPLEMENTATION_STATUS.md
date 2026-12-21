@@ -5,6 +5,35 @@
 
 ## Handover
 
+### Studio textures — 2026-12-21
+
+- Verified SPEC-0990 after independent specification and conformance
+  reviews. API-R046 and RND-R193–195 bring named base-color images to
+  the studio previews. Async creation snapshots images before WebGPU
+  acquisition and retains them on WebGL2 fallback. Direct raster options
+  use materialPreview with images. Existing image-only profiles remain.
+- The playground uses the same raster light intensity with or without
+  images. Applying tracer power to WebGPU studio textures washed out
+  the quadrant fixture. The original PNG assertions pass on both APIs.
+  WebGPU parts now share immutable images and own their individual draws.
+- Library check passed with 1,176 tests passing and 18 skipped. Playground
+  check passed with 211 passing and 17 skipped plus three adapter cases.
+  Six targeted playground browser tests passed. All 38 WebGPU cases
+  passed with both native browser gates. The final package and native
+  pixel checks also covered the installed async UMD API and textured
+  metal under both studio and panorama lighting.
+- Both plugin templates accept a local createTextureImages recipe. The
+  documented checkerboard rendered on WebGPU and WebGL2. Use white
+  basecolor to preserve the image. Tracing is disabled with images.
+  Ten plugin package tests and 17 browser cases passed in separate runs.
+- Local library commit only. Leave existing staged and unstaged playground
+  and plugin work intact. No release, live ChatGPT test or CDN change.
+  Next coordinate a library release before deploying the updated viewers.
+  Ray-traced image sampling and WebGL2 HDR remain separate. No open
+  implementation questions.
+
+## Historical handovers
+
 ### Automatic raster preview — 2026-12-21
 
 - Verified SPEC-0980 covers API-R045 and RND-R190–192. The async factory and
@@ -32,8 +61,6 @@
   or live ChatGPT test. Next release the library and verify matching CDN
   UMD and renderer builds before distributing the templates. No open
   implementation questions. Shader IDs and WebGL2 HDR remain separate.
-
-## Historical handovers
 
 ### Named material composition — 2026-12-21
 

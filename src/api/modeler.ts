@@ -29,7 +29,7 @@ import {
 } from '../language/index.js';
 import { MeshError, type MeshResources, snapshotMeshResources } from '../meshes/index.js';
 import { boneCapacity } from '../render/bones.js';
-import { createWebGL2Backend } from '../render/index.js';
+import { createWebGL2Backend, snapshotTextureImages } from '../render/index.js';
 import type { RenderBackend, RenderFrame, RenderLight } from '../render/index.js';
 import { assertMaterialSupport } from '../render/validation.js';
 import { createWebGPUBackend, tryWebGPUBackend } from '../render/webgpu.js';
@@ -742,10 +742,11 @@ export function compileGeometry(
 
 function createCanvasBackend(
   canvas: HTMLCanvasElement,
-  input: Pick<ModelerOptions, 'shaders' | 'materialPreview'>,
+  input: Pick<ModelerOptions, 'shaders' | 'materialPreview' | 'images'>,
 ): RenderBackend {
   try {
     return createWebGL2Backend(canvas, {
+      ...(input.images === undefined ? {} : { images: input.images }),
       ...(input.shaders === undefined ? {} : { shaders: input.shaders }),
       ...(input.materialPreview === undefined ? {} : { materialPreview: input.materialPreview }),
     });
@@ -797,13 +798,17 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
   )
     failure('API-E004', 'Expected an automatic or explicit built-in raster backend');
   const canvas = resolveCanvas(element);
+  // A retry must see the same pixels even if the caller mutates its table
+  // while WebGPU is acquiring an adapter.
+  const images = input.images === undefined ? undefined : snapshotTextureImages(input.images);
+  const studio = { materialPreview: true, ...(images === undefined ? {} : { images }) };
   const gpu =
     backend === 'webgpu'
-      ? await createWebGPUBackend(canvas)
+      ? await createWebGPUBackend(canvas, studio)
       : backend === 'auto'
-        ? await tryWebGPUBackend(canvas)
+        ? await tryWebGPUBackend(canvas, images)
         : null;
-  const renderer = gpu ?? createCanvasBackend(canvas, { materialPreview: true });
+  const renderer = gpu ?? createCanvasBackend(canvas, studio);
   try {
     const view = new ModelerViewImpl(
       renderer,

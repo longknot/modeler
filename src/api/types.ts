@@ -25,6 +25,8 @@ export type AsyncModelerOptions = Omit<
 export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
 
 export interface ModelerOptions {
+  /** Named top-first sRGB RGBA8 images for a library-created raster backend. */
+  readonly images?: import('../render/texture-images.js').TextureImages;
   readonly materialPreview?: boolean;
   readonly meshes?: MeshResources;
   readonly element?: HTMLElement;

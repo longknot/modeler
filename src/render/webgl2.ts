@@ -126,11 +126,12 @@ class WebGL2Backend implements DescribedRenderBackend {
     const shaders = validateOptions(options);
     this.images =
       sharedImages ??
-      (options.materialPreview
-        ? new WebGL2Images({}, true)
-        : options.images === undefined
-          ? undefined
-          : new WebGL2Images(snapshotTextureImages(options.images)));
+      (options.images !== undefined || options.materialPreview
+        ? new WebGL2Images(
+            options.images === undefined ? undefined : snapshotTextureImages(options.images),
+            options.materialPreview,
+          )
+        : undefined);
     const gl = canvas.getContext('webgl2');
     if (gl === null) {
       throw new RenderError('RND-E001', 'WebGL2 is not available on this canvas');
@@ -180,7 +181,7 @@ class WebGL2Backend implements DescribedRenderBackend {
         : this.images
           ? ['phong-basecolor']
           : [],
-      ...(this.images && !this.images.preview ? { supportedMaterialTextures: true } : {}),
+      ...(this.images?.images !== undefined ? { supportedMaterialTextures: true } : {}),
     };
   }
 
@@ -236,7 +237,11 @@ class WebGL2Backend implements DescribedRenderBackend {
     assertMaterialSupport(snapshot, this.getCapabilities());
     if (snapshot === this.lastBuffers) return;
     const runs = this.images
-      ? textureDrawRuns(snapshot, this.images.images, this.images.preview ? 'preview' : 'phong')
+      ? textureDrawRuns(
+          snapshot,
+          this.images.images ?? {},
+          this.images.preview ? 'preview' : 'phong',
+        )
       : [];
     try {
       this.uploadData(snapshot);
