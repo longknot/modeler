@@ -616,6 +616,7 @@ class WebGPUBackend implements DescribedRenderBackend {
         state.set(light.color, 36 + index * 4);
       });
       state[52] = frame.lights?.length ?? 0;
+      state[55] = frame.time ?? 0;
       if (this.environment && this.lighting) {
         state[53] = target.width;
         state[54] = target.height;

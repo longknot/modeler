@@ -375,3 +375,20 @@ it('[RND-R175] WebGPU keeps unchanged part buffers through reorder and rejected 
   backend.dispose();
   expect(env.device.destroy).toHaveBeenCalledTimes(1);
 });
+
+it('[RND-R183] preserves time in the final word of the raster state', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  b.upload(geometryBuffers());
+  const state = () => e.device.queue.writeBuffer.mock.calls.at(-1)?.[2] as Float32Array;
+  b.render(frame());
+  expect(state()[55]).toBe(0);
+  b.render(frame({ time: 1 / 3 }));
+  expect(() => b.render(frame({ time: -1 }))).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  await b.capturePixels(3, 2);
+  expect(state().byteLength).toBe(224);
+  expect(state()[55]).toBe(Math.fround(1 / 3));
+  b.dispose();
+});

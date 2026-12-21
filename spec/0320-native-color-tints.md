@@ -4,7 +4,7 @@ title: Native Hue and Lightness Tints
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 # SPEC-0320 — Native Hue and Lightness Tints
@@ -53,8 +53,9 @@ algebraic color transform in that working space, not perceptual color management
   BVH material summaries for legacy triangles MUST use tinted centroid RGB/H/L
   (area/normal spatial averaging remains approximate); explicit materials retain
   existing eligibility/color rules. No added GPU storage binding is permitted.
-- **RND-R092** (MUST) Wrapper raster initialization MUST use native default shaders;
-  wrapper geometry MUST be submitted without CPU hue modification. Old shader
+- **RND-R092** (MUST) Wrapper raster initialization MUST use native default shaders
+  unless the user opts into a compatible scene shader under SPEC-0950.
+  Wrapper geometry MUST be submitted without CPU hue modification. Old shader
   modules MAY remain deprecated aliases to the defaults, with no custom shader
   code. Remove H>0.5 lighting switch. Preserve existing separately configured
   tracer lighting adapter; no replacement studio lights or DSL light declaration.
@@ -139,6 +140,8 @@ None for approved owner H/L units. Studio/global lighting and surface raster
 materials remain distinct follow-up scopes.
 
 ## Changelog
+
+- 2026-12-21 — Approved under ADR-0009 after review. Keep native raster defaults with the explicit compatible scene opt-in of SPEC-0950.
 
 - 2026-11-29 — Drafted following explicit owner request and confirmed H/L semantics.
 

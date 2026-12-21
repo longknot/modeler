@@ -115,3 +115,29 @@ describe('built-in and override shaders', () => {
     expect(caught(caughtError).code).toBe('RND-E003');
   });
 });
+
+it('[RND-R183] uploads optional scalar time and rejects invalid values and types', () => {
+  const setup = (gl: FakeGL, type: string) =>
+    createWebGL2Backend(fakeCanvas(gl).asCanvas(), {
+      shaders: {
+        ...DEFAULT_SHADERS,
+        fragment: DEFAULT_SHADERS.fragment
+          .replace('void main()', `uniform ${type} uTime;\nvoid main()`)
+          .replace('base * 0.15', 'base * float(uTime)'),
+      },
+    });
+  const gl = new FakeGL();
+  const backend = setup(gl, 'float');
+  backend.upload(geometryBuffers(3));
+  backend.render(frame());
+  backend.render(frame({ time: 3.25 }));
+  for (const time of [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_VALUE])
+    expect(() => backend.render(frame({ time }))).toThrowError(
+      expect.objectContaining({ code: 'RND-E008' }),
+    );
+  expect(gl.callsNamed('uniform1f').map((c) => c.args[1])).toEqual([0, 3.25]);
+  expect(() => setup(new FakeGL(), 'int')).toThrowError(
+    expect.objectContaining({ code: 'RND-E003' }),
+  );
+  backend.dispose();
+});

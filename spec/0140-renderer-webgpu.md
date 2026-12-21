@@ -4,7 +4,7 @@ title: WebGPU Raster Renderer
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 # SPEC-0140 — WebGPU Raster Renderer
@@ -70,6 +70,8 @@ All geometry/animation semantics and non-capacity safeguards remain unchanged.
   and MUST NOT establish Verified visual conformance.
 
 ## Grammar and Interface
+
+The final count vec4 may equivalently be declared as count: vec3<f32> followed by time: f32 for playback seconds. See SPEC-0950.
 
 ```ts
 interface WebGPUBackendOptions extends BackendOptions {
@@ -179,6 +181,8 @@ mapping is added. Physical GPU performance is not implied by software GPU tests.
 Effects and progressive modes require separate specifications. No blocking questions.
 
 ## Changelog
+
+- 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 
 - 2026-12-05 — SPEC0650 adds opt-in mapped material/background shading before
   implementation; RND-R029 legacy Phong/black output remains the no-map profile.

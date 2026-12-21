@@ -116,6 +116,8 @@
 | API-R039 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | API-R040 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | API-R041 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| API-R042 | 0950-scene-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/playback.test.ts` |
+| API-R043 | 0950-scene-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/shaders.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -604,3 +606,6 @@
 | RND-R180 | 0930-webgl2-textures.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/browser-harness/preview-lighting.test.ts` |
 | RND-R181 | 0940-spherical-uv.md | Verified | modeler-v2 | `modeler-playground/test/browser.test.mjs`<br>`modeler-v2/test/conformance/materials/textures.test.ts` |
 | RND-R182 | 0940-spherical-uv.md | Verified | webapp | `modeler-playground/test/conformance/materials/textures.test.ts` |
+| RND-R183 | 0950-scene-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shaders.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R184 | 0950-scene-shaders.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/scene/shaders.test.ts` |
+| RND-R185 | 0950-scene-shaders.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/scene/shaders.test.ts` |

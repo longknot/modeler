@@ -57,6 +57,7 @@ const BACKEND_METHODS = [
 ] as const;
 
 interface CompiledState {
+  readonly time: number;
   readonly meshes: MeshResources;
   readonly fonts: FontResources;
   readonly plan: AnimationPlan | null;
@@ -268,6 +269,7 @@ class ModelerViewImpl implements ModelerView {
     this.uploadedBuffers = null;
     this.uploadedParts = null;
     this.compiled = {
+      time: 0,
       meshes,
       fonts,
       plan,
@@ -474,6 +476,7 @@ class ModelerViewImpl implements ModelerView {
         ? cameraFrame(this.camera, aspect)
         : sceneCameraFrame(sceneCamera, this.camera, aspect);
     return {
+      time: compiled?.time ?? 0,
       viewProjection: camera.viewProjection,
       cameraPosition: camera.cameraPosition,
       bones: compiled?.bones ?? [new Float32Array(IDENTITY_MATRIX)],
@@ -580,7 +583,7 @@ class ModelerViewImpl implements ModelerView {
     if (compiled === null) return;
     if (compiled.plan !== null) {
       try {
-        this.submitSample({ ...compiled, ...compiled.plan.sample(t) }, compiled);
+        this.submitSample({ ...compiled, ...compiled.plan.sample(t), time: t }, compiled);
       } catch (error) {
         if (error instanceof ModelerError) throw error;
         if (error instanceof EvalFailure) failure(error.diagnostic.code, error.diagnostic.message);
@@ -619,6 +622,7 @@ class ModelerViewImpl implements ModelerView {
     this.submitSample(
       {
         ...compiled,
+        time: t,
         buffers,
         geometryKey,
         lights: evaluated.stream.lights ?? [],

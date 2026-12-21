@@ -231,6 +231,19 @@ export class FakeGL {
     return this.attributeLocation(name);
   }
 
+  getUniformIndices() {
+    return [0];
+  }
+  getActiveUniform() {
+    return {
+      name: 'uTime',
+      size: 1,
+      type: this.shaderSources.some((s) => s.includes('float uTime')) ? this.FLOAT : 0x1404,
+    };
+  }
+  uniform1f(location: object, value: number) {
+    this.record('uniform1f', location, value);
+  }
   getUniformLocation(_program: object, name: string): object | null {
     this.record('getUniformLocation', name);
     if (this.missing.has(`uniform:${name}`)) return null;

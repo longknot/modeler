@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Portable raster shaders — 2026-12-21
+
+- Implemented and verified SPEC-0950 across the library and playground.
+  RenderFrame.time follows playback in seconds. WebGL2 supplies optional
+  uTime and WGSL exposes state.time in the existing 224-byte layout.
+  The scene entry loads shader text explicitly with loadSceneShaders.
+- The playground imports, previews, binds, removes and saves shader files.
+  Opening a document resets shader consent. The preview uses root bindings.
+  Preset shader groups are selectable by library hosts. Ray tracing and
+  mapped profiles keep their built-in rendering paths.
+- Node 24 passed both full checks and workspace traceability. Library
+  tests passed 1,154 with 18 skipped. Playground tests passed 205 with
+  17 skipped plus three adapter tests. Real Chrome on NVIDIA verified
+  both shader paths, deterministic seeks, capture and error recovery.
+- Local proof files live at `../outputs/atlantis.scene.json` and
+  `../outputs/atlantis.png`. Open the scene and enable Use scene shaders.
+  The original files and gallery remain unchanged by this work.
+- Separate local commits only. No package bump, publication or deployment.
+  Preserve the pre-existing staged Coral Cathedral changes in the playground
+  and untracked Field Oak spike here. No open shader blockers. The remaining
+  Atlantis topics are deferred for discussion.
+
+## Historical handovers
+
 ### Modeler 0.2.3 — 2026-12-20
 
 - Prepared the local patch release with attached camera replay (a8451ff),
@@ -23,8 +47,6 @@
 - Local commits only. No tag, push or npm publication. The playground
   changes remain separate and the Field Oak spike remains untracked.
   Publication awaits the owner's decision. No open implementation issues.
-
-## Historical handovers
 
 ### Gallery additions — 2026-12-20
 

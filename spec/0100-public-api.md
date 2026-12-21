@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # SPEC-0100 — Public API
@@ -225,6 +225,8 @@ fallback/retained-animation semantics supplement the contracts below.
   tolerances and deterministic within-plan byte requirements.
 
 ## Grammar and Interface
+
+RenderFrame.time adds optional playback seconds. The scene entry exports SceneShaderReferences, SceneShaders and loadSceneShaders with optional SceneRender.shaders and shader resources. See SPEC-0950.
 
 SPEC-0920 adds root compileGeometry(source, options?), exportGLB(geometry), CompileGeometryOptions and CompileGeometryResult. It defines the snapshot and lifecycle rules for getGeometry and exportGLB.
 
@@ -761,6 +763,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 
 - 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
 

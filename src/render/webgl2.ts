@@ -31,6 +31,7 @@ interface UniformLocations {
   readonly camera: WebGLUniformLocation;
   readonly lightPosition: WebGLUniformLocation;
   readonly lightColor: WebGLUniformLocation;
+  readonly time: WebGLUniformLocation | null;
   readonly lightCount: WebGLUniformLocation;
 }
 
@@ -451,6 +452,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.uniform3fv(locations.uniforms.lightPosition, lightPositions);
     gl.uniform3fv(locations.uniforms.lightColor, lightColors);
     gl.uniform1i(locations.uniforms.lightCount, lights.length);
+    if (locations.uniforms.time !== null) gl.uniform1f(locations.uniforms.time, frame.time ?? 0);
 
     if (clear) {
       gl.clearColor(0, 0, 0, 1);
@@ -566,6 +568,16 @@ class WebGL2Backend implements DescribedRenderBackend {
       return location;
     };
 
+    const time = gl.getUniformLocation(program, 'uTime');
+    if (time !== null) {
+      const index = gl.getUniformIndices(program, ['uTime'])?.[0];
+      const info =
+        index === undefined || index === gl.INVALID_INDEX
+          ? null
+          : gl.getActiveUniform(program, index);
+      if (info?.name !== 'uTime' || info.type !== gl.FLOAT || info.size !== 1)
+        throw new RenderError('RND-E003', 'Expected uniform float uTime');
+    }
     return {
       attributes: {
         position: attribute('aPosition'),
@@ -585,6 +597,7 @@ class WebGL2Backend implements DescribedRenderBackend {
               },
             }
           : {}),
+        time,
         projection: uniform('uPMatrix'),
         bones: uniform('uBoneTexture'),
         camera: uniform('uCameraPos'),

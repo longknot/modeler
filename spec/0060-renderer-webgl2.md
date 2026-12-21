@@ -4,7 +4,7 @@ title: WebGL2 Renderer
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # SPEC-0060 — WebGL2 Renderer
@@ -88,6 +88,8 @@ All geometry/animation semantics and non-capacity safeguards remain unchanged.
   canvas size (ADR-0006, `spec/0090` `EXP-R006`).
 
 ## Grammar and Interface
+
+Custom shaders may also consume optional uniform float uTime for playback seconds. See SPEC-0950.
 
 ```ts
 import type { GeometryBuffers } from '../geometry/index.js';
@@ -367,6 +369,8 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 
 - 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
 

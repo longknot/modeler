@@ -94,3 +94,47 @@ describe('public api playback', () => {
     noDuration.dispose();
   });
 });
+
+it('[API-R042] tracks accepted sample time through redraw and rollback', () => {
+  for (const source of [
+    ANIMATED_SOURCE,
+    ANIMATED_SOURCE.replace(' dynamic { VERTEX }', ' { BALL {} }'),
+  ]) {
+    const backend = fakeBackend();
+    const scheduler = new FakeScheduler();
+    const view = createModeler({ backend, scheduler });
+    const time = () => backend.state.renders.at(-1)?.time;
+    expect(view.compile(source).ok).toBe(true);
+    expect(time()).toBe(0);
+    view.play();
+    scheduler.advance(50);
+    view.pause();
+    expect(time()).toBeCloseTo(0.05);
+    view.seek(0.375);
+    view.resize(320, 180);
+    expect(time()).toBe(0.375);
+    backend.setRenderError(Error('failed'));
+    expect(() => view.seek(0.625)).toThrow();
+    backend.setRenderError(undefined);
+    view.resize(640, 480);
+    expect(time()).toBe(0.375);
+    view.seek(2);
+    expect(time()).toBe(1);
+    view.dispose();
+  }
+});
+
+it('[API-R042] supports shader-only seeks without a duration and resets on compilation', () => {
+  const backend = fakeBackend();
+  const view = createModeler({ backend });
+  const source = 'startshape S\nrule S { BALL {} }';
+  expect(view.compile(source).ok).toBe(true);
+  view.seek(5);
+  expect(backend.state.renders.at(-1)?.time).toBe(5);
+  view.seek(-1);
+  expect(backend.state.renders.at(-1)?.time).toBe(0);
+  view.seek(1);
+  expect(view.compile(source).ok).toBe(true);
+  expect(backend.state.renders.at(-1)?.time).toBe(0);
+  view.dispose();
+});

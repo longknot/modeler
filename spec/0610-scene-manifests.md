@@ -4,7 +4,7 @@ title: Scene Manifests and Resource Loading
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-21
 ---
 
 # SPEC-0610 — Scene Manifests and Resource Loading
@@ -43,10 +43,12 @@ source and decoded fonts. Loader maps an absolute URI to bytes.
 
 ## Grammar and Interface
 
+Version 1 additionally permits shader resources and render.shaders groups at root and preset level. See SPEC-0950.
+
 ```ts
-interface SceneResource { readonly kind: 'font'|'image'|'environment'; readonly uri: string }
+interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'; readonly format?: MeshFormat; readonly uri: string }
 interface SceneEnvironment { readonly resource: string; readonly intensity?: number; readonly rotation?: number }
-interface SceneRender { readonly environment?: SceneEnvironment }
+interface SceneRender { readonly environment?: SceneEnvironment; readonly shaders?: SceneShaderReferences }
 interface ScenePreset {
   readonly title?: string; readonly description?: string;
   readonly thumbnail?: { readonly resource: string; readonly alt?: string };
@@ -149,6 +151,8 @@ and synchronous compilation are unchanged.
 Future: archives, manifest module maps, presets in wrapper UI and environment-map shading.
 
 ## Changelog
+
+- 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 
 - 2026-12-05 — SPEC0660 adds scene-level gallery title/description/tags/thumbnail
   metadata with existing image-resource references; API-R032 defines validation.

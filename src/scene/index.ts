@@ -7,12 +7,14 @@ import {
   parseMesh,
   snapshotMeshResources,
 } from '../meshes/index.js';
+import type { ShaderSources } from '../render/types.js';
 import { decodeRadianceHDR } from './hdr.js';
+import { decodeShaderSource } from './shader-source.js';
 export { decodeRadianceHDR } from './hdr.js';
 export type { EnvironmentImage, EnvironmentMap } from '../environment/index.js';
 
 export interface SceneResource {
-  readonly kind: 'font' | 'image' | 'environment' | 'mesh';
+  readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader';
   readonly format?: MeshFormat;
   readonly uri: string;
 }
@@ -21,7 +23,16 @@ export interface SceneEnvironment {
   readonly intensity?: number;
   readonly rotation?: number;
 }
+export interface SceneShaderReferences {
+  readonly webgl2?: { readonly vertex: string; readonly fragment: string };
+  readonly webgpu?: string;
+}
+export interface SceneShaders {
+  readonly webgl2?: ShaderSources;
+  readonly webgpu?: string;
+}
 export interface SceneRender {
+  readonly shaders?: SceneShaderReferences;
   readonly environment?: SceneEnvironment;
 }
 export interface ScenePreset {
@@ -97,7 +108,17 @@ function reference(
     throw Error(`Expected ${kind} resource: ${value}`);
 }
 function render(value: unknown, resources: Record<string, unknown>): void {
-  const r = object(value, ['environment'], 'render');
+  const r = object(value, ['environment', 'shaders'], 'render');
+  if (Object.hasOwn(r, 'shaders')) {
+    const group = object(r.shaders, ['webgl2', 'webgpu'], 'render.shaders');
+    if (!Object.keys(group).length) throw Error('Expected at least one shader variant');
+    if (Object.hasOwn(group, 'webgl2')) {
+      const pair = object(group.webgl2, ['vertex', 'fragment'], 'webgl2');
+      reference(pair.vertex, 'shader', resources);
+      reference(pair.fragment, 'shader', resources);
+    }
+    if (Object.hasOwn(group, 'webgpu')) reference(group.webgpu, 'shader', resources);
+  }
   if (Object.hasOwn(r, 'environment')) {
     const e = object(r.environment, ['resource', 'intensity', 'rotation'], 'environment');
     reference(e.resource, 'environment', resources);
@@ -138,7 +159,10 @@ export function parseSceneManifest(json: string): SceneResult<SceneManifest> {
     for (const [name, value] of Object.entries(resources)) {
       text(name, 'resource name', true);
       const r = object(value, ['kind', 'uri', 'format'], `resource ${name}`);
-      if (typeof r.kind !== 'string' || !['font', 'image', 'environment', 'mesh'].includes(r.kind))
+      if (
+        typeof r.kind !== 'string' ||
+        !['font', 'image', 'environment', 'mesh', 'shader'].includes(r.kind)
+      )
         throw Error(`Invalid resource kind: ${name}`);
       if (r.kind === 'mesh') {
         if (name.length > 256 || !['obj', 'stl'].includes(r.format as string))
@@ -335,6 +359,50 @@ export async function loadSceneEnvironment(
         rotation: environment.rotation ?? 0,
       }),
     );
+  } catch (error) {
+    return failure('API-E007', error);
+  }
+}
+
+/** Resolve only the requested shader group as text. Compilation is a host decision. */
+export async function loadSceneShaders(
+  manifest: SceneManifest,
+  options: SceneLoadOptions & { readonly preset?: string } = {},
+): Promise<SceneResult<SceneShaders | null>> {
+  const checked = snapshot(manifest);
+  if (!checked.ok) return checked;
+  const { preset, ...settings } = options;
+  const { presets, render, resources } = checked.value;
+  if (preset !== undefined && (typeof preset !== 'string' || !Object.hasOwn(presets ?? {}, preset)))
+    return failure('API-E006', `Unknown preset: ${preset}`);
+  const group =
+    (preset === undefined ? undefined : presets?.[preset]?.render?.shaders) ?? render?.shaders;
+  if (!group) return success(null);
+  const sources = new Map<string, string>();
+  async function source(name: string): Promise<string> {
+    const cached = sources.get(name);
+    if (cached !== undefined) return cached;
+    try {
+      const bytes = await readBytes((resources?.[name] as SceneResource).uri, settings);
+      const text = decodeShaderSource(bytes);
+      sources.set(name, text);
+      return text;
+    } catch (error) {
+      throw Error(`${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  try {
+    return success({
+      ...(group.webgl2
+        ? {
+            webgl2: {
+              vertex: await source(group.webgl2.vertex),
+              fragment: await source(group.webgl2.fragment),
+            },
+          }
+        : {}),
+      ...(group.webgpu ? { webgpu: await source(group.webgpu) } : {}),
+    });
   } catch (error) {
     return failure('API-E007', error);
   }

@@ -460,6 +460,56 @@ The `@longknot/modeler/scene` entry point handles manifests and resource loading
 loader supplied by the host. Metadata can be inspected before loading assets or
 creating a renderer.
 
+### Animated scene shaders
+
+A version 1 scene can include a WebGL2 shader pair, a WebGPU module, or both.
+Each binding names a UTF-8 resource. Start from `DEFAULT_SHADERS` or
+`DEFAULT_WEBGPU_SHADER` in `@longknot/modeler/render` to preserve the renderer's
+attributes, lights, bone bindings and entry points.
+
+```json
+{
+  "version": 1,
+  "source": "city.mdg",
+  "resources": {
+    "geometry": { "kind": "shader", "uri": "city.vert" },
+    "water": { "kind": "shader", "uri": "water.frag" },
+    "ocean": { "kind": "shader", "uri": "ocean.wgsl" }
+  },
+  "render": {
+    "shaders": {
+      "webgl2": { "vertex": "geometry", "fragment": "water" },
+      "webgpu": "ocean"
+    }
+  }
+}
+```
+
+`loadScene` leaves shaders unloaded. Call `loadSceneShaders` from the scene entry
+with the same loader options to read the selected group. A named preset can
+replace the entire group. If it omits shaders, it inherits the root group.
+The loader returns text. Only compile shaders from sources you trust.
+
+```ts
+import { loadSceneShaders, fetchSceneResource } from '@longknot/modeler/scene';
+import { createWebGL2Backend } from '@longknot/modeler/render';
+
+const result = await loadSceneShaders(manifest, { baseURL: manifestURL, load: fetchSceneResource });
+if (!result.ok) throw Error(result.diagnostics[0]?.message);
+const pair = result.value?.webgl2;
+const backend = createWebGL2Backend(canvas, pair ? { shaders: pair } : {});
+```
+
+For WebGPU use `createWebGPUBackend(canvas, { shader: moduleSource })` with
+`result.value.webgpu` when available. Custom shaders apply to raster rendering
+without the built-in material image or environment map profiles.
+
+In GLSL ES 300 declare `uniform float uTime;` in either stage. In the default
+WGSL layout read `state.time`. Older modules with a four-component `count`
+can read `state.count.w` at the same offset. These values follow the Modeler
+playhead in seconds, including pause and seek. Set `duration` in MDG for
+playback. Direct renderer callers can supply `RenderFrame.time` (default zero).
+
 ## Working from source
 
 `npm run check` validates and builds the library independently of the separate

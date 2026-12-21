@@ -168,6 +168,12 @@ function tuple(value: readonly number[]): boolean {
 
 export function snapshotFrame(frame: RenderFrame, maxBones = BONE_CAP): RenderFrame {
   if (frame === null || typeof frame !== 'object') invalid('Frame must be an object');
+  const time = frame.time;
+  if (
+    time !== undefined &&
+    (typeof time !== 'number' || time < 0 || !Number.isFinite(Math.fround(time)))
+  )
+    invalid('Frame time must be finite, nonnegative and representable as float32');
   if (frame.bones !== undefined) {
     if (!Array.isArray(frame.bones as unknown) || frame.bones.length > maxBones)
       throw new RenderError('RND-E004', `Expected at most ${maxBones} bone matrices`);
@@ -197,6 +203,7 @@ export function snapshotFrame(frame: RenderFrame, maxBones = BONE_CAP): RenderFr
   )
     invalid('Light position/color must be finite vec3s and radius finite nonnegative');
   return {
+    ...(time === undefined ? {} : { time }),
     viewProjection: frame.viewProjection.slice(),
     ...(frame.bones === undefined ? {} : { bones: frame.bones.map((matrix) => matrix.slice()) }),
     ...(frame.cameraPosition === undefined

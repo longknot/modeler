@@ -17,6 +17,8 @@ export interface RenderLight {
 }
 
 export interface RenderFrame {
+  /** Sample time in seconds. Raster shaders default to zero. */
+  readonly time?: number;
   readonly viewProjection: Float32Array;
   readonly bones?: readonly Float32Array[];
   readonly cameraPosition?: readonly [number, number, number];
