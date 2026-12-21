@@ -19,7 +19,7 @@ Atlantis encodes time in a fourth light and depends on a separate HTML host. A s
 
 ## Goals and Non-goals
 
-Keep existing shaders, bare MDG, lighting and backend selection compatible. No material language, scripts, wall clock, new path tracer shading or automatic execution of imported shaders.
+Keep existing shaders, bare MDG, lighting and backend selection compatible. No material language, scripts, wall clock, new path tracer shading or shader compilation by manifest loaders.
 
 ## Terminology
 
@@ -31,7 +31,7 @@ A variant is one complete GLSL ES 300 pair or one complete WGSL module for the e
 - **RND-R183** (MUST) Both raster backends MUST deliver frame time at float32 precision to overrides as specified below. Absent time means zero. Ignore absent or inactive uTime and reject active non-scalar-float declarations (including arrays) at setup with RND-E003. Reject negative, nonfinite or float32-overflowing values with RND-E008 before replacing the frame.
 - **API-R043** (MUST) The scene entry MUST validate named shader references without I/O and offer explicit shader loading for the root or a named preset. Ordinary loadScene MUST skip shader resources.
 - **RND-R184** (MUST) The playground MUST support adding, replacing, assigning and removing named shader assets and saving and reopening portable manifests. An explicit detach and remove action for a referenced stage clears the affected variant including preset bindings, preserving unrelated resources and variants.
-- **RND-R185** (MUST) The playground MUST require explicit per-document opt-in before using scene shaders, let the user disable them, use only a compatible selected backend variant, explain fallback and surface shader failures with recovery via disabling.
+- **RND-R185** (MUST) The playground MUST enable assigned scene shaders by default on open and first assignment, offer a Use scene shaders checkbox beside the Preview backend selector, use only a compatible selected backend variant, explain fallback and surface shader failures with recovery via disabling.
 
 ## Grammar and Interface
 
@@ -49,7 +49,7 @@ At least one variant is required when shaders is present. Both WebGL2 fields are
 
 Use existing timeline bounds and explicit seek behavior, with no autonomous clock. An explicit preset shader group replaces the whole root group, otherwise inherit it. Load just the selected group's resources through existing URI, byte limit and host loader rules. Return null if absent. Never compile in a manifest loader.
 
-The playground uses root bindings. A newly opened scene starts with built-in shading. Loading may read text, but cannot compile or execute the shader until enabled. Stale asynchronous completions cannot activate a shader for a new document. Explicit opt-in persists through backend switches within that scene. Missing variants, path tracing and active raster image or environment profiles use the built-in shader with a visible reason. Compile errors remain visible and controls remain usable. Switching off preserves the manifest.
+The playground uses root bindings. Opening a gallery or local document with a root shader group or assigning the first group checks Use scene shaders and immediately applies the compatible variant. With no group the checkbox is hidden and unchecked. Removing the last binding resets the preference. While bindings remain, preserve the user's choice through edits and backend switches. Stale asynchronous completions cannot activate a shader for a new document. Keep the checkbox adjacent to the selector and usable on narrow displays. Avoid a separate row for normal shader status. Missing variants, path tracing and active raster image or environment profiles use the built-in shader with a visible reason. Compile errors remain visible and controls remain usable. Switching off preserves the manifest.
 
 ## IR Mapping
 
@@ -61,7 +61,7 @@ API-E006 for schema, wrong kinds, unknown references or unknown preset. API-E007
 
 ## Acceptance Criteria
 
-Given a shader reading time, seeking twice to the same instant produces the same uniform even after a redraw. Given a saved dual variant scene, reopening it leaves shaders disabled until enabled. Changing backend selects the corresponding source. A faulty shader can be disabled without losing the source.
+Given a shader reading time, seeking twice to the same instant produces the same uniform even after a redraw. Given a saved dual variant scene, reopening it checks the inline control and uses the selected backend variant. Switching off and changing backend keeps built-in shading. Reopening restores the default. A faulty shader can be disabled without losing the source.
 
 ## Test Plan
 
@@ -71,7 +71,7 @@ All paths are relative to the owning repository's test/conformance directory.
 - RND-R183 — render/shaders.test.ts, "[RND-R183] uploads optional scalar time and rejects invalid values and types" and webgpu/backend.test.ts, "[RND-R183] preserves time in the final word of the raster state".
 - API-R043 — scene/shaders.test.ts, "[API-R043] resolves only selected shader sources" and "[API-R043] rejects invalid references and source data".
 - RND-R184 — playground scene/shaders.test.ts, "[RND-R184] round trips bindings and removes only dependent variants".
-- RND-R185 — playground scene/shaders.test.ts, "[RND-R185] requires opt-in and selects only compatible variants" plus browser exercise with both raster variants and a compile failure.
+- RND-R185 — playground scene/shaders.test.ts, "[RND-R185] defaults to assigned scene shaders and selects only compatible variants" plus playground test/browser.test.mjs covering placement, assignment, reopening, recovery and removal. Exercise both raster variants on a real scene.
 
 ## Parity Notes
 
@@ -82,6 +82,14 @@ New optional host behavior. No Pascal or MDG changes.
 None.
 
 ## Changelog
+
+- 2026-12-21 — Verified the new default after independent conformance review, playground checks and workspace traceability. Native Chrome confirmed inline placement at 320, 390 and 1440 pixels, first assignment, error recovery and removal. Atlantis opened with custom shading from the gallery and a saved file, and kept the disabled choice across backend switches.
+
+- 2026-12-21 — Implemented the checked default and inline control, retaining fallback explanations and recovery after compiler errors.
+
+- 2026-12-21 — Approved under ADR-0009 after independent review and self-review. Respect authored shading on open and keep a direct way to turn it off for recovery.
+
+- 2026-12-21 — Owner requests the compatible shader variant by default with an inline Preview checkbox. The library remains explicit.
 
 - 2026-12-21 — Verified after independent conformance review, both check suites and workspace traceability. Native Chrome rendered the dual-backend Atlantis scene. PNG exports of stationary geometry changed with shader time and matched byte for byte after rewind on each raster backend. Browser tests covered opt-in, compiler recovery and portable reopening.
 

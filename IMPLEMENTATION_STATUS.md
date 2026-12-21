@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Scene shader defaults — 2026-12-21
+
+- Revised SPEC-0950 and SPEC-0320 for the owner-requested preview default.
+  The playground now enables assigned scene shaders on open or first
+  assignment. The inline checkbox preserves an explicit choice through edits
+  and renderer switches. Removing the last binding hides and resets it.
+  Library hosts still control shader loading and compilation.
+- Native Chrome verified error recovery, removal and placement at 320,
+  390 and 1440 pixels. Verified Atlantis from the gallery and portable
+  file on both raster backends. Regenerated the Atlantis thumbnail.
+- Library checks passed with 1,154 tests and 18 skipped.
+  Playground checks passed with 206 tests, 17 skipped and three adapter
+  tests. Both independent reviews and workspace traceability passed.
+- Keep the existing Coral Cathedral stage and unstaged Atlantis gallery
+  changes separate from the UI commit. The Field Oak spike remains untracked.
+  Local changes only. No pending implementation questions. Future Atlantis
+  features remain deferred for discussion.
+
+## Historical handovers
+
 ### Portable raster shaders — 2026-12-21
 
 - Implemented and verified SPEC-0950 across the library and playground.
@@ -26,8 +46,6 @@
   Preserve the pre-existing staged Coral Cathedral changes in the playground
   and untracked Field Oak spike here. No open shader blockers. The remaining
   Atlantis topics are deferred for discussion.
-
-## Historical handovers
 
 ### Modeler 0.2.3 — 2026-12-20
 

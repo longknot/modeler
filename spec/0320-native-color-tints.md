@@ -54,7 +54,7 @@ algebraic color transform in that working space, not perceptual color management
   (area/normal spatial averaging remains approximate); explicit materials retain
   existing eligibility/color rules. No added GPU storage binding is permitted.
 - **RND-R092** (MUST) Wrapper raster initialization MUST use native default shaders
-  unless the user opts into a compatible scene shader under SPEC-0950.
+  unless a compatible scene shader is assigned and enabled under SPEC-0950.
   Wrapper geometry MUST be submitted without CPU hue modification. Old shader
   modules MAY remain deprecated aliases to the defaults, with no custom shader
   code. Remove H>0.5 lighting switch. Preserve existing separately configured
@@ -140,6 +140,8 @@ None for approved owner H/L units. Studio/global lighting and surface raster
 materials remain distinct follow-up scopes.
 
 ## Changelog
+
+- 2026-12-21 — Align RND-R092 with the requested default for scenes with assigned shaders in SPEC-0950.
 
 - 2026-12-21 — Approved under ADR-0009 after review. Keep native raster defaults with the explicit compatible scene opt-in of SPEC-0950.
 
