@@ -76,11 +76,24 @@ Author surface materials with base color, glossiness, reflectivity, metallicity,
 transmission, index of refraction, and emission. For example:
 
 ```mdg
-rule SILVER_BALL {
-  MATERIAL { basecolor .95 .95 .95 glossiness 1 metallicity 1 }
-  BALL {}
+startshape SCENE
+material METAL { metallicity 1 reflectivity 1 }
+material GOLD : METAL { basecolor .95 .59 .18 glossiness .65 }
+
+rule SCENE {
+  BALL { x -1.2 material GOLD }
+  BALL { x  1.2 material GOLD { glossiness .25 } }
 }
 ```
+
+The second ball inherits the same gold and overrides only its glossiness.
+Use `material GOLD` on its own inside a rule to apply it to subsequent
+draws in that scope. As with `MATERIAL { ... }`, unspecified properties
+keep their current values. Later assignments win. A declaration can inherit
+from one parent, which may itself inherit from another. Names are case-sensitive
+and can be declared later in the file or in imported modules. Parameters
+and image texture bindings work in named and anonymous blocks alike.
+Names are resolved before rendering and do not become shader identifiers.
 
 Material support depends on the renderer. The WebGPU raster environment profile
 approximates reflections and glass from the panorama. Path tracing can reflect

@@ -8,7 +8,24 @@ export interface Program {
   readonly span: Span;
 }
 
-export type TopLevel = Rule | Selector | Directive | Isosurface | Import | Param | Preset;
+export type TopLevel =
+  | Rule
+  | Selector
+  | Directive
+  | Isosurface
+  | Import
+  | Param
+  | Preset
+  | MaterialDeclaration;
+
+export interface MaterialDeclaration {
+  readonly kind: 'materialDeclaration';
+  readonly name: string;
+  readonly nameSpan: Span;
+  readonly parent?: IdentifierLiteral;
+  readonly body: Material;
+  readonly span: Span;
+}
 
 export interface Rule {
   /** Absolute seconds aligned with transform-only FRAME items on spline rules. */
@@ -50,6 +67,7 @@ export type ShapeItem = Transform | Repeat | Command | Material;
 
 export interface Material {
   readonly kind: 'material';
+  readonly reference?: IdentifierLiteral;
   readonly properties: readonly {
     readonly name: string;
     readonly values: readonly (NumberLiteral | ParamReference)[];

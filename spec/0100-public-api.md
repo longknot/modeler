@@ -226,6 +226,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+Under SPEC-0970, ./language exports MaterialDeclaration as a TopLevel alternative. Material has an optional reference. Named materials lower to the existing anonymous patch representation.
+
 The render entry accepts `WebGPUBackendOptions.sampleCount?: 1 | 4` under
 SPEC-0140. WebGPU raster preview and capture default to 4× MSAA. Set 1
 to disable it. Other values reject with RND-E008 before acquiring a device.
@@ -769,6 +771,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — Expose MaterialDeclaration in the language entry and optional Material.reference under SPEC-0970.
 
 - 2026-12-21 — Expose the raster sample count in WebGPUBackendOptions under SPEC-0140 to allow single-sample rendering alongside the 4× default.
 

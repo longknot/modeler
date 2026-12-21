@@ -4,7 +4,7 @@ title: Backend-Independent Surface Materials
 status: Verified
 owners: [core]
 created: 2026-11-19
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # SPEC-0200 — Backend-Independent Surface Materials
@@ -35,7 +35,7 @@ Goals: deterministic authoring, scope, material tables, source diagnostics,
 validation, legacy preservation and explicit renderer admission.
 Non-goals for this delivery: shading, texture/UV support, emission light sampling,
 material animation in FRAME tracks, material overrides in profile definitions,
-relative material arithmetic and named material declarations.
+and relative material arithmetic.
 
 ## Terminology
 
@@ -86,6 +86,8 @@ relative material arithmetic and named material declarations.
   or legacy state, independent of later samples and winding/packing changes.
 
 ## Grammar and Interface
+
+SPEC-0970 adds named patch declarations and uses, including inheritance and local overrides. Binding errors return MAT-E005 before evaluation.
 
 ```ebnf
 material_item = "MATERIAL" , "{" , { property } , "}" ;
@@ -298,6 +300,8 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-21 — Extend anonymous patches with named composition under SPEC-0970.
 
 - 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
 

@@ -4,7 +4,7 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
@@ -91,6 +91,8 @@ replacement; `spec/0020-preprocessor.md` is `Superseded`.
   deterministic for identical input sources and resolver behavior.
 
 ## Grammar and Interface
+
+SPEC-0970 adds a global namespace of material declarations across expanded modules. Material property parameters use the same numeric bindings.
 
 SPEC-0890. A connect radius accepts a numeric parameter reference and is checked after binding.
 
@@ -394,6 +396,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-21 — Bind the shared material namespace after module expansion under SPEC-0970.
 
 - 2026-12-17 — Extend track composition with distance constraints under SPEC-0890.
 

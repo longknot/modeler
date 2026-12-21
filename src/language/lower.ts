@@ -18,7 +18,11 @@ import type {
   Vec4,
 } from '../ir/index.js';
 import { IR_VERSION, validateDocument } from '../ir/index.js';
-import { MATERIAL_PROPERTIES, validateMaterialPatch } from '../materials/index.js';
+import {
+  MATERIAL_PROPERTIES,
+  type MaterialPatch,
+  validateMaterialPatch,
+} from '../materials/index.js';
 import type {
   Command as AstCommand,
   IsoProperty as AstIsoProperty,
@@ -32,6 +36,8 @@ import type {
   Directive,
   DirectiveValue,
   Isosurface,
+  Material,
+  MaterialDeclaration,
   Program,
   TopLevel,
 } from './ast.js';
@@ -87,6 +93,7 @@ export type LowerResult =
 const ROTATION_KEYS: ReadonlySet<string> = new Set(['rx', 'ry', 'rz']);
 
 interface LowerContext {
+  readonly materials: ReadonlyMap<string, MaterialPatch>;
   readonly sourceId: number;
   readonly values: Readonly<Record<string, ParamValue>>;
 }
@@ -201,6 +208,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
 
   const params = collectParams(statements, options.params);
   const presets = collectPresets(statements, params.defs);
+  const materials = collectMaterials(statements, params.values);
 
   const rules: IrRule[] = [];
   const selectors: IrSelector[] = [];
@@ -230,11 +238,12 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   const selectorNames = new Set<string>();
 
   for (const { statement, sourceId } of statements) {
-    const context: LowerContext = { sourceId, values: params.values };
+    const context: LowerContext = { sourceId, values: params.values, materials };
     switch (statement.kind) {
       case 'import':
       case 'param':
       case 'preset':
+      case 'materialDeclaration':
         break;
       case 'rule':
         rules.push(lowerRule(statement, context));
@@ -629,48 +638,104 @@ function lowerShape(shape: AstShape, context: LowerContext): IrShape {
   };
 }
 
+function materialPatch(
+  item: Material,
+  params: LowerContext['values'],
+  sourceId: number,
+): MaterialPatch {
+  const patch: Record<string, unknown> = {};
+  for (const property of item.properties) {
+    if (!Object.hasOwn(MATERIAL_PROPERTIES, property.name))
+      failAt('MAT-E001', 'Unknown material property', property.span, sourceId);
+    const names: Record<string, string> = {
+      basecolor: 'baseColor',
+      uvscale: 'uvScale',
+      uvoffset: 'uvOffset',
+      wrap: 'textureWrap',
+      filter: 'textureFilter',
+    };
+    if (['texture', 'wrap', 'filter'].includes(property.name)) {
+      patch[names[property.name] ?? property.name] = property.text;
+      continue;
+    }
+    const values = property.values.map((v) => {
+      if (v.kind === 'number') return v.value;
+      const r = resolveNumericParam(v.name, params, v.span);
+      if (!r.ok) failParam(r.diagnostic, sourceId);
+      return r.value;
+    });
+    patch[names[property.name] ?? property.name] = values.length === 1 ? (values[0] ?? 0) : values;
+  }
+  try {
+    return validateMaterialPatch(patch);
+  } catch (error) {
+    failAt(
+      'MAT-E002',
+      error instanceof Error ? error.message : 'Invalid material',
+      item.span,
+      sourceId,
+    );
+  }
+}
+
+function collectMaterials(statements: readonly UnitStatement[], values: LowerContext['values']) {
+  type Entry = { declaration: MaterialDeclaration; sourceId: number };
+  const names = new Map<string, Entry>();
+  for (const { statement, sourceId } of statements) {
+    if (statement.kind !== 'materialDeclaration') continue;
+    if (names.has(statement.name))
+      failAt('MAT-E005', `Duplicate material "${statement.name}"`, statement.nameSpan, sourceId);
+    names.set(statement.name, { declaration: statement, sourceId });
+  }
+
+  // Follow unresolved parents, then compose from the oldest ancestor down.
+  // Cache only explicit properties so color and IOR defaults stay live.
+  const resolved = new Map<string, MaterialPatch>();
+  for (const entry of names.values()) {
+    if (resolved.has(entry.declaration.name)) continue;
+    const chain = [entry];
+    const visiting = new Set([entry.declaration.name]);
+    let current = entry;
+    while (current.declaration.parent) {
+      const parent = current.declaration.parent;
+      if (resolved.has(parent.value)) break;
+      if (visiting.has(parent.value))
+        failAt(
+          'MAT-E005',
+          `Material inheritance cycle through "${parent.value}"`,
+          parent.span,
+          current.sourceId,
+        );
+      const next = names.get(parent.value);
+      if (!next)
+        failAt('MAT-E005', `Unknown material "${parent.value}"`, parent.span, current.sourceId);
+      visiting.add(parent.value);
+      chain.push(next);
+      current = next;
+    }
+    for (const { declaration, sourceId } of chain.reverse()) {
+      const parent = declaration.parent && resolved.get(declaration.parent.value);
+      const local = materialPatch(declaration.body, values, sourceId);
+      resolved.set(declaration.name, { ...parent, ...local });
+    }
+  }
+  return resolved;
+}
+
 function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem {
   if (item.kind === 'material') {
-    const patch: Record<string, unknown> = {};
-    for (const property of item.properties) {
-      if (!Object.hasOwn(MATERIAL_PROPERTIES, property.name))
-        failAt('MAT-E001', 'Unknown material property', property.span, context.sourceId);
-      const names: Record<string, string> = {
-        basecolor: 'baseColor',
-        uvscale: 'uvScale',
-        uvoffset: 'uvOffset',
-        wrap: 'textureWrap',
-        filter: 'textureFilter',
-      };
-      if (['texture', 'wrap', 'filter'].includes(property.name)) {
-        patch[names[property.name] ?? property.name] = property.text;
-        continue;
-      }
-      const values = property.values.map((v) => {
-        if (v.kind === 'number') return v.value;
-        const r = resolveNumericParam(v.name, context.values, v.span);
-        if (!r.ok) failParam(r.diagnostic, context.sourceId);
-        return r.value;
-      });
-      patch[names[property.name] ?? property.name] =
-        values.length === 1 ? (values[0] ?? 0) : values;
-    }
-    try {
-      return {
-        kind: 'command',
-        name: 'MATERIAL',
-        body: null,
-        material: validateMaterialPatch(patch),
-        source: toSourceRef(item.span, context.sourceId),
-      };
-    } catch (error) {
-      failAt(
-        'MAT-E002',
-        error instanceof Error ? error.message : 'Invalid material',
-        item.span,
-        context.sourceId,
-      );
-    }
+    const ref = item.reference;
+    const base = ref && context.materials.get(ref.value);
+    if (ref && !base)
+      failAt('MAT-E005', `Unknown material "${ref.value}"`, ref.span, context.sourceId);
+    const local = materialPatch(item, context.values, context.sourceId);
+    return {
+      kind: 'command',
+      name: 'MATERIAL',
+      body: null,
+      material: base ? { ...base, ...local } : local,
+      source: toSourceRef(item.span, context.sourceId),
+    };
   }
   if (item.kind === 'transform') {
     return lowerTransform(item, context);

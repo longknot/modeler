@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Named material composition — 2026-12-21
+
+- Verified SPEC-0970 MAT-R019–022 after independent specification and
+  conformance reviews. Material declarations share a program-wide namespace.
+  One parent per declaration, chained inheritance and scoped overrides
+  lower to existing MATERIAL commands. Names carry no shader identity.
+- Both checks passed. Library 1,168 passed and 18 skipped. Playground
+  211 passed and 17 skipped plus three passing adapter tests. Six new
+  material tests include a 5,000-link chain and imported error locations.
+- Compared Studio Metals before and after the palette refactor. The 2,882
+  triangles and four material records matched exactly. Native Chrome
+  exported identical 1024-pixel WebGPU PNGs. ESM and UMD geometry agreed.
+- Local library work only for the commit. The playground sample and its
+  provenance hash remain unstaged alongside existing gallery and audio
+  work. Preserve the staged Coral Cathedral changes. The sample needs
+  this language update when deployed. No outstanding implementation
+  questions. Shader-visible IDs and numeric attributes remain future work.
+
+## Historical handovers
+
 ### WebGPU raster antialiasing — 2026-12-21
 
 - Verified SPEC-0140 RND-R189 after independent specification and
@@ -23,8 +43,6 @@
   release when requested. Preserve the untracked Field Oak spike and the
   playground's staged Coral Cathedral and unstaged Atlantis and Cathedral
   of Light work.
-
-## Historical handovers
 
 ### Synchronized scene audio — 2026-12-21
 

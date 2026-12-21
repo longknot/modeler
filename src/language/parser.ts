@@ -5,10 +5,12 @@ import type {
   Command,
   Directive,
   DirectiveValue,
+  IdentifierLiteral,
   Import,
   IsoProperty,
   Isosurface,
   Material,
+  MaterialDeclaration,
   NumberLiteral,
   Param,
   ParamAssignment,
@@ -223,7 +225,9 @@ class Parser {
           statements.push(this.parsePreset());
           break;
         default:
-          if (V1_DIRECTIVES.has(token.text)) {
+          if (token.text.toUpperCase() === 'MATERIAL') {
+            statements.push(this.parseMaterialDeclaration());
+          } else if (V1_DIRECTIVES.has(token.text)) {
             statements.push(this.parseDirective());
           } else {
             fail('LANG-E009', `Unknown or deferred construct "${token.text}"`, token.span);
@@ -811,8 +815,45 @@ class Parser {
     };
   }
 
+  private materialName(): IdentifierLiteral {
+    const token = this.expectIdentifier();
+    return { kind: 'identifier', value: token.text, span: token.span };
+  }
+
+  private parseMaterialDeclaration(): MaterialDeclaration {
+    const start = this.advance();
+    const name = this.expectIdentifier();
+    let parent: IdentifierLiteral | undefined;
+    if (this.isPunctuation(':')) {
+      this.advance();
+      parent = this.materialName();
+    }
+    const body = this.parseMaterialBlock();
+    return {
+      kind: 'materialDeclaration',
+      name: name.text,
+      nameSpan: name.span,
+      ...(parent && { parent }),
+      body,
+      span: makeSpan(start.span, body.span),
+    };
+  }
+
   private parseMaterial(): Material {
     const start = this.advance();
+    const reference = this.isPunctuation('{') ? undefined : this.materialName();
+    if (reference && !this.isPunctuation('{')) {
+      return {
+        kind: 'material',
+        reference,
+        properties: [],
+        span: makeSpan(start.span, reference.span),
+      };
+    }
+    return this.parseMaterialBlock(start.span, reference);
+  }
+
+  private parseMaterialBlock(start = this.peek().span, reference?: IdentifierLiteral): Material {
     this.expectPunctuation('{');
     const properties: Material['properties'][number][] = [];
     const seen = new Set<string>();
@@ -851,8 +892,9 @@ class Parser {
     }
     return {
       kind: 'material',
+      ...(reference && { reference }),
       properties,
-      span: makeSpan(start.span, this.advance().span),
+      span: makeSpan(start, this.advance().span),
     };
   }
 

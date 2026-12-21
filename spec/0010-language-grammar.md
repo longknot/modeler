@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 # SPEC-0010 — Language Grammar
@@ -159,6 +159,15 @@ fallback/retained-animation semantics supplement the contracts below.
   scene directive. `COUNT` is an integer or `$name` reference.
 
 ## Grammar and Interface
+
+SPEC-0970 extends the top-level and shape grammar. MATERIAL is case-insensitive.
+
+```ebnf
+material_declaration = MATERIAL, identifier, [":", identifier], block ;
+material_item = MATERIAL, (block | identifier, [block]) ;
+```
+
+The block uses the material properties of SPEC-0200 and SPEC-0740.
 
 SPEC-0890. A named iterator may have contextual `: connect(guide, radius)` suffixes.
 
@@ -629,6 +638,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — Add top-level material declarations and named shape uses under SPEC-0970.
 
 - 2026-12-18 — Support component selection on iterator operands under SPEC-0910.
 
