@@ -118,6 +118,7 @@
 | API-R041 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | API-R042 | 0950-scene-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/playback.test.ts` |
 | API-R043 | 0950-scene-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/shaders.test.ts` |
+| API-R044 | 0960-scene-audio.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/audio.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -609,3 +610,6 @@
 | RND-R183 | 0950-scene-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shaders.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R184 | 0950-scene-shaders.md | Verified | webapp | External ownership; not audited |
 | RND-R185 | 0950-scene-shaders.md | Verified | webapp | External ownership; not audited |
+| RND-R186 | 0960-scene-audio.md | Verified | webapp | External ownership; not audited |
+| RND-R187 | 0960-scene-audio.md | Verified | webapp | External ownership; not audited |
+| RND-R188 | 0960-scene-audio.md | Verified | webapp | External ownership; not audited |

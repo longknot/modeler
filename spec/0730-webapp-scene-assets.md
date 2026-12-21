@@ -4,7 +4,7 @@ title: Webapp Scene Assets and Save Scene
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-21
 ---
 
 # SPEC-0730 — Webapp Scene Assets and Save Scene
@@ -40,6 +40,8 @@ Portable scene is a .scene.json whose source/resources use embedded data URIs.
 
 ## Grammar and Interface
 
+SPEC-0960 adds audio assets, track editing and portable audio to the Assets panel.
+
 No library API/schema changes. Assets uses local Codicon package (U+EB29), with
 existing explicit Assets accessible name, pressed state, tooltip and text fallback.
 Title is a text input and description a multiline textarea at the top of Assets.
@@ -59,7 +61,7 @@ All selectable samples load their companion manifests (or their existing scene J
 Font demos declare local-font resources in their own manifests instead of hardcoded
 sample-name font loading. Plain MDG files start a minimal manifest and clear previous
 scene assets. Relative resource/source URLs resolve against the manifest URL; local
-JSON with unresolved relative paths reports an error (use embedded scenes to reopen).
+JSON with unresolved required paths reports an error (use embedded scenes to reopen).
 The resource/source preparation succeeds before acceptance; load generations prevent
 late requests from overwriting newer documents. Failed load leaves editor and assets
 available, restores source editing, reports Load failed and preserves prior manifest.
@@ -73,7 +75,10 @@ choices and native file picker remain; editable binding name is used as the reso
 key consumed by GLYPH. Inventory shows resource names/kinds without rendering raw
 base64. Removing resources also removes direct thumbnail/environment references;
 remaining dangling preset references reject validation rather than corrupting state.
-All asset changes validate resource bytes and manifest before acceptance; late font
+Audio recordings stay lazy during open even if their external bytes are missing.
+Explicit Add and Replace decode the proposed audio before committing. Invalid
+replacement preserves the prior asset. Save requires readable audio bytes.
+All asset changes validate changed resource bytes and manifest before acceptance; late font
 or environment requests are canceled by newer asset/document operations. Source edits
 during asset preparation cancel acceptance to avoid overwriting newer work. Valid
 asset updates preserve source/pane/camera DOM; environment changes use existing backend
@@ -160,6 +165,8 @@ None. First version exports embedded scenes; relative external-file/ZIP export a
 thumbnail authoring remain future scope.
 
 ## Changelog
+
+- 2026-12-21 — Extend the scene contract for synchronized audio under SPEC-0960.
 
 - 2026-12-05 — Proposed owner-approved Assets panel and Save scene workflow using
   existing manifest/resource APIs, portable embedding and atomic scene preparation.

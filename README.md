@@ -460,6 +460,41 @@ The `@longknot/modeler/scene` entry point handles manifests and resource loading
 loader supplied by the host. Metadata can be inspected before loading assets or
 creating a renderer.
 
+### Scene audio
+
+A version 1 scene can schedule multiple recordings on its MDG animation
+timeline. For example, this scene starts the soundtrack at zero and plays
+a second copy of the bell at 12 seconds.
+
+```json
+{
+  "version": 1,
+  "source": "./clock.mdg",
+  "resources": {
+    "music": { "kind": "audio", "uri": "./music.mp3" },
+    "bell": { "kind": "audio", "uri": "./bell.wav" }
+  },
+  "audio": {
+    "tracks": [
+      { "resource": "music", "volume": 0.6, "loop": true, "fadeOut": 2 },
+      { "resource": "bell", "start": 6 },
+      { "resource": "bell", "start": 12 }
+    ]
+  }
+}
+```
+
+`start` is the scene time and `offset` is the position in the recording.
+Both default to zero seconds. `volume` ranges from 0 to 1 and defaults to 1.
+`loop` defaults to false. Linear `fadeIn` and `fadeOut` use seconds, default
+to zero and span the whole track across repeats. Playback ends at the earlier
+of the scene duration and the end of a non-looping recording.
+
+The `@longknot/modeler/scene` entry exports `SceneAudio` and `SceneAudioTrack`.
+`loadScene` checks the bindings without fetching the recordings. Hosts can
+request bytes with `loadSceneResource(manifest, track.resource, options)`.
+Decoding and playback belong to the host. The playground uses Web Audio.
+
 ### Animated scene shaders
 
 A version 1 scene can include a WebGL2 shader pair, a WebGPU module, or both.

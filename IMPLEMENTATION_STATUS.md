@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Synchronized scene audio — 2026-12-21
+
+- Verified SPEC-0960 after independent specification and conformance
+  reviews. Version 1 accepts audio resources and root audio tracks in the
+  scene entry. The playground owns Web Audio, opt-in playback, track
+  editing and portable files. MDG and the root renderer are unchanged.
+- Both check suites passed. Library 1,157 passed and 18 skipped.
+  Playground 210 passed and 17 skipped plus three passing adapter tests.
+  Seven targeted native Chrome cases passed. All four new requirements
+  have owner tests and workspace traceability passed.
+- Measured stereo playback from the original Atlantis recording in Chrome,
+  including a seek to 9.25 seconds and reopening the portable scene without
+  another audio request. Verified matching audio bytes and the mobile layout.
+  The local portable example is ../outputs/atlantis-audio.scene.json.
+- Local changes only. Keep the Atlantis MP3, manifest, sample documentation
+  and provenance with the existing uncommitted Atlantis gallery work.
+  Preserve the earlier Coral Cathedral stage and untracked Field Oak spike.
+  No outstanding implementation questions. Future gallery deployment needs
+  the updated scene parser. Spatial audio, synthesis and analysis remain
+  deferred for later discussion.
+
+## Historical handovers
+
 ### Parameter editing and playback — 2026-12-21
 
 - Verified SPEC-0710 RND-R153 and SPEC-0070 ANIM-R005 after independent
@@ -25,8 +48,6 @@
 - Local changes only. Leave the existing Coral Cathedral stage, unstaged
   Atlantis gallery changes and untracked Field Oak spike separate. A future
   library release can include the scheduler fix.
-
-## Historical handovers
 
 ### Scene shader defaults — 2026-12-21
 

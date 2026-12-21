@@ -14,9 +14,21 @@ export { decodeRadianceHDR } from './hdr.js';
 export type { EnvironmentImage, EnvironmentMap } from '../environment/index.js';
 
 export interface SceneResource {
-  readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader';
+  readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader' | 'audio';
   readonly format?: MeshFormat;
   readonly uri: string;
+}
+export interface SceneAudioTrack {
+  readonly resource: string;
+  readonly start?: number;
+  readonly offset?: number;
+  readonly volume?: number;
+  readonly loop?: boolean;
+  readonly fadeIn?: number;
+  readonly fadeOut?: number;
+}
+export interface SceneAudio {
+  readonly tracks: readonly SceneAudioTrack[];
 }
 export interface SceneEnvironment {
   readonly resource: string;
@@ -42,6 +54,7 @@ export interface ScenePreset {
   readonly render?: SceneRender;
 }
 export interface SceneManifest {
+  readonly audio?: SceneAudio;
   readonly version: 1;
   readonly source: string;
   readonly title?: string;
@@ -107,6 +120,24 @@ function reference(
   if (!Object.hasOwn(resources, value) || (resources[value] as SceneResource).kind !== kind)
     throw Error(`Expected ${kind} resource: ${value}`);
 }
+function audio(value: unknown, resources: Record<string, unknown>): void {
+  const { tracks } = object(value, ['tracks'], 'audio');
+  if (!Array.isArray(tracks) || tracks.length === 0) throw Error('audio: expected nonempty tracks');
+  const numbers = ['start', 'offset', 'volume', 'fadeIn', 'fadeOut'];
+  for (const [index, item] of tracks.entries()) {
+    const label = `audio.tracks[${index}]`;
+    const track = object(item, ['resource', 'loop', ...numbers], label);
+    reference(track.resource, 'audio', resources);
+    if (Object.hasOwn(track, 'loop') && typeof track.loop !== 'boolean')
+      throw Error(`${label}.loop: expected boolean`);
+    for (const key of numbers) {
+      if (!Object.hasOwn(track, key)) continue;
+      const n = track[key];
+      if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || (key === 'volume' && n > 1))
+        throw Error(`${label}.${key}: invalid value`);
+    }
+  }
+}
 function render(value: unknown, resources: Record<string, unknown>): void {
   const r = object(value, ['environment', 'shaders'], 'render');
   if (Object.hasOwn(r, 'shaders')) {
@@ -142,6 +173,7 @@ export function parseSceneManifest(json: string): SceneResult<SceneManifest> {
         'version',
         'source',
         'resources',
+        'audio',
         'presets',
         'render',
         'title',
@@ -161,7 +193,7 @@ export function parseSceneManifest(json: string): SceneResult<SceneManifest> {
       const r = object(value, ['kind', 'uri', 'format'], `resource ${name}`);
       if (
         typeof r.kind !== 'string' ||
-        !['font', 'image', 'environment', 'mesh', 'shader'].includes(r.kind)
+        !['font', 'image', 'environment', 'mesh', 'shader', 'audio'].includes(r.kind)
       )
         throw Error(`Invalid resource kind: ${name}`);
       if (r.kind === 'mesh') {
@@ -183,6 +215,7 @@ export function parseSceneManifest(json: string): SceneResult<SceneManifest> {
       reference(t.resource, 'image', resources);
       if (Object.hasOwn(t, 'alt')) text(t.alt, 'alt');
     }
+    if (Object.hasOwn(m, 'audio')) audio(m.audio, resources);
     if (Object.hasOwn(m, 'render')) render(m.render, resources);
     if (Object.hasOwn(m, 'presets'))
       for (const [name, value] of entries(m.presets, 'presets')) {

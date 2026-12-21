@@ -34,7 +34,7 @@ texture references and manifest thumbnail/active/preset environment references.
 ## Requirements
 
 - **RND-R168** (MUST) Assets MUST group named resources beside font/image/environment import controls and require explicit Add or Replace before committing selected files/styles; Add MUST reject name collisions and Replace MUST preserve selected name/kind with a visible cancel action.
-- **RND-R169** (MUST) Resource rows MUST expose bounded on-demand previews/metadata and conservative usage information; removal of known referenced resources MUST be blocked with a clear reason except for explicit atomic shader detachment and removal under SPEC-0950, and invalid-source usage MUST be marked unknown rather than unused.
+- **RND-R169** (MUST) Resource rows MUST expose bounded on-demand previews/metadata and conservative usage information; removal of known referenced resources MUST be blocked with a clear reason except for explicit atomic shader detachment and removal under SPEC-0950 or audio detachment and removal under SPEC-0960, and invalid-source usage MUST be marked unknown rather than unused.
 - **RND-R170** (MUST) Font/image rows MUST expose safely escaped copyable DSL snippets and environment rows MUST expose a copyable manifest reference, without rewriting source or allowing resource names/URLs/metadata to inject markup.
 - **RND-R171** (MUST) Assets MUST explain in-memory edits and provide a visible Save scene action sharing the existing portable save/cancellation path; new controls MUST support keyboard/touch/responsive layouts and retain multiple fonts/images/environments across save/reopen with stale operation isolation.
 
@@ -78,7 +78,7 @@ external URI; embedded preexisting resources are honestly labelled Embedded.
 Usage collects every literal GLYPH/GLYPHS font and MATERIAL texture anywhere in a
 valid root AST, including unreachable/overridden references. Include thumbnail,
 active environment and named preset references. Invalid root source marks DSL usage
-unknown; module discovery remains outside scope. Except for the combined detach and remove shader action, known referenced removal is disabled
+unknown; module discovery remains outside scope. Except for the combined detach and remove actions for shaders and audio, known referenced removal is disabled
 and explains what must be edited/detached. Unknown usage permits removal with an
 explicit warning; manifest preset safety remains enforced by existing validation.
 Environment None detaches without deleting. Conservative references never claim full
@@ -117,7 +117,7 @@ survive portable reopen; selecting a file alone changes neither manifest nor ren
 Given an existing name, Add explains collision; row Replace locks identity and
 changes only after commit, Cancel leaves bytes unchanged. Given two HDR names,
 adding each preserves both resources and active selector can choose either.
-Given referenced assets other than shaders, Remove is disabled with reasons. An explicitly removed shader clears all dependent variants. An unused asset can be removed.
+Given referenced assets other than shaders and audio, Remove is disabled with reasons. An explicitly removed shader clears all dependent variants. Removing audio explicitly detaches only its tracks. An unused asset can be removed.
 Given preview/copy, bounded metadata/specimen/thumbnail appears and snippets preserve
 quoted names, without source changes. Given Assets Save, current scene roundtrips.
 
@@ -144,6 +144,8 @@ known-used font removal UI; library removal helper remains available unchanged.
 None. Previews are on demand to avoid eagerly decoding unused image resources.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0960 adds explicit atomic detach and remove for referenced audio.
 
 - 2026-12-21 — Approved under ADR-0009 after review. Retain the in-use guard for all existing resource kinds. SPEC-0950 permits an explicit combined detach and remove action for shaders only.
 

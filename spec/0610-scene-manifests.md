@@ -43,10 +43,12 @@ source and decoded fonts. Loader maps an absolute URI to bytes.
 
 ## Grammar and Interface
 
+SPEC-0960 extends version 1 with audio resources and optional root audio tracks. loadScene leaves recordings lazy.
+
 Version 1 additionally permits shader resources and render.shaders groups at root and preset level. See SPEC-0950.
 
 ```ts
-interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'; readonly format?: MeshFormat; readonly uri: string }
+interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'|'audio'; readonly format?: MeshFormat; readonly uri: string }
 interface SceneEnvironment { readonly resource: string; readonly intensity?: number; readonly rotation?: number }
 interface SceneRender { readonly environment?: SceneEnvironment; readonly shaders?: SceneShaderReferences }
 interface ScenePreset {
@@ -55,6 +57,7 @@ interface ScenePreset {
   readonly render?: SceneRender;
 }
 interface SceneManifest {
+  readonly audio?: SceneAudio;
   readonly version: 1; readonly source: string;
   readonly title?: string; readonly description?: string;
   readonly tags?: readonly string[];
@@ -151,6 +154,8 @@ and synchronous compilation are unchanged.
 Future: archives, manifest module maps, presets in wrapper UI and environment-map shading.
 
 ## Changelog
+
+- 2026-12-21 — Extend the scene contract for synchronized audio under SPEC-0960.
 
 - 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 
