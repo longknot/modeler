@@ -4,12 +4,14 @@ title: WebGL2 base-color images
 status: Verified
 owners: [core]
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # WebGL2 base-color images
 
 ## Summary
+
+SPEC-0980 amendment supersedes conflicting defaults below. Omitting images retains original WebGL2 behavior unless materialPreview is requested.
 
 Extend SPEC-0740 to WebGL2 with opt-in Phong shading. SPEC-0940 provides sphere coordinates.
 
@@ -70,6 +72,8 @@ New raster feature. No legacy syntax or shader ABI changes.
 None.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0980. Omitting images retains original WebGL2 behavior unless materialPreview is requested.
 
 - 2026-12-20 — Verified after independent conformance review, both check suites and workspace traceability. Checked admission, capture, restoration, copied bytes, partial geometry, mixed parts and portable scene loading in both repositories. Native Chrome passed the four texture cases.
 

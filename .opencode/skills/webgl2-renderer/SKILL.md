@@ -18,6 +18,11 @@ SPEC-0930 enables the built-in Phong base-color profile when `images` is
 supplied. Preserve unit 0 for bones and share unit 1 image handles across
 parts, captures and redraws. Custom shader overrides retain their original ABI.
 
+SPEC-0980 adds `materialPreview: true` for untextured surfaces. Preserve
+the default synchronous profile and keep preview, images and custom GLSL
+mutually exclusive. Automatic views and the playground enable the preview
+on eligible WebGL2 fallback. Check both raster paths with mixed materials.
+
 ## Principles
 
 - The renderer consumes `GeometryBuffers` and `RenderFrame`; it does not know

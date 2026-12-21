@@ -80,16 +80,26 @@ export interface TextureRun {
 export function textureDrawRuns(
   geometry: GeometryBuffers,
   images: TextureImages,
-  profile: 'webgpu' | 'phong' = 'webgpu',
+  profile: 'webgpu' | 'phong' | 'preview' = 'webgpu',
 ): TextureRun[] {
   const material = (triangle: number) => {
     const id = geometry.materialIds?.[triangle];
     return id === undefined || id === 0xffffffff ? undefined : geometry.materials?.[id];
   };
+  if (profile === 'preview' && !geometry.materialIds) {
+    const count = 3 * Math.floor(geometry.bones.length / 3);
+    return count ? [{ first: 0, count, texture: '', key: '' }] : [];
+  }
   const runs: TextureRun[] = [];
   const keys = new Set<string>();
   for (let t = 0; t < Math.floor(geometry.bones.length / 3); t++) {
     const m = material(t);
+    const last = runs.at(-1);
+    // Consecutive triangles usually reference the same immutable surface.
+    if (profile === 'preview' && last && last.material === m) {
+      last.count += 3;
+      continue;
+    }
     const texture = m?.texture ?? '';
     if (texture && !Object.hasOwn(images, texture))
       throw new RenderError('RND-E008', `Missing texture image ${texture}`);
@@ -104,19 +114,20 @@ export function textureDrawRuns(
       }
     }
     const key =
-      profile === 'phong' && m
-        ? JSON.stringify([
-            texture,
-            m.uvScale,
-            m.uvOffset,
-            m.textureWrap,
-            m.textureFilter,
-            m.baseColor,
-          ])
-        : texture
-          ? JSON.stringify([texture, m?.uvScale, m?.uvOffset, m?.textureWrap, m?.textureFilter])
-          : '';
-    const last = runs.at(-1);
+      profile === 'preview' && m
+        ? JSON.stringify(m)
+        : profile === 'phong' && m
+          ? JSON.stringify([
+              texture,
+              m.uvScale,
+              m.uvOffset,
+              m.textureWrap,
+              m.textureFilter,
+              m.baseColor,
+            ])
+          : texture
+            ? JSON.stringify([texture, m?.uvScale, m?.uvOffset, m?.textureWrap, m?.textureFilter])
+            : '';
     if (last?.key === key) {
       last.count += 3;
       continue;

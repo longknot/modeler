@@ -4,12 +4,14 @@ title: Rendering Backend Contract
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 
 # SPEC-0130 — Rendering Backend Contract
 
 ## Summary
+
+SPEC-0980 amendment supersedes conflicting defaults below. Automatic selection belongs to the new async host factory and playground. Explicit factories never retry.
 
 Under SPEC-0930 WebGL2 with `images` advertises `phong-basecolor` and
 `supportedMaterialTextures`. Both raster image profiles accept textured
@@ -485,6 +487,8 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0980. Automatic selection belongs to the new async host factory and playground. Explicit factories never retry.
 
 - 2026-12-20 — Approved under ADR-0009 after independent spec review and self-review. Keep legacy shading intact and share the raster UV and image contracts.
 

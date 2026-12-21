@@ -62,14 +62,15 @@ capture specific poses, and export reproducible results.
 
 ## Choose how the scene looks
 
-Use the default WebGL2 renderer for an interactive preview, choose WebGPU raster
-for environment-lit materials, or use WebGPU path tracing for
-progressively refined lighting and reflections.
+Use `await createModelerAsync({ element: canvas })` for an interactive preview.
+It tries WebGPU raster first and falls back to WebGL2 if preparation fails or
+takes more than ten seconds. Read `view.technology` to see which one started.
+Both preview untextured materials without requiring an environment map.
 
 | Renderer | Main capabilities |
 | --- | --- |
-| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and a choice of built-in Phong image mapping or custom GLSL shaders. |
-| WebGPU raster | Real-time rendering, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
+| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, and a choice of studio material preview, Phong image mapping or custom GLSL shaders. |
+| WebGPU raster | Real-time material preview, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
 | WebGPU path tracer | Progressive rendering, soft shadows, indirect lighting, glossy and metallic reflections, smooth clear glass, HDR environments, and optional mirror-caustic photon mapping. |
 
 Author surface materials with base color, glossiness, reflectivity, metallicity,
@@ -100,8 +101,9 @@ approximates reflections and glass from the panorama. Path tracing can reflect
 scene geometry and trace refraction through smooth glass in air. The path tracer
 currently uses opaque shadow rays and supports neither image textures nor nested media.
 
-WebGPU requires a compatible browser and GPU. Backend selection is explicit,
-so your application controls which rendering experience it offers.
+Without a panorama, the preview uses studio lighting to approximate metal,
+gloss, emission and transmission. Glass keeps the authored vertex alpha.
+Use path tracing for reflections of other objects and refracted geometry.
 
 ### Wrap an image around a sphere
 
@@ -134,7 +136,7 @@ vertices, sweep profiles or imported OBJ meshes.
 
 WebGL2 keeps its usual Phong highlights. Leave optical properties at their
 defaults or set `reflectivity 0`. Custom GLSL and the image profile are mutually
-exclusive. Omitting `images` preserves the original WebGL2 material restrictions.
+exclusive. The untextured WebGL2 material preview is a separate profile.
 
 ## Animate, explore, and export
 
@@ -410,10 +412,11 @@ Add a canvas to your page:
 Then create a view and compile a model:
 
 ```ts
-import { attachOrbitControls, createModeler } from '@longknot/modeler';
+import { attachOrbitControls, createModelerAsync } from '@longknot/modeler';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#model')!;
-const view = createModeler({ element: canvas });
+const view = await createModelerAsync({ element: canvas });
+console.log(view.technology); // webgpu or webgl2
 view.resize(800, 600, window.devicePixelRatio);
 
 const result = view.compile(`
@@ -438,8 +441,14 @@ const detachControls = attachOrbitControls(view, canvas);
 // view.dispose();
 ```
 
-To choose a WebGPU renderer, create its backend before creating the view. Use a
-fresh canvas when changing rendering technologies:
+Pass `backend: 'webgpu'` or `backend: 'webgl2'` to `createModelerAsync` to
+require that renderer. Automatic startup cannot switch technologies once a
+canvas has acquired its context. Configuration failures and later device loss
+require host recovery on a fresh canvas.
+
+The synchronous `createModeler({ element: canvas })` keeps its original WebGL2
+behavior. Pass `materialPreview: true` for untextured surface materials.
+For image maps, custom shaders or ray tracing, supply a backend explicitly.
 
 ```ts
 import { createModeler } from '@longknot/modeler';

@@ -5,6 +5,36 @@
 
 ## Handover
 
+### Automatic raster preview — 2026-12-21
+
+- Verified SPEC-0980 covers API-R045 and RND-R190–192. The async factory and
+  playground prefer WebGPU raster and support WebGL2 at startup. The
+  synchronous createModeler API keeps its WebGL2 contract. Inspect
+  view.technology on async views. Production callers keep ownership of
+  their canvas, so failures after WebGPU context acquisition are terminal.
+- Named, inherited and inline untextured surfaces work without HDR files
+  in built-in WebGPU and opt-in WebGL2 studio previews. Lighting is
+  approximate. Scene reflections require ray tracing. Custom shader
+  inputs, image profiles and legacy geometry keep their prior behavior.
+- Independent specification and conformance reviews passed. All 36 WebGPU
+  cases passed with the native browser gates, including mixed WebGL2 and
+  WebGPU pixels and HDR regressions. Local npm package tests passed for
+  ESM, strict types and classic UMD including async material compilation.
+- Full checks passed. The library had 1,173 passing tests and 18 skipped.
+  The playground had 211 passing tests and 17 skipped plus three passing
+  tracer adapter tests. Its catalog passed with a single worker.
+- The playground browser tests cover successful startup, mapped scenes,
+  missing and stalled adapters, explicit selection and material compilation.
+  Both plugin templates show the active renderer in the menu and canvas
+  data-backend. Ten package and 17 browser tests passed with local builds.
+- Local library changes only for the commit. Preserve existing staged and
+  unstaged work in the playground and plugin. No version bump, publication
+  or live ChatGPT test. Next release the library and verify matching CDN
+  UMD and renderer builds before distributing the templates. No open
+  implementation questions. Shader IDs and WebGL2 HDR remain separate.
+
+## Historical handovers
+
 ### Named material composition — 2026-12-21
 
 - Verified SPEC-0970 MAT-R019–022 after independent specification and
@@ -22,8 +52,6 @@
   work. Preserve the staged Coral Cathedral changes. The sample needs
   this language update when deployed. No outstanding implementation
   questions. Shader-visible IDs and numeric attributes remain future work.
-
-## Historical handovers
 
 ### WebGPU raster antialiasing — 2026-12-21
 

@@ -1,7 +1,8 @@
 import { NATIVE_TINT_GLSL } from './color-tints.js';
+import { STUDIO_GLSL } from './studio.js';
 import type { ShaderSources } from './types.js';
 
-function phongShaders(images: boolean): ShaderSources {
+function phongShaders(images: boolean, preview = false): ShaderSources {
   return {
     vertex: `#version 300 es
 precision highp float;
@@ -67,6 +68,7 @@ vec3 encodeSRGB(vec3 rgb) {
 }
 
 ${NATIVE_TINT_GLSL}
+${preview ? STUDIO_GLSL : ''}
 
 void main() {
   // Native H/L color tint; lighting remains Phong.
@@ -85,6 +87,17 @@ void main() {
     base *= texture(uMaterialImage, vec2(uv.x, 1.0 - uv.y)).rgb;
   }
   `
+      : ''
+  }
+  ${
+    preview
+      ? `if (uMaterialMode != 0) {
+    vec3 delta = vCameraPos - vWorldPosition;
+    vec3 eye = length(delta)>0. ? normalize(delta) : normal;
+    if(dot(normal,eye)<0.) normal=-normal;
+    outColor=vec4(preview(base,normal,eye),clamp(1.+vColor.a,0.,1.));
+    return;
+  }`
       : ''
   }
   vec3 color = base * 0.15;
@@ -107,3 +120,4 @@ void main() {
 }
 export const DEFAULT_SHADERS = phongShaders(false);
 export const IMAGE_SHADERS = phongShaders(true);
+export const PREVIEW_SHADERS = phongShaders(true, true);

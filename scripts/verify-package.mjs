@@ -89,13 +89,13 @@ assert.deepEqual(actual.publishConfig, {
 console.log('[API-R034] Installed public-registry metadata and version match.');
 const importTest = `
 import assert from 'node:assert/strict';
-import {VERSION, compileGeometry, exportGLB, createModeler, attachOrbitControls} from '@longknot/modeler';
+import {VERSION, compileGeometry, exportGLB, createModeler, createModelerAsync, attachOrbitControls} from '@longknot/modeler';
 import {parse} from '@longknot/modeler/language';
 import {createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend} from '@longknot/modeler/render';
 import {parseSceneManifest} from '@longknot/modeler/scene';
 import {loadFont} from '@longknot/modeler/fonts';
 assert.equal(VERSION, ${JSON.stringify(pkg.version)});
-for (const fn of [createModeler,attachOrbitControls,parse,createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend,parseSceneManifest,loadFont]) assert.equal(typeof fn,'function');
+for (const fn of [createModeler,createModelerAsync,attachOrbitControls,parse,createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend,parseSceneManifest,loadFont]) assert.equal(typeof fn,'function');
 assert.equal(parse('startshape S\\nrule S { BALL { s .2 } }').ok,true);
 assert.equal(parse('rule {').ok,false);
 const snapshot = compileGeometry('startshape S\\nrule S { BALL { s .2 } }');
@@ -113,7 +113,7 @@ console.log(
   }).trim(),
 );
 const types = `
-import { VERSION, compileGeometry, exportGLB, type CompileGeometryOptions, type CompileGeometryResult, createModeler, attachOrbitControls, type ModelerView } from '@longknot/modeler';
+import { VERSION, compileGeometry, exportGLB, type CompileGeometryOptions, type CompileGeometryResult, createModeler, createModelerAsync, type AsyncModelerOptions, type AsyncModelerView, attachOrbitControls, type ModelerView } from '@longknot/modeler';
 import { parse } from '@longknot/modeler/language';
 import { createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend } from '@longknot/modeler/render';
 import { parseSceneManifest } from '@longknot/modeler/scene';
@@ -121,6 +121,8 @@ import { loadFont, type FontResource } from '@longknot/modeler/fonts';
 const version: string = VERSION;
 declare const canvas: HTMLCanvasElement;
 const view: ModelerView = createModeler({ element: canvas });
+const raster: AsyncModelerOptions = { element: canvas, backend: 'auto' };
+const ready: Promise<AsyncModelerView> = createModelerAsync(raster);
 const options: CompileGeometryOptions = { time: 0 };
 const result: CompileGeometryResult = compileGeometry('', options);
 const glbs: Uint8Array[] = [exportGLB(result.ok ? result.geometry : view.getGeometry()), view.exportGLB()];
@@ -233,6 +235,22 @@ rule S {
   assert.equal(result.version, pkg.version);
   assert.ok(result.colored > 20, `No visible geometry: ${JSON.stringify(result)}`);
   assert.equal(result.error, 0);
+  const technology = await page.evaluate(async () => {
+    const element = document.createElement('canvas');
+    const view = await Modeler.createModelerAsync({ element });
+    try {
+      const result = view.compile(`startshape S
+material METAL { metallicity 1 }
+material GOLD : METAL { basecolor .95 .59 .18 }
+rule S { BALL { material GOLD } }`);
+      if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+      return view.technology;
+    } finally {
+      view.dispose();
+    }
+  });
+  assert.ok(['webgpu', 'webgl2'].includes(technology));
+  console.log(`[API-R045] Installed UMD compiled a named material on ${technology}.`);
   assert.deepEqual(errors, []);
   console.log(
     `[API-R036] Installed classic UMD compiled/rendered ${result.colored} colored pixels; disposed; GL_NO_ERROR (software browser).`,

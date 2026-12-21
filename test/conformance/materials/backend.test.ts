@@ -70,3 +70,26 @@ it('[MAT-R014] declares no built-in material shading and validates direct upload
   );
   backend.dispose();
 });
+
+it('[RND-R191] opts into WebGL2 preview shading and distinguishes material properties per draw', () => {
+  const canvas = fakeCanvas();
+  const backend = createWebGL2Backend(canvas.asCanvas(), { materialPreview: true });
+  expect(backend.getCapabilities().supportedMaterialModels).toEqual(['surface-v1']);
+  const g = geometry(
+    source(
+      `material {basecolor 1 0 0 metallicity 1} ${TRI} material {glossiness .9} ${TRI} material {emission 1 0 0} ${TRI}`,
+    ),
+  );
+  backend.upload(g);
+  backend.render({
+    viewProjection: Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+  });
+  expect(canvas.gl.calls.filter((c) => c.name === 'drawArrays')).toHaveLength(3);
+  expect(() => backend.upload(geometry(source(`material {texture "Tile"} ${TRI}`)))).toThrowError(
+    expect.objectContaining({ code: 'RND-E006' }),
+  );
+  backend.dispose();
+  expect(() =>
+    createWebGL2Backend(canvas.asCanvas(), { materialPreview: true, images: {} }),
+  ).toThrowError(expect.objectContaining({ code: 'RND-E006' }));
+});

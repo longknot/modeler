@@ -1,7 +1,10 @@
 export {
   compileGeometry,
   createModeler,
+  createModelerAsync,
   ModelerError,
+  type AsyncModelerOptions,
+  type AsyncModelerView,
   type CameraView,
   type CompileGeometryOptions,
   type CompileGeometryResult,

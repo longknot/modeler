@@ -73,15 +73,15 @@ export async function checkEnvironments(demos = []) {
             `${message}: ${a} != ${b}`,
           );
         // Independent current-profile baseline: ambient .15, signed normals,
-        // canonical depth and straight-alpha capture. The old shared browser
-        // fixture has stale <20 ambient/weight.x assertions; leave it unchanged.
+        // canonical depth and straight-alpha capture on unassigned geometry.
         const { DEFAULT_WEBGPU_SHADER } = await import('/src/render/webgpu-shaders.ts');
         for (const options of [{}, { shader: DEFAULT_WEBGPU_SHADER }]) {
           const backend = await create(document.createElement('canvas'), options);
           try {
+            const models = backend.getCapabilities().supportedMaterialModels;
             check(
-              backend.getCapabilities().supportedMaterialModels.length === 0,
-              'No-map admission changed',
+              options.shader ? models.length === 0 : equal(models, ['surface-v1']),
+              'Only built-in no-map shaders support the studio material preview',
             );
             const g = { ...geometry(), materials: undefined, materialIds: undefined };
             g.colors.fill(0);

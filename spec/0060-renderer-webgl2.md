@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0980 amendment supersedes conflicting defaults below. Opt into untextured material approximation with materialPreview. Omission retains the original contract.
+
 SPEC-0930 enables Phong base-color images through the built-in shaders.
 The original WebGL2 contract applies when callers omit `images`.
 
@@ -369,6 +371,8 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0980. Opt into untextured material approximation with materialPreview. Omission retains the original contract.
 
 - 2026-12-21 — Clarified the additive shader contract in SPEC-0950.
 

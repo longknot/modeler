@@ -1,6 +1,8 @@
 export { ModelerError } from './errors.js';
-export { compileGeometry, createModeler } from './modeler.js';
+export { compileGeometry, createModeler, createModelerAsync } from './modeler.js';
 export type {
+  AsyncModelerOptions,
+  AsyncModelerView,
   CameraView,
   CompileGeometryOptions,
   CompileGeometryResult,

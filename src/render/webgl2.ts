@@ -1,6 +1,6 @@
 import type { GeometryBuffers } from '../geometry/index.js';
 import { packedBones, requiredBones } from './bones.js';
-import { IMAGE_SHADERS } from './shaders.js';
+import { IMAGE_SHADERS, PREVIEW_SHADERS } from './shaders.js';
 import { type TextureRun, snapshotTextureImages, textureDrawRuns } from './texture-images.js';
 import {
   BONE_CAP,
@@ -126,16 +126,18 @@ class WebGL2Backend implements DescribedRenderBackend {
     const shaders = validateOptions(options);
     this.images =
       sharedImages ??
-      (options.images === undefined
-        ? undefined
-        : new WebGL2Images(snapshotTextureImages(options.images)));
+      (options.materialPreview
+        ? new WebGL2Images({}, true)
+        : options.images === undefined
+          ? undefined
+          : new WebGL2Images(snapshotTextureImages(options.images)));
     const gl = canvas.getContext('webgl2');
     if (gl === null) {
       throw new RenderError('RND-E001', 'WebGL2 is not available on this canvas');
     }
     this.canvas = canvas;
     this.gl = gl;
-    this.shaders = this.images ? IMAGE_SHADERS : shaders;
+    this.shaders = this.images?.preview ? PREVIEW_SHADERS : this.images ? IMAGE_SHADERS : shaders;
     const textureLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (!Number.isInteger(textureLimit) || textureLimit < 4)
       throw new RenderError('RND-E003', 'Invalid bone texture limit');
@@ -173,8 +175,12 @@ class WebGL2Backend implements DescribedRenderBackend {
       mode: 'raster',
       supportedFeatures: [],
       enabledFeatures: [],
-      supportedMaterialModels: this.images ? ['phong-basecolor'] : [],
-      ...(this.images ? { supportedMaterialTextures: true } : {}),
+      supportedMaterialModels: this.images?.preview
+        ? ['surface-v1']
+        : this.images
+          ? ['phong-basecolor']
+          : [],
+      ...(this.images && !this.images.preview ? { supportedMaterialTextures: true } : {}),
     };
   }
 
@@ -229,7 +235,9 @@ class WebGL2Backend implements DescribedRenderBackend {
     const snapshot = snapshotGeometry(buffers, this.lastBuffers, this.maxBones);
     assertMaterialSupport(snapshot, this.getCapabilities());
     if (snapshot === this.lastBuffers) return;
-    const runs = this.images ? textureDrawRuns(snapshot, this.images.images, 'phong') : [];
+    const runs = this.images
+      ? textureDrawRuns(snapshot, this.images.images, this.images.preview ? 'preview' : 'phong')
+      : [];
     try {
       this.uploadData(snapshot);
       this.checkError('RND-E008');
@@ -590,6 +598,9 @@ class WebGL2Backend implements DescribedRenderBackend {
         ...(this.images
           ? {
               images: {
+                ...(this.images.preview
+                  ? { emissionMetal: uniform('uEmissionMetal'), surface: uniform('uSurface') }
+                  : {}),
                 image: uniform('uMaterialImage'),
                 mode: uniform('uMaterialMode'),
                 base: uniform('uBaseColor'),

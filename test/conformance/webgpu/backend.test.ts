@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createWebGPUBackend } from '../../../src/render/index.js';
-import { frame, geometryBuffers, identity } from '../render/helpers.js';
+import { fakeCanvas, frame, geometryBuffers, identity } from '../render/helpers.js';
 
 function environment() {
   const resources: Array<{ destroy: ReturnType<typeof vi.fn> }> = [];
@@ -103,7 +103,7 @@ it.each([undefined, 4, 1] as const)(
     const samples = count ?? 4;
     expect(
       e.device.createRenderPipelineAsync.mock.calls.map(([p]) => p.multisample?.count ?? 1),
-    ).toEqual([samples, 1]);
+    ).toEqual([samples, samples, 1]);
     b.uploadParts?.([geometryBuffers(), geometryBuffers()]);
     b.render(frame());
     await b.capturePixels(3, 2);
@@ -164,7 +164,7 @@ it('[RND-R027] initializes asynchronously, rejects unsupported options before ac
     mode: 'raster',
     supportedFeatures: [],
     enabledFeatures: [],
-    supportedMaterialModels: [],
+    supportedMaterialModels: ['surface-v1'],
   });
   backend.dispose();
 });
@@ -467,4 +467,109 @@ it('[RND-R183] preserves time in the final word of the raster state', async () =
   expect(state().byteLength).toBe(224);
   expect(state()[55]).toBe(Math.fround(1 / 3));
   b.dispose();
+});
+
+it('[API-R045] selects WebGPU by default and respects explicit choices', async () => {
+  const { createModelerAsync } = await import('../../../src/index.js');
+  const e = environment();
+  const element = Object.assign(e.canvas, {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+  const view = await createModelerAsync({ element });
+  expect(view.technology).toBe('webgpu');
+  expect(
+    view.compile('startshape S\nrule S { BALL { material GOLD } } material GOLD { metallicity 1 }')
+      .ok,
+  ).toBe(true);
+  view.dispose();
+  expect(e.device.destroy).toHaveBeenCalledTimes(1);
+  const gl = await createModelerAsync({ element: fakeCanvas().asCanvas(), backend: 'webgl2' });
+  expect(gl.technology).toBe('webgl2');
+  gl.dispose();
+  await expect(createModelerAsync({ element, backend: 'bad' as never })).rejects.toMatchObject({
+    code: 'API-E004',
+  });
+  expect(e.gpu.requestAdapter).toHaveBeenCalledTimes(1);
+  vi.stubGlobal('navigator', {});
+  await expect(createModelerAsync({ element, backend: 'webgpu' })).rejects.toMatchObject({
+    code: 'RND-E007',
+  });
+  const fallback = await createModelerAsync({ element: fakeCanvas().asCanvas() });
+  expect(fallback.technology).toBe('webgl2');
+  fallback.dispose();
+});
+
+it('[API-R045] retries a rejected context request but never retries a locked canvas', async () => {
+  const { createModelerAsync } = await import('../../../src/index.js');
+  const e = environment();
+  const element = fakeCanvas().asCanvas();
+  const request = element.getContext.bind(element);
+  Object.defineProperty(element, 'getContext', {
+    value: (type: string) => {
+      if (type === 'webgpu') throw new Error('Unsupported');
+      return request(type);
+    },
+  });
+  const gl = await createModelerAsync({ element });
+  expect(gl.technology).toBe('webgl2');
+  expect(e.device.destroy).toHaveBeenCalledTimes(1);
+  gl.dispose();
+  const locked = environment();
+  Object.assign(locked.canvas, { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  locked.context.configure.mockImplementationOnce(() => {
+    locked.device.popErrorScope.mockRejectedValueOnce(new Error('Invalid configuration'));
+  });
+  await expect(createModelerAsync({ element: locked.canvas })).rejects.toMatchObject({
+    code: 'RND-E007',
+  });
+  expect(locked.canvas.getContext).toHaveBeenCalledTimes(1);
+  expect(locked.device.destroy).toHaveBeenCalledTimes(1);
+});
+
+it('[API-R045] abandons delayed WebGPU preparation without locking the canvas', async () => {
+  const { createModelerAsync } = await import('../../../src/index.js');
+  const e = environment();
+  const gl = fakeCanvas();
+  let finish = () => {};
+  const waiting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  e.device.createRenderPipelineAsync.mockImplementationOnce(async () => {
+    await waiting;
+    return { getBindGroupLayout: () => ({}) };
+  });
+  vi.useFakeTimers();
+  try {
+    const pending = createModelerAsync({ element: gl.asCanvas(), backend: 'auto' });
+    await vi.advanceTimersByTimeAsync(10000);
+    const view = await pending;
+    expect(view.technology).toBe('webgl2');
+    finish();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(e.device.destroy).toHaveBeenCalledTimes(1);
+    expect(gl.contextRequests).toEqual(['webgl2']);
+    view.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('[RND-R190] binds material vertices only for assigned parts and preserves custom WGSL restrictions', async () => {
+  const { geometry, source, TRI } = await import('../materials/helpers.js');
+  const painted = geometry(source(`material {emission 1 0 0} ${TRI}`));
+  const e = environment();
+  const backend = await createWebGPUBackend(e.canvas);
+  const before = e.device.createBuffer.mock.calls.length;
+  backend.uploadParts?.([painted, geometryBuffers()]);
+  expect(e.device.createBuffer.mock.calls.length - before).toBe(11);
+  backend.render(frame());
+  const pass = e.beginRenderPass.mock.results[0]?.value;
+  expect(pass.setVertexBuffer).toHaveBeenCalledTimes(11);
+  expect(pass.setPipeline.mock.calls[0]).not.toEqual(pass.setPipeline.mock.calls[1]);
+  backend.dispose();
+  const custom = await createWebGPUBackend(environment().canvas, { shader: 'custom' });
+  expect(custom.getCapabilities().supportedMaterialModels).toEqual([]);
+  expect(() => custom.upload(painted)).toThrowError(expect.objectContaining({ code: 'RND-E006' }));
+  custom.dispose();
 });

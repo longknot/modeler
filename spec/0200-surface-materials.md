@@ -11,15 +11,16 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0980 amendment supersedes conflicting defaults below. MAT-R014 now permits untextured surface-v1 on standard WebGPU and opt-in WebGL2 previews.
+
 SPEC-0930 extends base-color texture support to the built-in WebGL2 Phong
 shader for hosts supplying `images`. SPEC-0940 defines spherical coordinates
 for textured BALLs on both raster backends.
 
 Owner-approved authoring model: base color, glossiness, reflectivity, metallicity,
 transmission, IOR and emission. This delivery implements DSL evaluation, resolved
-material-table storage and renderer admission. Shading follows separately, as
-explicitly selected by the owner on 2026-11-28. Existing renderers do not implement
-this material model and reject explicit surfaces; existing scenes stay unchanged.
+material-table storage and renderer admission. Shading is defined by each
+renderer profile, including the untextured previews in SPEC-0980.
 [ADR-0018](../adr/0018-material-table-and-triangle-sampling.md) defines shared-table
 storage and first-vertex triangle selection.
 
@@ -76,9 +77,9 @@ and relative material arithmetic.
 - **MAT-R013** (MUST) Material-only changes MUST preserve non-material geometry
   and STL for fixed execution plans except for generated BALL fallback weight.xy under GEO-R072; static materials MUST preserve eligible
   retained rigid animation, including material records on retained BALLs.
-- **MAT-R014** (MUST) Built-in default/no-map backend capability metadata MUST declare no support
-  for surface-v1 until an approved shading profile is implemented; material table
-  validation MUST precede unsupported-model rejection for direct backend uploads.
+- **MAT-R014** (MUST) Built-in backends MUST advertise surface-v1 exactly when their
+  selected profile supports it, including the previews in SPEC-0980. Material
+  table validation MUST precede unsupported-model rejection for direct backend uploads.
 - **MAT-R015** (MUST) Geometry MUST use a shared deterministic material table and
   one reference per triangle; exact-equal records MUST share the first-used entry,
   without approximate merging or interpolation of IDs.
@@ -300,6 +301,8 @@ WebGPUPathTracerOptions, PathTracerProgress and WebGPUPathTracerBackend. Its
 projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0980. MAT-R014 now permits untextured surface-v1 on standard WebGPU and opt-in WebGL2 previews.
 
 - 2026-12-21 — Extend anonymous patches with named composition under SPEC-0970.
 

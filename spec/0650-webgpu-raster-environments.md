@@ -4,12 +4,14 @@ title: WebGPU Raster Environment Lighting
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-14
+updated: 2026-12-21
 ---
 
 # SPEC-0650 — WebGPU Raster Environment Lighting
 
 ## Summary
+
+SPEC-0980 amendment supersedes conflicting defaults below. A plain playground URL prefers WebGPU. Preserve its selection for environment demos. No-map explicit surfaces use studio preview lighting.
 
 An opt-in WebGPU raster environment profile reuses EnvironmentMap for directional
 backgrounds, diffuse irradiance, rough reflections and approximate glass. Existing
@@ -36,7 +38,7 @@ deterministic GGX environment convolution with N=V=reflection direction.
 
 ## Requirements
 
-- **RND-R134** (MUST) WebGPUBackendOptions MUST accept an optional snapshotted EnvironmentMap with SPEC-0620 validation before platform acquisition, reject map+custom shader as RND-E006, and retain the existing default profile/capabilities when omitted.
+- **RND-R134** (MUST) WebGPUBackendOptions MUST accept an optional snapshotted EnvironmentMap with SPEC-0620 validation before platform acquisition, reject map+custom shader as RND-E006, and use the SPEC-0980 built-in preview or the original custom profile when omitted.
 - **RND-R135** (MUST) Mapped-profile preparation MUST deterministically derive normalized SH diffuse coefficients and bounded GGX roughness levels from the accepted map, preserving constant radiance and directional variation without random/global state.
 - **RND-R136** (MUST) The mapped profile MUST render the defined directional background and material lighting for legacy and surface-v1 geometry, honoring intensity/rotation, depth, bones and capture output as specified below.
 - **RND-R137** (MUST) Mapped rendering MUST retain existing atomic snapshot/capture/resize semantics and release all owned environment resources on initialization failure, device loss/error and idempotent disposal.
@@ -154,16 +156,16 @@ total448bytes. count.yz holds target width/height. Binding0 uniform,1 bones stor
 2 raw uint2D environment,3 uint2DArray prefilter. Both preview/capture use the same
 immutable maps and accepted CPU state. Capture submits before first await as before.
 Environment textures belong to the backend; failure/loss/disposal releases them
-exactly once. No-map backend allocations and custom shader binding ABI are unchanged.
+exactly once. No-map backends allocate no environment textures and preserve the custom shader binding ABI.
 
-Webapp: environment demos default to tracer as before, but current/explicit URL
-backend=webgpu is honoured. Passing an active map into createWebGPUBackend selects
+The playground opens environment demos in WebGPU raster on an automatic launch
+and honors an existing WebGPU selection. Other selections open them in the tracer. Passing an active map into createWebGPUBackend selects
 this profile. Existing intensity/rotation controls work for both technologies.
 Reuse the native disclosure: summary is Environment controls in mapped WebGPU,
 Ray-tracing controls in tracer; tracer-only quality/lighting/progress fields are
 hidden in raster, with a concise note describing absent scene reflections/shadows
 and approximate glass. Disclosure open state survives switches. WebGL2 remains
-unsupported for these surface scenes; WebGPU without a map retains prior behavior.
+unsupported for HDR environments. WebGPU without a map follows SPEC-0980.
 
 ## IR Mapping
 
@@ -180,7 +182,8 @@ SH can smooth/clamp ringing; prefilter can blur small features. No shadow/AO cla
 
 ## Acceptance Criteria
 
-Given no map, default/canonical/custom tests and images remain unchanged.
+Given no map, unassigned geometry and custom WGSL retain their previous output.
+Only the built-in shader admits explicit surface-v1 records in the no-map preview.
 Given constant coloured maps, preparation and GPU background/mirror/diffuse values
 agree with independent oracles. Given a directional HDR, rotation changes sky,
 illumination/reflections and roughness broadens highlights. Given all three bundled
@@ -219,6 +222,8 @@ Future: WebGL2 IBL, visibility, BRDF LUT, environment importance sampling, gener
 surface materials without maps and faster GPU prefiltering for large maps.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0980. A plain playground URL prefers WebGPU. Preserve its selection for environment demos. No-map explicit surfaces use studio preview lighting.
 
 - 2026-12-05 — Verified after independent environment_review conformance PASS,
   screenshot inspection and full npm run check (1130 passing, 26 optional native

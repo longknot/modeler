@@ -15,7 +15,17 @@ export type { ShaderSources } from '../render/index.js';
 export type ParamValue = number | boolean | string;
 export type Params = Readonly<Record<string, ParamValue>>;
 
+export type AsyncModelerOptions = Omit<
+  ModelerOptions,
+  'element' | 'backend' | 'shaders' | 'materialPreview'
+> & {
+  readonly element: HTMLCanvasElement;
+  readonly backend?: 'auto' | 'webgpu' | 'webgl2';
+};
+export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
+
 export interface ModelerOptions {
+  readonly materialPreview?: boolean;
   readonly meshes?: MeshResources;
   readonly element?: HTMLElement;
   readonly fonts?: FontResources;

@@ -11,6 +11,8 @@ updated: 2026-12-21
 
 ## Summary
 
+SPEC-0980 amendment supersedes conflicting defaults below. Add createModelerAsync, AsyncModelerOptions, AsyncModelerView and optional ModelerOptions.materialPreview. Synchronous createModeler retains WebGL2.
+
 SPEC-0930 adds optional `WebGL2BackendOptions.images?: TextureImages`.
 Pass the image table to `createWebGL2Backend` to opt into the
 `phong-basecolor` profile. SPEC-0940 provides local spherical UVs in
@@ -771,6 +773,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-21 — SPEC-0980. Add createModelerAsync, AsyncModelerOptions, AsyncModelerView and optional ModelerOptions.materialPreview. Synchronous createModeler retains WebGL2.
 
 - 2026-12-21 — Expose MaterialDeclaration in the language entry and optional Material.reference under SPEC-0970.
 

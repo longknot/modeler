@@ -32,9 +32,12 @@ import { boneCapacity } from '../render/bones.js';
 import { createWebGL2Backend } from '../render/index.js';
 import type { RenderBackend, RenderFrame, RenderLight } from '../render/index.js';
 import { assertMaterialSupport } from '../render/validation.js';
+import { createWebGPUBackend, tryWebGPUBackend } from '../render/webgpu.js';
 import { ModelerError } from './errors.js';
 import { createMulberry32 } from './rng.js';
 import type {
+  AsyncModelerOptions,
+  AsyncModelerView,
   CompileGeometryOptions,
   CompileGeometryResult,
   CompileResult,
@@ -737,6 +740,23 @@ export function compileGeometry(
   }
 }
 
+function createCanvasBackend(
+  canvas: HTMLCanvasElement,
+  input: Pick<ModelerOptions, 'shaders' | 'materialPreview'>,
+): RenderBackend {
+  try {
+    return createWebGL2Backend(canvas, {
+      ...(input.shaders === undefined ? {} : { shaders: input.shaders }),
+      ...(input.materialPreview === undefined ? {} : { materialPreview: input.materialPreview }),
+    });
+  } catch (error) {
+    const cause = error as { readonly code?: unknown; readonly message?: unknown };
+    const code = typeof cause.code === 'string' ? cause.code : 'unknown';
+    const detail = typeof cause.message === 'string' ? cause.message : String(error);
+    failure('API-E005', `Unable to create the WebGL2 backend (${code}): ${detail}`);
+  }
+}
+
 export function createModeler(input: ModelerOptions): ModelerView {
   const params = compileParams(input);
   if (input.scheduler !== undefined) validateScheduler(input.scheduler);
@@ -751,17 +771,7 @@ export function createModeler(input: ModelerOptions): ModelerView {
   } else {
     const canvas = resolveCanvas(input.element);
     hostCanvas = canvas;
-    try {
-      backend = createWebGL2Backend(
-        canvas,
-        input.shaders === undefined ? {} : { shaders: input.shaders },
-      );
-    } catch (error) {
-      const cause = error as { readonly code?: unknown; readonly message?: unknown };
-      const code = typeof cause.code === 'string' ? cause.code : 'unknown';
-      const detail = typeof cause.message === 'string' ? cause.message : String(error);
-      failure('API-E005', `Unable to create the WebGL2 backend (${code}): ${detail}`);
-    }
+    backend = createCanvasBackend(canvas, input);
   }
 
   return new ModelerViewImpl(
@@ -773,4 +783,40 @@ export function createModeler(input: ModelerOptions): ModelerView {
     input.fonts ?? {},
     input.meshes ?? {},
   );
+}
+
+/** Prefer WebGPU raster without changing the synchronous WebGL2 entry point. */
+export async function createModelerAsync(input: AsyncModelerOptions): Promise<AsyncModelerView> {
+  const params = compileParams(input);
+  const { element, backend = 'auto', scheduler, resolver, fonts = {}, meshes = {} } = input;
+  if (scheduler !== undefined) validateScheduler(scheduler);
+  if (
+    !['auto', 'webgpu', 'webgl2'].includes(backend) ||
+    'shaders' in input ||
+    'materialPreview' in input
+  )
+    failure('API-E004', 'Expected an automatic or explicit built-in raster backend');
+  const canvas = resolveCanvas(element);
+  const gpu =
+    backend === 'webgpu'
+      ? await createWebGPUBackend(canvas)
+      : backend === 'auto'
+        ? await tryWebGPUBackend(canvas)
+        : null;
+  const renderer = gpu ?? createCanvasBackend(canvas, { materialPreview: true });
+  try {
+    const view = new ModelerViewImpl(
+      renderer,
+      params,
+      resolver,
+      canvas,
+      scheduler ?? createDefaultScheduler(),
+      fonts,
+      meshes,
+    );
+    return Object.assign(view, { technology: gpu ? ('webgpu' as const) : ('webgl2' as const) });
+  } catch (error) {
+    renderer.dispose();
+    throw error;
+  }
 }

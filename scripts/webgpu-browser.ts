@@ -18,9 +18,9 @@ if (executable === undefined || !existsSync(join(dist, 'render.js'))) {
     target: 'es2022',
   });
   const html = `<!doctype html><html><body><pre id="out">running</pre><script type="module">
-    import { createWebGPUBackend } from '/render.js';
+    import { createWebGPUBackend, createWebGL2Backend } from '/render.js';
     ${fixture.code}
-    try { document.getElementById('out').textContent=JSON.stringify(await runWebGPUContract(createWebGPUBackend)); }
+    try { document.getElementById('out').textContent=JSON.stringify(await runWebGPUContract(createWebGPUBackend, createWebGL2Backend)); }
     catch(error) { document.getElementById('out').textContent=JSON.stringify({error:String(error)}); }
   </script></body></html>`;
   const server = await startServer(html);

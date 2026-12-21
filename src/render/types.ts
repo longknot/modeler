@@ -47,6 +47,8 @@ export interface BackendOptions {
 }
 
 export interface WebGL2BackendOptions extends BackendOptions {
+  /** Studio approximation for untextured surface materials. */
+  readonly materialPreview?: boolean;
   /** Opt into Phong base-color materials and named images with the built-in shader. */
   readonly images?: import('./texture-images.js').TextureImages;
   readonly shaderLanguage?: 'glsl-es-300';

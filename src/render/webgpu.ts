@@ -1,6 +1,7 @@
 /// <reference types="@webgpu/types" />
 import { type AcceptedEnvironmentMap, snapshotEnvironmentMap } from '../environment/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
+import { LEGACY_MATERIAL_ID } from '../materials/index.js';
 import { packedBones, requiredBones, storageBoneCapacity } from './bones.js';
 import { type RasterEnvironment, prepareRasterEnvironment } from './environment-lighting.js';
 import { type TextureImages, snapshotTextureImages } from './texture-images.js';
@@ -19,7 +20,7 @@ import {
   validateMappedFrame,
   validateMappedGeometry,
 } from './webgpu-environment.js';
-import { DEFAULT_WEBGPU_SHADER, PRESENT_SHADER } from './webgpu-shaders.js';
+import { DEFAULT_WEBGPU_SHADER, MATERIAL_WEBGPU_SHADER, PRESENT_SHADER } from './webgpu-shaders.js';
 import { WEBGPU_TEXTURE_SHADER, WebGPUTextures } from './webgpu-textures.js';
 
 // Standard WebGPU usage flags, kept local so importing in Node needs no GPU globals.
@@ -83,6 +84,7 @@ export function validateWebGPUOptions(options: WebGPUBackendOptions) {
       intensity: 0,
     });
   return {
+    preview: !environmentMap && shader === undefined,
     images,
     sampleCount,
     shader:
@@ -101,6 +103,7 @@ class WebGPUBackend implements DescribedRenderBackend {
   private disposed = false;
   private readonly resources = new Set<Resource>();
   private buffers: GPUBuffer[] = [];
+  private usePreview = false;
   private geometry: GeometryBuffers | null = null;
   private parts: readonly WebGPUBackend[] | null = null;
   private partSources = new Map<GeometryBuffers, WebGPUBackend>();
@@ -114,6 +117,9 @@ class WebGPUBackend implements DescribedRenderBackend {
   private uniform: GPUBuffer | null = null;
   private group: GPUBindGroup | null = null;
   private pipeline: GPURenderPipeline | null = null;
+  private previewPipeline: GPURenderPipeline | null = null;
+  private previewGroup: GPUBindGroup | null = null;
+  private context: GPUCanvasContext | null = null;
   private presentation: GPURenderPipeline | null = null;
   private background: GPURenderPipeline | null = null;
   private lighting: RasterEnvironment | undefined;
@@ -126,7 +132,6 @@ class WebGPUBackend implements DescribedRenderBackend {
   };
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly context: GPUCanvasContext,
     private readonly device: GPUDevice,
     private readonly environment: AcceptedEnvironmentMap | undefined,
     private readonly images: TextureImages | undefined,
@@ -143,7 +148,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       device.addEventListener('uncapturederror', this.onError);
     }
   }
-  async initialize(shader: string): Promise<void> {
+  async initialize(shader: string, preview: boolean): Promise<void> {
     const device = this.device;
     let layout: GPUPipelineLayout | 'auto' = 'auto';
     if (this.environment) {
@@ -191,52 +196,61 @@ class WebGPUBackend implements DescribedRenderBackend {
       .join('\n');
     if (diagnostics) throw new RenderError('RND-E002', 'WGSL compilation failed', diagnostics);
     try {
-      this.pipeline = await device.createRenderPipelineAsync({
-        layout,
-        multisample: { count: this.sampleCount },
-        vertex: {
-          module,
-          entryPoint: 'vs',
-          buffers: [
-            {
-              arrayStride: 16,
-              attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
-            },
-            {
-              arrayStride: 12,
-              attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }],
-            },
-            {
-              arrayStride: 16,
-              attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x4' }],
-            },
-            {
-              arrayStride: 16,
-              attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }],
-            },
-            { arrayStride: 4, attributes: [{ shaderLocation: 4, offset: 0, format: 'uint32' }] },
-            ...(this.environment
-              ? [
-                  {
-                    arrayStride: 48,
-                    attributes: [
-                      { shaderLocation: 5, offset: 0, format: 'float32x4' as const },
-                      { shaderLocation: 6, offset: 16, format: 'float32x4' as const },
-                      { shaderLocation: 7, offset: 32, format: 'float32x4' as const },
-                    ],
-                  },
-                ]
-              : []),
-          ],
-        },
-        fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
-        primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode: 'none' },
-        depthStencil: {
-          format: 'depth24plus',
-          depthWriteEnabled: true,
-          depthCompare: 'less-equal',
-        },
-      });
+      const scenePipeline = (module: GPUShaderModule, materials: boolean) =>
+        device.createRenderPipelineAsync({
+          layout,
+          multisample: { count: this.sampleCount },
+          vertex: {
+            module,
+            entryPoint: 'vs',
+            buffers: [
+              {
+                arrayStride: 16,
+                attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }],
+              },
+              {
+                arrayStride: 12,
+                attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }],
+              },
+              {
+                arrayStride: 16,
+                attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x4' }],
+              },
+              {
+                arrayStride: 16,
+                attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }],
+              },
+              { arrayStride: 4, attributes: [{ shaderLocation: 4, offset: 0, format: 'uint32' }] },
+              ...(materials
+                ? [
+                    {
+                      arrayStride: 48,
+                      attributes: [
+                        { shaderLocation: 5, offset: 0, format: 'float32x4' as const },
+                        { shaderLocation: 6, offset: 16, format: 'float32x4' as const },
+                        { shaderLocation: 7, offset: 32, format: 'float32x4' as const },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          },
+          fragment: { module, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
+          primitive: { topology: 'triangle-list', frontFace: 'ccw', cullMode: 'none' },
+          depthStencil: {
+            format: 'depth24plus',
+            depthWriteEnabled: true,
+            depthCompare: 'less-equal',
+          },
+        });
+      this.pipeline = await scenePipeline(module, !!this.environment);
+      // Keep ordinary models on the five-buffer path, including legacy parts
+      // in an assembly with explicit materials on other parts.
+      if (preview)
+        this.previewPipeline = await scenePipeline(
+          device.createShaderModule({ code: MATERIAL_WEBGPU_SHADER }),
+          true,
+        );
       if (this.environment)
         this.background = await device.createRenderPipelineAsync({
           layout,
@@ -267,27 +281,43 @@ class WebGPUBackend implements DescribedRenderBackend {
       this.environment ? 448 : UNIFORM_BYTES,
       BUFFER.UNIFORM | BUFFER.COPY_DST,
     );
-    this.group = device.createBindGroup({
-      layout: this.pipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: this.uniform } },
-        { binding: 1, resource: { buffer: this.boneTable } },
-        ...this.environmentTextures.map((texture, i) => ({
-          binding: i + 2,
-          resource: texture.createView({
-            dimension: i === 0 ? ('2d' as const) : ('2d-array' as const),
-          }),
-        })),
-      ],
-    });
+    const { uniform, boneTable } = this;
+    const groupFor = (pipeline: GPURenderPipeline) =>
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniform } },
+          { binding: 1, resource: { buffer: boneTable } },
+          ...this.environmentTextures.map((texture, i) => ({
+            binding: i + 2,
+            resource: texture.createView({
+              dimension: i === 0 ? ('2d' as const) : ('2d-array' as const),
+            }),
+          })),
+        ],
+      });
+    this.group = groupFor(this.pipeline);
+    if (this.previewPipeline) this.previewGroup = groupFor(this.previewPipeline);
     this.size(Math.max(1, this.width), Math.max(1, this.height), 'RND-E007');
     this.target = this.createTarget(Math.max(1, this.width), Math.max(1, this.height));
-    this.context.configure({
-      device,
-      format: 'rgba8unorm',
-      alphaMode: 'premultiplied',
-      usage: TEXTURE.RENDER_ATTACHMENT | TEXTURE.COPY_SRC,
-    });
+  }
+  async connect(context: GPUCanvasContext): Promise<void> {
+    this.context = context;
+    this.device.pushErrorScope('validation');
+    try {
+      context.configure({
+        device: this.device,
+        format: 'rgba8unorm',
+        alphaMode: 'premultiplied',
+        usage: TEXTURE.RENDER_ATTACHMENT | TEXTURE.COPY_SRC,
+      });
+    } catch (error) {
+      void this.device.popErrorScope().catch(() => {});
+      throw error;
+    }
+    const error = await this.device.popErrorScope();
+    if (error) throw new Error(error.message);
+    if (!this.isAvailable()) throw new Error('Device lost during canvas configuration');
   }
   getCapabilities(): BackendCapabilities {
     return {
@@ -298,7 +328,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       supportedFeatures: [],
       enabledFeatures: [],
       ...(this.textures ? { supportedMaterialTextures: true } : {}),
-      supportedMaterialModels: this.environment ? ['surface-v1'] : [],
+      supportedMaterialModels: this.environment || this.previewPipeline ? ['surface-v1'] : [],
     };
   }
   isAvailable(): boolean {
@@ -341,6 +371,9 @@ class WebGPUBackend implements DescribedRenderBackend {
     if (this.environment) validateMappedGeometry(snapshot);
     assertMaterialSupport(snapshot, this.getCapabilities());
     if (snapshot === this.geometry) return;
+    const usePreview = Boolean(
+      this.previewPipeline && snapshot.materialIds?.some((id) => id !== LEGACY_MATERIAL_ID),
+    );
     const texturePlan = this.textures?.prepare(snapshot);
     const created: GPUBuffer[] = [];
     try {
@@ -350,7 +383,7 @@ class WebGPUBackend implements DescribedRenderBackend {
         snapshot.colors,
         snapshot.weights,
         Uint32Array.from(snapshot.bones),
-        ...(this.environment ? [mappedMaterialVertices(snapshot)] : []),
+        ...(this.environment || usePreview ? [mappedMaterialVertices(snapshot)] : []),
       ]) {
         if (data.byteLength > this.device.limits.maxBufferSize)
           throw new Error('Vertex buffer exceeds device limit');
@@ -373,6 +406,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     for (const buffer of this.buffers) this.release(buffer);
     this.clearParts();
     this.buffers = created;
+    this.usePreview = usePreview;
     if (texturePlan) this.textures?.commit(texturePlan);
     this.geometry = snapshot;
     this.geometryBoneCount = requiredBones(snapshot.bones);
@@ -388,7 +422,6 @@ class WebGPUBackend implements DescribedRenderBackend {
         if (!part) {
           part = new WebGPUBackend(
             this.canvas,
-            this.context,
             this.device,
             this.environment,
             this.images,
@@ -397,6 +430,8 @@ class WebGPUBackend implements DescribedRenderBackend {
           );
           // Parts share immutable pipelines and frame uniforms, but own vertex/material resources.
           part.pipeline = this.pipeline;
+          part.previewPipeline = this.previewPipeline;
+          part.previewGroup = this.previewGroup;
           part.group = this.group;
           part.uniform = this.uniform;
           part.boneTable = this.boneTable;
@@ -432,7 +467,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       if (this.target) {
         const encoder = this.device.createCommandEncoder();
         this.draw(encoder, this.target, snapshot);
-        if (this.presentation) {
+        if (this.presentation && this.context) {
           const group = this.device.createBindGroup({
             layout: this.presentation.getBindGroupLayout(0),
             entries: [{ binding: 0, resource: this.target.color.createView() }],
@@ -515,7 +550,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     if (!this.isPart) quiet(() => this.device.removeEventListener('uncapturederror', this.onError));
     for (const resource of this.resources) this.release(resource);
     if (!this.isPart) {
-      quiet(() => this.context.unconfigure());
+      quiet(() => this.context?.unconfigure());
       quiet(() => this.device.destroy());
     }
     this.geometry = null;
@@ -661,8 +696,13 @@ class WebGPUBackend implements DescribedRenderBackend {
         if (this.textures) pass.setBindGroup(1, this.textures.fallback);
         pass.draw(3);
       }
-      pass.setPipeline(this.pipeline);
-      pass.setBindGroup(0, this.group);
+      if (this.previewPipeline && this.previewGroup && this.usePreview) {
+        pass.setPipeline(this.previewPipeline);
+        pass.setBindGroup(0, this.previewGroup);
+      } else {
+        pass.setPipeline(this.pipeline);
+        pass.setBindGroup(0, this.group);
+      }
       if (this.geometry && this.geometry.bones.length > 0) {
         this.buffers.forEach((buffer, index) => pass.setVertexBuffer(index, buffer));
         if (this.textures) this.textures.draw(pass);
@@ -672,11 +712,11 @@ class WebGPUBackend implements DescribedRenderBackend {
   }
 }
 
-export async function createWebGPUBackend(
+async function prepareBackend(
   canvas: HTMLCanvasElement,
-  options: WebGPUBackendOptions = {},
-): Promise<DescribedRenderBackend> {
-  const { shader, environmentMap, images, sampleCount } = validateWebGPUOptions(options);
+  options: WebGPUBackendOptions,
+): Promise<WebGPUBackend> {
+  const { shader, environmentMap, images, sampleCount, preview } = validateWebGPUOptions(options);
   let device: GPUDevice | null = null;
   let backend: WebGPUBackend | null = null;
   try {
@@ -685,14 +725,12 @@ export async function createWebGPUBackend(
     const adapter = await gpu.requestAdapter();
     if (!adapter) throw new Error('No WebGPU adapter');
     device = await adapter.requestDevice();
-    const context = canvas.getContext('webgpu');
-    if (!context) throw new Error('WebGPU canvas unavailable');
     device.pushErrorScope('out-of-memory');
     device.pushErrorScope('validation');
-    backend = new WebGPUBackend(canvas, context, device, environmentMap, images, sampleCount);
+    backend = new WebGPUBackend(canvas, device, environmentMap, images, sampleCount);
     let initializationError: unknown;
     try {
-      await backend.initialize(shader);
+      await backend.initialize(shader, preview);
     } catch (error) {
       initializationError = error;
     }
@@ -713,5 +751,54 @@ export async function createWebGPUBackend(
     else if (device) quiet(() => device?.destroy());
     if (error instanceof RenderError) throw error;
     throw new RenderError('RND-E007', `WebGPU initialization failed: ${String(error)}`);
+  }
+}
+
+// Preparation (including async pipeline creation) must not lock an automatic
+// caller's canvas to WebGPU if the device fails or startup times out.
+async function attach(canvas: HTMLCanvasElement, backend: WebGPUBackend, automatic: boolean) {
+  let context: GPUCanvasContext | null = null;
+  try {
+    context = canvas.getContext('webgpu');
+    if (!context) throw new Error('WebGPU canvas unavailable');
+    await backend.connect(context);
+    return backend;
+  } catch (error) {
+    backend.dispose();
+    if (automatic && !context) return null;
+    throw new RenderError('RND-E007', `WebGPU canvas initialization failed: ${String(error)}`);
+  }
+}
+
+export async function createWebGPUBackend(
+  canvas: HTMLCanvasElement,
+  options: WebGPUBackendOptions = {},
+): Promise<DescribedRenderBackend> {
+  const backend = await prepareBackend(canvas, options);
+  const ready = await attach(canvas, backend, false);
+  if (!ready) throw new RenderError('RND-E007', 'WebGPU canvas unavailable');
+  return ready;
+}
+
+/** Internal selection policy for createModelerAsync. */
+export async function tryWebGPUBackend(
+  canvas: HTMLCanvasElement,
+): Promise<DescribedRenderBackend | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pending = prepareBackend(canvas, {}).catch(() => null);
+  try {
+    const backend = await Promise.race([
+      pending,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 10000);
+      }),
+    ]);
+    if (!backend) {
+      void pending.then((late) => late?.dispose());
+      return null;
+    }
+    return attach(canvas, backend, true);
+  } finally {
+    clearTimeout(timer);
   }
 }

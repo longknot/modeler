@@ -1,7 +1,10 @@
-import type { createWebGPUBackend } from '../../../src/render/index.js';
+import type { createWebGL2Backend, createWebGPUBackend } from '../../../src/render/index.js';
 
 /** Runs against a browser WebGPU implementation, never the fake GL. */
-export async function runWebGPUContract(create: typeof createWebGPUBackend) {
+export async function runWebGPUContract(
+  create: typeof createWebGPUBackend,
+  gl: typeof createWebGL2Backend,
+) {
   const canvas = document.createElement('canvas');
   canvas.width = 80;
   canvas.height = 60;
@@ -111,6 +114,43 @@ export async function runWebGPUContract(create: typeof createWebGPUBackend) {
   );
   backend.upload(geometry);
   check(canvas.width === 200 && canvas.height === 140, 'Capture changed newer visible dimensions');
+  const preview = gl(document.createElement('canvas'), { materialPreview: true });
+  for (const raster of [backend, preview]) {
+    const metal = {
+      model: 'surface-v1' as const,
+      baseColor: [1, 0, 0] as const,
+      metallicity: 1,
+      glossiness: 0.8,
+      reflectivity: 1,
+      transmission: 0,
+      ior: 1.5,
+      emission: [0, 0, 0] as const,
+    };
+    const surface = {
+      ...geometry,
+      materials: [metal, { ...metal, baseColor: [0, 0, 0] as const, emission: [0, 1, 0] as const }],
+      materialIds: new Uint32Array([0, 0, 1]),
+    };
+    raster.upload(surface);
+    raster.render({ ...frame, cameraPosition: [0, 0, 5] });
+    const result = await raster.capturePixels(32, 32);
+    const red = (8 * 32 + 8) * 4;
+    const glow = (24 * 32 + 24) * 4;
+    check(
+      (result[red] ?? 0) > 30 && (result[red] ?? 0) > (result[red + 1] ?? 0) + 20,
+      `no red metal ${raster.getCapabilities().technology}`,
+    );
+    check((result[glow + 1] ?? 0) > 140 && (result[glow] ?? 0) < 10, 'no green emission');
+    raster.upload({ ...surface, materialIds: new Uint32Array([0, 0, 0xffffffff]) });
+    raster.render(frame);
+    const mixed = await raster.capturePixels(32, 32);
+    check(
+      mixed[glow + 2] === bottom[2] && mixed[glow + 1] === 0,
+      'Mixed geometry changed legacy shading',
+    );
+  }
+  preview.dispose();
+  backend.upload(geometry);
   // Explicit lights, normals, front winding and nonzero weights exercise shading
   // transport beyond the ambient-only orientation fixture.
   const litFrame = {

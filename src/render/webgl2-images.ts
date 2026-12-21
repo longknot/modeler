@@ -2,6 +2,8 @@ import { type TextureImages, type TextureRun, textureMipmaps } from './texture-i
 import { RenderError } from './types.js';
 
 export interface ImageUniforms {
+  readonly emissionMetal?: WebGLUniformLocation;
+  readonly surface?: WebGLUniformLocation;
   readonly image: WebGLUniformLocation;
   readonly mode: WebGLUniformLocation;
   readonly base: WebGLUniformLocation;
@@ -12,7 +14,10 @@ export interface ImageUniforms {
 export class WebGL2Images {
   private readonly textures = new Map<string, WebGLTexture>();
 
-  constructor(readonly images: TextureImages) {}
+  constructor(
+    readonly images: TextureImages,
+    readonly preview = false,
+  ) {}
 
   create(gl: WebGL2RenderingContext): void {
     const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
@@ -57,6 +62,10 @@ export class WebGL2Images {
         gl.bindTexture(gl.TEXTURE_2D, handle);
         gl.uniform1i(uniforms.mode, !m ? 0 : run.texture ? 2 : 1);
         if (m) gl.uniform3f(uniforms.base, ...m.baseColor);
+        if (m && uniforms.emissionMetal && uniforms.surface) {
+          gl.uniform4f(uniforms.emissionMetal, ...m.emission, m.metallicity);
+          gl.uniform4f(uniforms.surface, m.glossiness, m.transmission, m.ior, m.reflectivity);
+        }
         if (run.texture) {
           const wrap = m?.textureWrap === 'clamp' ? gl.CLAMP_TO_EDGE : gl.REPEAT;
           const nearest = m?.textureFilter === 'nearest';
