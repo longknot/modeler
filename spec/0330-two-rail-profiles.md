@@ -4,7 +4,7 @@ title: Two Rail Profile Deformation
 status: Verified
 owners: [core]
 created: 2026-11-30
-updated: 2026-12-14
+updated: 2026-12-22
 ---
 
 # SPEC-0330 — Two Rail Profile Deformation
@@ -24,7 +24,7 @@ No 3D rails, automatic text shaping, implicit UV attributes, nested warps or Boo
 
 ## Terminology
 
-Rail: open VERTEX sequence with strictly increasing weight.x (u), spanning 0 to1.
+Rail: open sequence of VERTEX and sampled BEZIERTO points with strictly increasing weight.x (u), spanning 0 to1.
 UV rectangle: source XY bounds mapped to dimensionless u,v.
 
 ## Requirements
@@ -41,9 +41,10 @@ UV rectangle: source XY bounds mapped to dimensionless u,v.
 - **EVAL-R024** (MUST) RAILWARP and UVRECT MUST be inert outside profile passes. In profile
   passes it MUST collect both rails and body separately from identity frames and
   isolated frame stacks, using the current pass RNG and shared evaluation limits,
-  depth-first even in BFS. Rails MUST be open bare VERTEX sequences only (no
+  depth-first even in BFS. Rails MUST be open bare VERTEX sequences
+  including sampled BEZIERTO points under SPEC-1010 (no
   contours/glyphs/CAP/warp/UVRECT). Body MUST contain exactly one UVRECT before any
-  source emission, including bare VERTEX and empty GLYPHS; it MAY call helper rules. Nonempty body geometry MUST contain closed
+  source emission, including VERTEX, BEZIERTO and empty GLYPHS; it MAY call helper rules. Nonempty body geometry MUST contain closed
   contours or GLYPHS; bare closed VERTEX profiles are also accepted. CAP inside,
   nested warps, mixed bare/compound geometry and UVRECT outside warp body MUST
   fail GEO-E005. Collected output MUST join the enclosing compound profile, with
@@ -84,7 +85,7 @@ to isolated library fixtures as mapped in SPEC-0830.
 
 Rails are guides, not rendered geometry. Collect LOWER, UPPER, then body.
 Rail helpers, repeats, transforms, FRAME and PUSH/POP are allowed; only emitted
-geometry must be bare VERTEX. Empty sources still validate rails and UVRECT but
+geometry must be bare VERTEX or BEZIERTO samples. Empty sources still validate rails and UVRECT but
 skip Jacobian/output topology checks. All edge point attributes interpolate linearly. u values are existing additive attributes;
 VERTEX bodies isolate their transforms as before. UVRECT maps positions, not stored
 u/v attributes. Rectangle bounds are in the body's identity coordinate system.
@@ -131,6 +132,8 @@ Additive feature; legacy remains read-only. No existing attribute semantics chan
 None for initial planar delivery. 3D rails and additional coordinate modes deferred.
 
 ## Changelog
+
+- 2026-12-22 — Accept SPEC-1010 sampled points for rail and body collection. All existing u and topology checks apply.
 
 - 2026-11-30 — Approved under ADR-0009 following owner instruction and self-review
   against spec-authoring: explicit scopes, units, subdivision, interpolation,

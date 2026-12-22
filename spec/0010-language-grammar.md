@@ -4,12 +4,14 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # SPEC-0010 — Language Grammar
 
 ## Summary
+
+[SPEC-1010](1010-bezier-profiles.md) — Extend command with the BEZIERTO production and exact rule shadowing.
 
 SPEC0470 adds optional edgecollapse true for local-event bevel meshes. Omission retains this contract; the plaque now demonstrates the event-aware mode.
 
@@ -127,7 +129,8 @@ fallback/retained-animation semantics supplement the contracts below.
 - **LANG-R014** (MUST) Built-in drawable names remain case-insensitive and rule
   names are case-sensitive. A rule declaration whose name collides
   case-insensitively with a built-in drawable MUST be rejected with
-  `LANG-E015`.
+  `LANG-E015`, except for shadowable profile commands including BEZIERTO
+  under SPEC-1010.
 - **LANG-R015** (MUST) The parser MUST accept an unknown rule reference (a name
   with no matching declaration anywhere in the program); resolution is deferred
   to the evaluator, which reports `EVAL-E006`. An unknown bare identifier in a
@@ -238,7 +241,9 @@ component    = "rotation" | "position" | "scale" | "color" | "weight" ;
 link         = ":" , "connect" , "(" , ident , [ "," , numeric_value ] , ")" ;
 shape        = "{" , { shape_item } , "}" ;
 shape_item   = transform | repeat | command | rule_ref ;
-command      = profile_command | ident , [ shape ] ;
+command      = bezierto | profile_command | ident , [ shape ] ;
+bezierto     = "BEZIERTO", "(", pair, ",", pair, ",", pair, [ ",", numeric_value ], ")" ;
+pair         = numeric_value, ",", numeric_value ;
 profile_command = ( "LINETO" | "ALINETO" ) , [ "(" , ident , ")" ] , [ shape ] ;
 rule_ref     = ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
 repeat       = [ numeric_value ] , [ "/" , numeric_value ] , "*" ,
@@ -340,8 +345,10 @@ rotation whose unit is `s`.
 
 ### Commands (v1)
 
+SPEC-1010 preserves the original spelling of BEZIERTO for exact rule shadowing.
+
 `BALL`, `VERTEX`, `LINETO`, `SLINETO`, `BLENDTO`, `MOVETO`, `ALINETO`, `AMOVETO`,
-`LIGHT`, `CLOSE`, `CAP`, `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`,
+`LIGHT`, `CLOSE`, `CAP`, `BEZIERTO`, `FRAME`, `NEWLINE`, `PUSH`, `POP`, `RESET`, `HASH`,
 `FACENORMALS`, `WORLDTRANSFORM`, `SQRDIR`, `DEBUG` (case-insensitive). A previously declared
 isosurface name is also accepted as a command and is preserved
 case-sensitively (`spec/0080`).
@@ -439,8 +446,8 @@ token stream. `src/language/` has no runtime parser dependency.
   `profile?: string` for the `LINETO`/`ALINETO` selector defined by
   `SPEC-0126`.
 - A rule declaration whose name matches a built-in drawable
-  case-insensitively is `LANG-E015`; this prevents the drawable from shadowing
-  the rule at every invocation site.
+  case-insensitively is `LANG-E015` unless the profile command permits
+  exact rule shadowing as in SPEC-1010.
 - Unknown rule references are accepted by the parser and fail at evaluation
   with `EVAL-E006`; they are never a parser error.
 
@@ -638,6 +645,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-22 — SPEC-1010. Extend command with the BEZIERTO production and exact rule shadowing.
 
 - 2026-12-21 — Add top-level material declarations and named shape uses under SPEC-0970.
 

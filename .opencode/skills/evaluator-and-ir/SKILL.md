@@ -21,6 +21,10 @@ SPEC-0900. When radius is absent, project onto the closest point of the open sam
 
 SPEC-0910. Preserve the optional iterator component in SceneDef v1. Select the resolved pose before inversion and suffix links. Keep inverse caches distinct for different selected tracks sharing a source.
 
+SPEC-1010 binds BEZIERTO to seven numbers. Sample in profile evaluation
+only. Finalize seams and normals per chain before rail warping or sweeping.
+The 8192-sample limit covers the entire profile pass.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

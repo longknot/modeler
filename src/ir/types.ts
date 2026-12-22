@@ -146,6 +146,15 @@ export interface Transform {
 }
 
 export interface CommandInvocation {
+  readonly bezier?: readonly [
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    x3: number,
+    y3: number,
+    segments: number,
+  ];
   readonly bevel?: {
     readonly width: number;
     readonly depth: number;

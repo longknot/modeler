@@ -28,6 +28,7 @@ import type {
 } from '../ir/index.js';
 import { normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { normalize } from '../math/vectors.js';
+import { BezierSamples } from './bezier.js';
 import { cameraFromSample, resolveCameraTarget, targetFromSample } from './camera.js';
 import { EvalFailure, fail } from './errors.js';
 import {
@@ -64,6 +65,7 @@ const DRAWABLES: ReadonlySet<string> = new Set([
   'BALL',
   'MESH',
   'VERTEX',
+  'BEZIERTO',
   'LINETO',
   'SLINETO',
   'BLENDTO',
@@ -229,6 +231,7 @@ class EvalState {
   private readonly commands: Command[] = [];
   private readonly lights: Light[] = [];
   private profileBevel: LineProfile['bevel'] = undefined;
+  private curves?: BezierSamples;
   private profilePoints: LineProfilePoint[] = [];
   private profileContours: { points: LineProfilePoint[]; closed: boolean }[] = [];
   private inContour = false;
@@ -357,6 +360,7 @@ class EvalState {
     this.options.rng.reset(this.options.seed);
     this.schedule({ name, frame: rootFrame(), depth: 0 });
     if ((this.scene.settings.evalmode ?? 'dfs') === 'bfs') this.drainQueue();
+    this.curves?.finish(this.profilePoints, this.profileClosed, false);
     if (
       this.profileCap &&
       !this.hasGlyphs &&
@@ -1049,6 +1053,7 @@ class EvalState {
     this.uvrect = null;
     try {
       run();
+      this.curves?.finish(this.profilePoints, this.profileClosed, false);
       const contours =
         this.profileContours.length || this.hasGlyphs
           ? this.profileContours
@@ -1110,7 +1115,7 @@ class EvalState {
       if (
         this.warpMode === 'body' &&
         !this.uvrect &&
-        ['VERTEX', 'GLYPHS', 'CONTOUR'].includes(name)
+        ['VERTEX', 'BEZIERTO', 'GLYPHS', 'CONTOUR'].includes(name)
       )
         fail('GEO-E005', 'UVRECT must precede source emission');
     }
@@ -1188,6 +1193,7 @@ class EvalState {
       this.inContour = true;
       try {
         this.executeShape(command.body, frame, depth + 1);
+        this.curves?.finish(this.profilePoints, this.profileClosed, true);
         this.profileContours.push({
           points: this.profilePoints,
           closed: this.profileClosed,
@@ -1204,6 +1210,12 @@ class EvalState {
     }
     if (this.mode === 'profile') {
       switch (name) {
+        case 'BEZIERTO': {
+          if (this.profileClosed) fail('GEO-E005', 'BEZIERTO cannot follow CLOSE');
+          this.curves ??= new BezierSamples();
+          this.curves.append(this.profilePoints, command.bezier, frame);
+          return;
+        }
         case 'VERTEX': {
           if (!this.inContour && (this.profileContours.length || this.hasGlyphs))
             fail('GEO-E005', 'Mixed profile points and contours');

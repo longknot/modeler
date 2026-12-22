@@ -1,4 +1,5 @@
 import { validateMaterialPatch } from '../materials/index.js';
+import { validBezierSegments } from './bezier.js';
 import {
   type CommandStream,
   type Document,
@@ -408,11 +409,12 @@ function validateProfileEligibility(scene: Record<string, unknown>, path: string
           ['RAILWARP', 'rails'],
           ['UVRECT', 'uvrect'],
           ['BEVEL', 'bevel'],
+          ['BEZIERTO', 'bezier'],
         ] as const) {
           const active =
             name.toUpperCase() === builtin && !ruleNames.has(name) && !isoNames.has(name);
           if (active !== (record[field] !== undefined))
-            fail('IR-E002', itemPath, 'Invalid rail metadata owner');
+            fail('IR-E002', itemPath, 'Invalid profile command metadata owner');
         }
         if (record.profile !== undefined) {
           const profile = asString(record.profile, `${itemPath}.profile`);
@@ -514,6 +516,14 @@ function validateCommandInvocation(
     const mesh = asString(value.mesh, `${path}.mesh`);
     if (!mesh || mesh.length > 256) fail('IR-E002', path, 'Invalid mesh name');
   } else if (value.mesh !== undefined) fail('IR-E002', path, 'Mesh metadata requires MESH');
+  if (value.bezier !== undefined) {
+    const args = asArray(value.bezier, path);
+    if (args.length !== 7 || value.body !== null || value.profile !== undefined)
+      fail('IR-E002', path, 'Invalid BEZIERTO arguments or body');
+    for (let i = 0; i < 6; i++) asFiniteNumber(args[i], path);
+    if (!validBezierSegments(asFiniteNumber(args[6], path)))
+      fail('IR-E002', path, 'Invalid BEZIERTO segment count');
+  }
   if (value.bevel !== undefined) {
     validateBevel(value.bevel, path);
     if (value.body !== null || value.profile !== undefined)

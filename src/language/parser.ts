@@ -1,3 +1,4 @@
+import { validBezierSegments } from '../ir/bezier.js';
 import { TRACK_COMPONENTS, type TrackComponent } from '../ir/types.js';
 import { MATERIAL_PROPERTIES } from '../materials/index.js';
 import type {
@@ -46,6 +47,7 @@ export type ParseResult =
       readonly diagnostics: readonly Diagnostic[];
     };
 
+const PROFILE_COMMANDS = new Set(['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT', 'BEVEL', 'BEZIERTO']);
 const V1_COMMANDS: ReadonlySet<string> = new Set([
   'BALL',
   'MESH',
@@ -59,11 +61,7 @@ const V1_COMMANDS: ReadonlySet<string> = new Set([
   'LIGHT',
   'CLOSE',
   'CAP',
-  'BEVEL',
-  'CONTOUR',
-  'GLYPHS',
-  'RAILWARP',
-  'UVRECT',
+  ...PROFILE_COMMANDS,
   'FRAME',
   'NEWLINE',
   'PUSH',
@@ -186,7 +184,7 @@ class Parser {
         current?.kind === 'identifier' &&
         current.text === 'rule' &&
         next?.kind === 'identifier' &&
-        ['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT', 'BEVEL'].includes(next.text.toUpperCase())
+        PROFILE_COMMANDS.has(next.text.toUpperCase())
       )
         this.contourRuleNames.add(next.text);
     }
@@ -445,7 +443,7 @@ class Parser {
       fail('MAT-E001', 'MATERIAL is reserved', nameToken.span);
     if (
       V1_COMMANDS.has(nameToken.text.toUpperCase()) &&
-      !['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT', 'BEVEL'].includes(nameToken.text.toUpperCase())
+      !PROFILE_COMMANDS.has(nameToken.text.toUpperCase())
     ) {
       fail(
         'LANG-E015',
@@ -881,8 +879,7 @@ class Parser {
       for (let i = 0; i < arity; i++) {
         if (['uvscale', 'uvoffset'].includes(key.text) && this.isPunctuation('}'))
           fail('MAT-E001', 'Missing UV component', this.peek().span);
-        const n = this.parseNumericValue();
-        values.push(n.kind === 'param' ? { kind: 'paramref', name: n.name, span: n.span } : n);
+        values.push(this.parseNumericArgument());
       }
       properties.push({
         name: key.text,
@@ -896,6 +893,11 @@ class Parser {
       properties,
       span: makeSpan(start, this.advance().span),
     };
+  }
+
+  private parseNumericArgument(): NumberLiteral | ParamReference {
+    const n = this.parseNumericValue();
+    return n.kind === 'param' ? { kind: 'paramref', name: n.name, span: n.span } : n;
   }
 
   private parseTransform(): Transform {
@@ -970,6 +972,32 @@ class Parser {
       fail('LANG-E009', `Unknown command "${nameToken.text}"`, nameToken.span);
     }
 
+    if (!preserveName && name === 'BEZIERTO') {
+      this.expectPunctuation('(');
+      const bezier: (NumberLiteral | ParamReference)[] = [];
+      for (let i = 0; i < 6; i++) {
+        if (i) this.expectPunctuation(',');
+        bezier.push(this.parseNumericArgument());
+      }
+      if (this.isPunctuation(',')) {
+        this.advance();
+        const count = this.parseNumericArgument();
+        if (count.kind === 'number' && !validBezierSegments(count.value))
+          fail('LANG-E009', 'BEZIERTO needs 1 to 256 whole segments', count.span);
+        bezier.push(count);
+      }
+      const close = this.expectPunctuation(')');
+      if (this.isPunctuation('{'))
+        fail('LANG-E009', 'BEZIERTO does not accept a body', this.peek().span);
+      // A differently cased rule may own the uppercase spelling.
+      return {
+        kind: 'command',
+        name: nameToken.text,
+        body: null,
+        bezier,
+        span: makeSpan(nameToken.span, close.span),
+      };
+    }
     if (!preserveName && name === 'BEVEL') {
       this.expectPunctuation('{');
       const values: Record<string, number> = {};

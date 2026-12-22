@@ -4,12 +4,14 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
 
 ## Summary
+
+[SPEC-1010](1010-bezier-profiles.md) — Allow numeric parameter references in BEZIERTO coordinates and segment counts.
 
 Replaces the text preprocessor with semantic features: typed parameter
 declarations, typed presets, typed parameter references, and a resolver-backed
@@ -77,7 +79,7 @@ replacement; `spec/0020-preprocessor.md` is `Superseded`.
 - **PARAM-R005** (MUST) Parameter and preset metadata MUST be exposed through
   the public API (`getParams`/`getPresets`) for editor controls.
 - **PARAM-R006** (MUST) A parameter reference `$name` in a numeric value position
-  (rule weight, transform value, or numeric directive value) MUST resolve to the
+  (including BEZIERTO arguments, rule weights, transforms and numeric directives) MUST resolve to the
   bound numeric value during lowering. An undeclared reference MUST produce
   `PARAM-E003`; a non-numeric parameter in a numeric position MUST produce
   `PARAM-E002`.
@@ -117,7 +119,8 @@ param_ref    = "$" , ident ;
 A `$` is punctuation; `$name` is therefore the two tokens `$` and `name`.
 Parameter references are unsigned: a sign in front of `$name` is `LANG-E014`.
 References are accepted only where a numeric value is accepted in a rule weight,
-a transform value, or a numeric directive value. They are not
+a transform value, a numeric directive value, BEZIERTO arguments or another
+position explicitly enabled by an extension specification. They are not
 accepted in expression bodies (`EXPR-E001`), isosurface axis ranges
 (`LANG-E013`), array indices, or identifier slots. A `$name` in a non-numeric
 directive slot is `LANG-E013`; a resolved value that violates the directive's
@@ -396,6 +399,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-22 — SPEC-1010. Allow numeric parameter references in BEZIERTO coordinates and segment counts.
 
 - 2026-12-21 — Bind the shared material namespace after module expansion under SPEC-0970.
 

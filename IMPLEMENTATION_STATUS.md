@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Cubic Bézier profile segments — 2026-12-22
+
+- SPEC-1010 adds BEZIERTO for planar profiles. The command starts at the
+  previous point and takes two controls and an endpoint in the current
+  frame. It accepts numeric parameters and an optional subdivision count
+  of 1 through 256, default 16. The profile budget is 8192 generated samples.
+- LANG-R034, IR-R040, EVAL-R028, EVAL-R029 and GEO-R073 have library
+  coverage. Independent spec and conformance reviews passed. The full
+  library check passed with 1190 tests passing and 18 skipped. Both
+  traceability reports were refreshed. The eleven focused cases include
+  one-segment seam closure and winding under large translations.
+- Rendered the README petal in software WebGL2 using the local UMD build.
+  Browser and CPU GLB exports matched byte for byte for all 124 triangles.
+- Library-only change on main. Keep version 0.3.0 unchanged until release.
+  No publication or push. Sibling work remains separate. No blocking
+  questions. A future silhouette intersection experiment can consume
+  sampled profiles. Profile union and intersection remain outside SPEC-1010.
+
+## Historical handovers
+
 ### HDR environment lighting and 0.3.0 — 2026-12-21
 
 - SPEC-1000 covers API-R047 and RND-R196 through RND-R199. Independent
@@ -38,7 +58,6 @@
   Next coordinate npm publication and deployment of the updated viewers.
   No open implementation questions.
 
-## Historical handovers
 
 ### Studio textures — 2026-12-21
 

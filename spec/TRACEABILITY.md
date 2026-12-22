@@ -186,10 +186,12 @@
 | EVAL-R021 | 0210-analytic-ball.md | Verified | modeler-v2 | `modeler-v2/test/conformance/balls/native-ball.test.ts` |
 | EVAL-R022 | 0300-compound-line-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-profiles.test.ts` |
 | EVAL-R023 | 0310-font-profile-resources.md | Verified | modeler-v2 | `modeler-v2/test/conformance/fonts/loader.test.ts`<br>`modeler-v2/test/conformance/fonts/profiles.test.ts` |
-| EVAL-R024 | 0330-two-rail-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/two-rail.test.ts` |
+| EVAL-R024 | 0330-two-rail-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts`<br>`modeler-v2/test/conformance/geometry/two-rail.test.ts` |
 | EVAL-R025 | 0340-knots-sample.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/additive-line.test.ts` |
 | EVAL-R026 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/retained.test.ts`<br>`modeler-v2/test/conformance/evaluator/continuations.test.ts` |
 | EVAL-R027 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/continuations.test.ts` |
+| EVAL-R028 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
+| EVAL-R029 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-normals.test.ts` |
 | EXP-R003 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/png.test.ts` |
@@ -286,6 +288,7 @@
 | GEO-R070 | 0770-fantasy-scenes.md | Superseded | webapp | External ownership; not audited |
 | GEO-R071 | 0770-fantasy-scenes.md | Superseded | webapp | External ownership; not audited |
 | GEO-R072 | 0940-spherical-uv.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/ball-uv.test.ts` |
+| GEO-R073 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
@@ -337,6 +340,7 @@
 | IR-R037 | 0350-rule-continuations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/continuations.test.ts` |
 | IR-R038 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
 | IR-R039 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/lowering-iteration.test.ts` |
+| IR-R040 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -376,6 +380,7 @@
 | LANG-R031 | 0470-edge-collapse-bevels.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/edge-collapse-bevel.test.ts` |
 | LANG-R032 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
 | LANG-R033 | 0010-language-grammar.md | Verified | modeler-v2 | `modeler-v2/test/conformance/language/rigidchecks.test.ts` |
+| LANG-R034 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |
@@ -425,7 +430,7 @@
 | PARAM-R003 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/binding.test.ts` |
 | PARAM-R004 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/validation.test.ts` |
 | PARAM-R005 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/api.test.ts` |
-| PARAM-R006 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/references.test.ts` |
+| PARAM-R006 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts`<br>`modeler-v2/test/conformance/params/references.test.ts` |
 | PRE-R001 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
 | PRE-R002 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
 | PRE-R003 | 0020-preprocessor.md | Superseded | modeler-v2 | — |

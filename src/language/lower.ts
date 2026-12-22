@@ -1,4 +1,6 @@
+import { validBezierSegments } from '../ir/bezier.js';
 import type {
+  CommandInvocation,
   Document,
   IrDiagnostic,
   IrExpression,
@@ -38,6 +40,8 @@ import type {
   Isosurface,
   Material,
   MaterialDeclaration,
+  NumberLiteral,
+  ParamReference,
   Program,
   TopLevel,
 } from './ast.js';
@@ -638,6 +642,38 @@ function lowerShape(shape: AstShape, context: LowerContext): IrShape {
   };
 }
 
+function numericArgument(
+  v: NumberLiteral | ParamReference,
+  params: LowerContext['values'],
+  sourceId: number,
+): number {
+  if (v.kind === 'number') return v.value;
+  const r = resolveNumericParam(v.name, params, v.span);
+  if (!r.ok) failParam(r.diagnostic, sourceId);
+  return r.value;
+}
+
+function lowerBezier(
+  args: NonNullable<AstCommand['bezier']>,
+  context: LowerContext,
+): NonNullable<CommandInvocation['bezier']> {
+  const values = args.map((v) => numericArgument(v, context.values, context.sourceId));
+  const [x1, y1, x2, y2, x3, y3, n = 16] = values;
+  if (
+    x1 === undefined ||
+    y1 === undefined ||
+    x2 === undefined ||
+    y2 === undefined ||
+    x3 === undefined ||
+    y3 === undefined ||
+    args.length > 7
+  )
+    failIr('bezier', 'Expected six coordinates and an optional segment count');
+  if (!validBezierSegments(n))
+    failAt('LANG-E013', 'BEZIERTO needs 1 to 256 whole segments', args[6]?.span, context.sourceId);
+  return [x1, y1, x2, y2, x3, y3, n];
+}
+
 function materialPatch(
   item: Material,
   params: LowerContext['values'],
@@ -658,12 +694,7 @@ function materialPatch(
       patch[names[property.name] ?? property.name] = property.text;
       continue;
     }
-    const values = property.values.map((v) => {
-      if (v.kind === 'number') return v.value;
-      const r = resolveNumericParam(v.name, params, v.span);
-      if (!r.ok) failParam(r.diagnostic, sourceId);
-      return r.value;
-    });
+    const values = property.values.map((v) => numericArgument(v, params, sourceId));
     patch[names[property.name] ?? property.name] = values.length === 1 ? (values[0] ?? 0) : values;
   }
   try {
@@ -752,6 +783,7 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
     ...(command.profile === undefined ? {} : { profile: command.profile }),
     ...(command.mesh === undefined ? {} : { mesh: command.mesh }),
     ...(command.glyphs === undefined ? {} : { glyphs: command.glyphs }),
+    ...(command.bezier === undefined ? {} : { bezier: lowerBezier(command.bezier, context) }),
     ...(command.bevel === undefined ? {} : { bevel: command.bevel }),
     ...(command.rails === undefined ? {} : { rails: command.rails }),
     ...(command.uvrect === undefined ? {} : { uvrect: command.uvrect }),

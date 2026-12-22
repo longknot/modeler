@@ -49,6 +49,49 @@ compositions of simple operations.
 - **Animated scenes.** Give parts, lights, and cameras keyframe tracks. Compose
   nested motion for articulated assemblies, or regenerate changing geometry.
 
+### Draw a cubic Bézier profile
+
+The first curve below runs from the base to the tip of a petal. The second
+returns to the base. `CLOSE` joins the seam once and `CAP` fills both ends
+of the extrusion.
+
+```mdg
+startshape SCENE
+lightrule LIGHTS
+
+rule LIGHTS {
+  LIGHT { x -3 y 4 z 6 R 1 G .95 B .84 }
+  LIGHT { x 5 y 1 z 2 R .55 G .62 B .85 }
+}
+
+rule SCENE {
+  rz -24 ry -30 s 1.8
+  R .94 G .29 B .16
+  MOVETO { y -1.5 }
+  LINETO(PETAL) { z .25 }
+}
+
+rule PETAL {
+  VERTEX {}
+  BEZIERTO(-1, .5, -.8, 2, 0, 3)
+  BEZIERTO(.8, 2, 1, .5, 0, 0)
+  CLOSE CAP
+}
+```
+
+`BEZIERTO(x1, y1, x2, y2, x3, y3)` starts at the last profile point.
+The first two pairs are control points and the third is the endpoint.
+All three use the current rule's local XY coordinates. The command leaves
+the rule's frame in place, so consecutive curves share a coordinate system.
+
+Each curve uses 16 straight segments by default. Append a seventh argument
+from 1 to 256 to change the count. Coordinates and counts accept numeric
+parameters such as `$Height` and `$Steps`. A profile can generate up to
+8,192 curve samples. For compound shapes, begin each `CONTOUR` with its own
+`VERTEX` and wind outer paths counterclockwise and holes clockwise for
+outward side normals. Use `BEZIERTO` inside a profile consumed by a sweep.
+For camera paths, use a timed spline.
+
 ## One design, many variations
 
 Typed parameters expose numbers, switches, and choices to your application.

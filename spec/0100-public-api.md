@@ -4,12 +4,14 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+[SPEC-1010](1010-bezier-profiles.md) — Expose optional Command.bezier in the language AST and CommandInvocation.bezier in SceneDef v1. Runtime method signatures stay unchanged.
 
 SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
@@ -777,6 +779,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-22 — SPEC-1010. Expose optional Command.bezier in the language AST and CommandInvocation.bezier in SceneDef v1. Runtime method signatures stay unchanged.
 
 - 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 

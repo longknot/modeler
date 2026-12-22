@@ -26,6 +26,10 @@ SPEC-0900. For `: connect(guide)` omit radius from the AST and IR. A comma requi
 
 SPEC-0910. Allow rotation(T), position(T), scale(T), color(T) and weight(T) as contextual iterator operands after optional ~. Preserve bare identifiers. Store the selector in component and the source identifier in name.
 
+SPEC-1010 adds BEZIERTO for profiles. Preserve command spelling for exact
+rule shadowing. Keep six numeric arguments plus an optional segment count
+with spans. Bind parameters during lowering.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

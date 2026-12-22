@@ -106,6 +106,8 @@ export interface Transform {
 }
 
 export interface Command {
+  /** Two control pairs, endpoint and optional segment count, in source order. */
+  readonly bezier?: readonly (NumberLiteral | ParamReference)[];
   readonly bevel?: {
     readonly width: number;
     readonly depth: number;
