@@ -1,3 +1,4 @@
+import { resampleTrack } from '../animation/resample.js';
 import { type TrackBuilder, appendSpline } from '../animation/spline.js';
 import {
   type SampleClock,
@@ -5,6 +6,7 @@ import {
   indexedFrame,
   inverseAttachment,
   inverseFrame,
+  resolvedKeys,
   sampleTrack,
   trackVaries,
   validateLiveConnections,
@@ -249,6 +251,7 @@ class EvalState {
   private readonly savedFrames: MutableFrame[] = [];
   private readonly queue: Invocation[] = [];
   private readonly tracks = new Map<string, Track>();
+  private readonly resampled = new Map<Track, Map<number, Track>>();
   private readonly clauseTracks = new Map<RuleIterator, Track>();
   private readonly clockTracks = new Map<Track, Map<string, Track>>();
   private readonly inverseTracks = new Map<Track, Track>();
@@ -653,10 +656,27 @@ class EvalState {
     return frame;
   }
 
+  private iteratorSource(clause: RuleIterator): Track {
+    const source = this.collectTrack(clause.name);
+    const count = clause.intervals;
+    if (count === undefined) return source;
+    let variants = this.resampled.get(source);
+    if (!variants) {
+      variants = new Map();
+      this.resampled.set(source, variants);
+    }
+    let track = variants.get(count);
+    if (!track) {
+      track = resampleTrack(source, count, this.maxiter);
+      variants.set(count, track);
+    }
+    return track;
+  }
+
   private clauseTrack(clause: RuleIterator): Track {
     const cached = this.clauseTracks.get(clause);
     if (cached) return cached;
-    const source = this.collectTrack(clause.name);
+    const source = this.iteratorSource(clause);
     if (!clause.connections) {
       if (!clause.component) return source;
       const selected = { ...source, component: clause.component };
@@ -665,14 +685,7 @@ class EvalState {
     }
     const connections = [...(source.connections ?? [])];
     for (const [index, link] of clause.connections.entries()) {
-      const guide = this.collectTrack(link.name);
-      const frames = guide.connections
-        ? guide.frames.map((_, i) => {
-            const key = indexedFrame(guide, i);
-            if (!key) fail('EVAL-E008', 'Invalid guide key', link.name);
-            return key;
-          })
-        : guide.frames;
+      const frames = resolvedKeys(this.collectTrack(link.name));
       connections.push({
         name: link.name,
         radius: link.radius,
@@ -687,6 +700,7 @@ class EvalState {
       frames: source.frames,
       rate: source.rate,
       connections,
+      ...(source.omitClosingSite && { omitClosingSite: source.omitClosingSite }),
       ...(source.cyclic && { cyclic: source.cyclic }),
     };
     this.clauseTracks.set(clause, result);
@@ -717,14 +731,15 @@ class EvalState {
         return empty;
       }
 
-      // A pure forwarding rule must not bake the solved positions and
-      // interpolate away the constraint when later sampled by time.
+      // Forward live constraints and plain resamplings without baking the
+      // solved positions or losing the closing interval of a loop.
       const [driver] = selected.iterators;
       const [item] = selected.body.items;
       if (
         selected.iterators.length === 1 &&
         driver?.mode === 'iterate' &&
-        driver.connections &&
+        (driver.connections ||
+          (driver.intervals !== undefined && !driver.inverse && !driver.component)) &&
         selected.body.items.length === 1 &&
         item?.kind === 'command' &&
         !item.sample &&

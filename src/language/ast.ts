@@ -46,6 +46,7 @@ export interface Rule {
 }
 
 export interface RuleIterator {
+  readonly intervals?: NumberLiteral | ParamReference;
   readonly component?: TrackComponent;
   readonly connections?: readonly {
     readonly name: string;

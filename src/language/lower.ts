@@ -20,6 +20,7 @@ import type {
   Vec4,
 } from '../ir/index.js';
 import { IR_VERSION, validateDocument } from '../ir/index.js';
+import { validIntervals } from '../ir/intervals.js';
 import {
   MATERIAL_PROPERTIES,
   type MaterialPatch,
@@ -595,6 +596,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
     iterators: rule.iterators.map((iterator) => ({
       name: iterator.name,
       mode: iterator.mode,
+      ...(iterator.intervals && { intervals: lowerIntervals(iterator.intervals, context) }),
       ...(iterator.component ? { component: iterator.component } : {}),
       ...(iterator.inverse ? { inverse: true } : {}),
       ...(iterator.connections
@@ -652,6 +654,18 @@ function numericArgument(
   const r = resolveNumericParam(v.name, params, v.span);
   if (!r.ok) failParam(r.diagnostic, sourceId);
   return r.value;
+}
+
+function lowerIntervals(arg: NumberLiteral | ParamReference, context: LowerContext): number {
+  const count = numericArgument(arg, context.values, context.sourceId);
+  if (!validIntervals(count))
+    failAt(
+      'LANG-E013',
+      'Resampling requires a positive safe integer interval count',
+      arg.span,
+      context.sourceId,
+    );
+  return count;
 }
 
 function lowerBezier(

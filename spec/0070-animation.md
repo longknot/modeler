@@ -11,6 +11,8 @@ updated: 2026-12-23
 
 ## Summary
 
+[SPEC-1030](1030-track-resampling.md) — Read all resampled keys for playback, including the closing interval.
+
 [SPEC-1020](1020-local-sampling.md) — Read cyclic tracks over N − 1 intervals while the scene timeline still clamps.
 
 SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
@@ -207,6 +209,8 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030. Read all resampled keys for playback, including the closing interval.
 
 - 2026-12-23 — SPEC-1020. Read cyclic tracks over N − 1 intervals while the scene timeline still clamps.
 

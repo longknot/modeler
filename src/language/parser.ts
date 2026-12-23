@@ -1,4 +1,5 @@
 import { validBezierSegments } from '../ir/bezier.js';
+import { validIntervals } from '../ir/intervals.js';
 import { TRACK_COMPONENTS, type TrackComponent } from '../ir/types.js';
 import { MATERIAL_PROPERTIES } from '../materials/index.js';
 import type {
@@ -457,15 +458,29 @@ class Parser {
       const inverse = this.isPunctuation('~');
       if (inverse) this.advance();
       let iteratorName = this.expectIdentifier();
-      let end = iteratorName;
       let component: TrackComponent | undefined;
-      if (this.isPunctuation('(')) {
+      if (iteratorName.text !== 'resample' && this.isPunctuation('(')) {
         component = TRACK_COMPONENTS.find((name) => name === iteratorName.text);
         if (!component) fail('LANG-E014', 'Unknown track component', iteratorName.span);
         this.advance();
         iteratorName = this.expectIdentifier();
+      }
+      let end = iteratorName;
+      let intervals: RuleIterator['intervals'];
+      if (iteratorName.text === 'resample' && this.isPunctuation('(')) {
+        this.advance();
+        iteratorName = this.expectIdentifier();
+        this.expectPunctuation(',');
+        intervals = this.parseNumericArgument();
+        if (intervals.kind === 'number' && !validIntervals(intervals.value))
+          fail(
+            'LANG-E013',
+            'Resampling requires a positive safe integer interval count',
+            intervals.span,
+          );
         end = this.expectPunctuation(')');
       }
+      if (component) end = this.expectPunctuation(')');
       const connections = [];
       while (
         this.isPunctuation(':') &&
@@ -493,6 +508,7 @@ class Parser {
       }
       iterators.push({
         name: iteratorName.text,
+        ...(intervals && { intervals }),
         ...(component ? { component } : {}),
         ...(inverse ? { inverse: true } : {}),
         mode: modeToken.text === ':' ? 'attach' : 'iterate',

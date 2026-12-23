@@ -1,5 +1,6 @@
 import { validateMaterialPatch } from '../materials/index.js';
 import { validBezierSegments } from './bezier.js';
+import { validIntervals } from './intervals.js';
 import {
   type CommandStream,
   type Document,
@@ -182,6 +183,12 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
     const iteratorPath = `${path}.iterators[${index}]`;
     const record = asRecord(iterator, iteratorPath);
     const name = asString(record.name, `${iteratorPath}.name`);
+    if (record.intervals !== undefined && (!name || !validIntervals(record.intervals)))
+      fail(
+        'IR-E002',
+        iteratorPath,
+        'Expected a named track and positive safe integer interval count',
+      );
     if (record.component !== undefined) {
       validateEnum(record.component, TRACK_COMPONENTS, `${iteratorPath}.component`);
       if (!name) fail('IR-E002', `${iteratorPath}.name`, 'Expected a track name');

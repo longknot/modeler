@@ -4,12 +4,14 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
 
 ## Summary
+
+[SPEC-1030](1030-track-resampling.md) — Bind the interval count of resample as a numeric argument.
 
 [SPEC-1010](1010-bezier-profiles.md) — Allow numeric parameter references in BEZIERTO coordinates and segment counts.
 
@@ -399,6 +401,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030. Bind the interval count of resample as a numeric argument.
 
 - 2026-12-22 — SPEC-1010. Allow numeric parameter references in BEZIERTO coordinates and segment counts.
 

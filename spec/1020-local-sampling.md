@@ -11,6 +11,8 @@ updated: 2026-12-23
 
 ## Summary
 
+[SPEC-1030](1030-track-resampling.md) — Keep local clocks independent of resampling and retain the closing key for playback.
+
 Invoke a rule at a fractional frame offset, optionally in reverse. Opt a named
 track into cyclic timed sampling using its existing closing key.
 
@@ -65,7 +67,8 @@ Track definitions are collected once by name per pass from an identity root
 clock. A sample call inside construction scopes the invoked child as usual.
 A reader's clock changes when it reads the resulting named track. It does
 not change how that track is built. Stars and paired attachments keep their
-stored indices, including the closing key. Timed reads use each track's rate.
+stored indices, including the closing key except for closed resampled
+sites under SPEC-1030. Timed reads use each track's rate.
 Existing retention restrictions on time-dependent key construction remain.
 
 For N >= 2 cyclic keys and local seconds s, use the Euclidean remainder
@@ -135,6 +138,8 @@ New MDG features. Legacy unmarked tracks retain clamping.
 None for this increment.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030. Keep local clocks independent of resampling and retain the closing key for playback.
 
 - 2026-12-23 — Proposed frame offsets and inferred cyclic intervals for shared linkage motion.
 - 2026-12-23 — Approved under ADR-0009 after self-review and independent spec review. Scene-frame units keep differently sampled descendants synchronized. Clock-specific bindings preserve shared track storage and rigid playback.

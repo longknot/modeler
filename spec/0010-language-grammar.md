@@ -11,6 +11,8 @@ updated: 2026-12-23
 
 ## Summary
 
+[SPEC-1030](1030-track-resampling.md) — Allow resample(PATH, intervals) as an iterator operand, including inside a component selector.
+
 [SPEC-1020](1020-local-sampling.md) — Extend rule references with sample calls and rule headers with cyclic.
 
 [SPEC-1010](1010-bezier-profiles.md) — Extend command with the BEZIERTO production and exact rule shadowing.
@@ -238,7 +240,8 @@ timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
 ordinary_rule = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
                [ "fps" , numeric_value ] , [ "cyclic" ] , [ "rigid" | "dynamic" ] , shape ;
 iterator_clause = ( ":" | "*" ) , [ "~" ] , operand , { link } ;
-operand      = ident | component , "(" , ident , ")" ;
+operand      = path_operand | component , "(" , path_operand , ")" ;
+path_operand = ident | "resample", "(", ident, ",", numeric_value, ")" ;
 component    = "rotation" | "position" | "scale" | "color" | "weight" ;
 link         = ":" , "connect" , "(" , ident , [ "," , numeric_value ] , ")" ;
 shape        = "{" , { shape_item } , "}" ;
@@ -648,6 +651,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030. Allow resample(PATH, intervals) as an iterator operand, including inside a component selector.
 
 - 2026-12-23 — SPEC-1020. Extend rule references with sample calls and rule headers with cyclic.
 

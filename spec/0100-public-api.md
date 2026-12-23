@@ -11,6 +11,8 @@ updated: 2026-12-23
 
 ## Summary
 
+[SPEC-1030](1030-track-resampling.md) — Expose optional RuleIterator.intervals in the AST and SceneDef v1. Runtime method signatures stay unchanged.
+
 [SPEC-1020](1020-local-sampling.md) — Expose optional Rule.cyclic and command sample metadata in AST and SceneDef v1. Runtime method signatures stay unchanged.
 
 [SPEC-1010](1010-bezier-profiles.md) — Expose optional Command.bezier in the language AST and CommandInvocation.bezier in SceneDef v1. Runtime method signatures stay unchanged.
@@ -781,6 +783,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030. Expose optional RuleIterator.intervals in the AST and SceneDef v1. Runtime method signatures stay unchanged.
 
 - 2026-12-23 — SPEC-1020. Expose optional Rule.cyclic and command sample metadata in AST and SceneDef v1. Runtime method signatures stay unchanged.
 

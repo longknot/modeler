@@ -4,7 +4,7 @@ title: Track component selectors
 status: Verified
 owners: [core]
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-23
 ---
 
 # Track component selectors
@@ -35,10 +35,11 @@ A selector here is a component of a sampled frame, independent of rule selection
 ## Grammar and Interface
 
     iterator_clause = ( ":" | "*" ) , [ "~" ] , operand , { link } ;
-    operand = ident | component , "(" , ident , ")" ;
+    operand = path_operand | component , "(" , path_operand , ")" ;
+    path_operand = ident | "resample", "(", ident, ",", numeric_value, ")" ;
     component = "rotation" | "position" | "scale" | "color" | "weight" ;
 
-This extends the iterator production of SPEC-0010. Links retain SPEC-0900 syntax. The five lowercase names are contextual only when followed by a left parenthesis in operand position. Bare names remain ordinary track names. Whitespace follows the lexer. Only a single named track may appear inside a selector. The inverse precedes the selector. A guide argument of connect remains an identifier.
+This extends the iterator production of SPEC-0010. Links retain SPEC-0900 syntax. The five lowercase names are contextual only when followed by a left parenthesis in operand position. Bare names remain ordinary track names. Whitespace follows the lexer. A selector accepts one named track or a resampling of that track under SPEC-1030. The inverse precedes the selector. A guide argument of connect remains an identifier.
 
 ## Semantics
 
@@ -58,7 +59,7 @@ Public AST and SceneDef v1 RuleIterator gain an optional component property hold
 
 ## Errors and Edge Cases
 
-Malformed calls, unrecognized function names, nesting, multiple arguments and misplaced inverse syntax in an iterator use LANG-E014 at the offending token. Existing lexical errors, directive errors and string diagnostics retain precedence. Invalid IR component values or empty selected names use IR-E002. Missing source tracks use EVAL-E006. Preserve existing cycle, invalid quaternion, connection and retention diagnostics. A singular inverse or a timed inverse scale crossing uses ANIM-E007 per SPEC-0880. Unsupported rigid varying color or weight on geometry still uses ANIM-E005.
+Malformed calls, unrecognized function names, nested component selectors, multiple component arguments and misplaced inverse syntax in an iterator use LANG-E014 at the offending token. Existing lexical errors, directive errors and string diagnostics retain precedence. Invalid IR component values or empty selected names use IR-E002. Missing source tracks use EVAL-E006. Preserve existing cycle, invalid quaternion, connection and retention diagnostics. A singular inverse or a timed inverse scale crossing uses ANIM-E007 per SPEC-0880. Unsupported rigid varying color or weight on geometry still uses ANIM-E005.
 
 ## Acceptance Criteria
 
@@ -88,6 +89,8 @@ New MDG syntax with no legacy equivalent. Existing unselected iterators retain t
 None.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030 permits component selection after resampling.
 
 - 2026-12-18 — Proposed five component selectors for the pendulum and independent channels of motion.
 - 2026-12-18 — Approved under ADR-0009 after self-review and independent approval. Selecting before inversion preserves unrelated singular scales. Keep existing lexical error precedence, connection timing and retention limits.

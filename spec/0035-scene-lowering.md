@@ -11,6 +11,8 @@ updated: 2026-12-23
 
 ## Summary
 
+[SPEC-1030](1030-track-resampling.md) — Lower resampling counts to positive safe integers.
+
 [SPEC-1020](1020-local-sampling.md) — Bind sample offsets as numeric arguments and preserve reverse and cyclic.
 
 Defines how a parsed `.mdg` `Program` (`SPEC-0010`) is lowered into a validated
@@ -451,6 +453,8 @@ returned
   v1 rejects both by design (`SPEC-0025`).
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1030. Lower resampling counts to positive safe integers.
 
 - 2026-12-23 — SPEC-1020. Bind sample offsets as numeric arguments and preserve reverse and cyclic.
 

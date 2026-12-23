@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Uniform arc-length resampling — 2026-12-23
+
+- SPEC-1030 adds resample(PATH, intervals) inside star and colon iterators.
+  It accepts numeric parameter references, component selection, inversion
+  and connection suffixes. Keys are cached per source and count in a pass.
+  Closed paths omit the repeated site during iteration and retain the closing
+  key for playback. The original source and scene clocks remain unchanged.
+- ANIM-R075 through ANIM-R079 have 14 focused library tests. Independent
+  specification and conformance reviews passed. npm run check completed
+  with 1217 tests passing and 18 skipped. Both built formats agreed on
+  README geometry at four counts and seven times. An independent check
+  over 500 polylines had a maximum coordinate difference below 2e-14.
+- Resampling a connected source bakes its resolved keys. Place connect
+  after the resampling to enforce links between keys. Changing count can
+  change traversal duration. Distance spacing and tangent or transported
+  orientation modes remain possible follow-ups. No blocking questions.
+- Library-only change on main. Keep version 0.3.0 unchanged until release.
+  No publication or push. Three pre-existing spike directories remain
+  untracked. Playground gallery edits are separate.
+
+## Historical handovers
+
 ### Local frame sampling and cyclic tracks — 2026-12-23
 
 - SPEC-1020 implements sample(RULE, offset) and sample(RULE, reverse offset)
@@ -24,7 +46,6 @@
   0.3.0 unchanged. No publication or push. Three pre-existing intersection
   and sectioning spike directories remain untracked.
 
-## Historical handovers
 
 ### Cubic Bézier profile segments — 2026-12-22
 

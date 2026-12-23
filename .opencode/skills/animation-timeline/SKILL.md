@@ -21,6 +21,8 @@ SPEC-0910. Sample a named track with its own connections before selecting a comp
 
 SPEC-1020. Timed cyclic reads wrap over N − 1 intervals. Scene-frame offsets and reversal compose before each read. Retain the binding clock for connection checks and bone replay. The scene timeline itself stays clamped.
 
+SPEC-1030. Timed resamplings keep the closing key. Indexed placements skip that key only on geometrically closed resamplings. Preserve the source rate and cyclic policy on plain forwarding, subject to explicit rule overrides.
+
 ## Model
 
 - SPEC-0570 uses unit orientation, shortest-path SLERP and independent linear

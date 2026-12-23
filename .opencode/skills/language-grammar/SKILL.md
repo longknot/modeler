@@ -32,6 +32,8 @@ with spans. Bind parameters during lowering.
 
 SPEC-1020. Parse contextual sample(NAME, [reverse] numeric_value) as a rule command with sample metadata. Preserve its span and allow cyclic after fps, before spline or animation mode.
 
+SPEC-1030. Allow resample(PATH, count) directly or inside one component selector. Preserve the count span and require a positive safe integer after numeric parameter binding.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

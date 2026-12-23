@@ -52,6 +52,7 @@ export const TRACK_COMPONENTS = ['rotation', 'position', 'scale', 'color', 'weig
 export type TrackComponent = (typeof TRACK_COMPONENTS)[number];
 
 export interface RuleIterator {
+  readonly intervals?: number;
   readonly component?: TrackComponent;
   readonly connections?: readonly { readonly name: string; readonly radius?: number }[];
   readonly inverse?: boolean;

@@ -27,6 +27,8 @@ The 8192-sample limit covers the entire profile pass.
 
 SPEC-1020. Keep Rule.cyclic and bound command sample metadata optional in SceneDef v1. Scope the clock to each invocation. Indexed construction and root track caching stay independent of the reading clock.
 
+SPEC-1030. Cache arc-length resampling per source track and interval count within the evaluation pass. Resolve the whole polyline before applying selectors, inverse or suffix links. Keep guide endpoints available.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

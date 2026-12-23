@@ -19,6 +19,8 @@ export interface SampleClock {
 }
 
 export interface Track {
+  /** Resampled loops retain the return key for time and guide reads only. */
+  readonly omitClosingSite?: true;
   readonly cyclic?: true;
   readonly clock?: SampleClock;
   /** Applied after resolving any connections and before inversion. */
@@ -40,8 +42,16 @@ export function sampleTrack(track: Track, t: number): Frame | null {
 }
 
 export function indexedFrame(track: Track, index: number): Frame | null {
+  if (track.omitClosingSite && index === track.frames.length - 1) return null;
   const key = track.frames[index];
   return key ? resolvePose(track, key) : null;
+}
+
+/** Complete polyline, including a closing key omitted by placement iterators. */
+export function resolvedKeys(track: Track): readonly Frame[] {
+  return track.connections || track.component || track.inverse
+    ? track.frames.map((key) => resolvePose(track, key))
+    : track.frames;
 }
 
 const identity: Frame = {

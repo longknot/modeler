@@ -310,6 +310,61 @@ boundary, so the two wheels can share TURN and move independently.
 - Retained scenes with `cameratarget` require noncyclic camera and target
   tracks. The scene timeline itself still ends at `duration`.
 
+### Spacing objects by distance
+
+Use `resample(PATH, count)` to divide a track into equal **arc-length
+intervals**. For example, a path through X = 0, 1, 4 and 10 with five
+intervals gives six sites at X = 0, 2, 4, 6, 8 and 10.
+
+Here a 3 × 1 rectangle gets 16 studs spaced half a unit apart. A larger
+marker follows the same sites and completes a lap every four seconds.
+
+```mdg
+startshape SIGN
+duration 8
+fps 24
+param int Count = 16 [4, 64]
+camerarule CAMERA
+lightrule STUDIO
+rule CAMERA { FRAME {z -4} }
+rule STUDIO { LIGHT {x -2 y 3 z -4 R 1 G 1 B 1} }
+
+rule PATH cyclic {
+  FRAME {x -1.5 y -.5}
+  FRAME {x 3}
+  FRAME {y 1}
+  FRAME {x -3}
+  FRAME {y -1}
+}
+rule SITES * resample(PATH, $Count) fps 4 { FRAME {} }
+rule SIGN { STUDS {} MARKER {} }
+rule STUDS * SITES { BALL {s .07 R .2 G .7 B 1} }
+rule MARKER : SITES { BALL {s .13 R 1 G .5 B .1} }
+```
+
+For placements alone, write `rule STUDS * resample(PATH, 16) { STUD {} }`.
+An open path includes both ends. When the endpoints coincide, the star
+visits the seam once. Timed reads keep the return key. The `cyclic`
+modifier controls playback, so an open path can still jump back to its
+start when it loops.
+
+- Distances follow straight segments between stored positions in 3D.
+  A spline uses its generated keys. Increasing the count adds sites,
+  but does not refine the source curve. A timed marker travels along
+  chords between the new sites and may cut across unsampled corners.
+- Orientation follows shortest-path quaternion interpolation. Scale,
+  color and weight interpolate linearly. A pause adds no distance. A
+  stationary track yields its first pose once, and an empty track yields
+  no poses.
+- `: resample(PATH, 16)` uses the source frame rate. A forwarding rule
+  like SITES keeps that rate unless it specifies its own. At 4 fps,
+  doubling Count doubles the lap time. Use `sample(MARKER, 12)` to
+  shift the marker by 12 scene frames without changing its path.
+- Use `position(resample(PATH, 16))` to keep just the positions.
+  Resampling a solved linkage interpolates between its solved keys.
+  To keep a constraint active between keys, apply it afterward with
+  `: resample(DRIVER, 16) : connect(GUIDE, 2)`.
+
 ### Inverse tracks
 
 Prefix a track name with `~` after `*` or `:` to undo its transformation at
