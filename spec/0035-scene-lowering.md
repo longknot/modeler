@@ -4,12 +4,14 @@ title: AST-to-IR Scene Lowering
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-17
+updated: 2026-12-23
 ---
 
 # SPEC-0035 — AST-to-IR Scene Lowering
 
 ## Summary
+
+[SPEC-1020](1020-local-sampling.md) — Bind sample offsets as numeric arguments and preserve reverse and cyclic.
 
 Defines how a parsed `.mdg` `Program` (`SPEC-0010`) is lowered into a validated
 `Document`/`SceneDef` (`SPEC-0030`). This is the missing bridge between the
@@ -449,6 +451,8 @@ returned
   v1 rejects both by design (`SPEC-0025`).
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1020. Bind sample offsets as numeric arguments and preserve reverse and cyclic.
 
 - 2026-11-17 — Verified after implementing the `SPEC-0126` multiple line-profile amendments.
 

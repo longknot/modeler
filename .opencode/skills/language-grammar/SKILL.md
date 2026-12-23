@@ -30,6 +30,8 @@ SPEC-1010 adds BEZIERTO for profiles. Preserve command spelling for exact
 rule shadowing. Keep six numeric arguments plus an optional segment count
 with spans. Bind parameters during lowering.
 
+SPEC-1020. Parse contextual sample(NAME, [reverse] numeric_value) as a rule command with sample metadata. Preserve its span and allow cyclic after fps, before spline or animation mode.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

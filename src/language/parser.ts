@@ -541,6 +541,8 @@ class Parser {
       }
     }
 
+    const cyclic = this.peek().kind === 'identifier' && this.peek().text === 'cyclic';
+    if (cyclic) this.advance();
     const header = this.peek();
     if (header.kind === 'identifier' && header.text === 'spline') {
       if (iterators.length || hasWeight)
@@ -557,6 +559,7 @@ class Parser {
         fps,
         ...(fpsParam === undefined ? {} : { fpsParam }),
         body,
+        ...(cyclic && { cyclic: true as const }),
         splineTimes,
         span: makeSpan(start.span, body.span),
       };
@@ -579,6 +582,7 @@ class Parser {
       );
     const body = this.parseShape();
     return {
+      ...(cyclic && { cyclic: true as const }),
       ...(animationMode === undefined ? {} : { animationMode }),
       kind: 'rule',
       name: nameToken.text,
@@ -967,6 +971,23 @@ class Parser {
 
   private parseCommand(preserveName: boolean): Command {
     const nameToken = this.advance();
+    if (nameToken.text === 'sample' && this.isPunctuation('(')) {
+      this.advance();
+      const target = this.expectIdentifier();
+      this.expectPunctuation(',');
+      const reverse = this.peek().kind === 'identifier' && this.peek().text === 'reverse';
+      if (reverse) this.advance();
+      const offset = this.parseNumericArgument();
+      const close = this.expectPunctuation(')');
+      const body = this.isPunctuation('{') ? this.parseShape() : null;
+      return {
+        kind: 'command',
+        name: target.text,
+        sample: { offset, reverse },
+        body,
+        span: makeSpan(nameToken.span, body?.span ?? close.span),
+      };
+    }
     const name = preserveName ? nameToken.text : nameToken.text.toUpperCase();
     if (!preserveName && !V1_COMMANDS.has(name)) {
       fail('LANG-E009', `Unknown command "${nameToken.text}"`, nameToken.span);

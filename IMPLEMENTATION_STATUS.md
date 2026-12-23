@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Local frame sampling and cyclic tracks — 2026-12-23
+
+- SPEC-1020 implements sample(RULE, offset) and sample(RULE, reverse offset)
+  with fractional scene-frame offsets. Named cyclic tracks wrap over N − 1
+  intervals. Timed reads share keys and keep independent clock bindings.
+  Existing index pairing and global playback duration stay unchanged.
+- ANIM-R071 through ANIM-R074 have 13 library tests. Independent spec and
+  conformance reviews passed. npm run check passed with 1203 tests passing
+  and 18 skipped. Both built formats agreed on the README geometry at
+  six times. The 72*[rz 5] repeat includes the starting key.
+- Compared 86 bone slots at 1153 half-frame positions over 16 seconds in
+  Kustvind. A shared cyclic linkage and motor matched the six original
+  drives within 1.4e-15. The gallery source was unchanged.
+- Keep cyclic tracks out of retained camera/target pairs until a safety
+  proof covers repeated intervals. No blocking questions. A future gallery
+  edit can adopt the shared linkage. Library-only change on main, version
+  0.3.0 unchanged. No publication or push. Three pre-existing intersection
+  and sectioning spike directories remain untracked.
+
+## Historical handovers
+
 ### Cubic Bézier profile segments — 2026-12-22
 
 - SPEC-1010 adds BEZIERTO for planar profiles. The command starts at the
@@ -23,7 +44,6 @@
   questions. A future silhouette intersection experiment can consume
   sampled profiles. Profile union and intersection remain outside SPEC-1010.
 
-## Historical handovers
 
 ### HDR environment lighting and 0.3.0 — 2026-12-21
 

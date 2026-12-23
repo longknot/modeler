@@ -28,6 +28,7 @@ export interface MaterialDeclaration {
 }
 
 export interface Rule {
+  readonly cyclic?: true;
   /** Absolute seconds aligned with transform-only FRAME items on spline rules. */
   readonly splineTimes?: readonly number[];
   readonly animationMode?: 'rigid' | 'dynamic';
@@ -106,6 +107,7 @@ export interface Transform {
 }
 
 export interface Command {
+  readonly sample?: { readonly offset: NumberLiteral | ParamReference; readonly reverse: boolean };
   /** Two control pairs, endpoint and optional segment count, in source order. */
   readonly bezier?: readonly (NumberLiteral | ParamReference)[];
   readonly bevel?: {

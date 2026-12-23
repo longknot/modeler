@@ -12,7 +12,15 @@ export interface Connection {
   readonly invertInput: boolean;
 }
 
+/** Flattened invocation clock. Offsets are in seconds, independent of track rate. */
+export interface SampleClock {
+  readonly offset: number;
+  readonly reverse: boolean;
+}
+
 export interface Track {
+  readonly cyclic?: true;
+  readonly clock?: SampleClock;
   /** Applied after resolving any connections and before inversion. */
   readonly component?: TrackComponent;
   /** Keep original driver keys. Solving after interpolation preserves the constraint. */
@@ -24,7 +32,10 @@ export interface Track {
 }
 
 export function sampleTrack(track: Track, t: number): Frame | null {
-  const frame = sampleForward(track, t);
+  const { clock } = track;
+  const time = clock ? clock.offset + (clock.reverse ? -t : t) : t;
+  if (!Number.isFinite(time)) fail('EVAL-E008', 'Nonfinite local time');
+  const frame = sampleForward(track, time);
   return frame && resolvePose(track, frame);
 }
 
@@ -148,9 +159,19 @@ export function inverseFrame(frame: Frame): Frame {
 function sampleForward(track: Track, t: number): Frame | null {
   const frames = track.frames;
   if (frames.length === 0) return null;
-  if (frames.length === 1 || t <= 0) return normalizedFrame(frames[0]);
-  const position = t * track.rate;
+  if (frames.length === 1) return normalizedFrame(frames[0]);
   const last = frames.length - 1;
+  let position = t * track.rate;
+  if (track.cyclic) {
+    if (!Number.isFinite(position)) fail('EVAL-E008', 'Nonfinite cyclic frame index');
+    // Converting an integral offset to seconds and back can leave a value
+    // just below the seam (e.g. 1 / 49 * 49), where the last key may differ.
+    const tolerance = Math.min(1e-8, 4 * Number.EPSILON * Math.max(1, Math.abs(position)));
+    position %= last;
+    if (position < 0) position += last;
+    if (position <= tolerance || last - position <= tolerance) return normalizedFrame(frames[0]);
+  }
+  if (position <= 0) return normalizedFrame(frames[0]);
   if (position >= last) return normalizedFrame(frames[last]);
   const index = Math.floor(position);
   const left = frames[index];

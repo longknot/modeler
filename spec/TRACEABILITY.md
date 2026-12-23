@@ -75,6 +75,10 @@
 | ANIM-R068 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
 | ANIM-R069 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
 | ANIM-R070 | 0910-track-components.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/components.test.ts` |
+| ANIM-R071 | 1020-local-sampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/local-sampling.test.ts` |
+| ANIM-R072 | 1020-local-sampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/local-sampling.test.ts` |
+| ANIM-R073 | 1020-local-sampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/local-sampling.test.ts` |
+| ANIM-R074 | 1020-local-sampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/local-sampling.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |

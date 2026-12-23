@@ -4,12 +4,14 @@ title: Rule Evaluator
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # SPEC-0040 — Rule Evaluator
 
 ## Summary
+
+[SPEC-1020](1020-local-sampling.md) — Scope timed attachments to sampled invocations and wrap explicitly cyclic tracks.
 
 [SPEC-1010](1010-bezier-profiles.md) — Sample BEZIERTO in profile evaluation before standard sweep construction.
 
@@ -522,6 +524,8 @@ weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
 in reachable track/profile definitions is explicitly rejected.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1020. Scope timed attachments to sampled invocations and wrap explicitly cyclic tracks.
 
 - 2026-12-22 — SPEC-1010. Sample BEZIERTO in profile evaluation before standard sweep construction.
 

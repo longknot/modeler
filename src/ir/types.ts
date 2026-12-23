@@ -35,6 +35,7 @@ export interface SceneDef {
 }
 
 export interface Rule {
+  readonly cyclic?: true;
   /** Absolute seconds aligned with transform-only FRAME items on spline rules. */
   readonly splineTimes?: readonly number[];
   readonly animationMode?: 'rigid' | 'dynamic';
@@ -146,6 +147,7 @@ export interface Transform {
 }
 
 export interface CommandInvocation {
+  readonly sample?: { readonly offset: number; readonly reverse: boolean };
   readonly bezier?: readonly [
     x1: number,
     y1: number,

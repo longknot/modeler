@@ -19,6 +19,8 @@ SPEC-0900. Project after sampling the driver. Interpolate the complete pose of t
 
 SPEC-0910. Sample a named track with its own connections before selecting a component. Copy only that field into an identity pose, then invert and apply suffix links. Check retained variation on the selected output and preserve live connection failures.
 
+SPEC-1020. Timed cyclic reads wrap over N − 1 intervals. Scene-frame offsets and reversal compose before each read. Retain the binding clock for connection checks and bone replay. The scene timeline itself stays clamped.
+
 ## Model
 
 - SPEC-0570 uses unit orientation, shortest-path SLERP and independent linear

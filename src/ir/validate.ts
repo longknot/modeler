@@ -173,6 +173,8 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
   requireKind(rule, ['rule'], path);
   if (['BALL', 'MESH'].includes(asString(rule.name, `${path}.name`).toUpperCase()))
     fail('IR-E002', `${path}.name`, 'Name is a built-in drawable');
+  if (rule.cyclic !== undefined && rule.cyclic !== true)
+    fail('IR-E002', `${path}.cyclic`, 'Expected true');
   if (rule.animationMode !== undefined)
     validateEnum(rule.animationMode, ['rigid', 'dynamic'], `${path}.animationMode`);
   asFiniteNumber(rule.weight, `${path}.weight`);
@@ -231,6 +233,7 @@ function validateSpline(rule: Record<string, unknown>, path: string): void {
     if (
       item.kind !== 'command' ||
       item.name !== 'FRAME' ||
+      item.sample !== undefined ||
       item.profile !== undefined ||
       item.rails !== undefined ||
       item.continuation !== undefined ||
@@ -401,6 +404,10 @@ function validateProfileEligibility(scene: Record<string, unknown>, path: string
       const record = asRecord(item, itemPath);
       if (record.kind === 'command') {
         const name = asString(record.name, `${itemPath}.name`);
+        if (record.sample !== undefined) {
+          if (record.body !== null) walk(record.body, `${itemPath}.body`);
+          return;
+        }
         const glyphBuiltin =
           name.toUpperCase() === 'GLYPHS' && !ruleNames.has(name) && !isoNames.has(name);
         if (glyphBuiltin !== (record.glyphs !== undefined))
@@ -505,6 +512,28 @@ function validateCommandInvocation(
   path: string,
   sources: Map<number, number>,
 ): void {
+  if (value.sample !== undefined) {
+    const sample = asRecord(value.sample, `${path}.sample`);
+    if (!asString(value.name, `${path}.name`) || !Number.isFinite(sample.offset))
+      fail('IR-E002', path, 'Expected a sampled rule name and finite frame offset');
+    asBoolean(sample.reverse, `${path}.sample.reverse`);
+    for (const field of [
+      'material',
+      'profile',
+      'mesh',
+      'glyphs',
+      'bezier',
+      'bevel',
+      'rails',
+      'uvrect',
+    ]) {
+      if (value[field] !== undefined)
+        fail('IR-E002', path, 'A sampled rule cannot carry drawable metadata');
+    }
+    if (value.body !== null) validateShape(value.body, `${path}.body`, sources);
+    validateOptionalSourceRef(value.source, `${path}.source`, sources);
+    return;
+  }
   if (value.name === 'MATERIAL') {
     if (value.body !== null || value.material === undefined)
       fail('MAT-E003', path, 'MATERIAL requires a patch and null body');

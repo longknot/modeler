@@ -265,6 +265,51 @@ and opacity to RGBA8. Textures, UVs, transmission, IOR, reflectivity,
 cameras, lights and animation tracks are omitted. Empty or incomplete
 triangles and unbaked bone indices raise `ExportError` with code `EXP-E001`.
 
+### Playing a rule at a different time
+
+Use `sample(RULE, offset)` to start an animated rule ahead of or behind
+the scene. The offset is measured in scene frames, including fractions.
+At 36 fps, 18 frames advance the motion by half a second. Adding `reverse`
+starts at the same offset and then plays backward.
+
+```mdg
+startshape PAIR
+duration 8
+fps 36
+camerarule CAMERA
+lightrule STUDIO
+rule CAMERA { FRAME {z -5} }
+rule STUDIO { LIGHT {x -2 y 3 z -4 R 1 G 1 B 1} }
+
+rule KEY { FRAME {} }
+rule TURN cyclic { 72*[rz 5] KEY {} }
+rule MARKER : TURN { BALL {x .6 s .12} }
+rule WHEEL { BALL {s .08} MARKER {} }
+rule PAIR {
+  sample(WHEEL, 18)         {x -1}
+  sample(WHEEL, reverse 18) {x  1}
+}
+```
+
+Both markers start a quarter turn from the positive X axis. Each wheel
+passes its local time to its children. The clock stops at the invocation
+boundary, so the two wheels can share TURN and move independently.
+
+- `sample(WHEEL, -2.5)` reads 2½ frames earlier and moves forward.
+  `sample(WHEEL, reverse 18)` reads frame 18 minus the current frame.
+  Numeric parameters such as `$Offset` work in both forms.
+- Nested calls compose. Offsets use scene fps (default 24). Each track
+  then converts the resulting time to its own frame rate.
+- `cyclic` wraps a track over the intervals between its keys. TURN has
+  73 keys and 72 intervals, so it repeats every two seconds. Supply a
+  closing pose that matches the first for a smooth seam. Ordinary tracks
+  clamp. Put `cyclic` after any `fps` and before `spline` or an animation mode.
+- Indexed reads with `*` still visit all stored keys. Mark each newly
+  generated track that should loop. A pure `connect()` forwarding rule
+  inherits its driver's looping behavior.
+- Retained scenes with `cameratarget` require noncyclic camera and target
+  tracks. The scene timeline itself still ends at `duration`.
+
 ### Inverse tracks
 
 Prefix a track name with `~` after `*` or `:` to undo its transformation at

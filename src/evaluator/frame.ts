@@ -1,11 +1,12 @@
 import type { FrameProgram } from '../animation/program.js';
-import { type Track, trackVaries } from '../animation/tracks.js';
+import { type SampleClock, type Track, trackVaries } from '../animation/tracks.js';
 import type { Frame, Quat, Shape, Transform, Vec3, Vec4 } from '../ir/index.js';
 import { type MaterialPatch, validateMaterialPatch } from '../materials/index.js';
 import { axisAngle, multiply, normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { fail } from './errors.js';
 
 export interface MutableFrame {
+  clock?: SampleClock;
   animationMode?: 'rigid' | 'dynamic' | undefined;
   material?: MaterialPatch | undefined;
   /** Private recording metadata; never serialized into a public Frame. */
@@ -29,11 +30,13 @@ export function rootFrame(): MutableFrame {
 
 export function cloneFrame(
   frame: Frame & {
+    readonly clock?: SampleClock;
     readonly program?: FrameProgram | undefined;
     readonly animationMode?: 'rigid' | 'dynamic' | undefined;
   },
 ): MutableFrame {
   return {
+    ...(frame.clock && { clock: frame.clock }),
     ...(frame.program === undefined ? {} : { program: frame.program }),
     ...(frame.animationMode === undefined ? {} : { animationMode: frame.animationMode }),
     ...(frame.material === undefined ? {} : { material: validateMaterialPatch(frame.material) }),
@@ -187,6 +190,7 @@ export function applyBody(body: Shape | null, frame: MutableFrame): MutableFrame
 }
 
 export function replaceFrame(frame: MutableFrame, source: MutableFrame): void {
+  // Pose adoption (including continuation) leaves the lexical clock intact.
   frame.program = source.program;
   if (source.material === undefined) frame.material = undefined;
   else frame.material = validateMaterialPatch(source.material);

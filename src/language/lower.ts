@@ -588,6 +588,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
   return {
     kind: 'rule',
     name: rule.name,
+    ...(rule.cyclic && { cyclic: rule.cyclic }),
     ...(rule.splineTimes === undefined ? {} : { splineTimes: rule.splineTimes }),
     ...(rule.animationMode === undefined ? {} : { animationMode: rule.animationMode }),
     weight,
@@ -778,6 +779,12 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
   return {
     kind: 'command',
     name: command.name,
+    ...(command.sample && {
+      sample: {
+        offset: numericArgument(command.sample.offset, context.values, context.sourceId),
+        reverse: command.sample.reverse,
+      },
+    }),
     ...(command.continuation === undefined ? {} : { continuation: command.continuation }),
     body: command.body === null ? null : lowerShape(command.body, context),
     ...(command.profile === undefined ? {} : { profile: command.profile }),

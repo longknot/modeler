@@ -4,12 +4,14 @@ title: Retained Animation and Hierarchical Bones
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 # SPEC-0160 — Retained Animation and Hierarchical Bones
 
 ## Summary
+
+[SPEC-1020](1020-local-sampling.md) — Retain sampling clocks with track bindings and check live links per clock.
 
 SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
 Only explicit dynamic constructions may rebuild geometry; unsupported rigid
@@ -490,6 +492,8 @@ definitions is deferred with MAT-E004. Existing varying-RGBA fallback remains
 conservative when RGB supplies an explicit material base color.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1020. Retain sampling clocks with track bindings and check live links per clock.
 
 - 2026-12-19 — Implemented and verified ANIM-R011/027 and EVAL-R026.
   The new retained camera test first reproduced a frozen intermediate pose,

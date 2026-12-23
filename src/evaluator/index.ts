@@ -1,5 +1,6 @@
 import { type TrackBuilder, appendSpline } from '../animation/spline.js';
 import {
+  type SampleClock,
   type Track,
   indexedFrame,
   inverseAttachment,
@@ -249,6 +250,7 @@ class EvalState {
   private readonly queue: Invocation[] = [];
   private readonly tracks = new Map<string, Track>();
   private readonly clauseTracks = new Map<RuleIterator, Track>();
+  private readonly clockTracks = new Map<Track, Map<string, Track>>();
   private readonly inverseTracks = new Map<Track, Track>();
   private readonly collectingTracks = new Set<string>();
   private readonly maxiter: number;
@@ -343,7 +345,7 @@ class EvalState {
               !this.groups.has(item.name)
             )
               continue;
-            if (item.name === 'MATERIAL')
+            if (!item.sample && item.name === 'MATERIAL')
               fail('MAT-E004', 'Material authoring is deferred in track/profile definitions', name);
             if (item.body) shapes.push(item.body);
             if (this.groups.has(item.name)) pending.push(item.name);
@@ -536,15 +538,8 @@ class EvalState {
       return;
     }
 
-    if (item.name === 'MATERIAL') {
-      applyMaterial(task.frame, item.material);
-      this.remember(task.frame);
-      task.index++;
-      tasks.push(task);
-      return;
-    }
-    if (this.groups.has(item.name)) {
-      const target = applyBody(item.body, task.frame);
+    if (item.sample || this.groups.has(item.name)) {
+      const target = this.invocationFrame(item, task.frame);
       this.remember(target);
       task.index++;
       tasks.push(task);
@@ -556,7 +551,13 @@ class EvalState {
       });
       return;
     }
-
+    if (item.name === 'MATERIAL') {
+      applyMaterial(task.frame, item.material);
+      this.remember(task.frame);
+      task.index++;
+      tasks.push(task);
+      return;
+    }
     if (this.isosurfaces.has(item.name)) {
       if (this.mode === 'geometry') {
         const target = applyBody(item.body, task.frame);
@@ -603,7 +604,7 @@ class EvalState {
     }
     if (clause.mode === 'attach') {
       const next = cloneFrame(frame);
-      const { sampled, track } = this.attachment(clause, frameIndex);
+      const { sampled, track } = this.attachment(clause, frameIndex, frame.clock);
       if (sampled !== null) {
         if (this.recording && this.mode === 'geometry' && track && trackVaries(track))
           this.recording.timeDependentGeometry = true;
@@ -682,7 +683,12 @@ class EvalState {
         invertInput: index === 0 && !!clause.inverse,
       });
     }
-    const result = { frames: source.frames, rate: source.rate, connections };
+    const result = {
+      frames: source.frames,
+      rate: source.rate,
+      connections,
+      ...(source.cyclic && { cyclic: source.cyclic }),
+    };
     this.clauseTracks.set(clause, result);
     return result;
   }
@@ -721,19 +727,24 @@ class EvalState {
         driver.connections &&
         selected.body.items.length === 1 &&
         item?.kind === 'command' &&
+        !item.sample &&
         item.name.toUpperCase() === 'FRAME' &&
         !item.continuation &&
         item.body?.items.length === 0
       ) {
         const source = this.clauseTrack(driver);
-        const track = { ...source, rate: selected.fps ?? source.rate };
+        const track = {
+          ...source,
+          rate: selected.fps ?? source.rate,
+          ...(selected.cyclic && { cyclic: selected.cyclic }),
+        };
         this.tracks.set(name, track);
         return track;
       }
       const rate = this.trackRate(selected);
       const frames: Frame[] = [];
       this.collectTrackRule(selected, rootFrame(), 0, { frames, rate });
-      const track: Track = { frames, rate };
+      const track: Track = { frames, rate, ...(selected.cyclic && { cyclic: selected.cyclic }) };
       this.tracks.set(name, track);
       return track;
     } finally {
@@ -782,7 +793,7 @@ class EvalState {
     }
     if (clause.mode === 'attach') {
       const next = cloneFrame(frame);
-      const { sampled, track } = this.attachment(clause, frameIndex);
+      const { sampled, track } = this.attachment(clause, frameIndex, frame.clock);
       if (sampled !== null) {
         // Generating keyframes from a time-driven nested attachment is not a cached track.
         if (this.recording !== undefined && track !== undefined && trackVaries(track))
@@ -839,15 +850,15 @@ class EvalState {
         frame = this.collectTrackRepeat(item, frame, depth, output);
         continue;
       }
-      if (item.name.toUpperCase() === 'FRAME') {
+      if (!item.sample && item.name.toUpperCase() === 'FRAME') {
         const target = applyBody(item.body, frame);
         output.frames.push(this.freeze(target));
         replaceFrame(frame, target);
         this.remember(frame);
         continue;
       }
-      if (this.groups.has(item.name)) {
-        const target = applyBody(item.body, frame);
+      if (item.sample || this.groups.has(item.name)) {
+        const target = this.invocationFrame(item, frame);
         this.remember(target);
         const child = this.selectRule({
           name: item.name,
@@ -904,6 +915,7 @@ class EvalState {
   private attachment(
     clause: RuleIterator,
     index: number | null,
+    clock: SampleClock | undefined,
   ): { sampled: Frame | null; track?: Track } {
     const source = this.clauseTrack(clause);
     if (index !== null) {
@@ -916,6 +928,7 @@ class EvalState {
       track = this.inverseTracks.get(source) ?? inverseAttachment(source);
       this.inverseTracks.set(source, track);
     }
+    if (clock) track = this.withClock(track, clock);
     if (this.mode === 'profile' && this.profileName && trackVaries(track))
       this.contracts.varyingProfiles.add(this.profileName);
     if (track.connections) this.recording?.liveConnections.add(track);
@@ -1001,16 +1014,48 @@ class EvalState {
     }
   }
 
+  private invocationFrame(command: CommandInvocation, parent: MutableFrame): MutableFrame {
+    if (command.sample && !this.groups.has(command.name))
+      fail('EVAL-E006', `Unknown sampled rule "${command.name}"`, command.name);
+    const target = applyBody(command.body, parent);
+    if (command.sample) {
+      const { offset, reverse } = command.sample;
+      const inherited = parent.clock?.offset ?? 0;
+      const shift = offset / this.trackRate(null) + (reverse ? -inherited : inherited);
+      if (!Number.isFinite(shift)) fail('EVAL-E008', 'Nonfinite sample offset', command.name);
+      target.clock = { offset: shift, reverse: reverse !== (parent.clock?.reverse ?? false) };
+    }
+    return target;
+  }
+
+  // A clock-specific binding gives retained replay and live connection checks
+  // a common identity. All bindings share the underlying keys and guides.
+  private withClock(track: Track, clock: SampleClock): Track {
+    if (!clock.reverse && clock.offset === 0) return track;
+    let bindings = this.clockTracks.get(track);
+    if (!bindings) {
+      bindings = new Map();
+      this.clockTracks.set(track, bindings);
+    }
+    const key = `${clock.reverse ? '-' : '+'}:${clock.offset}`;
+    let binding = bindings.get(key);
+    if (!binding) {
+      binding = { ...track, clock };
+      bindings.set(key, binding);
+    }
+    return binding;
+  }
+
   private executeCommand(command: CommandInvocation, frame: MutableFrame, depth: number): void {
     const name = command.name.toUpperCase();
-    if (name === 'MATERIAL') {
-      applyMaterial(frame, command.material);
-      return;
-    }
-    if (this.groups.has(command.name)) {
-      const target = applyBody(command.body, frame);
+    if (command.sample || this.groups.has(command.name)) {
+      const target = this.invocationFrame(command, frame);
       this.remember(target);
       this.schedule({ name: command.name, frame: target, depth: depth + 1 });
+      return;
+    }
+    if (name === 'MATERIAL') {
+      applyMaterial(frame, command.material);
       return;
     }
     if (this.isosurfaces.has(command.name)) {
@@ -1136,19 +1181,21 @@ class EvalState {
         !command.body
       )
         fail('GEO-E005', 'Invalid RAILWARP scope');
+      const warpRoot = (): MutableFrame => ({
+        ...rootFrame(),
+        ...(frame.clock && { clock: frame.clock }),
+      });
       const collectRail = (name: string) => {
         if (!this.groups.has(name)) fail('EVAL-E009', `Unknown rail "${name}"`, name);
         const r = this.collectWarp('rail', () =>
-          this.schedule({ name, frame: rootFrame(), depth: depth + 1 }),
+          this.schedule({ name, frame: warpRoot(), depth: depth + 1 }),
         );
         return r.points;
       };
       const lower = collectRail(command.rails.lower);
       const upper = collectRail(command.rails.upper);
       const body = command.body;
-      const source = this.collectWarp('body', () =>
-        this.executeShape(body, rootFrame(), depth + 1),
-      );
+      const source = this.collectWarp('body', () => this.executeShape(body, warpRoot(), depth + 1));
       if (!source.rect) fail('GEO-E005', 'Warp requires UVRECT');
       try {
         this.profileContours.push(

@@ -4,12 +4,14 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # SPEC-0010 — Language Grammar
 
 ## Summary
+
+[SPEC-1020](1020-local-sampling.md) — Extend rule references with sample calls and rule headers with cyclic.
 
 [SPEC-1010](1010-bezier-profiles.md) — Extend command with the BEZIERTO production and exact rule shadowing.
 
@@ -231,10 +233,10 @@ assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
 rule         = spline_rule | ordinary_rule ;
-spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , "spline" , "{", timed_frame, timed_frame, { timed_frame }, "}" ;
+spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , [ "cyclic" ] , "spline" , "{", timed_frame, timed_frame, { timed_frame }, "}" ;
 timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
 ordinary_rule = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
-               [ "fps" , numeric_value ] , [ "rigid" | "dynamic" ] , shape ;
+               [ "fps" , numeric_value ] , [ "cyclic" ] , [ "rigid" | "dynamic" ] , shape ;
 iterator_clause = ( ":" | "*" ) , [ "~" ] , operand , { link } ;
 operand      = ident | component , "(" , ident , ")" ;
 component    = "rotation" | "position" | "scale" | "color" | "weight" ;
@@ -245,7 +247,8 @@ command      = bezierto | profile_command | ident , [ shape ] ;
 bezierto     = "BEZIERTO", "(", pair, ",", pair, ",", pair, [ ",", numeric_value ], ")" ;
 pair         = numeric_value, ",", numeric_value ;
 profile_command = ( "LINETO" | "ALINETO" ) , [ "(" , ident , ")" ] , [ shape ] ;
-rule_ref     = ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
+sample_call  = "sample", "(", ident, ",", [ "reverse" ], numeric_value, ")", [ shape ] ;
+rule_ref     = sample_call | ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
 repeat       = [ numeric_value ] , [ "/" , numeric_value ] , "*" ,
                ( "{" , { transform } , "}" | "[" , { transform } , "]" ) ,
                repeat_target ;
@@ -645,6 +648,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1020. Extend rule references with sample calls and rule headers with cyclic.
 
 - 2026-12-22 — SPEC-1010. Extend command with the BEZIERTO production and exact rule shadowing.
 

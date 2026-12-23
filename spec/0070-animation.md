@@ -4,12 +4,14 @@ title: Animation and Timeline
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-21
+updated: 2026-12-23
 ---
 
 # SPEC-0070 — Animation and Timeline
 
 ## Summary
+
+[SPEC-1020](1020-local-sampling.md) — Read cyclic tracks over N − 1 intervals while the scene timeline still clamps.
 
 SPEC0820 supersedes implicit rigid/whole-scene CPU fallback allowances below.
 Only explicit dynamic constructions may rebuild geometry; unsupported rigid
@@ -205,6 +207,8 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-23 — SPEC-1020. Read cyclic tracks over N − 1 intervals while the scene timeline still clamps.
 
 - 2026-12-21 — Verified after independent conformance review, six timeline tests, both check suites and native Chrome playback. Knots advanced from 12.55 to 12.56 seconds on the first changed frame after the rebuild.
 
