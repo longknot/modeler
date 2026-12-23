@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Modeler 0.3.1 — 2026-12-23
+
+- Synchronized the manifest, both root lockfile versions and runtime VERSION
+  for @longknot/modeler 0.3.1 under SPEC-0810. Dependencies are unchanged.
+- Independent specification and conformance reviews passed. Node 24 library
+  checks passed with 1217 tests passing and 18 skipped. The isolated install
+  verified ESM imports, strict TypeScript in both resolution modes, UMD
+  rendering and WebGL2 and WebGPU HDR. The installed ESM and UMD builds
+  compiled the README examples for local sampling and resampling.
+- Verified tarball retained at
+  /tmp/modeler-npm-release-aBzygV/artifacts/longknot-modeler-0.3.1.tgz
+  with SHA256 e9aff61bc8fa7cb477e1e1c5043562bd2fd737be540213077232e5f993b5279e.
+- Local main only. Publication remains a separate owner decision. No tag,
+  push or registry write. Three pre-existing spike directories remain
+  untracked. No open questions for package preparation.
+
+## Historical handovers
+
 ### Uniform arc-length resampling — 2026-12-23
 
 - SPEC-1030 adds resample(PATH, intervals) inside star and colon iterators.
@@ -25,7 +43,6 @@
   No publication or push. Three pre-existing spike directories remain
   untracked. Playground gallery edits are separate.
 
-## Historical handovers
 
 ### Local frame sampling and cyclic tracks — 2026-12-23
 
