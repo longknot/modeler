@@ -4,12 +4,14 @@ title: Automatic raster selection and material preview
 status: Verified
 owners: [core]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # SPEC-0980 — Automatic raster selection and material preview
 
 ## Summary
+
+SPEC-1080 — Accept an explicit bilingual surface hook for automatic raster selection.
 
 SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
@@ -144,6 +146,8 @@ An additive host API. Existing synchronous callers retain WebGL2.
 None.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1080 — Accept an explicit bilingual surface hook for automatic raster selection.
 
 - 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 

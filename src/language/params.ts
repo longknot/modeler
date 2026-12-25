@@ -5,6 +5,7 @@ import type { Span } from './token.js';
 export type ParamValue = number | boolean | string;
 
 export interface ParamDef {
+  readonly live?: true;
   readonly name: string;
   readonly type: 'int' | 'float' | 'bool' | 'enum';
   readonly defaultValue: ParamValue;
@@ -111,6 +112,12 @@ export function validateParamDeclaration(decl: Param): Checked<ParamDef> {
     return fail('PARAM-E001', `Unknown parameter type "${decl.paramType}"`, decl.span);
   }
   const type = decl.paramType as ParamDef['type'];
+  if (decl.live && ((type !== 'int' && type !== 'float') || decl.min === null || decl.max === null))
+    return fail(
+      'PARAM-E001',
+      'Live parameters require an int or float with a finite range',
+      decl.span,
+    );
   const literal = decl.defaultValue;
   const defaultValue = literalValue(literal);
 
@@ -159,6 +166,7 @@ export function validateParamDeclaration(decl: Param): Checked<ParamDef> {
 
   return ok({
     name: decl.name,
+    ...(decl.live && { live: true }),
     type,
     defaultValue: checked.value,
     min: decl.min,

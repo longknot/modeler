@@ -4,7 +4,7 @@ title: Webapp Actions Menu and Scene Parameter Overlay
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # SPEC-0710 — Webapp Actions Menu and Scene Parameter Overlay
@@ -34,7 +34,7 @@ and its popup. Overlay means the parameter region positioned inside the scene wi
 
 - **RND-R151** (MUST) The rightmost top toolbar action MUST be a locally bundled Codicon menu button opening Compile, Export STL and Export PNG actions with descriptive names, retained disabled states and compile shortcut; menu actions MUST support keyboard navigation and dismissal. The menu MUST also include a Documentation anchor to https://longknot.github.io/modeler-docs/, opening a new tab with noopener noreferrer, participating in the same keyboard navigation, Enter/Space activation and selection dismissal, and remaining available during scene loading or compile errors.
 - **RND-R152** (MUST) Presets and parameters MUST live inside a scene overlay shown on mouse/pen hover over the scene window, also operable by a Parameters toggle through keyboard/touch; absent metadata MUST hide the empty overlay and toggle.
-- **RND-R153** (MUST) The overlay MUST place presets before vertically stacked parameters, using bounded numeric sliders with current value readouts while retaining boolean/enum controls; numeric edits and preset applications MUST update the scene and controls without replacing the active slider or losing its focus/drag. Manual edits MUST preserve other explicit overrides, including those from the selected preset. Slider input MUST update its readout immediately and coalesce the expensive preview work outside the input handler. Successful parameter and preset updates on unchanged source MUST preserve playback time and playing or paused state.
+- **RND-R153** (MUST) The overlay MUST place presets before vertically stacked parameters, using bounded numeric sliders with current value readouts while retaining boolean/enum controls; numeric edits and preset applications MUST update the scene and controls without replacing the active slider or losing its focus/drag. Manual edits MUST preserve other explicit overrides, including those from the selected preset. Slider input MUST update its readout immediately and coalesce expensive recompilation outside the input handler. Live pose updates follow SPEC-1060. Successful parameter and preset updates on unchanged source MUST preserve playback time and playing or paused state.
 - **RND-R154** (MUST) Opening/closing the menu or overlay MUST preserve source, parameters, canvas and geometry, leave camera interaction outside the overlay usable, and keep overlays out of PNG/STL exports.
 - **RND-R155** (MUST) Menu and overlay MUST fit desktop, phone and short landscape viewports with scrollable content when needed, usable focus and touch targets, hidden controls excluded from keyboard/AT traversal, and text fallback if the icon font fails.
 
@@ -77,7 +77,9 @@ setParams. Manual numeric, boolean and enum edits replace one key and clear
 preset selection. Selecting a preset still replaces the overrides with the
 preset assignments (SPEC-0100). Never freeze unedited defaults as overrides.
 
-On slider input, update the native control, readout and pending overrides
+Live numeric controls on the current compiled source use immediate retained updates under SPEC-1060. The following debounce policy applies to controls requiring compilation.
+
+On ordinary slider input, update the native control, readout and pending overrides
 synchronously. Restart a 100 ms trailing timer for the entire parameter panel.
 After a quiet interval, compile the latest values once. Timing refers to when
 the timer is scheduled, not a deadline on browser execution. Do not compile
@@ -179,6 +181,8 @@ controls remain; numeric controls keep existing engine bounds and update behavio
 None. Keyboard/touch Parameters toggle complements the requested hover behavior.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1060 permits immediate pose-only slider changes.
 
 - 2026-12-21 — Verified after independent conformance review, both check suites and twelve native Chrome tests. Knots retained other overrides across three rapid edits with one rebuild and preserved paused, active and completed playback.
 

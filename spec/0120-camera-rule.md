@@ -4,12 +4,14 @@ title: Scene Camera Rule
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-11-18
+updated: 2026-12-25
 ---
 
 # SPEC-0120 — Scene Camera Rule
 
 ## Summary
+
+SPEC-1070 — Allow direct live transforms on one untargeted camera frame.
 
 Defines the first scene-camera iteration: a `camerarule` supplies a free
 position/orientation pose sampled at time `t`, using the same quaternion
@@ -232,6 +234,8 @@ fov remains deferred and mouse behavior is specified by SPEC-0170.
 - Whether a global mode is ever needed to disable a declared target.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1070 — Allow direct live transforms on one untargeted camera frame.
 
 - 2026-11-18 — SPEC-0180 and companion amendments Implemented and Verified
   after independent conformance-reviewer PASS. Current-view quaternion

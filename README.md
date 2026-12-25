@@ -103,6 +103,72 @@ Seeded generation makes variation repeatable. Seeking to the same animation time
 reproduces the same evaluated scene, making it practical to compare designs,
 capture specific poses, and export reproducible results.
 
+### Move joints without rebuilding the scene
+
+Use a bounded `param live float` or `param live int` for direct rotations
+(`rx`, `ry`, `rz`) or translations (`x`, `y`, `z`). Place the wrist under the
+elbow so it follows both joints. The base stays fixed.
+
+```ts
+const result = view.compile(`
+  param live float Shoulder = 30 [-90, 90]
+  param live float Elbow = 15 [-120, 120]
+  startshape ARM
+  rule ARM { BALL { s .14 } UPPER { rz $Shoulder } }
+  rule UPPER { BALL { y .5 s .10 } LOWER { y .5 rz $Elbow } }
+  rule LOWER { BALL { y .4 s .07 } }
+`);
+if (result.ok) view.setLiveParams({ Shoulder: 35, Elbow: 60 });
+```
+
+`getParams()` marks these controls with `live: true`. Each patch updates the
+pose at the current playback time, including shadows and subsequent exports.
+Unspecified joints keep their poses. An invalid patch throws `API-E004` and
+leaves the pose unchanged. Live scenes must be fully rigid and fit the backend
+bone limit. Use ordinary parameters and `setParams()` followed by `compile()`
+for shape, scale, profiles, repeat increments, track definitions or dynamic scenes.
+
+### Walk through a scene
+
+Use an untargeted camera with one frame. This camera starts at eye height
+and looks down the negative Z axis. Focus the canvas, then use the arrows
+or WASD to walk and turn, Q/E to strafe, Shift to sprint and drag to look.
+
+```ts
+import { attachFirstPersonControls, createModeler } from '@longknot/modeler';
+
+const view = createModeler({ element: canvas });
+const result = view.compile(`
+  startshape S
+  fov 70
+  param live float X = 0 [-10,10]
+  param live float Z = 3 [-10,10]
+  param live float Heading = 180 [-180,180]
+  param live float Pitch = 0 [-80,80]
+  camerarule PLAYER
+  rule PLAYER { FRAME { x $X y 1.6 z $Z ry $Heading rx $Pitch } }
+  rule S { BALL { y 1.6 s .6 } }
+`);
+if (!result.ok) throw Error(result.diagnostics[0]?.message);
+const detach = attachFirstPersonControls(view, canvas, {
+  speed: 2.5,
+  turnSpeed: 90,
+  mouseLook: true,
+  resolveMove: (from, to) => Math.hypot(to[0], to[2]) < .9 ? from : to,
+});
+// Call detach() before disposing the view or replacing the scene.
+```
+
+The optional `resolveMove` callback accepts and returns world positions in
+authored units. A live `Y` enables vertical movement through this callback.
+Use `bindings` to map parameter names and `onMove` to update a HUD. Set
+`pointerLock: true` to request pointer lock on a primary gesture.
+`view.getLiveParams()` returns a snapshot, including active defaults.
+
+`fov` accepts a literal or a parameter in vertical degrees from 1 to 179.
+`view.setFov(84)` overrides it until `resetCamera()` or successful compilation.
+`getCamera().fov` remains in radians. The default is 40 degrees.
+
 ## Choose how the scene looks
 
 Use `await createModelerAsync({ element: canvas })` for an interactive preview.
@@ -112,8 +178,8 @@ Both preview textured and untextured materials with studio lighting or an HDR pa
 
 | Renderer | Main capabilities |
 | --- | --- |
-| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, HDR lighting, textured studio materials, Phong image mapping or custom GLSL shaders. |
-| WebGPU raster | Real-time material preview, custom WGSL shaders, an optional HDR environment material profile, and image textures on geometry with UVs. |
+| WebGL2 | Real-time geometry preview, vertex colors, lights, animation, HDR lighting, optional soft shadows, textured studio materials, Phong image mapping or custom GLSL shaders. |
+| WebGPU raster | Real-time material preview, custom WGSL shaders, optional soft shadows, an HDR environment material profile, and image textures on geometry with UVs. |
 | WebGPU path tracer | Progressive rendering, soft shadows, indirect lighting, glossy and metallic reflections, smooth clear glass, HDR environments, and optional mirror-caustic photon mapping. |
 
 Author surface materials with base color, glossiness, reflectivity, metallicity,
@@ -191,6 +257,71 @@ and WebGPU keeps the mapped shader. For HDR lighting on either raster backend us
 `{ images, environmentMap }`. Custom shaders and the path tracer cannot use
 these image bindings.
 
+### Customize textured surfaces
+
+Pass a trusted fragment function to keep native material sampling, camera
+and light bindings, and optional shadows. For example, add a blue rim to
+the studio result on explicit materials with this WebGL2 hook.
+
+```ts
+const view = createModeler({
+  element: canvas, images,
+  surfaceShader: `
+    vec4 shadeSurface(vec4 shaded, vec3 base, vec3 normal, vec3 eye) {
+      float edge = pow(1.0 - clamp(dot(normal, eye), 0.0, 1.0), 3.0);
+      return vec4(shaded.rgb + edge * vec3(0.1, 0.3, 0.5), shaded.a);
+    }`,
+});
+```
+
+`base` includes the linear texture sample. Return display RGBA.
+`createModelerAsync` takes a `surfaceShader` pair with `webgl2` and `webgpu`
+sources. The WGSL function receives an additional first argument
+`vertex: Vertex`. See [the shader interface](spec/1080-custom-surface-shaders.md)
+for material fields, samplers and shadow access. This host option is
+incompatible with full shader overrides and HDR environment maps.
+
+### Reflect a scene and process the finished frame
+
+Use one planar mirror on either raster backend. This WebGL2 example reflects
+the scene above y = 0 onto an existing horizontal floor, then softens bright
+highlights. The optional noise image is a top-first RGBA8 data map.
+
+```ts
+const view = createModeler({
+  element: canvas,
+  planarReflection: {
+    plane: [0, 1, 0, 0], resolutionScale: .5, roughness: .25, strength: .35,
+  },
+  auxiliaryImages: { noise },
+  postShader: `
+    vec4 postProcess(vec2 uv, vec2 size, float time) {
+      vec4 c = sceneColor(uv, 0.);
+      vec3 halo = max(sceneColor(uv, 3.).rgb - .6, vec3(0.));
+      float grain = aux_noise(fract(uv * size / 128.)).r - .5;
+      return vec4(c.rgb + .2 * halo + grain * .012, c.a);
+    }`,
+});
+```
+
+- **Reflection.** The positive side of the plane is visible in the mirror.
+  The equation is `dot(plane.xyz, world) + plane.w = 0`. The renderer draws
+  the scene a second time at the chosen scale. The built-in mix applies to
+  coplanar faces. A surface hook can use `planarReflection(world, offset)`
+  for distorted reflections and `reflectionPass()` to omit details.
+- **Post-processing.** `sceneColor(uv, lod)` reads display color from the
+  finished scene. `sceneDepth(uv)` gives raw nonlinear window depth for a
+  perspective camera. UV starts at the top left. The shader receives the
+  actual output size, including for PNG export, and time in seconds.
+- **Auxiliary images.** Up to four named maps are available as `aux_NAME(uv)`
+  in both hooks. The renderer samples the normalized channels directly, so
+  masks, lookup tables and noise retain their original values.
+
+Use `{ webgl2, webgpu }` source pairs for `postShader` with `createModelerAsync`.
+These options are independent, with no extra passes when omitted. They use
+the built-in raster shaders and exclude HDR environment maps and raw shader
+overrides. See [the full effect interface](spec/1090-raster-effects.md).
+
 ## HDR environment lighting
 
 Pass a decoded equirectangular panorama as `environmentMap`. The async view
@@ -208,6 +339,44 @@ Rotation is in radians. A positive turn samples increasing longitude.
 Intensity affects the background, diffuse illumination, reflections and
 refraction. At zero intensity, authored lights and emission still contribute.
 Use a scene manifest in the playground to load a Radiance HDR file.
+
+## Raster shadows
+
+Enable soft shadows on a built-in WebGL2 or WebGPU shader with the
+`shadows` option. Both view factories and both raster backend factories
+accept the same settings. Omit the option, pass `false` or set strength to
+zero to skip the shadow pass and its GPU allocations.
+
+```ts
+const view = await createModelerAsync({
+  element: canvas,
+  shadows: { mode: 'contact', ground: 0, strength: 0.8, softness: 0.6, resolution: 512 },
+});
+```
+
+- **Contact** (default) projects a soft footprint onto an existing horizontal
+  surface at world Y = `ground`. Include the floor in your model. By default
+  all geometry above the floor casts shadows and the map fits automatically.
+  Use `casters: 'moving'` to exclude geometry on bone zero, and
+  `bounds: [centerX, centerZ, width]` to keep the square footprint area fixed
+  during animation.
+- **PCSS** (`shadows: { mode: 'pcss' }`) casts shadows between surfaces and
+  lets objects shadow themselves. Each of up to four direct lights uses its
+  own position and radius. A positive radius softens edges as the gap between
+  caster and receiver grows. A zero or omitted radius gives hard shadows.
+  HDR lighting and reflections remain visible in shadow.
+
+Strength and softness range from 0 to 1. Map resolution can be 128, 256,
+512 (default) or 1024. PCSS reserves six faces per light slot, using 24 MiB
+at 512 or 96 MiB at 1024 for the color maps alone. Camera-only changes reuse
+the maps. For animated scenes, PCSS filters up to 48 samples per pixel per
+light. Reducing the preview dimensions or the number of shadow-casting lights
+can save more time than lowering map resolution. Both modes treat casters
+as opaque and require built-in shading.
+
+Store settings in a scene's `render.shadows` or override them on a preset.
+When creating the view, pass `preset?.render?.shadows ?? manifest.render?.shadows`
+to honor an explicit `false`. A standalone MDG carries no shadow settings.
 
 ## Animate, explore, and export
 

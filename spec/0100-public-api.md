@@ -4,12 +4,20 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
+
+SPEC-1070 and SPEC-1080 — Expose camera controls, live values, field of view and custom surface functions.
+
+[SPEC-1060](1060-live-pose-parameters.md) — Expose optional live metadata and atomic setLiveParams updates at the current time.
+
+SPEC-1050 adds optional shadows to root and raster options, ShadowOptions to root and render exports and render.shadows to SceneRender. This dedicated raster setting is an exception to the omitted features rule of SPEC-0130. The generic features array and disabled feature lists retain their previous contract.
 
 [SPEC-1030](1030-track-resampling.md) — Expose optional RuleIterator.intervals in the AST and SceneDef v1. Runtime method signatures stay unchanged.
 
@@ -300,6 +308,11 @@ export class CameraError extends Error {
   readonly code: string; // "CAM-E001"
 }
 
+// FirstPersonControlsOptions is exported at the root and specified in SPEC-1070.
+export function attachFirstPersonControls(
+  view: ModelerView, canvas: HTMLCanvasElement, options?: FirstPersonControlsOptions
+): () => void;
+
 export function attachOrbitControls(
   view: ModelerView,
   canvas: HTMLCanvasElement,
@@ -312,6 +325,10 @@ export interface ModuleResolver {
 }
 
 export interface ModelerOptions {
+  readonly planarReflection?: false | PlanarReflectionOptions; // root and render type exports per SPEC-1090
+  readonly auxiliaryImages?: TextureImages;
+  readonly postShader?: string; // AsyncModelerOptions uses {webgl2: string, webgpu: string}
+  readonly surfaceShader?: string; // AsyncModelerOptions uses {webgl2: string, webgpu: string}
   /** Required when `backend` is omitted; never read when `backend` is set. */
   readonly element?: HTMLElement;
   readonly params?: Params;
@@ -322,6 +339,7 @@ export interface ModelerOptions {
 }
 
 export interface ParamMetadata {
+  readonly live?: true;
   readonly name: string;
   readonly type: 'int' | 'float' | 'bool' | 'enum';
   readonly defaultValue: ParamValue;
@@ -353,6 +371,9 @@ export interface ModelerView {
   getPresets(): Readonly<Record<string, Params>>;
   getParamValues(): Params;
   setParams(params: Params): void;
+  setLiveParams(patch: Readonly<Record<string, number>>): void;
+  getLiveParams(): Readonly<Record<string, number>>;
+  setFov(degrees: number): void;
   getCamera(): CameraView;
   orbit(dx: number, dy: number): void;
   pan(dx: number, dy: number): void;
@@ -448,7 +469,7 @@ rotation tuple; current-view interaction has no pitch limit.
 
 - A successful compile records the declared `ParamDef`/`PresetDef` metadata
   produced by lowering. `getParams()` returns a new array of `ParamMetadata`
-  projected from it (`name`, `type`, `defaultValue`, `min`, `max`, `items`);
+  projected from it (`name`, `type`, `defaultValue`, `min`, `max`, `items` and optional `live`).
   `getPresets()` returns a new object whose values are fresh shallow copies.
   Both are empty before the first successful compile and after a failed compile.
 - `setParams` accepts a plain object whose values are finite numbers, booleans,
@@ -460,6 +481,9 @@ rotation tuple; current-view interaction has no pitch limit.
 - `setParams` does not re-evaluate or invalidate compiled state; callers call
   `compile` again to apply new values. Selecting a preset means passing its
   `values` to `setParams` before compiling.
+- `setLiveParams` validates a partial map against compiled live declarations and
+  submits the pose immediately. SPEC-1060 defines atomicity and interaction with
+  staged overrides, playback and export.
 - `ParamMetadata` mirrors the `PARAM` declaration metadata projected from
   `spec/0025`; declarations themselves are not stored in the IR.
 
@@ -783,6 +807,12 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
+
+- 2026-12-25 — SPEC-1070 and SPEC-1080 — Expose camera controls, live values, field of view and custom surface functions.
+
+- 2026-12-25 — SPEC-1060. Expose optional live metadata and atomic setLiveParams updates at the current time.
 
 - 2026-12-23 — SPEC-1030. Expose optional RuleIterator.intervals in the AST and SceneDef v1. Runtime method signatures stay unchanged.
 
@@ -1291,3 +1321,4 @@ remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
 - 2026-12-10 — Version0.1.1 amendment Implemented then Verified: focused smoke passes after recorded mismatch failure; independent conformance review found no gaps; full Node24.24.0 npm run check exit0 (1030pass17existing optional skips, types/lint/spec/trace/ES+UMD/declarations green). Built ESM VERSION and UMD Modeler.VERSION both report0.1.1. No dependency, identity, privacy, tagging or publication changes.
 
 - 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
+- 2026-12-25 — SPEC-1050 adds optional shadows to root and raster options, ShadowOptions to root and render exports and render.shadows to SceneRender. This dedicated raster setting is an exception to the omitted features rule of SPEC-0130. The generic features array and disabled feature lists retain their previous contract.

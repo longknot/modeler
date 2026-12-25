@@ -1,5 +1,5 @@
 /** Fixed studio lighting for raster surfaces. Keep the two raster profiles in sync. */
-export const STUDIO_WGSL = `
+export const STUDIO_WGSL = (pcss: boolean) => `
 fn studio(direction:vec3<f32>,gloss:f32)->vec3<f32>{
  let sky=mix(vec3<f32>(.13,.11,.10),vec3<f32>(.64,.74,.92),direction.y*.5+.5);
  let box=max(dot(direction,normalize(vec3<f32>(-.55,.74,.4))),0.0);
@@ -21,12 +21,12 @@ fn preview(vertex:Vertex,n:vec3<f32>,eye:vec3<f32>,base:vec3<f32>)->vec3<f32>{
  for(var i=0u;i<u32(state.count.x);i++){
    let light=safeNormal(state.lightPositions[i].xyz-vertex.world);
    let highlight=pow(max(dot(reflected,light),0.0),2.0+gloss*gloss*126.0);
-   color+=state.lightColors[i].xyz*(diffuse*max(dot(n,light),0.0)+f*highlight);
+   color+=${pcss ? 'visibility(i,vertex.world,n)*' : ''}state.lightColors[i].xyz*(diffuse*max(dot(n,light),0.0)+f*highlight);
  }
  return sqrt(vec3<f32>(1)-exp(-max(color,vec3<f32>(0))));
 }`;
 
-export const STUDIO_GLSL = `
+export const STUDIO_GLSL = (pcss: boolean) => `
 uniform vec4 uEmissionMetal;
 uniform vec4 uSurface;
 vec3 studio(vec3 direction,float gloss){
@@ -49,7 +49,7 @@ vec3 preview(vec3 base, vec3 n,vec3 eye){
    vec3 delta=uLightPosition[i]-vWorldPosition;
    vec3 light=length(delta)>0. ? normalize(delta) : vec3(0);
    float highlight=pow(max(dot(reflected,light),0.),2.+gloss*gloss*126.);
-   color+=uLightColor[i]*(diffuse*max(dot(n,light),0.)+f*highlight);
+   color+=${pcss ? 'visibility(i,vWorldPosition,n)*' : ''}uLightColor[i]*(diffuse*max(dot(n,light),0.)+f*highlight);
  }
  return sqrt(1.-exp(-max(color,vec3(0))));
 }`;

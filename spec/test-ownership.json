@@ -5,6 +5,7 @@
     "ANIM-R043",
     "ANIM-R044",
     "ANIM-R045",
+    "ANIM-R082",
     "CAM-R041",
     "GEO-R031",
     "GEO-R032",
@@ -40,6 +41,7 @@
     "GOV-R008",
     "GOV-R009",
     "GOV-R010",
+    "GOV-R013",
     "MSH-R007",
     "RND-R079",
     "RND-R080",
@@ -121,6 +123,14 @@
     "RND-R188",
     "RND-R192",
     "RND-R195",
-    "RND-R199"
+    "RND-R199",
+    "RND-R200",
+    "RND-R201",
+    "RND-R205",
+    "RND-R214",
+    "RND-R215",
+    "RND-R216",
+    "RND-R217",
+    "RND-R218"
   ]
 }

@@ -25,6 +25,28 @@ export function isAngleUnit(name: string): boolean {
   return ANGLE_UNITS.has(name);
 }
 
+// These units are defined and monotone over every finite interval.
+export function validLiveAngle(mode: string, min: number, max: number): boolean {
+  return (
+    [
+      'd',
+      'degrees',
+      'a',
+      'arcdegrees',
+      'r',
+      'radians',
+      'o',
+      'orbits',
+      'periods',
+      'revolutions',
+      't',
+      'tangent',
+    ].includes(mode) &&
+    Number.isFinite(toRadians(min, null, mode)) &&
+    Number.isFinite(toRadians(max, null, mode))
+  );
+}
+
 export function toRadians(value: number, unit: string | null, angleMode: string): number {
   const mode = unit ?? angleMode;
   switch (mode) {

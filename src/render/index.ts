@@ -41,3 +41,5 @@ export {
   type TextureImage,
   type TextureImages,
 } from './texture-images.js';
+
+export type { PlanarReflectionOptions, ShadowOptions } from './types.js';

@@ -4,12 +4,16 @@ title: AST-to-IR Scene Lowering
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # SPEC-0035 — AST-to-IR Scene Lowering
 
 ## Summary
+
+SPEC-1070 — Lower degree-valued lens directives with optional live bindings.
+
+[SPEC-1060](1060-live-pose-parameters.md) — Keep live bindings alongside the numeric initial transform.
 
 [SPEC-1030](1030-track-resampling.md) — Lower resampling counts to positive safe integers.
 
@@ -453,6 +457,10 @@ returned
   v1 rejects both by design (`SPEC-0025`).
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1070 — Lower degree-valued lens directives with optional live bindings.
+
+- 2026-12-25 — SPEC-1060. Keep live bindings alongside the numeric initial transform.
 
 - 2026-12-23 — SPEC-1030. Lower resampling counts to positive safe integers.
 

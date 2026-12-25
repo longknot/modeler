@@ -1,3 +1,4 @@
+import { validLiveAngle } from '../language/units.js';
 import { validateMaterialPatch } from '../materials/index.js';
 import { validBezierSegments } from './bezier.js';
 import { validIntervals } from './intervals.js';
@@ -273,6 +274,15 @@ function validateSettings(value: unknown, path: string, sources: Map<number, num
   asNullableString(settings.startshape, `${path}.startshape`);
   asNullableFiniteNumber(settings.minsize, `${path}.minsize`);
   asNullableFiniteNumber(settings.duration, `${path}.duration`);
+  if (settings.fov !== undefined) {
+    const degrees = asFiniteNumber(settings.fov, `${path}.fov`);
+    if (degrees < 1 || degrees > 179) fail('IR-E002', `${path}.fov`, 'Expected 1 to 179 degrees');
+  }
+  if (
+    settings.fovParam !== undefined &&
+    (!asString(settings.fovParam, `${path}.fovParam`) || settings.fov === undefined)
+  )
+    fail('IR-E002', `${path}.fovParam`, 'Expected a live name paired with fov');
   const fps = asNullableFiniteNumber(settings.fps, `${path}.fps`);
   if (fps !== null && fps <= 0) {
     fail('IR-E002', `${path}.fps`, 'fps must be positive');
@@ -489,9 +499,23 @@ function validateTransform(
 ): void {
   if (value.continuation !== undefined)
     fail('IR-E002', path, 'Transform cannot carry continuation');
-  asString(value.key, `${path}.key`);
+  const key = asString(value.key, `${path}.key`);
   asFiniteNumber(value.value, `${path}.value`);
-  asNullableString(value.unit, `${path}.unit`);
+  const unit = asNullableString(value.unit, `${path}.unit`);
+  if (value.live !== undefined) {
+    const live = asRecord(value.live, `${path}.live`);
+    const min = asFiniteNumber(live.min, `${path}.live.min`);
+    const max = asFiniteNumber(live.max, `${path}.live.max`);
+    const mode = asNullableString(live.angleMode, `${path}.live.angleMode`);
+    const valid =
+      mode === null
+        ? ['x', 'y', 'z'].includes(key) && unit === null
+        : ['rx', 'ry', 'rz'].includes(key) &&
+          (unit === null || unit === mode) &&
+          validLiveAngle(mode, min, max);
+    if (!asString(live.name, `${path}.live.name`) || min > max || !valid)
+      fail('IR-E002', `${path}.live`, 'Invalid live transform binding');
+  }
   validateOptionalSourceRef(value.source, `${path}.source`, sources);
 }
 
@@ -508,7 +532,9 @@ function validateRepeat(
   asBoolean(value.includeZero, `${path}.includeZero`);
   asArray(value.transforms, `${path}.transforms`).forEach((transform, index) => {
     const transformPath = `${path}.transforms[${index}]`;
-    validateTransform(asRecord(transform, transformPath), transformPath, sources);
+    const increment = asRecord(transform, transformPath);
+    if (increment.live !== undefined) fail('IR-E002', transformPath, 'Live repeat increment');
+    validateTransform(increment, transformPath, sources);
   });
   validateShape(value.body, `${path}.body`, sources);
   validateOptionalSourceRef(value.source, `${path}.source`, sources);

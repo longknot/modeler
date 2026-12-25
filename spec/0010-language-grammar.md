@@ -4,12 +4,16 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # SPEC-0010 — Language Grammar
 
 ## Summary
+
+SPEC-1070 — Accept fov as a single numeric directive in degrees.
+
+[SPEC-1060](1060-live-pose-parameters.md) — Allow the contextual live modifier after param.
 
 [SPEC-1030](1030-track-resampling.md) — Allow resample(PATH, intervals) as an iterator operand, including inside a component selector.
 
@@ -90,7 +94,7 @@ fallback/retained-animation semantics supplement the contracts below.
   more iterator clauses, an optional weight, an optional `fps` rate, and nested
   shapes. Iterator clause names are preserved case-sensitively.
 - **LANG-R004** (MUST) The parser MUST parse selector declarations and the v1
-  program directives (`angle`, `startshape`, `minsize`, `duration`, `fps`,
+  program directives (`angle`, `startshape`, `minsize`, `duration`, `fps`, `fov`,
   `maxiter`, `rigidchecks`, `background`, `hashsize`, `cellsize`, `center`, `normal`,
   `linerule`, `camerarule`, `cameratarget`, `lightrule`, `evalmode`,
   `wrapmode`, `uniform`, `selector`, `isosurface`).
@@ -225,7 +229,7 @@ Case handling:
 program      = { top_level } ;
 top_level    = import | param | preset | rule | selector | directive | isosurface ;
 import       = "import" , string , newline ;
-param        = "param" , param_type , ident , "=" , literal ,
+param        = "param" , [ "live" ] , param_type , ident , "=" , literal ,
                [ "[" , signed , "," , signed , "]" ] ,
                [ "{" , ident , { "," , ident } , "}" ] ;
 param_type   = "int" | "float" | "bool" | "enum" ;
@@ -284,6 +288,7 @@ brace-delimited; newlines inside them are whitespace.
 | `cellsize` | one positive number |
 | `center` | none |
 | `duration` | one number |
+| `fov` | one number or numeric reference in degrees, 1 through 179 |
 | `fps` | one positive number |
 | `rigidchecks` | `strict` or `relaxed` |
 | `maxiter` | one positive integer |
@@ -651,6 +656,10 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1070 — Accept fov as a single numeric directive in degrees.
+
+- 2026-12-25 — SPEC-1060. Allow the contextual live modifier after param.
 
 - 2026-12-23 — SPEC-1030. Allow resample(PATH, intervals) as an iterator operand, including inside a component selector.
 

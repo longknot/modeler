@@ -5,6 +5,7 @@ import type { GeometryBuffers } from '../geometry/index.js';
 import type { ModuleResolver } from '../language/index.js';
 import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
+import type { RasterEffectOptions } from '../render/types.js';
 
 export type { Scheduler } from '../animation/index.js';
 export type { Timeline } from '../animation/index.js';
@@ -17,14 +18,17 @@ export type Params = Readonly<Record<string, ParamValue>>;
 
 export type AsyncModelerOptions = Omit<
   ModelerOptions,
-  'element' | 'backend' | 'shaders' | 'materialPreview'
+  'element' | 'backend' | 'postShader' | 'surfaceShader' | 'shaders' | 'materialPreview'
 > & {
+  readonly postShader?: { readonly webgl2: string; readonly webgpu: string };
+  readonly surfaceShader?: { readonly webgl2: string; readonly webgpu: string };
   readonly element: HTMLCanvasElement;
   readonly backend?: 'auto' | 'webgpu' | 'webgl2';
 };
 export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
 
-export interface ModelerOptions {
+export interface ModelerOptions extends RasterEffectOptions {
+  readonly shadows?: false | import('../render/types.js').ShadowOptions;
   /** Named top-first sRGB RGBA8 images for a library-created raster backend. */
   readonly images?: import('../render/texture-images.js').TextureImages;
   /** Linear RGB panorama for built-in raster lighting and background. */
@@ -34,6 +38,8 @@ export interface ModelerOptions {
   readonly element?: HTMLElement;
   readonly fonts?: FontResources;
   readonly params?: Params;
+  /** Trusted GLSL shadeSurface function for native studio materials. */
+  readonly surfaceShader?: string;
   readonly shaders?: ShaderSources;
   readonly backend?: RenderBackend;
   readonly resolver?: ModuleResolver;
@@ -41,6 +47,7 @@ export interface ModelerOptions {
 }
 
 export interface ParamMetadata {
+  readonly live?: true;
   readonly name: string;
   readonly type: 'int' | 'float' | 'bool' | 'enum';
   readonly defaultValue: ParamValue;
@@ -76,6 +83,10 @@ export interface ModelerView {
   getPresets(): Readonly<Record<string, Params>>;
   getParamValues(): Params;
   setParams(params: Params): void;
+  /** Patch bounded live pose operands at the current time without rebuilding geometry. */
+  setLiveParams(patch: Readonly<Record<string, number>>): void;
+  getLiveParams(): Readonly<Record<string, number>>;
+  setFov(degrees: number): void;
   getCamera(): CameraView;
   orbit(dx: number, dy: number): void;
   /** Pan by fractional viewport extents, positive right/down. */

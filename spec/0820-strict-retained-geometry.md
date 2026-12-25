@@ -4,12 +4,14 @@ title: Strict retained geometry and explicit dynamic partitions
 status: Verified
 owners: [core]
 created: 2026-12-13
-updated: 2026-12-15
+updated: 2026-12-25
 ---
 
 # SPEC-0820 — Strict retained geometry and explicit dynamic partitions
 
 ## Summary
+
+[SPEC-1060](1060-live-pose-parameters.md) — Include live transforms as motion roots and require a wholly retained scene for live controls.
 
 Geometry is rigid by default. Playback/seek may rebuild geometry only for
 constructions under effective dynamic mode. Replace implicit whole-scene CPU
@@ -148,6 +150,8 @@ Partition support on non-raster backends is an explicit capability diagnostic,
 not an implicit full-mesh fallback. Public library release remains separate.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1060. Include live transforms as motion roots and require a wholly retained scene for live controls.
 
 - 2026-12-15 — Implemented and verified the relaxed default with ANIM-R050, independent conformance review, Node 24 library checks and WebGL2 PNG comparisons.
 

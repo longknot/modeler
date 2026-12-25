@@ -60,7 +60,7 @@ import {
 } from './params.js';
 import { parse } from './parser.js';
 import type { Span } from './token.js';
-import { toRadians } from './units.js';
+import { toRadians, validLiveAngle } from './units.js';
 
 export interface LowerOptions {
   /** Source URI stored in the sources table; defaults to null. */
@@ -97,10 +97,28 @@ export type LowerResult =
 
 const ROTATION_KEYS: ReadonlySet<string> = new Set(['rx', 'ry', 'rz']);
 
+interface NumericBindings {
+  readonly values: Readonly<Record<string, ParamValue>>;
+  readonly live: ReadonlyMap<string, ParamDef>;
+}
+
+function constantParam(name: string, bindings: NumericBindings, span: Span) {
+  if (bindings.live.has(name))
+    return {
+      ok: false,
+      diagnostic: {
+        code: 'PARAM-E005',
+        message: `Live parameter "${name}" requires a rigid translation or rotation`,
+        span,
+      },
+    } as const;
+  return resolveNumericParam(name, bindings.values, span);
+}
+
 interface LowerContext {
   readonly materials: ReadonlyMap<string, MaterialPatch>;
   readonly sourceId: number;
-  readonly values: Readonly<Record<string, ParamValue>>;
+  readonly bindings: NumericBindings;
 }
 
 interface UnitStatement {
@@ -213,7 +231,11 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
 
   const params = collectParams(statements, options.params);
   const presets = collectPresets(statements, params.defs);
-  const materials = collectMaterials(statements, params.values);
+  const bindings = {
+    values: params.values,
+    live: new Map(params.defs.filter((def) => def.live).map((def) => [def.name, def])),
+  };
+  const materials = collectMaterials(statements, bindings);
 
   const rules: IrRule[] = [];
   const selectors: IrSelector[] = [];
@@ -224,6 +246,8 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   let startshape: string | null = null;
   let minsize: number | null = null;
   let duration: number | null = null;
+  let fov: number | undefined;
+  let fovParam: string | undefined;
   let fps: number | null = null;
   let maxiter: number | null = null;
   let lightRule: string | null = null;
@@ -243,7 +267,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   const selectorNames = new Set<string>();
 
   for (const { statement, sourceId } of statements) {
-    const context: LowerContext = { sourceId, values: params.values, materials };
+    const context: LowerContext = { sourceId, bindings, materials };
     switch (statement.kind) {
       case 'import':
       case 'param':
@@ -282,6 +306,27 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
           case 'duration':
             duration = directiveNumber(statement, 'scene.settings.duration', context);
             break;
+          case 'fov': {
+            const arg = statement.values[0];
+            fovParam =
+              arg?.kind === 'paramref' && context.bindings.live.has(arg.name)
+                ? arg.name
+                : undefined;
+            if (fovParam !== undefined) {
+              const value = resolveNumericParam(fovParam, context.bindings.values, statement.span);
+              if (!value.ok) failParam(value.diagnostic, context.sourceId);
+              fov = value.value;
+            } else fov = directiveNumber(statement, 'scene.settings.fov', context);
+            const live = fovParam === undefined ? undefined : context.bindings.live.get(fovParam);
+            if (!Number.isFinite(fov) || (live?.min ?? fov) < 1 || (live?.max ?? fov) > 179)
+              failAt(
+                'LANG-E013',
+                'Vertical field of view must be between 1 and 179 degrees',
+                statement.span,
+                context.sourceId,
+              );
+            break;
+          }
           case 'fps': {
             const value = directiveNumber(statement, 'scene.settings.fps', context);
             if (!Number.isFinite(value) || value <= 0) {
@@ -412,6 +457,8 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     startshape,
     minsize,
     duration,
+    ...(fov === undefined ? {} : { fov }),
+    ...(fovParam === undefined ? {} : { fovParam }),
     fps,
     maxiter,
     lightRule,
@@ -573,13 +620,13 @@ function collectPresets(
 function lowerRule(rule: AstRule, context: LowerContext): IrRule {
   let weight = rule.weight;
   if (rule.weightParam !== undefined) {
-    const resolved = resolveNumericParam(rule.weightParam, context.values, rule.span);
+    const resolved = constantParam(rule.weightParam, context.bindings, rule.span);
     if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
     weight = resolved.value;
   }
   let fps = rule.fps;
   if (rule.fpsParam !== undefined) {
-    const resolved = resolveNumericParam(rule.fpsParam, context.values, rule.span);
+    const resolved = constantParam(rule.fpsParam, context.bindings, rule.span);
     if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
     fps = resolved.value;
   }
@@ -605,7 +652,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
               let radius = link.radius;
               if (radius === undefined) return { name: link.name };
               if (typeof radius === 'string') {
-                const resolved = resolveNumericParam(radius, context.values, link.span);
+                const resolved = constantParam(radius, context.bindings, link.span);
                 if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
                 radius = resolved.value;
               }
@@ -647,17 +694,17 @@ function lowerShape(shape: AstShape, context: LowerContext): IrShape {
 
 function numericArgument(
   v: NumberLiteral | ParamReference,
-  params: LowerContext['values'],
+  params: NumericBindings,
   sourceId: number,
 ): number {
   if (v.kind === 'number') return v.value;
-  const r = resolveNumericParam(v.name, params, v.span);
+  const r = constantParam(v.name, params, v.span);
   if (!r.ok) failParam(r.diagnostic, sourceId);
   return r.value;
 }
 
 function lowerIntervals(arg: NumberLiteral | ParamReference, context: LowerContext): number {
-  const count = numericArgument(arg, context.values, context.sourceId);
+  const count = numericArgument(arg, context.bindings, context.sourceId);
   if (!validIntervals(count))
     failAt(
       'LANG-E013',
@@ -672,7 +719,7 @@ function lowerBezier(
   args: NonNullable<AstCommand['bezier']>,
   context: LowerContext,
 ): NonNullable<CommandInvocation['bezier']> {
-  const values = args.map((v) => numericArgument(v, context.values, context.sourceId));
+  const values = args.map((v) => numericArgument(v, context.bindings, context.sourceId));
   const [x1, y1, x2, y2, x3, y3, n = 16] = values;
   if (
     x1 === undefined ||
@@ -689,11 +736,7 @@ function lowerBezier(
   return [x1, y1, x2, y2, x3, y3, n];
 }
 
-function materialPatch(
-  item: Material,
-  params: LowerContext['values'],
-  sourceId: number,
-): MaterialPatch {
+function materialPatch(item: Material, params: NumericBindings, sourceId: number): MaterialPatch {
   const patch: Record<string, unknown> = {};
   for (const property of item.properties) {
     if (!Object.hasOwn(MATERIAL_PROPERTIES, property.name))
@@ -724,7 +767,7 @@ function materialPatch(
   }
 }
 
-function collectMaterials(statements: readonly UnitStatement[], values: LowerContext['values']) {
+function collectMaterials(statements: readonly UnitStatement[], values: NumericBindings) {
   type Entry = { declaration: MaterialDeclaration; sourceId: number };
   const names = new Map<string, Entry>();
   for (const { statement, sourceId } of statements) {
@@ -774,7 +817,7 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
     const base = ref && context.materials.get(ref.value);
     if (ref && !base)
       failAt('MAT-E005', `Unknown material "${ref.value}"`, ref.span, context.sourceId);
-    const local = materialPatch(item, context.values, context.sourceId);
+    const local = materialPatch(item, context.bindings, context.sourceId);
     return {
       kind: 'command',
       name: 'MATERIAL',
@@ -795,7 +838,7 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
     name: command.name,
     ...(command.sample && {
       sample: {
-        offset: numericArgument(command.sample.offset, context.values, context.sourceId),
+        offset: numericArgument(command.sample.offset, context.bindings, context.sourceId),
         reverse: command.sample.reverse,
       },
     }),
@@ -812,10 +855,34 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
   };
 }
 
-function lowerTransform(transform: AstTransform, context: LowerContext): IrTransform {
+function lowerTransform(
+  transform: AstTransform,
+  context: LowerContext,
+  increment = false,
+): IrTransform {
+  let live: IrTransform['live'];
   let value = transform.value;
   if (transform.param !== undefined) {
-    const resolved = resolveNumericParam(transform.param, context.values, transform.span);
+    const def = context.bindings.live.get(transform.param);
+    if (def && def.min !== null && def.max !== null) {
+      const angleMode = ROTATION_KEYS.has(transform.key)
+        ? (transform.unit ?? transform.paramAngleMode ?? 'degrees')
+        : null;
+      if (
+        increment ||
+        (angleMode === null
+          ? !['x', 'y', 'z'].includes(transform.key)
+          : !validLiveAngle(angleMode, def.min, def.max))
+      )
+        failAt(
+          'PARAM-E005',
+          `Unsupported live transform for "${def.name}"`,
+          transform.span,
+          context.sourceId,
+        );
+      live = { name: def.name, min: def.min, max: def.max, angleMode };
+    }
+    const resolved = resolveNumericParam(transform.param, context.bindings.values, transform.span);
     if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
     value = ROTATION_KEYS.has(transform.key)
       ? toRadians(resolved.value, transform.unit, transform.paramAngleMode ?? 'degrees')
@@ -824,6 +891,7 @@ function lowerTransform(transform: AstTransform, context: LowerContext): IrTrans
   return {
     kind: 'transform',
     key: transform.key,
+    ...(live && { live }),
     value,
     unit: transform.unit,
     source: toSourceRef(transform.span, context.sourceId),
@@ -856,7 +924,7 @@ function lowerRepeat(repeat: AstRepeat, context: LowerContext): IrRepeat {
     ...(repeat.continuation === undefined ? {} : { continuation: repeat.continuation }),
     total: roundedTotal,
     includeZero: repeat.includeZero,
-    transforms: repeat.transforms.map((transform) => lowerTransform(transform, context)),
+    transforms: repeat.transforms.map((transform) => lowerTransform(transform, context, true)),
     body: lowerShape(repeat.body, context),
     source: toSourceRef(repeat.span, context.sourceId),
   };
@@ -870,7 +938,7 @@ function resolveRepeatNumber(
   context: LowerContext,
 ): number {
   if (param !== undefined) {
-    const resolved = resolveNumericParam(param, context.values, span);
+    const resolved = constantParam(param, context.bindings, span);
     if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
     return resolved.value;
   }
@@ -991,7 +1059,7 @@ function isParameterReference(value: DirectiveValue | undefined): boolean {
 function numericDirectiveValue(value: DirectiveValue, path: string, context: LowerContext): number {
   if (value.kind === 'number') return value.value;
   if (value.kind === 'paramref') {
-    const resolved = resolveNumericParam(value.name, context.values, value.span);
+    const resolved = constantParam(value.name, context.bindings, value.span);
     if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
     return resolved.value;
   }

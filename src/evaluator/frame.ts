@@ -60,11 +60,18 @@ export function freezeFrame(frame: MutableFrame): Frame {
 }
 
 export function applyTransform(frame: MutableFrame, transform: Transform): void {
-  frame.orientation = unitOrientation(frame.orientation);
-  if (frame.program !== undefined) {
-    frame.program = { kind: 'transform', input: frame.program, transform };
+  if (frame.program !== undefined || transform.live) {
+    frame.program = {
+      kind: 'transform',
+      input: frame.program ?? { kind: 'constant', frame: freezeFrame(frame) },
+      transform,
+    };
   }
-  const { key, value } = transform;
+  applyTransformValue(frame, transform.key, transform.value);
+}
+
+export function applyTransformValue(frame: MutableFrame, key: string, value: number): void {
+  frame.orientation = unitOrientation(frame.orientation);
   switch (key) {
     case 'x':
       translate(frame, [value, 0, 0]);

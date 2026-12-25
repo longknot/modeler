@@ -1,6 +1,8 @@
 import type { GeometryBuffers } from '../geometry/index.js';
 import { packedBones, requiredBones } from './bones.js';
-import { IMAGE_SHADERS, MAPPED_SHADERS, PREVIEW_SHADERS } from './shaders.js';
+import { rasterEffects } from './effects.js';
+import { IMAGE_SHADERS, MAPPED_SHADERS, PREVIEW_SHADERS, phongShaders } from './shaders.js';
+import { shadowOptions } from './shadows.js';
 import { type TextureRun, snapshotTextureImages, textureDrawRuns } from './texture-images.js';
 import {
   BONE_CAP,
@@ -14,8 +16,10 @@ import {
 } from './types.js';
 import { assertMaterialSupport } from './validation.js';
 import { snapshotFrame, snapshotGeometry, validateOptions } from './validation.js';
+import { WebGL2Effects } from './webgl2-effects.js';
 import { WebGL2Environment, locateEnvironment } from './webgl2-environment.js';
 import { type ImageUniforms, WebGL2Images } from './webgl2-images.js';
+import { WebGLShadows } from './webgl2-shadows.js';
 import { validateMappedFrame, validateMappedGeometry } from './webgpu-environment.js';
 
 interface AttributeLocations {
@@ -62,7 +66,9 @@ const NO_GEOMETRY: GeometryResources = {
 class WebGL2Backend implements DescribedRenderBackend {
   private readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGL2RenderingContext;
+  private readonly effects: WebGL2Effects | undefined;
   private readonly shaders: ShaderSources;
+  private readonly shadows: WebGLShadows | undefined;
 
   private readonly environment: WebGL2Environment | undefined;
   private readonly images: WebGL2Images | undefined;
@@ -116,7 +122,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       this.checkError('RND-E003');
       this.available = true;
     } catch {
-      this.releaseResources();
+      this.releaseFailedInitialization();
       this.available = false;
     }
   };
@@ -127,14 +133,22 @@ class WebGL2Backend implements DescribedRenderBackend {
     private readonly isPart = false,
     sharedImages?: WebGL2Images,
     sharedEnvironment?: WebGL2Environment,
+    sharedShadows?: WebGLShadows,
+    sharedEffects?: WebGL2Effects,
   ) {
     const shaders = validateOptions(options);
+    const effects = rasterEffects(options);
+    const profile = shadowOptions(options.shadows, options.shaders !== undefined);
     this.environment =
       sharedEnvironment ??
       (options.environmentMap === undefined
         ? undefined
         : new WebGL2Environment(options.environmentMap));
-    const preview = !!this.environment || options.materialPreview;
+    const preview =
+      !!this.environment ||
+      !!effects?.mirror ||
+      options.surfaceShader !== undefined ||
+      options.materialPreview;
     this.images =
       sharedImages ??
       (options.images !== undefined || preview
@@ -149,13 +163,26 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
     this.canvas = canvas;
     this.gl = gl;
-    this.shaders = this.environment
-      ? MAPPED_SHADERS
-      : this.images?.preview
-        ? PREVIEW_SHADERS
-        : this.images
-          ? IMAGE_SHADERS
-          : shaders;
+    this.effects = sharedEffects ?? (effects ? new WebGL2Effects(gl, effects) : undefined);
+    this.shadows = sharedShadows ?? (profile ? new WebGLShadows(gl, profile) : undefined);
+    this.shaders = isPart
+      ? shaders
+      : this.shadows || effects?.mirror || options.surfaceShader !== undefined
+        ? phongShaders(
+            !!this.images,
+            !!this.images?.preview && !this.environment,
+            !!this.environment,
+            this.shadows?.profile.mode,
+            options.surfaceShader,
+            effects,
+          )
+        : this.environment
+          ? MAPPED_SHADERS
+          : this.images?.preview
+            ? PREVIEW_SHADERS
+            : this.images
+              ? IMAGE_SHADERS
+              : shaders;
     const textureLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (!Number.isInteger(textureLimit) || textureLimit < 4)
       throw new RenderError('RND-E003', 'Invalid bone texture limit');
@@ -174,7 +201,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       this.applyState();
       this.checkError('RND-E003');
     } catch (error) {
-      this.releaseResources();
+      this.releaseFailedInitialization();
       this.canvas.removeEventListener('webglcontextlost', this.handleContextLost as EventListener);
       this.canvas.removeEventListener(
         'webglcontextrestored',
@@ -191,8 +218,8 @@ class WebGL2Backend implements DescribedRenderBackend {
       contractVersion: 1,
       technology: 'webgl2',
       mode: 'raster',
-      supportedFeatures: [],
-      enabledFeatures: [],
+      supportedFeatures: this.shadows ? ['shadows'] : [],
+      enabledFeatures: this.shadows ? ['shadows'] : [],
       supportedMaterialModels: this.images?.preview
         ? ['surface-v1']
         : this.images
@@ -291,6 +318,8 @@ class WebGL2Backend implements DescribedRenderBackend {
             true,
             this.images,
             this.environment,
+            this.shadows,
+            this.effects,
           );
           next.set(source, part);
           part.upload(source);
@@ -317,11 +346,18 @@ class WebGL2Backend implements DescribedRenderBackend {
   render(frame: RenderFrame): void {
     if (!this.isAvailable()) return;
     const snapshot = snapshotFrame(frame, this.maxBones);
-    if (this.environment || this.vertexCount > 0 || this.parts !== null) {
+    if (
+      this.effects ||
+      this.environment ||
+      this.shadows ||
+      this.vertexCount > 0 ||
+      this.parts !== null
+    ) {
       try {
         this.draw(snapshot, this.packBones(snapshot.bones));
         this.checkError('RND-E008');
       } catch (error) {
+        this.shadows?.invalidate();
         throw new RenderError('RND-E008', `Frame submission failed: ${String(error)}`);
       }
     }
@@ -379,7 +415,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       gl.viewport(0, 0, width, height);
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (frame !== null && (this.environment || this.vertexCount > 0))
+      if (frame !== null && (this.effects || this.environment || this.vertexCount > 0))
         this.draw(frame, this.packBones(frame.bones));
       gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       this.checkError('RND-E005');
@@ -411,8 +447,10 @@ class WebGL2Backend implements DescribedRenderBackend {
         cleanup(() => gl.deleteRenderbuffer(resource));
       }
     }
-    if (failure !== undefined)
+    if (failure !== undefined) {
+      this.shadows?.invalidate();
       throw new RenderError('RND-E005', `Offscreen capture failed: ${String(failure)}`);
+    }
     try {
       return flipRows(pixels, rowBytes, height);
     } catch (error) {
@@ -447,17 +485,55 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.vertexCount = 0;
   }
 
-  private draw(frame: RenderFrame, packedBones: Float32Array, clear = true): void {
+  private uploadBones(packedBones: Float32Array) {
     const gl = this.gl;
-    if (clear) {
-      const inverse = this.environment && validateMappedFrame(frame);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
+    gl.texSubImage2D(
+      gl.TEXTURE_2D,
+      0,
+      0,
+      0,
+      this.boneWidth,
+      packedBones.length / (this.boneWidth * 4),
+      gl.RGBA,
+      gl.FLOAT,
+      packedBones,
+    );
+  }
+
+  private draw(frame: RenderFrame, packedBones: Float32Array): void {
+    const gl = this.gl;
+    const inverse = this.environment && validateMappedFrame(frame);
+    if (this.shadows && this.vertexCount === 0) this.shadows.invalidate();
+    else if (this.shadows) {
+      const parts = this.parts ?? [this];
+      this.uploadBones(packedBones);
+      this.shadows.update(
+        frame,
+        parts.flatMap((part) => (part.lastBuffers ? [part.lastBuffers] : [])),
+        (range) => {
+          const part = parts[range.part] as WebGL2Backend;
+          gl.bindVertexArray(part.vao);
+          gl.drawArrays(gl.TRIANGLES, range.first, range.count);
+        },
+      );
+    }
+    const scene = (current: RenderFrame) => {
       gl.clearColor(0, 0, 0, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (inverse) this.environment?.drawSky(gl, inverse);
-    }
-    if (this.parts?.length === 0 || (this.environment && this.vertexCount === 0)) return;
+      this.drawScene(current, packedBones);
+    };
+    if (this.effects) this.effects.draw(frame, scene);
+    else scene(frame);
+  }
+
+  private drawScene(frame: RenderFrame, packedBones: Float32Array) {
+    const gl = this.gl;
+    if (this.vertexCount === 0) return;
     if (this.parts?.length) {
-      for (const part of this.parts) part.draw(frame, part.packBones(frame.bones), false);
+      for (const part of this.parts) part.drawScene(frame, part.packBones(frame.bones));
       return;
     }
     const locations = this.locations;
@@ -473,19 +549,9 @@ class WebGL2Backend implements DescribedRenderBackend {
       false,
       this.environment ? frame.viewProjection.map((v) => v / magnitude) : frame.viewProjection,
     );
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
-    gl.texSubImage2D(
-      gl.TEXTURE_2D,
-      0,
-      0,
-      0,
-      this.boneWidth,
-      packedBones.length / (this.boneWidth * 4),
-      gl.RGBA,
-      gl.FLOAT,
-      packedBones,
-    );
+    this.shadows?.bind(this.program);
+    this.effects?.bindScene(this.program);
+    if (!this.shadows || this.isPart) this.uploadBones(packedBones);
     gl.uniform1i(locations.uniforms.bones, 0);
 
     const camera = frame.cameraPosition ?? [0, 0, 0];
@@ -515,6 +581,8 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.createGeometryResources();
     const gl = this.gl;
     if (!this.isPart) {
+      this.effects?.create((v, f) => this.linkProgram(v, f));
+      this.shadows?.create((v, f) => this.linkProgram(v, f));
       this.images?.create(gl);
       this.environment?.create(gl, (v, f) => this.linkProgram(v, f));
     }
@@ -755,6 +823,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     )
       throw new RenderError(code, `Invalid target size ${width}x${height}`);
     try {
+      this.effects?.validateSize(width, height);
       const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
       const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number;
       if (width > Math.min(viewport[0] ?? 0, max) || height > Math.min(viewport[1] ?? 0, max))
@@ -770,6 +839,18 @@ class WebGL2Backend implements DescribedRenderBackend {
       throw new RenderError(code, `WebGL error 0x${error.toString(16)}`);
   }
 
+  private releaseFailedInitialization(): void {
+    this.releaseResources();
+    // An incomplete shadow framebuffer can throw before checkError consumes
+    // the allocation error. The next backend can reuse this same context.
+    if (this.shadows || this.effects)
+      safely(() => {
+        for (let i = 0; i < 8; i++) {
+          if (this.gl.getError() === this.gl.NO_ERROR) break;
+        }
+      });
+  }
+
   private releaseResources(): void {
     const gl = this.gl;
     const geometry = this.geometry;
@@ -780,6 +861,8 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.vao = null;
     this.locations = null;
     if (!this.isPart) {
+      this.effects?.release();
+      this.shadows?.release();
       this.images?.release(gl);
       this.environment?.release(gl);
     }

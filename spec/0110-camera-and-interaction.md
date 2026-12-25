@@ -4,12 +4,14 @@ title: Camera and Orbit Interaction
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-02
+updated: 2026-12-25
 ---
 
 # SPEC-0110 — Camera and Orbit Interaction
 
 ## Summary
+
+SPEC-1070 — Extend camera interaction with first-person controls and a host lens override.
 
 SPEC-0420 extends this contract with right-drag pan and optional CameraView.pan.
 
@@ -318,6 +320,8 @@ Resolved for v1; remaining ideas are deferred non-goals:
 - Camera members live in `0100` and this companion spec.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1070 — Extend camera interaction with first-person controls and a host lens override.
 
 - 2026-11-18 — SPEC-0180 and companion amendments Implemented and Verified
   after independent conformance-reviewer PASS. Current-view quaternion

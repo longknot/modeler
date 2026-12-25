@@ -122,6 +122,7 @@ const DIRECTIVE_SPECS: ReadonlyMap<string, DirectiveSpec> = new Map([
   ['cellsize', { kind: 'number', min: 1, max: 1, positive: true }],
   ['center', { kind: 'number', min: 0, max: 0 }],
   ['duration', { kind: 'number', min: 1, max: 1 }],
+  ['fov', { kind: 'number', min: 1, max: 1 }],
   ['fps', { kind: 'number', min: 1, max: 1, positive: true }],
   ['maxiter', { kind: 'number', min: 1, max: 1, integer: true, positive: true }],
   ['rigidchecks', { kind: 'identifier', min: 1, max: 1, allowed: new Set(['strict', 'relaxed']) }],
@@ -271,6 +272,8 @@ class Parser {
 
   private parseParam(): Param {
     const start = this.advance();
+    const live = this.peek().text === 'live';
+    if (live) this.advance();
     const typeToken = this.expectIdentifier();
     const nameToken = this.expectIdentifier();
     this.expectPunctuation('=');
@@ -318,6 +321,7 @@ class Parser {
     this.assertLineEnd(end, 'LANG-E014');
     return {
       kind: 'param',
+      ...(live && { live: true }),
       name: nameToken.text,
       paramType: typeToken.text,
       defaultValue,
@@ -930,9 +934,11 @@ class Parser {
     if (ROTATION_KEYS.has(key)) {
       const next = this.peek();
       if (next.kind === 'identifier') {
+        const after = this.peekAhead(1);
         const unitWins =
           isAngleUnit(next.text) &&
-          (!V1_TRANSFORM_KEYS.has(next.text) || this.peekAhead(1)?.kind !== 'number');
+          (!V1_TRANSFORM_KEYS.has(next.text) ||
+            (!this.isParamRefStart(after) && !this.isSignedNumberStart(after, 1)));
         if (unitWins) {
           this.advance();
           unit = next.text;
@@ -1615,10 +1621,11 @@ class Parser {
     };
   }
 
-  private isSignedNumberStart(token: Token): boolean {
+  private isSignedNumberStart(token: Token | undefined, offset = 0): boolean {
+    if (!token) return false;
     if (token.kind === 'number') return true;
     if (token.kind === 'punctuation' && (token.text === '+' || token.text === '-')) {
-      const next = this.peekAhead(1);
+      const next = this.peekAhead(offset + 1);
       return next !== undefined && next.kind === 'number';
     }
     return false;

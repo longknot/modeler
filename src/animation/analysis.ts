@@ -127,12 +127,15 @@ export class ProgramAnalysis {
       }
       let result: FrameBounds;
       if (node.kind === 'transform') {
-        const { key, value } = node.transform;
+        const { key, value, live } = node.transform;
         result = parent;
         if (key === 'x' || key === 'y' || key === 'z')
           result = {
             ...parent,
-            position: parent.position + maxScale(parent) * Math.abs(value),
+            position:
+              parent.position +
+              maxScale(parent) *
+                (live ? Math.max(Math.abs(live.min), Math.abs(live.max)) : Math.abs(value)),
           };
         else if (key === 's')
           result = {

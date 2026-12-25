@@ -84,6 +84,9 @@
 | ANIM-R077 | 1030-track-resampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/resample.test.ts` |
 | ANIM-R078 | 1030-track-resampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/resample.test.ts` |
 | ANIM-R079 | 1030-track-resampling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/resample.test.ts` |
+| ANIM-R080 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
+| ANIM-R081 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
+| ANIM-R082 | 1060-live-pose-parameters.md | Verified | webapp | External ownership; not audited |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |
@@ -131,6 +134,12 @@
 | API-R045 | 0980-automatic-raster-preview.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | API-R046 | 0990-studio-textures.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | API-R047 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| API-R048 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| API-R049 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| API-R050 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
+| API-R051 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
+| API-R052 | 1080-custom-surface-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/surface-shader.test.ts` |
+| API-R053 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -172,6 +181,9 @@
 | CAM-R039 | 0420-camera-pan.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/pan.test.ts` |
 | CAM-R040 | 0420-camera-pan.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/pan.test.ts` |
 | CAM-R041 | 0170-scene-camera-interaction.md | Verified | webapp | External ownership; not audited |
+| CAM-R042 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
+| CAM-R043 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
+| CAM-R044 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | EVAL-R001 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/determinism.test.ts` |
 | EVAL-R002 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/selectors.test.ts` |
 | EVAL-R003 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/traversal.test.ts` |
@@ -310,6 +322,7 @@
 | GOV-R010 | 0830-gallery-test-isolation.md | Verified | webapp | External ownership; not audited |
 | GOV-R011 | 0850-development-guidance.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/development-guidance.test.ts` |
 | GOV-R012 | 0850-development-guidance.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/development-guidance.test.ts` |
+| GOV-R013 | 1100-playground-showcase.md | Verified | webapp | External ownership; not audited |
 | IR-R001 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/serialization.test.ts` |
 | IR-R002 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/separation.test.ts` |
 | IR-R003 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/additive-fields.test.ts`<br>`modeler-v2/test/conformance/ir/param-values.test.ts`<br>`modeler-v2/test/conformance/ir/roundtrip.test.ts` |
@@ -350,6 +363,7 @@
 | IR-R038 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
 | IR-R039 | 0030-ir.md | Verified | modeler-v2 | `modeler-v2/test/conformance/ir/lowering-iteration.test.ts` |
 | IR-R040 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
+| IR-R041 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -390,6 +404,7 @@
 | LANG-R032 | 0550-rule-animation-modes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/modes.test.ts` |
 | LANG-R033 | 0010-language-grammar.md | Verified | modeler-v2 | `modeler-v2/test/conformance/language/rigidchecks.test.ts` |
 | LANG-R034 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
+| LANG-R035 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |
@@ -440,6 +455,7 @@
 | PARAM-R004 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/validation.test.ts` |
 | PARAM-R005 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/api.test.ts` |
 | PARAM-R006 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts`<br>`modeler-v2/test/conformance/params/references.test.ts` |
+| PARAM-R007 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
 | PRE-R001 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
 | PRE-R002 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
 | PRE-R003 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
@@ -645,3 +661,22 @@
 | RND-R197 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/browser.test.ts` |
 | RND-R198 | 1000-raster-hdr.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/backend.test.ts` |
 | RND-R199 | 1000-raster-hdr.md | Verified | webapp | External ownership; not audited |
+| RND-R200 | 1040-gallery-floor-shadows.md | Superseded | webapp | External ownership; not audited |
+| RND-R201 | 1040-gallery-floor-shadows.md | Superseded | webapp | External ownership; not audited |
+| RND-R202 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| RND-R203 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| RND-R204 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| RND-R205 | 1050-raster-shadows.md | Verified | webapp | External ownership; not audited |
+| RND-R206 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| RND-R207 | 1050-raster-shadows.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/shadows.test.ts` |
+| RND-R208 | 1080-custom-surface-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/surface-shader.test.ts` |
+| RND-R209 | 1080-custom-surface-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/surface-shader.test.ts` |
+| RND-R210 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
+| RND-R211 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
+| RND-R212 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
+| RND-R213 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
+| RND-R214 | 1100-playground-showcase.md | Verified | webapp | External ownership; not audited |
+| RND-R215 | 1100-playground-showcase.md | Verified | webapp | External ownership; not audited |
+| RND-R216 | 1110-showcase-animation.md | Verified | webapp | External ownership; not audited |
+| RND-R217 | 1110-showcase-animation.md | Verified | webapp | External ownership; not audited |
+| RND-R218 | 1110-showcase-animation.md | Verified | webapp | External ownership; not audited |

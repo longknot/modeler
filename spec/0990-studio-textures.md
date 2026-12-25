@@ -4,12 +4,14 @@ title: Base-color textures in studio previews
 status: Verified
 owners: [core]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # SPEC-0990 — Base-color textures in studio previews
 
 ## Summary
+
+SPEC-1080 — Expose studio materials and sampled base color to optional fragment hooks.
 
 Combine SPEC-0740 base-color images with SPEC-0980 studio materials on both
 raster backends. Supersede the preview/image exclusion in SPEC-0930 and SPEC-0980.
@@ -127,6 +129,8 @@ Additive host options with no legacy grammar changes.
 None.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1080 — Expose studio materials and sampled base color to optional fragment hooks.
 
 - 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 

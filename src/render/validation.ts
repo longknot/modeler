@@ -17,10 +17,24 @@ function invalid(message: string): never {
   throw new RenderError('RND-E008', message);
 }
 
+export function validateSurfaceShader(source: unknown, conflict: boolean): void {
+  if (source === undefined) return;
+  if (typeof source !== 'string' || !source.trim()) invalid('Expected a nonblank surface shader');
+  if (conflict)
+    throw new RenderError(
+      'RND-E006',
+      'Surface shading is incompatible with raw shaders and HDR environments',
+    );
+}
+
 export function validateOptions(options: WebGL2BackendOptions): ShaderSources {
   if (options === null || typeof options !== 'object' || Array.isArray(options))
     invalid('Backend options must be an object');
   const { mode, features, shaderLanguage, shaders, materialPreview } = options;
+  validateSurfaceShader(
+    options.surfaceShader,
+    shaders !== undefined || options.environmentMap !== undefined,
+  );
   if (materialPreview !== undefined && typeof materialPreview !== 'boolean')
     invalid('Expected boolean materialPreview');
   if (options.environmentMap !== undefined && (materialPreview || shaders !== undefined))

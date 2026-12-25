@@ -4,12 +4,18 @@ title: Rendering Backend Contract
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # SPEC-0130 — Rendering Backend Contract
 
 ## Summary
+
+SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
+
+SPEC-1080 — Extend raster options with surfaceShader while preserving raw overrides.
+
+SPEC-1050 adds optional shadows to root and raster options, ShadowOptions to root and render exports and render.shadows to SceneRender. This dedicated raster setting is an exception to the omitted features rule of SPEC-0130. The generic features array and disabled feature lists retain their previous contract.
 
 SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
@@ -492,6 +498,10 @@ projection/bone/native-BALL restrictions do not narrow either raster backend.
 
 ## Changelog
 
+- 2026-12-25 — SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
+
+- 2026-12-25 — SPEC-1080 — Extend raster options with surfaceShader while preserving raw overrides.
+
 - 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
@@ -570,3 +580,4 @@ pruning and bundled scene sources are unchanged.
 
 - 2026-12-04 — SPEC0590 scalable table/capacity amendment specified before code;
   Uint16 geometry ceiling, backend negotiation, updated shader ABI and snapshots.
+- 2026-12-25 — SPEC-1050 adds optional shadows to root and raster options, ShadowOptions to root and render exports and render.shadows to SceneRender. This dedicated raster setting is an exception to the omitted features rule of SPEC-0130. The generic features array and disabled feature lists retain their previous contract.

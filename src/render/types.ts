@@ -46,7 +46,41 @@ export interface BackendOptions {
   readonly features?: readonly RenderFeature[];
 }
 
-export interface WebGL2BackendOptions extends BackendOptions {
+/** Opt-in soft shadows for built-in raster shaders. Omit shadows or pass false to disable. */
+export interface ShadowOptions {
+  /** Footprints on a horizontal floor (default) or per-light occlusion between surfaces. */
+  readonly mode?: 'contact' | 'pcss';
+  /** Attenuation in [0, 1], default 0.8. Zero skips the pass. */
+  readonly strength?: number;
+  /** Contact filter width or PCSS light radius multiplier in [0, 1], default 0.6. */
+  readonly softness?: number;
+  /** Square map size in pixels per face, default 512. */
+  readonly resolution?: 128 | 256 | 512 | 1024;
+  /** Contact receiver Y in world coordinates, default 0. Does not add a floor. */
+  readonly ground?: number;
+  /** Optional fixed contact area [centerX, centerZ, width] in world coordinates. */
+  readonly bounds?: readonly [number, number, number];
+  /** Contact casters, default all. Moving excludes bone zero. */
+  readonly casters?: 'all' | 'moving';
+}
+
+export interface PlanarReflectionOptions {
+  /** World plane [nx,ny,nz,d]. The positive side is reflected. Defaults to y=0. */
+  readonly plane?: readonly [number, number, number, number];
+  /** Linear size relative to the output, .125 through 1. Default .5. */
+  readonly resolutionScale?: number;
+  readonly roughness?: number;
+  readonly strength?: number;
+}
+export interface RasterEffectOptions {
+  readonly planarReflection?: false | PlanarReflectionOptions;
+  /** Trusted full-screen postProcess function in the backend's shader language. */
+  readonly postShader?: string;
+  /** Named top-first RGBA8 data maps, sampled without sRGB conversion. */
+  readonly auxiliaryImages?: import('./texture-images.js').TextureImages;
+}
+export interface WebGL2BackendOptions extends BackendOptions, RasterEffectOptions {
+  readonly shadows?: false | ShadowOptions;
   /** Use studio lighting for surfaces, including named base-color textures. */
   readonly materialPreview?: boolean;
   /** Linear RGB panorama. Incompatible with studio lighting and custom GLSL. */
@@ -54,10 +88,13 @@ export interface WebGL2BackendOptions extends BackendOptions {
   /** Named images alone select Phong shading. */
   readonly images?: import('./texture-images.js').TextureImages;
   readonly shaderLanguage?: 'glsl-es-300';
+  /** GLSL ES 3.00 shadeSurface definition (SPEC-1080). */
+  readonly surfaceShader?: string;
   readonly shaders?: ShaderSources;
 }
 
-export interface WebGPUBackendOptions extends BackendOptions {
+export interface WebGPUBackendOptions extends BackendOptions, RasterEffectOptions {
+  readonly shadows?: false | ShadowOptions;
   /** Use studio lighting for images. Incompatible with HDR maps and custom WGSL. */
   readonly materialPreview?: boolean;
   /** Raster coverage samples per pixel for preview and capture. Defaults to 4. */
@@ -65,6 +102,8 @@ export interface WebGPUBackendOptions extends BackendOptions {
   readonly images?: import('./texture-images.js').TextureImages;
   readonly environmentMap?: EnvironmentMap;
   readonly shaderLanguage?: 'wgsl';
+  /** WGSL shadeSurface definition (SPEC-1080). */
+  readonly surfaceShader?: string;
   readonly shader?: string;
 }
 

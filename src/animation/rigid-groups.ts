@@ -10,9 +10,13 @@ import { samplePrograms } from './program.js';
 import type { FrameProgram } from './program.js';
 import { poseRange } from './tracks.js';
 
-type TrackNode = Extract<FrameProgram, { readonly kind: 'track' }>;
+type MotionRoot = Extract<FrameProgram, { readonly kind: 'track' | 'transform' }>;
+
+function motionRoot(node: FrameProgram): MotionRoot | null {
+  return node.kind === 'track' || (node.kind === 'transform' && node.transform.live) ? node : null;
+}
 interface LocalFrame {
-  readonly root: TrackNode;
+  readonly root: MotionRoot;
   readonly frame: Frame;
   readonly error: number;
   readonly normalError: number;
@@ -20,10 +24,10 @@ interface LocalFrame {
 
 /** Compile-only proof/replay. No mesh data is captured by the sampled plan. */
 class Groups {
-  private readonly roots = new Map<FrameProgram, TrackNode | null>();
+  private readonly roots = new Map<FrameProgram, MotionRoot | null>();
   private readonly invariant = new Map<FrameProgram, boolean>();
   private readonly depths = new Map<FrameProgram, number>();
-  private readonly anchors = new Map<TrackNode, Frame>();
+  private readonly anchors = new Map<MotionRoot, Frame>();
   private readonly locals = new Map<Frame, LocalFrame | null>();
 
   constructor(
@@ -31,14 +35,14 @@ class Groups {
     private readonly analysis: ProgramAnalysis,
   ) {}
 
-  root(program: FrameProgram): TrackNode | null {
+  root(program: FrameProgram): MotionRoot | null {
     const pending: FrameProgram[] = [];
     let node = program;
-    while (!this.roots.has(node) && node.kind !== 'constant' && node.kind !== 'track') {
+    while (!this.roots.has(node) && node.kind !== 'constant' && !motionRoot(node)) {
       pending.push(node);
       node = node.input;
     }
-    const root = this.roots.get(node) ?? (node.kind === 'track' ? node : null);
+    const root = this.roots.get(node) ?? motionRoot(node);
     this.roots.set(node, root);
     for (const item of pending) this.roots.set(item, root);
     return root;
@@ -233,13 +237,13 @@ export function localizeRigidGroups(
   if (!needsGroups) return stream.commands;
   const groups = new Groups(recording, analysis);
   const commands: Command[] = [];
-  const paths = new Map<number, TrackNode | null>();
+  const paths = new Map<number, MotionRoot | null>();
   const segments = new Map<
-    TrackNode | number,
-    { root: TrackNode; commands: Command[]; error: number; normalError: number }
+    MotionRoot | number,
+    { root: MotionRoot; commands: Command[]; error: number; normalError: number }
   >();
-  const bindings = new Map<TrackNode, number>();
-  const binding = (root: TrackNode): number | null => {
+  const bindings = new Map<MotionRoot, number>();
+  const binding = (root: MotionRoot): number | null => {
     const existing = bindings.get(root);
     if (existing !== undefined) return existing;
     const bone = allocate(root);
@@ -247,7 +251,7 @@ export function localizeRigidGroups(
     return bone;
   };
   let pending = 0;
-  let triangleRoot: TrackNode | null = null;
+  let triangleRoot: MotionRoot | null = null;
   for (const command of stream.commands) {
     if (command.kind !== 'vertex' && pending !== 0) return null;
     if (command.kind === 'vertex') {

@@ -1,9 +1,13 @@
 import { NATIVE_TINT_WGSL } from './color-tints.js';
+import { receiveWGSL } from './shadow-wgsl.js';
+import type { ShadowMode } from './shadows.js';
 import { TEXTURE_WGSL } from './webgpu-textures.js';
 
 /** Private mapped-profile ABI; the default/custom WebGPU shader ABI is unchanged. */
-function environmentShader(textured: boolean) {
+export function environmentShader(textured: boolean, mode?: ShadowMode) {
+  const contact = mode === 'contact' ? 'contactFactor(vertex.world)*' : '';
   return `
+${receiveWGSL(mode)}
 ${textured ? TEXTURE_WGSL : ''}
 struct State {
  projection:mat4x4<f32>,camera:vec4<f32>,
@@ -82,10 +86,10 @@ ${NATIVE_TINT_WGSL}
  for(var i=0u;i<u32(state.count.x);i++){
   let d=state.lightPositions[i].xyz-vertex.world;let distanceSquared=dot(d,d);
   let lightDirection=d/sqrt(max(distanceSquared,1e-12));
-  radiance+=diffuse/PI*max(dot(normal,lightDirection),0.0)*clamp(state.lightColors[i].xyz,vec3<f32>(0),vec3<f32>(1e6))/max(distanceSquared,1e-6);
+  radiance+=diffuse/PI*max(dot(normal,lightDirection),0.0)*${mode === 'pcss' ? 'visibility(i,vertex.world,normal)*' : ''}clamp(state.lightColors[i].xyz,vec3<f32>(0),vec3<f32>(1e6))/max(distanceSquared,1e-6);
  }
  let alpha=select(clamp(1.0+vertex.color.a,0.0,1.0),1.0,vertex.surface.w>0.5);
- return vec4<f32>(displayEnvironment(radiance),alpha);
+ return vec4<f32>(${contact}displayEnvironment(radiance),alpha);
 }
 @vertex fn backgroundVertex(@builtin(vertex_index) index:u32)->@builtin(position) vec4<f32>{
  let p=array<vec2<f32>,3>(vec2<f32>(-1,-1),vec2<f32>(3,-1),vec2<f32>(-1,3));return vec4<f32>(p[index],1,1);

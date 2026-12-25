@@ -4,12 +4,16 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
 
 ## Summary
+
+SPEC-1070 — Bind lens operands and the single-frame camera exception to live parameters.
+
+[SPEC-1060](1060-live-pose-parameters.md) — Extend numeric declarations with bounded live pose operands.
 
 [SPEC-1030](1030-track-resampling.md) — Bind the interval count of resample as a numeric argument.
 
@@ -106,7 +110,7 @@ Final v1 syntax (this grammar is mirrored in `spec/0010-language-grammar.md`):
 program      = { top_level } ;
 top_level    = import | param | preset | rule | selector | directive | isosurface ;
 import       = "import" , string , newline ;
-param        = "param" , param_type , ident , "=" , literal ,
+param        = "param" , [ "live" ] , param_type , ident , "=" , literal ,
                [ "[" , signed , "," , signed , "]" ] ,
                [ "{" , ident , { "," , ident } , "}" ] , newline ;
 param_type   = "int" | "float" | "bool" | "enum" ;
@@ -143,6 +147,7 @@ a line terminator. Assignment separators are commas; one trailing comma before
 export type ParamValue = number | boolean | string;
 
 export interface ParamDef {
+  readonly live?: true;
   readonly name: string;
   readonly type: 'int' | 'float' | 'bool' | 'enum';
   readonly defaultValue: ParamValue;
@@ -401,6 +406,10 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1070 — Bind lens operands and the single-frame camera exception to live parameters.
+
+- 2026-12-25 — SPEC-1060. Extend numeric declarations with bounded live pose operands.
 
 - 2026-12-23 — SPEC-1030. Bind the interval count of resample as a numeric argument.
 

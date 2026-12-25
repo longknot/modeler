@@ -1,20 +1,33 @@
 import { NATIVE_TINT_GLSL } from './color-tints.js';
+import { effectGLSL } from './effect-shaders.js';
+import type { RasterEffects } from './effects.js';
+import { receiveGLSL } from './shadow-glsl.js';
+import type { ShadowMode } from './shadows.js';
 import { STUDIO_GLSL } from './studio.js';
 import type { ShaderSources } from './types.js';
 
 import { HDR_GLSL } from './webgl2-environment-shader.js';
 
-function phongShaders(images: boolean, preview = false, mapped = false): ShaderSources {
+export function phongShaders(
+  images: boolean,
+  preview = false,
+  mapped = false,
+  mode?: ShadowMode,
+  surfaceShader?: string,
+  effects?: RasterEffects,
+): ShaderSources {
+  const contact = mode === 'contact' ? 'contactFactor(vWorldPosition)*' : '';
+  const pcss = mode === 'pcss';
   return {
     vertex: `#version 300 es
 precision highp float;
 precision highp int;
 
-in vec4 aPosition;
+${mode ? 'layout(location=0) ' : ''}in vec4 aPosition;
 in vec3 aNormal;
 in vec4 aWeight;
 in vec4 aColor;
-in uint aBone;
+${mode ? 'layout(location=4) ' : ''}in uint aBone;
 
 uniform mat4 uPMatrix;
 uniform highp sampler2D uBoneTexture;
@@ -71,13 +84,31 @@ vec3 encodeSRGB(vec3 rgb) {
 }
 
 ${NATIVE_TINT_GLSL}
-${mapped ? HDR_GLSL : preview ? STUDIO_GLSL : ''}
+${receiveGLSL(mode)}
+${mapped ? HDR_GLSL(pcss) : preview ? STUDIO_GLSL(pcss) : ''}
 
+${
+  surfaceShader || effects?.mirror
+    ? `
+uniform mat4 uPMatrix;
+${effectGLSL(effects)}
+uniform float uTime;
+// The default false uniform keeps all native bindings active even for constant hooks.
+uniform bool uSkipSurfaceShader;
+vec3 cameraForward(){
+  vec3 dir=vec3(uPMatrix[0].w,uPMatrix[1].w,uPMatrix[2].w);
+  return length(dir)>0.?normalize(dir):vec3(0.,0.,1.);
+}
+${surfaceShader ?? ''}
+`
+    : ''
+}
 void main() {
+  ${effects?.mirror ? 'if(reflectionPass() && planeDistance(vWorldPosition)<=.0001)discard;' : ''}
   // Native H/L color tint; lighting remains Phong.
   float normalLength = length(vNormal);
   vec3 normal = normalLength > 0.0 ? vNormal / normalLength : vec3(0.0);
-  if (!gl_FrontFacing) {
+  if (!gl_FrontFacing${effects?.mirror ? ' != reflectionPass()' : ''}) {
     normal = -normal;
   }
   vec3 base = nativeTint(vColor.rgb, vWeight.zw);
@@ -98,14 +129,16 @@ void main() {
     vec3 delta = vCameraPos - vWorldPosition;
     vec3 eye = length(delta)>0. ? normalize(delta) : normal;
     if(dot(normal,eye)<0.) normal=-normal;
-    outColor=vec4(preview(base,normal,eye),clamp(1.+vColor.a,0.,1.));
+    outColor=vec4(${contact}preview(base,normal,eye),clamp(1.+vColor.a,0.,1.));
+    ${effects?.mirror ? 'outColor=reflectSurface(outColor,normal);' : ''}
+    ${surfaceShader ? 'if(!uSkipSurfaceShader) outColor=shadeSurface(outColor,base,normal,eye);' : ''}
     return;
   }`
       : ''
   }
   ${
     mapped
-      ? 'outColor = vec4(shadeHDR(base),uMaterialMode == 0 ? clamp(1.+vColor.a,0.,1.) : 1.);'
+      ? `outColor = vec4(${contact}shadeHDR(base),uMaterialMode == 0 ? clamp(1.+vColor.a,0.,1.) : 1.);`
       : `  vec3 color = base * 0.15;
   vec3 viewDir = normalize(vCameraPos - vWorldPosition);
   for (int i = 0; i < 4; i++) {
@@ -116,11 +149,12 @@ void main() {
     float lambertian = max(dot(lightDir, normal), 0.0);
     vec3 reflectDir = reflect(-lightDir, normal);
     float specular = pow(max(dot(reflectDir, viewDir), 0.0), 24.0);
-    color += uLightColor[i] * (base * lambertian + vec3(specular));
+    color += ${pcss ? 'visibility(i,vWorldPosition,normal)*' : ''}uLightColor[i] * (base * lambertian + vec3(specular));
   }
   ${images ? 'if (uMaterialMode != 0) color = encodeSRGB(color);' : ''}
-  outColor = vec4(color, clamp(1.0 + vColor.a, 0.0, 1.0));`
+  outColor = vec4(${contact}color, clamp(1.0 + vColor.a, 0.0, 1.0));`
   }
+  ${effects?.mirror ? 'outColor=reflectSurface(outColor,normal);' : ''}
 }
 `,
   };

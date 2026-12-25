@@ -4,12 +4,16 @@ title: WebGL2 Renderer
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # SPEC-0060 — WebGL2 Renderer
 
 ## Summary
+
+SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
+
+SPEC-1080 — Allow an opt-in studio fragment hook with native texture and shadow bindings.
 
 SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
@@ -375,6 +379,10 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
+
+- 2026-12-25 — SPEC-1080 — Allow an opt-in studio fragment hook with native texture and shadow bindings.
 
 - 2026-12-21 — SPEC-1000 extends mapped raster lighting to WebGL2 and automatic views, including images and shared playground controls.
 

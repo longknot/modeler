@@ -4,12 +4,14 @@ title: Scale-Based Spherical Lights
 status: Verified
 owners: [core]
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-25
 ---
 
 # SPEC-0230 — Scale-Based Spherical Lights
 
 ## Summary
+
+SPEC-1050 adds optional raster shadow attenuation. PCSS uses the emitter radius to filter visibility while retaining point-light shading. Missing or zero radius keeps a point emitter. The playground explains the optional effect alongside mapped lighting.
 
 Use LIGHT's absolute accumulated scale as spherical emitter radius. Extend the
 production path tracer with solid-angle light sampling and visible emitters.
@@ -154,3 +156,4 @@ None for this delivery. Separate shadow budgets and caches remain future work.
   Retained seek spy confirms no evaluator calls; wrapper build/six adapter cases
   and final lint pass. No scene source or pruning edits. Tiny radius approximation
   and raster point approximation remain explicit; no denoising/suppression added.
+- 2026-12-25 — SPEC-1050 adds optional raster shadow attenuation. PCSS uses the emitter radius to filter visibility while retaining point-light shading. Missing or zero radius keeps a point emitter. The playground explains the optional effect alongside mapped lighting.

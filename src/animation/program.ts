@@ -1,6 +1,7 @@
-import { applyTrackFrame, applyTransform, cloneFrame } from '../evaluator/frame.js';
+import { applyTrackFrame, applyTransformValue, cloneFrame } from '../evaluator/frame.js';
 import type { MutableFrame } from '../evaluator/frame.js';
 import type { Frame, Transform } from '../ir/index.js';
+import { toRadians } from '../language/units.js';
 import { normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { sampleTrack } from './tracks.js';
 import type { Track } from './tracks.js';
@@ -17,6 +18,7 @@ export function samplePrograms(
   outputs: readonly FrameProgram[],
   t: number,
   connections?: ReadonlySet<Track>,
+  liveValues?: ReadonlyMap<string, number>,
 ): readonly MutableFrame[] {
   // A missed link must also fail when its body emitted no geometry. Reuse
   // these checks across all retained outputs belonging to this sample.
@@ -45,8 +47,17 @@ export function samplePrograms(
         continue;
       }
       const frame = cloneFrame(parent);
-      if (node.kind === 'transform') applyTransform(frame, node.transform);
-      else {
+      if (node.kind === 'transform') {
+        const { key, value, live } = node.transform;
+        const supplied = live && liveValues?.get(live.name);
+        const scalar =
+          supplied === undefined
+            ? value
+            : live?.angleMode
+              ? toRadians(supplied, null, live.angleMode)
+              : supplied;
+        applyTransformValue(frame, key, scalar);
+      } else {
         const track =
           node.kind === 'track'
             ? (resolved?.get(node.track) ?? sampleTrack(node.track, t))

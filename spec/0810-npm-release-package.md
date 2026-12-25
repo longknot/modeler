@@ -4,7 +4,7 @@ title: npm Release Package Preparation
 status: Verified
 owners: [core]
 created: 2026-12-10
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # npm Release Package Preparation
@@ -70,8 +70,8 @@ Playwright Chromium installation. Publication remains an owner release operation
 
 ## Acceptance Criteria
 
-Given the owner-selected version 0.3.1, when preparing that release, then the
-manifest and packed package both identify `@longknot/modeler` at 0.3.1,
+Given the owner-selected version 0.4.0, when preparing that release, then the
+manifest and packed package both identify `@longknot/modeler` at 0.4.0,
 and the runtime and both root lockfile versions match under API-R001.
 
 Given a clean build, when npm pack runs, then it rebuilds and includes the browser
@@ -98,6 +98,12 @@ None blocking preparation. npm authentication, name/version availability and
 actual publication are confirmed at the subsequent owner release step.
 
 ## Changelog
+
+- 2026-12-25 — Verified 0.4.0 under API-R001 and API-R034 through API-R036. The smoke test identified the previous runtime before synchronization. Independent conformance review, full library checks, workspace traceability and installed consumer verification passed. No tag or publication.
+
+- 2026-12-25 — Approved the 0.4.0 acceptance example under ADR-0009 after independent and self-review. The existing synchronization and tarball checks cover the requested version.
+
+- 2026-12-25 — The owner selected 0.4.0. Apply API-R001 and API-R034 through API-R036 to synchronize the release version and verify the installed package before committing locally.
 
 - 2026-12-23 — Implemented and verified 0.3.1 under API-R001 and API-R034 through API-R036. The smoke test detected the old runtime before synchronization. Independent conformance review, library checks and installed package verification passed. No publication or tag.
 

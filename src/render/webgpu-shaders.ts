@@ -1,9 +1,21 @@
 import { NATIVE_TINT_WGSL } from './color-tints.js';
+import { effectWGSL } from './effect-shaders.js';
+import type { RasterEffects } from './effects.js';
+import { receiveWGSL } from './shadow-wgsl.js';
+import type { ShadowMode } from './shadows.js';
 import { STUDIO_WGSL } from './studio.js';
 import { TEXTURE_WGSL } from './webgpu-textures.js';
 /** SPEC-0590 storage-table binding ABI; canonical OpenGL clip depth converts in vs. */
-function phongShader(materials: boolean, textured = false) {
+export function phongShader(
+  materials: boolean,
+  textured = false,
+  mode?: ShadowMode,
+  surfaceShader?: string,
+  effects?: RasterEffects,
+) {
+  const contact = mode === 'contact' ? 'contactFactor(vertex.world)*' : '';
   return `
+${receiveWGSL(mode)}
 struct State {
   projection: mat4x4<f32>, camera: vec4<f32>,
   lightPositions: array<vec4<f32>,4>, lightColors: array<vec4<f32>,4>, count: vec3<f32>, time: f32,
@@ -33,11 +45,24 @@ struct Vertex {
 fn safeNormal(v:vec3<f32>) -> vec3<f32> {
   let magnitude=length(v); if(magnitude>0.0){return v/magnitude;} return vec3<f32>(0.0);
 }
+${effectWGSL(effects)}
 ${NATIVE_TINT_WGSL}
 ${textured ? TEXTURE_WGSL : ''}
-${materials ? STUDIO_WGSL : ''}
+${materials ? STUDIO_WGSL(mode === 'pcss') : ''}
+${
+  surfaceShader
+    ? `
+fn cameraForward()->vec3<f32>{
+ let dir=vec3<f32>(state.projection[0].w,state.projection[1].w,state.projection[2].w);
+ if(length(dir)>0.){return normalize(dir);}
+ return vec3<f32>(0.,0.,1.);
+}
+${surfaceShader}
+`
+    : ''
+}
 @fragment fn fs(vertex:Vertex,@builtin(front_facing) front:bool) -> @location(0) vec4<f32> {
- var normal=safeNormal(vertex.normal); if(!front){normal = -normal;}
+ var normal=safeNormal(vertex.normal); if(!front${effects?.mirror ? ' != reflectionPass()' : ''}){normal = -normal;}
  let base=nativeTint(vertex.color.rgb,vertex.weight.zw); var color=base*0.15;
  let viewDir=safeNormal(state.camera.xyz-vertex.world);
  ${
@@ -47,7 +72,9 @@ ${materials ? STUDIO_WGSL : ''}
    var eye=viewDir;
    if(dot(eye,eye)==0.){eye=normal;}
    if(dot(eye,normal)<0.){normal=-normal;}
-   return vec4<f32>(preview(vertex,normal,eye,surfaceBase),clamp(1.0+vertex.color.a,0.0,1.0));
+   var shaded=vec4<f32>(${contact}preview(vertex,normal,eye,surfaceBase),clamp(1.0+vertex.color.a,0.0,1.0));
+   ${effects?.mirror ? 'if(reflectionPass() && planeDistance(vertex.world)<=.0001){discard;} shaded=reflectSurface(shaded,vertex.world,normal);' : ''}
+   return ${surfaceShader ? 'shadeSurface(vertex,shaded,surfaceBase,normal,eye)' : 'shaded'};
  }`
      : ''
  }
@@ -55,9 +82,11 @@ ${materials ? STUDIO_WGSL : ''}
    let lightDir=safeNormal(state.lightPositions[i].xyz-vertex.world);
    let diffuse=max(dot(lightDir,normal),0.0);
    let specular=pow(max(dot(reflect(-lightDir,normal),viewDir),0.0),24.0);
-   color+=state.lightColors[i].rgb*(base*diffuse+vec3<f32>(specular));
+   color+=${mode === 'pcss' ? 'visibility(i,vertex.world,normal)*' : ''}state.lightColors[i].rgb*(base*diffuse+vec3<f32>(specular));
  }
- return vec4<f32>(color,clamp(1.0+vertex.color.a,0.0,1.0));
+ ${effects?.mirror ? 'if(reflectionPass() && planeDistance(vertex.world)<=.0001){discard;}' : ''}
+ let result=vec4<f32>(${contact}color,clamp(1.0+vertex.color.a,0.0,1.0));
+ return ${effects?.mirror ? 'reflectSurface(result,vertex.world,normal)' : 'result'};
 }`;
 }
 export const DEFAULT_WEBGPU_SHADER = phongShader(false);

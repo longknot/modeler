@@ -34,6 +34,10 @@ SPEC-1020. Parse contextual sample(NAME, [reverse] numeric_value) as a rule comm
 
 SPEC-1030. Allow resample(PATH, count) directly or inside one component selector. Preserve the count span and require a positive safe integer after numeric parameter binding.
 
+SPEC-1060. Parse contextual `live` after `param`. A rotation followed by `s $Size` starts a scale transform at `s`.
+
+SPEC-1070. Parse fov as one numeric operand at scene scope. Validate the value and any live range in degrees regardless of angle mode.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

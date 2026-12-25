@@ -20,7 +20,7 @@ export interface PlanSample {
 /** Private retained compiler output shared by all backends. Failure is diagnosed by the strict compiler. */
 export interface AnimationPlan {
   readonly kind: 'uniform' | 'bones';
-  sample(t: number): PlanSample;
+  sample(t: number, liveValues?: ReadonlyMap<string, number>): PlanSample;
 }
 
 export function createAnimationPlan(
@@ -147,8 +147,8 @@ export function createAnimationPlan(
     stream: { ...stream, commands },
     plan: {
       kind: boneCount === 0 ? 'uniform' : 'bones',
-      sample(t) {
-        const frames = samplePrograms(outputs, t, liveConnections);
+      sample(t, liveValues) {
+        const frames = samplePrograms(outputs, t, liveConnections, liveValues);
         const bones: Float32Array[] = [new Float32Array(IDENTITY_MATRIX)];
         for (let i = 0; i < boneCount; i++) {
           const frame = frames[i];

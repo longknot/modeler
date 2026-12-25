@@ -24,6 +24,13 @@ profile. Custom GLSL excludes preview and images. Automatic raster views
 and the playground use studio lighting for ordinary surfaces. Check both
 raster paths with mixed materials and retain texture sampling on fallback.
 
+SPEC-1050 adds optional contact and PCSS passes via `shadows` on built-in
+raster profiles. Keep the generic `features` admission rules. Share shadow
+maps across parts, preview and capture. Use unit 4 for contact, and units
+4–7 for the PCSS cubes. Invalidate on geometry, pose, relevant light
+changes or context loss. Run the native
+shadow tests with `MODELER_WEBGPU_BROWSER=1` when changing the passes.
+
 ## Principles
 
 - The renderer consumes `GeometryBuffers` and `RenderFrame`; it does not know
@@ -76,3 +83,14 @@ mapped frame validation, lighting and capture. Units 2 and 3 hold the
 panorama and stacked roughness levels. Share one lighting set across parts.
 Check WebGL2 and WebGPU pixel output with and without images, empty sky,
 context restoration, and playground automatic fallback.
+
+SPEC-1080. The optional surfaceShader function runs on studio materials with
+native textures, camera and shadow bindings. Keep the full raw shader
+contract separate. Verify mixed legacy draws, context restore and capture.
+Run scripts/surface-browser.mjs for WebGL2 and WebGPU pixel checks.
+
+SPEC-1090. Native planarReflection, postShader and auxiliaryImages are opt-in
+on both backends. Preserve top-left UV, reflected camera and winding, clipped
+geometry, color mips, depth and time across multipart rendering and capture.
+WebGL2 units 8, 9–12 and 13–14 serve the mirror, data maps and post inputs.
+Run scripts/effects-browser.mjs for native reflection and post pixels.

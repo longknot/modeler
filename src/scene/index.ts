@@ -7,6 +7,7 @@ import {
   parseMesh,
   snapshotMeshResources,
 } from '../meshes/index.js';
+import { shadowOptions } from '../render/shadows.js';
 import type { ShaderSources } from '../render/types.js';
 import { decodeRadianceHDR } from './hdr.js';
 import { decodeShaderSource } from './shader-source.js';
@@ -44,6 +45,7 @@ export interface SceneShaders {
   readonly webgpu?: string;
 }
 export interface SceneRender {
+  readonly shadows?: false | import('../render/types.js').ShadowOptions;
   readonly shaders?: SceneShaderReferences;
   readonly environment?: SceneEnvironment;
 }
@@ -139,7 +141,8 @@ function audio(value: unknown, resources: Record<string, unknown>): void {
   }
 }
 function render(value: unknown, resources: Record<string, unknown>): void {
-  const r = object(value, ['environment', 'shaders'], 'render');
+  const r = object(value, ['environment', 'shaders', 'shadows'], 'render');
+  if (Object.hasOwn(r, 'shadows')) shadowOptions(r.shadows as SceneRender['shadows']);
   if (Object.hasOwn(r, 'shaders')) {
     const group = object(r.shaders, ['webgl2', 'webgpu'], 'render.shaders');
     if (!Object.keys(group).length) throw Error('Expected at least one shader variant');

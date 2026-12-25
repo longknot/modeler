@@ -61,7 +61,7 @@ void main() {
 }`;
 
 // Keep the mapped surface equations paired with webgpu-environment-shader.ts.
-export const HDR_GLSL = `
+export const HDR_GLSL = (pcss: boolean) => `
 ${panorama}
 uniform highp sampler2D uPrefilter;
 uniform vec3 uSH[9];
@@ -109,7 +109,7 @@ vec3 shadeHDR(vec3 base) {
     vec3 d = uLightPosition[i]-vWorldPosition;
     float d2 = dot(d,d);
     vec3 l = d/sqrt(max(d2,1e-12));
-    radiance += diffuse/PI*max(dot(normal,l),0.)*clamp(uLightColor[i],0.,1e6)/max(d2,1e-6);
+    radiance += diffuse/PI*max(dot(normal,l),0.)*${pcss ? 'visibility(i,vWorldPosition,normal)*' : ''}clamp(uLightColor[i],0.,1e6)/max(d2,1e-6);
   }
   return displayHDR(radiance);
 }

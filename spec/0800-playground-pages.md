@@ -4,12 +4,14 @@ title: Playground GitHub CI and Pages Deployment
 status: Verified
 owners: [webapp]
 created: 2026-12-09
-updated: 2026-12-14
+updated: 2026-12-25
 ---
 
 # SPEC-0800 — Playground GitHub CI and Pages Deployment
 
 ## Summary
+
+SPEC-1100 extends the same build and smoke checks with a showcase and nested application documents.
 
 Prepare the separate playground repository for checked builds and GitHub Pages
 hosting at either a custom-domain root or /modeler-playground/ using the same build.
@@ -138,6 +140,8 @@ No legacy edits. Root hosting continues to work; project-subpath hosting is adde
 None.
 
 ## Changelog
+
+- 2026-12-25 — Added SPEC-1100 to publish multiple independent entry points from one dist.
 
 - 2026-12-09 — Drafted owner-requested GitHub CI/Pages preparation, with scoped deployment permissions and base-path regression evidence.
 

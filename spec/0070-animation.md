@@ -4,12 +4,14 @@ title: Animation and Timeline
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 # SPEC-0070 — Animation and Timeline
 
 ## Summary
+
+[SPEC-1060](1060-live-pose-parameters.md) — Sample live pose operands alongside timeline tracks.
 
 [SPEC-1030](1030-track-resampling.md) — Read all resampled keys for playback, including the closing interval.
 
@@ -209,6 +211,8 @@ testability/divergence.
 - Whether progress is reported in time units or normalized `[0,1]`.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1060. Sample live pose operands alongside timeline tracks.
 
 - 2026-12-23 — SPEC-1030. Read all resampled keys for playback, including the closing interval.
 

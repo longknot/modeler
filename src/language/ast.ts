@@ -232,6 +232,7 @@ export interface IdentifierLiteral {
 }
 
 export interface Param {
+  readonly live?: true;
   readonly kind: 'param';
   readonly name: string;
   readonly paramType: string;

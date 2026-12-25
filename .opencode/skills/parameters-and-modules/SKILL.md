@@ -11,6 +11,10 @@ Covers `src/language/params.ts`, `src/language/lower.ts` and
 SPEC-0025 is Verified. Maintain semantic binding and injected module resolution
 under ADR-0008. The legacy text preprocessor is superseded.
 
+SPEC-1060. Bounded live numeric declarations keep a binding on rigid transform operands. Keep the current pose separate from staged compile overrides and validate each patch against compiled live definitions.
+
+SPEC-1070. The live camera accepts pose operands in one untargeted frame. Validate the entire live fov range in degrees. getLiveParams reads compiled defaults and patches independently of staged values.
+
 ## Principles
 
 - **No text substitution.** Values are typed data bound during

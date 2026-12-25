@@ -28,7 +28,7 @@ export {
 export { ExportError, exportGLB } from './export/index.js';
 export { RenderError } from './render/index.js';
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.4.0';
 
 export type { GeometryBuffers, AnalyticPrimitive, BallPrimitive } from './geometry/index.js';
 
@@ -46,3 +46,9 @@ export {
   type MeshParseResult,
   type MeshDiagnostic,
 } from './meshes/index.js';
+
+export type { PlanarReflectionOptions, ShadowOptions } from './render/types.js';
+export {
+  attachFirstPersonControls,
+  type FirstPersonControlsOptions,
+} from './camera/first-person.js';

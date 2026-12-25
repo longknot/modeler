@@ -5,6 +5,7 @@ import { IDENTITY_MATRIX } from '../animation/program.js';
 import { compileAnimationGeometry, whollyDynamic } from '../animation/strict.js';
 import {
   type CameraView,
+  DEFAULT_FOV,
   cameraFrame,
   copyCamera,
   createDefaultCamera,
@@ -24,6 +25,7 @@ import {
   type ModuleResolver,
   type ParamDef,
   type PresetDef,
+  bindParams,
   lowerProgram,
   parse,
 } from '../language/index.js';
@@ -60,6 +62,7 @@ const BACKEND_METHODS = [
 ] as const;
 
 interface CompiledState {
+  readonly liveValues: ReadonlyMap<string, number>;
   readonly time: number;
   readonly meshes: MeshResources;
   readonly fonts: FontResources;
@@ -166,6 +169,7 @@ class ModelerViewImpl implements ModelerView {
   private readonly rng = createMulberry32();
   private readonly scheduler: Scheduler;
   private readonly progressCallbacks = new Set<(current: number, total: number) => void>();
+  private fovOverride: number | undefined;
   private camera: CameraView = createDefaultCamera();
   private injectedAspect = 1;
   private params: Params;
@@ -250,6 +254,12 @@ class ModelerViewImpl implements ModelerView {
     }
     let animation: ReturnType<typeof compileAnimationGeometry>;
     try {
+      if (
+        lowered.params.some((def) => def.live) &&
+        (!recorded.recording.eligible ||
+          lowered.document.scene.rules.some((rule) => rule.animationMode === 'dynamic'))
+      )
+        failure('ANIM-E005', 'Live parameters require a fully retained rigid scene');
       animation = compileAnimationGeometry(
         lowered.document.scene,
         evaluated.stream,
@@ -271,7 +281,9 @@ class ModelerViewImpl implements ModelerView {
     this.stopTimeline();
     this.uploadedBuffers = null;
     this.uploadedParts = null;
+    this.fovOverride = undefined;
     this.compiled = {
+      liveValues: new Map(),
       time: 0,
       meshes,
       fonts,
@@ -338,6 +350,7 @@ class ModelerViewImpl implements ModelerView {
     const params = this.compiled?.params ?? [];
     return params.map((param) => ({
       name: param.name,
+      ...(param.live && { live: true }),
       type: param.type,
       defaultValue: param.defaultValue,
       min: param.min,
@@ -366,9 +379,63 @@ class ModelerViewImpl implements ModelerView {
     this.params = validateParams(params);
   }
 
+  setLiveParams(patch: Readonly<Record<string, number>>): void {
+    this.assertActive();
+    const compiled = this.compiled;
+    if (!compiled) failure('API-E004', 'No compiled scene is available');
+    if (!isPlainObject(patch)) failure('API-E004', 'Live parameters require a plain object');
+    const entries = Object.entries(patch);
+    if (!entries.length) return;
+    const values = Object.fromEntries(entries);
+    const checked = bindParams(
+      compiled.params.filter((def) => def.live),
+      values,
+    );
+    if (!checked.ok) failure('API-E004', checked.diagnostic.message);
+    const liveValues = new Map(compiled.liveValues);
+    for (const [name, value] of entries) liveValues.set(name, value);
+    this.evaluateAt(compiled.time, liveValues);
+    this.params = { ...this.params, ...values };
+  }
+
+  getLiveParams(): Readonly<Record<string, number>> {
+    this.assertActive();
+    const compiled = this.compiled;
+    if (!compiled) return {};
+    return Object.fromEntries(
+      compiled.params
+        .filter((def) => def.live)
+        .map(({ name }) => [
+          name,
+          compiled.liveValues.get(name) ?? Number(compiled.scene.paramValues?.[name]),
+        ]),
+    );
+  }
+
+  private effectiveCamera(compiled = this.compiled): CameraView {
+    const settings = compiled?.scene.settings;
+    const live = settings?.fovParam ? compiled?.liveValues.get(settings.fovParam) : undefined;
+    const degrees = this.fovOverride ?? live ?? settings?.fov;
+    return { ...this.camera, fov: degrees === undefined ? DEFAULT_FOV : (degrees * Math.PI) / 180 };
+  }
+
+  setFov(degrees: number): void {
+    this.assertActive();
+    if (!Number.isFinite(degrees) || degrees < 1 || degrees > 179)
+      failure('API-E004', 'Expected a vertical field of view of 1 to 179 degrees');
+    const previous = this.fovOverride;
+    this.fovOverride = degrees;
+    try {
+      this.renderCamera();
+    } catch (error) {
+      this.fovOverride = previous;
+      throw error;
+    }
+  }
+
   getCamera(): CameraView {
     this.assertActive();
-    return copyCamera(this.camera);
+    return copyCamera(this.effectiveCamera());
   }
 
   orbit(dx: number, dy: number): void {
@@ -379,7 +446,13 @@ class ModelerViewImpl implements ModelerView {
 
   pan(dx: number, dy: number): void {
     this.assertActive();
-    this.camera = panCamera(this.camera, this.compiled?.camera ?? null, dx, dy, this.aspect());
+    this.camera = panCamera(
+      this.effectiveCamera(),
+      this.compiled?.camera ?? null,
+      dx,
+      dy,
+      this.aspect(),
+    );
     this.renderCamera();
   }
 
@@ -391,6 +464,7 @@ class ModelerViewImpl implements ModelerView {
 
   resetCamera(): void {
     this.assertActive();
+    this.fovOverride = undefined;
     this.camera = createDefaultCamera();
     this.renderCamera();
   }
@@ -476,8 +550,8 @@ class ModelerViewImpl implements ModelerView {
     const sceneCamera = compiled?.camera ?? null;
     const camera =
       sceneCamera === null
-        ? cameraFrame(this.camera, aspect)
-        : sceneCameraFrame(sceneCamera, this.camera, aspect);
+        ? cameraFrame(this.effectiveCamera(compiled), aspect)
+        : sceneCameraFrame(sceneCamera, this.effectiveCamera(compiled), aspect);
     return {
       time: compiled?.time ?? 0,
       viewProjection: camera.viewProjection,
@@ -560,7 +634,8 @@ class ModelerViewImpl implements ModelerView {
       } catch (error) {
         try {
           if (previous.parts) this.backend.uploadParts?.(previous.parts);
-          else this.backend.upload(previous.buffers);
+          else if (next.buffers !== previous.buffers || this.uploadedBuffers !== previous.buffers)
+            this.backend.upload(previous.buffers);
           this.backend.render(this.frame(this.aspect(), previous));
         } catch {
           /* An unavailable device may prevent pixel recovery. */
@@ -581,12 +656,16 @@ class ModelerViewImpl implements ModelerView {
     this.compiled = next;
   }
 
-  private evaluateAt(t: number): void {
+  private evaluateAt(t: number, patch?: ReadonlyMap<string, number>): void {
     const compiled = this.compiled;
     if (compiled === null) return;
     if (compiled.plan !== null) {
       try {
-        this.submitSample({ ...compiled, ...compiled.plan.sample(t), time: t }, compiled);
+        const liveValues = patch ?? compiled.liveValues;
+        this.submitSample(
+          { ...compiled, ...compiled.plan.sample(t, liveValues), liveValues, time: t },
+          compiled,
+        );
       } catch (error) {
         if (error instanceof ModelerError) throw error;
         if (error instanceof EvalFailure) failure(error.diagnostic.code, error.diagnostic.message);
@@ -742,12 +821,28 @@ export function compileGeometry(
 
 function createCanvasBackend(
   canvas: HTMLCanvasElement,
-  input: Pick<ModelerOptions, 'shaders' | 'materialPreview' | 'images' | 'environmentMap'>,
+  input: Pick<
+    ModelerOptions,
+    | 'planarReflection'
+    | 'postShader'
+    | 'auxiliaryImages'
+    | 'surfaceShader'
+    | 'shaders'
+    | 'materialPreview'
+    | 'images'
+    | 'environmentMap'
+    | 'shadows'
+  >,
 ): RenderBackend {
   try {
     return createWebGL2Backend(canvas, {
       ...(input.environmentMap === undefined ? {} : { environmentMap: input.environmentMap }),
+      ...(input.planarReflection === undefined ? {} : { planarReflection: input.planarReflection }),
+      ...(input.postShader === undefined ? {} : { postShader: input.postShader }),
+      ...(input.auxiliaryImages === undefined ? {} : { auxiliaryImages: input.auxiliaryImages }),
+      ...(input.shadows === undefined ? {} : { shadows: input.shadows }),
       ...(input.images === undefined ? {} : { images: input.images }),
+      ...(input.surfaceShader === undefined ? {} : { surfaceShader: input.surfaceShader }),
       ...(input.shaders === undefined ? {} : { shaders: input.shaders }),
       ...(input.materialPreview === undefined ? {} : { materialPreview: input.materialPreview }),
     });
@@ -798,16 +893,41 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
     'materialPreview' in input
   )
     failure('API-E004', 'Expected an automatic or explicit built-in raster backend');
+  const surface = input.surfaceShader;
+  const post = input.postShader;
+  for (const pair of [surface, post]) {
+    if (
+      pair !== undefined &&
+      (!isPlainObject(pair) ||
+        typeof pair.webgl2 !== 'string' ||
+        !pair.webgl2.trim() ||
+        typeof pair.webgpu !== 'string' ||
+        !pair.webgpu.trim())
+    )
+      failure('API-E004', 'Expected GLSL and WGSL shader functions');
+  }
+  const postGLSL = post?.webgl2;
+  const glsl = surface?.webgl2;
   const canvas = resolveCanvas(element);
   // A retry must see the same pixels even if the caller mutates its table
   // while WebGPU is acquiring an adapter.
   const options = {
+    ...(input.planarReflection === undefined ? {} : { planarReflection: input.planarReflection }),
+    ...(input.auxiliaryImages === undefined ? {} : { auxiliaryImages: input.auxiliaryImages }),
+    ...(post ? { postShader: post.webgpu } : {}),
+    ...(surface ? { surfaceShader: surface.webgpu } : {}),
     ...(input.environmentMap === undefined
       ? { materialPreview: true }
       : { environmentMap: input.environmentMap }),
+    ...(input.shadows === undefined ? {} : { shadows: input.shadows }),
     ...(input.images === undefined ? {} : { images: input.images }),
   };
   const accepted = validateWebGPUOptions(options);
+  // Preserve the original coefficients for GL validation. Normalizing twice
+  // can round a valid boundary offset outside the supported range.
+  const plane = options.planarReflection ? options.planarReflection.plane : undefined;
+  const mirror = accepted.effects?.mirror;
+  const fallbackMirror = mirror && plane ? { ...mirror, plane: [...plane] as const } : mirror;
   const gpu =
     backend === 'webgl2' ? null : await tryWebGPUBackend(canvas, accepted, backend === 'auto');
   const renderer =
@@ -816,6 +936,11 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
       ...(accepted.environmentMap
         ? { environmentMap: accepted.environmentMap }
         : { materialPreview: true }),
+      ...(fallbackMirror ? { planarReflection: fallbackMirror } : {}),
+      ...(accepted.effects ? { auxiliaryImages: accepted.effects.auxiliary } : {}),
+      ...(postGLSL ? { postShader: postGLSL } : {}),
+      ...(glsl ? { surfaceShader: glsl } : {}),
+      ...(accepted.shadows ? { shadows: accepted.shadows } : {}),
       ...(accepted.images ? { images: accepted.images } : {}),
     });
   try {

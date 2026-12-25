@@ -321,14 +321,41 @@ class EvalState {
     if (name === null || name === undefined) return null;
     if (!this.groups.has(name)) fail('EVAL-E009', `Unknown camerarule "${name}"`, name);
     this.options.rng.reset(this.options.seed);
-    const sample = this.sampleTrack(name, this.options.t);
+    const sample = this.sampleTrack(name, this.options.t, true);
     const track = this.tracks.get(name);
     if (this.recording !== undefined && track !== undefined)
       this.recording.camera = { name, track };
     return cameraFromSample(name, sample);
   }
 
-  private rejectMaterialContext(name: string): void {
+  // Single-frame cameras retain their transform program. Other uses of
+  // the same rule still have to pass the ordinary track/profile checks.
+  private isLiveCamera(name: string): boolean {
+    const group = this.groups.get(name);
+    const rule = group?.[0];
+    if (
+      !rule ||
+      group?.length !== 1 ||
+      rule.iterators.length ||
+      rule.cyclic ||
+      rule.splineTimes ||
+      this.scene.settings.cameraTarget
+    )
+      return false;
+    const items = rule.body.items;
+    const frame = items.at(-1);
+    return (
+      frame?.kind === 'command' &&
+      frame.name.toUpperCase() === 'FRAME' &&
+      !this.groups.has(frame.name) &&
+      !frame.continuation &&
+      !frame.sample &&
+      items.slice(0, -1).every((item) => item.kind === 'transform') &&
+      (frame.body?.items.every((item) => item.kind === 'transform') ?? true)
+    );
+  }
+
+  private checkDefinitionContext(name: string, liveCamera = false): void {
     const visited = new Set<string>();
     const pending = [name];
     while (pending.length) {
@@ -340,6 +367,12 @@ class EvalState {
         const shape = shapes.pop();
         if (!shape) continue;
         for (const item of shape.items) {
+          if (item.kind === 'transform' && item.live && !liveCamera)
+            fail(
+              'PARAM-E005',
+              `Live parameter "${item.live.name}" cannot drive track or profile definitions`,
+              name,
+            );
           if (item.kind === 'repeat') shapes.push(item.body);
           if (item.kind === 'command') {
             if (
@@ -350,6 +383,7 @@ class EvalState {
               continue;
             if (!item.sample && item.name === 'MATERIAL')
               fail('MAT-E004', 'Material authoring is deferred in track/profile definitions', name);
+            if (item.rails) pending.push(item.rails.lower, item.rails.upper);
             if (item.body) shapes.push(item.body);
             if (this.groups.has(item.name)) pending.push(item.name);
           }
@@ -360,7 +394,7 @@ class EvalState {
 
   runProfile(name: string): LineProfile {
     this.profileName = name;
-    this.rejectMaterialContext(name);
+    this.checkDefinitionContext(name);
     if (!this.groups.has(name)) fail('EVAL-E009', `Unknown linerule "${name}"`, name);
     this.options.rng.reset(this.options.seed);
     this.schedule({ name, frame: rootFrame(), depth: 0 });
@@ -707,8 +741,8 @@ class EvalState {
     return result;
   }
 
-  private collectTrack(name: string): Track {
-    this.rejectMaterialContext(name);
+  private collectTrack(name: string, camera = false): Track {
+    this.checkDefinitionContext(name, camera && this.isLiveCamera(name));
     const cached = this.tracks.get(name);
     if (cached !== undefined) return cached;
     if (!this.groups.has(name)) fail('EVAL-E006', `Unknown track rule "${name}"`, name);
@@ -950,8 +984,8 @@ class EvalState {
     return { sampled: sampleTrack(track, this.options.t), track };
   }
 
-  private sampleTrack(name: string, t: number): Frame | null {
-    const track = this.collectTrack(name);
+  private sampleTrack(name: string, t: number, camera = false): Frame | null {
+    const track = this.collectTrack(name, camera);
     validateLiveConnections(track);
     return sampleTrack(track, t);
   }

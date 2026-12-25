@@ -4,12 +4,14 @@ title: Scene Camera Orbit Interaction
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-14
+updated: 2026-12-25
 ---
 
 # SPEC-0170 — Scene Camera Orbit Interaction
 
 ## Summary
+
+SPEC-1070 — Use the current sampled camera pose and lens during host interaction.
 
 SPEC-0420 extends this contract with right-drag pan and optional CameraView.pan.
 
@@ -249,6 +251,8 @@ live authored pose; use authored target then host target; zoom is relative;
 reset clears manual offsets; do not alter lights/bones or public CameraView.
 
 ## Changelog
+
+- 2026-12-25 — SPEC-1070 — Use the current sampled camera pose and lens during host interaction.
 
 - 2026-11-18 — SPEC-0180 and companion amendments Implemented and Verified
   after independent conformance-reviewer PASS. Current-view quaternion

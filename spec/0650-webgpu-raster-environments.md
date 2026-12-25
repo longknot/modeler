@@ -4,12 +4,14 @@ title: WebGPU Raster Environment Lighting
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-25
 ---
 
 # SPEC-0650 — WebGPU Raster Environment Lighting
 
 ## Summary
+
+SPEC-1050 adds optional raster shadow attenuation. PCSS uses the emitter radius to filter visibility while retaining point-light shading. Missing or zero radius keeps a point emitter. The playground explains the optional effect alongside mapped lighting.
 
 SPEC-0980 amendment supersedes conflicting defaults below. A plain playground URL prefers WebGPU. Preserve its selection for environment demos. No-map explicit surfaces use studio preview lighting.
 
@@ -267,3 +269,4 @@ filter STRING. Empty texture clears inherited mapping. See0740 for exact semanti
 - 2026-12-14 — Owner-approved SPEC-0830 fixture-witness amendment, explicitly reviewed: public-demo clauses now require test-owned feature witnesses; active engine/UI semantics and native gates remain enforced. No particular gallery name/design/count is permanent.
 
 - 2026-12-14 — Approved path correction under SPEC-0790 and ADR-0009 to match the renamed playground checkout. Behavioral requirements remain unchanged.
+- 2026-12-25 — SPEC-1050 adds optional raster shadow attenuation. PCSS uses the emitter radius to filter visibility while retaining point-light shading. Missing or zero radius keeps a point emitter. The playground explains the optional effect alongside mapped lighting.

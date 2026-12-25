@@ -69,6 +69,8 @@ export interface Selector {
 }
 
 export interface Settings {
+  readonly fov?: number;
+  readonly fovParam?: string;
   readonly angleMode: string;
   readonly startshape: string | null;
   readonly minsize: number | null;
@@ -140,6 +142,12 @@ export interface Repeat {
 }
 
 export interface Transform {
+  readonly live?: {
+    readonly name: string;
+    readonly min: number;
+    readonly max: number;
+    readonly angleMode: string | null;
+  };
   readonly kind: 'transform';
   readonly key: string;
   readonly value: number;

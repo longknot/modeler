@@ -23,6 +23,10 @@ SPEC-1020. Timed cyclic reads wrap over N − 1 intervals. Scene-frame offsets a
 
 SPEC-1030. Timed resamplings keep the closing key. Indexed placements skip that key only on geometrically closed resamplings. Preserve the source rate and cyclic policy on plain forwarding, subject to explicit rule overrides.
 
+SPEC-1060. Live rotations and translations can start motion roots even at zero with no timeline. Bound translations across the full declared range and resample patches at the current time without rebuilding geometry.
+
+SPEC-1070. Replay the retained transform program for a single untargeted live camera at the current time. Preserve ordinary target and multiframe track restrictions. Keep the optional host input scheduler independent of timeline playback.
+
 ## Model
 
 - SPEC-0570 uses unit orientation, shortest-path SLERP and independent linear

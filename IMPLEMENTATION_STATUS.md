@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Modeler 0.4.0 — 2026-12-25
+
+- Prepared @longknot/modeler 0.4.0 on local main under SPEC-0810. The manifest,
+  both root lockfile entries and runtime agree. Dependencies are unchanged.
+- Includes contact and PCSS shadows, live pose parameters, first-person camera
+  controls, custom surface shaders, planar reflections, auxiliary images and
+  post-processing (SPEC-1050 through SPEC-1090). The playground owns the
+  showcase pages and tests for SPEC-1100 and SPEC-1110 in its separate checkout.
+- Independent specification and conformance reviews passed. Node 24 library
+  checks passed with 1246 tests passing and 21 skipped. Workspace traceability
+  passed. The installed package passed all five ESM imports, strict TypeScript
+  in NodeNext and Bundler modes, GLB export, classic UMD rendering and HDR on
+  WebGL2 and WebGPU. Both live README examples restored their initial pose in
+  the installed ESM and UMD builds with one mesh upload.
+- Verified tarball retained at
+  /tmp/modeler-npm-release-8yZkOn/artifacts/longknot-modeler-0.4.0.tgz
+  with SHA256 de7764d0d0d891260a61e22f4a8bebbdb4bdfd0d4948088529598bb837533adf.
+- No open preparation questions. Publication is a separate owner decision.
+  No tag, push or registry write. Four experimental spike directories remain
+  untracked. Coordinate the playground revision separately for deployment.
+
+## Historical handovers
+
 ### Modeler 0.3.1 — 2026-12-23
 
 - Synchronized the manifest, both root lockfile versions and runtime VERSION
@@ -20,8 +43,6 @@
 - Local main only. Publication remains a separate owner decision. No tag,
   push or registry write. Three pre-existing spike directories remain
   untracked. No open questions for package preparation.
-
-## Historical handovers
 
 ### Uniform arc-length resampling — 2026-12-23
 
