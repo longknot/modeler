@@ -340,6 +340,26 @@ Intensity affects the background, diffuse illumination, reflections and
 refraction. At zero intensity, authored lights and emission still contribute.
 Use a scene manifest in the playground to load a Radiance HDR file.
 
+## Frustum culling
+
+WebGL2 and WebGPU automatically skip offscreen triangle ranges in built-in
+raster views. Each camera, including a mirror, tests its own view against
+bounds computed at geometry upload. Camera motion reuses those bounds.
+Custom vertex programs keep the complete draw because they can move vertices.
+
+For a large tree or building, finish each branch or room in a local rule
+before moving on to the next. The renderer groups consecutive triangles.
+Depth-first expansion of nearby details helps it reject a whole group at once.
+Interleaving details from opposite sides of the scene can make every group
+span the camera view. Objects hidden behind walls still draw if they lie
+within the frustum.
+
+For the optional browser comparison, run
+`node scripts/frustum-browser.mjs ../modeler-playground/public/samples`.
+It compares full and culled captures on each backend and reports draw counts,
+triangle counts and CPU time for visibility queries. See
+[SPEC-1120](spec/1120-raster-frustum-culling.md) for thresholds and fallbacks.
+
 ## Raster shadows
 
 Enable soft shadows on a built-in WebGL2 or WebGPU shader with the

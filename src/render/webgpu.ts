@@ -6,6 +6,7 @@ import { LEGACY_MATERIAL_ID } from '../materials/index.js';
 import { packedBones, requiredBones, storageBoneCapacity } from './bones.js';
 import { type RasterEffects, mipCount, rasterEffects, reflectedFrame } from './effects.js';
 import { type RasterEnvironment, prepareRasterEnvironment } from './environment-lighting.js';
+import { type Visibility, plainVisibility } from './frustum.js';
 import { type ShadowProfile, shadowOptions } from './shadows.js';
 import { type TextureImages, snapshotTextureImages } from './texture-images.js';
 import {
@@ -141,6 +142,7 @@ export function validateWebGPUOptions(options: WebGPUBackendOptions) {
     surfaceShader,
     shadows: shadowOptions(options.shadows, shader !== undefined),
     preview: !environmentMap && shader === undefined,
+    cull: shader === undefined,
     images,
     sampleCount,
     shader:
@@ -159,6 +161,7 @@ class WebGPUBackend implements DescribedRenderBackend {
   private shadows?: WebGPUShadows;
   private readonly textures: WebGPUTextures | undefined;
   private texturePlan: TexturePlan | undefined;
+  private visible: Visibility = () => [];
   private available = true;
   private disposed = false;
   private readonly resources = new Set<Resource>();
@@ -200,6 +203,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     private readonly environment: AcceptedEnvironmentMap | undefined,
     images: TextureImages | undefined,
     private readonly sampleCount: 1 | 4,
+    private readonly cull: boolean,
     private readonly isPart = false,
     sharedTextures?: WebGPUTextures,
   ) {
@@ -475,6 +479,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     const usePreview = Boolean(
       this.previewPipeline && snapshot.materialIds?.some((id) => id !== LEGACY_MATERIAL_ID),
     );
+    const visible = this.textures ? () => [] : plainVisibility(snapshot, this.cull);
     const texturePlan = this.textures?.prepare(snapshot);
     const created: GPUBuffer[] = [];
     try {
@@ -510,6 +515,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     this.usePreview = usePreview;
     this.texturePlan?.dispose();
     this.texturePlan = texturePlan;
+    this.visible = visible;
     this.geometry = snapshot;
     this.geometryBoneCount = requiredBones(snapshot.bones);
   }
@@ -528,6 +534,7 @@ class WebGPUBackend implements DescribedRenderBackend {
             this.environment,
             undefined,
             this.sampleCount,
+            this.cull,
             true,
             this.textures,
           );
@@ -551,6 +558,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     for (const [source, part] of this.partSources) if (!next.has(source)) part.dispose();
     this.texturePlan?.dispose();
     this.texturePlan = undefined;
+    this.visible = () => [];
     this.partSources = next;
     this.parts = parts.map((source) => next.get(source) as WebGPUBackend);
     for (const buffer of this.buffers) this.release(buffer);
@@ -654,6 +662,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     this.clearParts();
     this.texturePlan?.dispose();
     this.texturePlan = undefined;
+    this.visible = () => [];
     this.effects?.dispose();
     this.shadows?.dispose();
     if (!this.isPart) this.textures?.dispose();
@@ -839,11 +848,10 @@ class WebGPUBackend implements DescribedRenderBackend {
     ) {
       const state = new Float32Array(this.environment ? 112 : UNIFORM_BYTES / 4);
       const magnitude = this.environment ? Math.max(...frame.viewProjection.map(Math.abs)) : 1;
-      state.set(
-        this.environment
-          ? frame.viewProjection.map((value) => value / magnitude)
-          : frame.viewProjection,
-      );
+      const projection = this.environment
+        ? frame.viewProjection.map((value) => value / magnitude)
+        : frame.viewProjection;
+      state.set(projection);
       this.boneHighWater = Math.max(
         this.boneHighWater,
         this.geometryBoneCount,
@@ -887,8 +895,13 @@ class WebGPUBackend implements DescribedRenderBackend {
       }
       if (this.geometry && this.geometry.bones.length > 0) {
         this.buffers.forEach((buffer, index) => pass.setVertexBuffer(index, buffer));
-        if (this.texturePlan) this.texturePlan.draw(pass);
-        else pass.draw(this.geometry.bones.length);
+        if (this.texturePlan) this.texturePlan.draw(pass, projection, frame.bones);
+        else {
+          for (const run of this.visible(projection, frame.bones)) {
+            if (run.count === this.geometry.bones.length) pass.draw(run.count);
+            else pass.draw(run.count, 1, run.first, 0);
+          }
+        }
       }
     }
   }
@@ -909,7 +922,7 @@ async function prepareBackend(
     device = await adapter.requestDevice();
     device.pushErrorScope('out-of-memory');
     device.pushErrorScope('validation');
-    backend = new WebGPUBackend(canvas, device, environmentMap, images, sampleCount);
+    backend = new WebGPUBackend(canvas, device, environmentMap, images, sampleCount, options.cull);
     let initializationError: unknown;
     try {
       await backend.initialize(

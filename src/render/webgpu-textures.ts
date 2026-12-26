@@ -1,4 +1,5 @@
 import type { GeometryBuffers } from '../geometry/types.js';
+import { visibility } from './frustum.js';
 import {
   type TextureImages,
   type TextureRun,
@@ -22,7 +23,11 @@ fn sampleBaseColor(base:vec3<f32>,coordinates:vec2<f32>)->vec3<f32>{
 `;
 
 export interface TexturePlan {
-  draw(pass: GPURenderPassEncoder): void;
+  draw(
+    pass: GPURenderPassEncoder,
+    projection: Float32Array,
+    bones: readonly Float32Array[] | undefined,
+  ): void;
   dispose(): void;
 }
 
@@ -137,10 +142,11 @@ export class WebGPUTextures {
         }
         return { first: run.first, count: run.count, group };
       });
+      const visible = visibility(geometry, bound);
       return {
         dispose,
-        draw(pass) {
-          for (const run of bound) {
+        draw(pass, projection, bones) {
+          for (const run of visible(projection, bones)) {
             pass.setBindGroup(1, run.group);
             pass.draw(run.count, 1, run.first, 0);
           }

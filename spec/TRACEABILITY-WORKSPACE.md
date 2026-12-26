@@ -680,3 +680,7 @@
 | RND-R216 | 1110-showcase-animation.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
 | RND-R217 | 1110-showcase-animation.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
 | RND-R218 | 1110-showcase-animation.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
+| RND-R219 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts` |
+| RND-R220 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts` |
+| RND-R221 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R222 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |

@@ -4,7 +4,7 @@ title: WebGPU Raster Renderer
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # SPEC-0140 — WebGPU Raster Renderer
@@ -142,7 +142,7 @@ rgba8unorm with premultiplied presentation, while capture returns straight RGBA.
 Render straight RGBA offscreen, then present using a texture-load fullscreen
 pass that multiplies RGB by alpha for the premultiplied canvas. Custom shaders
 also return straight RGBA. Use rgba8unorm offscreen and depth24plus depth targets, depth compare less-equal,
-CCW front faces, no culling/blending. Preview and capture use the same geometry pipeline; presentation adds the premultiplying pass.
+CCW front faces, no face culling or blending. SPEC-1120 permits conservative frustum rejection before drawing. Preview and capture use the same geometry pipeline; presentation adds the premultiplying pass.
 Asynchronous GPU validation cannot be synchronously thrown from submissions:
 validate host inputs/limits synchronously, and treat uncaptured GPU validation or
 OOM as device unavailability; initialization and capture additionally await error
@@ -215,6 +215,8 @@ mapping is added. Physical GPU performance is not implied by software GPU tests.
 Effects and progressive modes require separate specifications. No blocking questions.
 
 ## Changelog
+
+- 2026-12-26 — Clarify that SPEC-1120 preserves double-sided rasterization.
 
 - 2026-12-25 — SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
 

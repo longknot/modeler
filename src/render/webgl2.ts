@@ -1,6 +1,7 @@
 import type { GeometryBuffers } from '../geometry/index.js';
 import { packedBones, requiredBones } from './bones.js';
 import { rasterEffects } from './effects.js';
+import { type Visibility, visibility } from './frustum.js';
 import { IMAGE_SHADERS, MAPPED_SHADERS, PREVIEW_SHADERS, phongShaders } from './shaders.js';
 import { shadowOptions } from './shadows.js';
 import { type TextureRun, snapshotTextureImages, textureDrawRuns } from './texture-images.js';
@@ -72,7 +73,7 @@ class WebGL2Backend implements DescribedRenderBackend {
 
   private readonly environment: WebGL2Environment | undefined;
   private readonly images: WebGL2Images | undefined;
-  private runs: readonly TextureRun[] = [];
+  private visible: Visibility<TextureRun> = () => [];
   private readonly maxBones: number;
   private readonly boneWidth: number;
   private boneTexture: WebGLTexture | null = null;
@@ -135,6 +136,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     sharedEnvironment?: WebGL2Environment,
     sharedShadows?: WebGLShadows,
     sharedEffects?: WebGL2Effects,
+    private readonly cull = options?.shaders === undefined,
   ) {
     const shaders = validateOptions(options);
     const effects = rasterEffects(options);
@@ -287,7 +289,8 @@ class WebGL2Backend implements DescribedRenderBackend {
           this.images.images ?? {},
           this.images.preview ? 'preview' : 'phong',
         )
-      : [];
+      : [{ first: 0, count: snapshot.bones.length, texture: '', key: '' }];
+    const visible = this.cull ? visibility(snapshot, runs) : () => runs;
     try {
       this.uploadData(snapshot);
       this.checkError('RND-E008');
@@ -297,7 +300,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       throw new RenderError('RND-E008', `Geometry submission failed: ${String(error)}`);
     }
     this.clearParts();
-    this.runs = runs;
+    this.visible = visible;
     this.lastBuffers = snapshot;
     this.vertexCount = snapshot.positions.length / 4;
     this.geometryBoneCount = requiredBones(snapshot.bones);
@@ -320,6 +323,7 @@ class WebGL2Backend implements DescribedRenderBackend {
             this.environment,
             this.shadows,
             this.effects,
+            this.cull,
           );
           next.set(source, part);
           part.upload(source);
@@ -333,6 +337,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.partSources = next;
     this.parts = parts.map((source) => next.get(source) as WebGL2Backend);
     this.lastBuffers = null;
+    this.visible = () => [];
     this.vertexCount = this.parts.reduce((sum, part) => sum + part.vertexCount, 0);
     this.geometryBoneCount = Math.max(1, ...this.parts.map((part) => part.geometryBoneCount));
   }
@@ -481,6 +486,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     );
     this.releaseResources();
     this.lastBuffers = null;
+    this.visible = () => [];
     this.lastFrame = null;
     this.vertexCount = 0;
   }
@@ -544,11 +550,10 @@ class WebGL2Backend implements DescribedRenderBackend {
 
     if (locations.uniforms.environment) this.environment?.bind(gl, locations.uniforms.environment);
     const magnitude = this.environment ? Math.max(...frame.viewProjection.map(Math.abs)) : 1;
-    gl.uniformMatrix4fv(
-      locations.uniforms.projection,
-      false,
-      this.environment ? frame.viewProjection.map((v) => v / magnitude) : frame.viewProjection,
-    );
+    const projection = this.environment
+      ? frame.viewProjection.map((v) => v / magnitude)
+      : frame.viewProjection;
+    gl.uniformMatrix4fv(locations.uniforms.projection, false, projection);
     this.shadows?.bind(this.program);
     this.effects?.bindScene(this.program);
     if (!this.shadows || this.isPart) this.uploadBones(packedBones);
@@ -569,9 +574,10 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.uniform1i(locations.uniforms.lightCount, lights.length);
     if (locations.uniforms.time !== null) gl.uniform1f(locations.uniforms.time, frame.time ?? 0);
 
+    const runs = this.visible(projection, frame.bones);
     if (this.images && locations.uniforms.images)
-      this.images.draw(gl, locations.uniforms.images, this.runs);
-    else gl.drawArrays(gl.TRIANGLES, 0, this.vertexCount);
+      this.images.draw(gl, locations.uniforms.images, runs);
+    else for (const run of runs) gl.drawArrays(gl.TRIANGLES, run.first, run.count);
   }
 
   private createResources(): void {

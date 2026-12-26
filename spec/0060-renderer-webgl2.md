@@ -4,7 +4,7 @@ title: WebGL2 Renderer
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # SPEC-0060 — WebGL2 Renderer
@@ -229,7 +229,7 @@ SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views a
 - `render(frame)` clears colour and depth, binds the program and VAO, uploads
   `frame.viewProjection`, a contiguous `mat4[32]` bone uniform (zero matrices for
   unused entries), `frame.cameraPosition` (default `[0, 0, 0]`), and the light
-  set, then in the default profile issues one non-indexed `drawArrays(TRIANGLES, 0, vertexCount)`. The SPEC-0930 image profile instead issues one ordered drawArrays call per run.
+  set, then subject to SPEC-1120 frustum culling, in the default profile issues one non-indexed `drawArrays(TRIANGLES, 0, vertexCount)`. The same SPEC-1120 exception applies to the SPEC-0930 image profile, which otherwise issues one ordered drawArrays call per run.
   With no uploaded vertices it performs no GL work at all (no clear, bind,
   uniform, or draw call). Lights beyond `MAX_LIGHTS` are ignored.
 - A frame with more than `BONE_CAP` bones, or a bone matrix that is not exactly
@@ -320,7 +320,7 @@ When it renders
 Then covered pixels are opaque (alpha 1.0 + vColor.a clamped) and not
 transparent
 
-Given uploaded non-indexed geometry without the image profile
+Given fully visible uploaded non-indexed geometry without the image profile
 When render runs
 Then exactly one drawArrays(TRIANGLES) call occurs and no drawElements call
 
@@ -379,6 +379,8 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1120 permits skipping offscreen ranges in built-in draws while preserving triangle and material order.
 
 - 2026-12-25 — SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
 

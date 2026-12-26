@@ -685,3 +685,42 @@ it('[API-R047] automatic map snapshot survives caller mutation and adapter failu
   ).toBe(true);
   view.dispose();
 });
+
+it('[RND-R221] [RND-R222] WebGPU preview and capture select ordered visible blocks for the current pose', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  const n = 256 * 3;
+  const g = geometryBuffers(2 * n);
+  for (let i = 0; i < 2 * n; i++) g.positions[i * 4] = i < n ? 0 : 4;
+  b.upload(g);
+  b.render(frame());
+  await b.capturePixels(3, 2);
+  const m = identity();
+  m[12] = -4;
+  b.render(frame({ bones: [m] }));
+  expect(e.beginRenderPass.mock.results[0]?.value.draw.mock.calls[0]?.[0]).toBe(n);
+  expect(e.beginRenderPass.mock.results[2]?.value.draw.mock.calls[0]?.[0]).toBe(n);
+  expect(e.beginRenderPass.mock.results[3]?.value.draw).toHaveBeenCalledWith(n, 1, n, 0);
+  b.dispose();
+});
+
+it('[RND-R222] keeps all vertices with a raw WGSL override, including multipart draws', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas, { shader: 'custom' });
+  const mesh = geometryBuffers(768);
+  const projection = identity();
+  projection[12] = 12;
+  b.uploadParts?.([mesh, mesh]);
+  b.render(frame({ viewProjection: projection }));
+  expect(e.beginRenderPass.mock.results[0]?.value.draw).toHaveBeenCalledTimes(2);
+  b.dispose();
+});
+
+it('[RND-R222] keeps full untextured WebGPU draws distinct from shadow caster ranges', async () => {
+  const e = environment();
+  const b = await createWebGPUBackend(e.canvas);
+  b.upload(geometryBuffers(6));
+  b.render(frame());
+  expect(e.beginRenderPass.mock.results[0]?.value.draw).toHaveBeenCalledWith(6);
+  b.dispose();
+});

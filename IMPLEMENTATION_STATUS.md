@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Raster frustum culling — 2026-12-26
+
+- SPEC-1120 adds automatic conservative bounds for built-in WebGL2 and
+  WebGPU camera draws, including capture and reflections. Raw vertex
+  overrides and shadow caster selection keep their existing behavior.
+- Ordered groups preserve material order and exploit spatial locality of
+  depth-first MDG expansion. The command stream has no explicit invocation
+  hierarchy. Interleaved geometry or mixed bones can reduce the savings.
+- All ten optional HALCYON and Field Oak comparisons matched full draws
+  byte for byte. The inside-tree view drew 239,616 of 408,870 triangles
+  in 29 calls after adaptive grouping. Native shadow, surface and effects
+  runners passed. See the spec for the complete table and benchmark command.
+- Independent review passed. Node 24 npm run check passed with 1,257 tests
+  passing and 21 skipped. RND-R219 through RND-R222 have library coverage.
+- No open correctness questions. Measure end-to-end frame time before tuning
+  thresholds or adding compiler hints. Occlusion and LOD remain separate.
+- Local library change only. Version stays at 0.4.0. No push or publication.
+  Preserve the pre-existing untracked spike directories.
+
+## Historical handovers
+
 ### Modeler 0.4.0 — 2026-12-25
 
 - Prepared @longknot/modeler 0.4.0 on local main under SPEC-0810. The manifest,
@@ -25,8 +46,6 @@
 - No open preparation questions. Publication is a separate owner decision.
   No tag, push or registry write. Four experimental spike directories remain
   untracked. Coordinate the playground revision separately for deployment.
-
-## Historical handovers
 
 ### Modeler 0.3.1 — 2026-12-23
 
