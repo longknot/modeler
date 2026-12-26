@@ -899,6 +899,76 @@ The `@longknot/modeler/scene` entry point handles manifests and resource loading
 loader supplied by the host. Metadata can be inspected before loading assets or
 creating a renderer.
 
+### Include other MDG models
+
+Keep one root MDG file for the scene. Register each additional file as a
+named `mdg` resource in `garden.scene.json`. Its optional `params` set the
+starting values for parameters declared in that file.
+
+```json
+{
+  "version": 1,
+  "source": "./garden.mdg",
+  "resources": {
+    "tree": {
+      "kind": "mdg",
+      "uri": "./parts/tree.mdg",
+      "params": { "Height": 3, "Radius": 0.8 }
+    }
+  }
+}
+```
+
+In `garden.mdg`, import the resource by its exact key once. Place as many
+copies as you need with ordinary MDG rule calls.
+
+```mdg
+import "tree"
+startshape GARDEN
+rule GARDEN { TREE {} TREE { x 4 s .75 } }
+```
+
+In `parts/tree.mdg`, declare the parameters and rules. Keep scene-wide
+directives such as `startshape` and `duration` in the root file.
+
+```mdg
+param float Height = 2 [1, 5]
+param float Radius = .6 [.1, 1]
+rule TREE {
+  LINETO {y $Height}
+  BALL {s $Radius R .18 G .58 B .34}
+}
+```
+
+The loader reads each MDG resource as UTF-8. URIs resolve relative to the
+manifest. A data URI works offline. Pass the prepared resolver to the view
+or to `compileGeometry` along with any fonts and meshes.
+
+```js
+import { compileGeometry } from '@longknot/modeler';
+import { fetchSceneResource, loadScene, parseSceneManifest } from '@longknot/modeler/scene';
+
+const response = await fetch('./garden.scene.json');
+if (!response.ok) throw Error(`Scene HTTP ${response.status}`);
+const parsed = parseSceneManifest(await response.text());
+if (!parsed.ok) throw Error(parsed.diagnostics[0].message);
+const loaded = await loadScene(parsed.value, { baseURL: response.url, load: fetchSceneResource });
+if (!loaded.ok) throw Error(loaded.diagnostics[0].message);
+const result = compileGeometry(loaded.value.source, loaded.value);
+```
+
+A module can import other named resources. All files share one namespace.
+Give parameters unique names across the scene. Duplicate rule names form a
+rule group. Each import key may appear only once in the entire graph, and
+cycles fail compilation. Unimported models contribute no definitions.
+
+Each configured value must match the declaring module's type and range.
+Use JSON numbers for integer and float parameters, booleans for bools and
+strings for enum choices. The resource settings apply to all calls of that
+module. They become the defaults reported by `getParams()`. Explicit
+`params` or `setParams()` take priority. Calling `setParams({})` and compiling
+again restores the scene defaults. The original source stays unchanged.
+
 ### Scene audio
 
 A version 1 scene can schedule multiple recordings on its MDG animation

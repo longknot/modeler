@@ -4,12 +4,14 @@ title: Material-bound Base-color Textures
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # SPEC-0740 — Material-bound Base-color Textures
 
 ## Summary
+
+SPEC-1140 extends playground dependency discovery to reachable scene MDG modules.
 
 SPEC-0990 supersedes conflicting preview restrictions. Both built-in raster backends accept materialPreview with images. Root factories accept images and async views enable studio lighting for them. Direct image-only profiles remain available.
 
@@ -138,7 +140,7 @@ Dependency set is conservative: every nonempty texture literal anywhere in the p
 root AST, including unreachable rules and subsequently overridden/cleared bindings,
 sorted/deduplicated. Empty clearing literals add no name but do not erase earlier
 mentions. Invalid source yields no decoded-dependency set and remains savable/editable.
-Webapp module/resolver asset discovery is out of scope; library callers supply images
+For webapp module discovery see SPEC-1140. Library callers supply images
 for materials produced through modules via backend options as usual.
 Invalid MDG remains editable/savable as existing asset workflow; valid source's active
 texture references must resolve and decode before acceptance/save. Decode failures
@@ -201,6 +203,8 @@ None for this slice. Later: ray rendering, image alpha,
 normal/roughness textures and cache-aware textured transport.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1140 extends playground dependency discovery to reachable scene MDG modules.
 
 - 2026-12-21 — SPEC-0990 adds opt-in studio lighting for textured materials without changing existing image-only calls.
 

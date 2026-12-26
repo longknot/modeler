@@ -11,6 +11,10 @@ updated: 2026-12-26
 
 ## Summary
 
+SPEC-1140 adds optional resolver-provided parameter defaults. Validate each map against its declaring module and apply it before explicit overrides.
+
+SPEC-1140 extends scene resources with mdg and LoadedScene with an optional resolver.
+
 SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
 
 SPEC-1070 and SPEC-1080 — Expose camera controls, live values, field of view and custom surface functions.
@@ -326,6 +330,7 @@ export function attachOrbitControls(
 /** Injected by the host; the core never reads files or the network. */
 export interface ModuleResolver {
   resolve(spec: string): string | undefined;
+  resolveParams?(spec: string): Readonly<Record<string, ParamValue>> | undefined;
 }
 
 export interface ModelerOptions {
@@ -881,6 +886,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1140 adds optional MDG resource loading, an optional resolver on LoadedScene and per-module parameter defaults.
 
 - 2026-12-26 — Verified API-R054 through API-R056 with 10 focused tests, the library check (1,267 passed, 21 skipped), independent conformance review and browser render counts during manual and guided movement.
 

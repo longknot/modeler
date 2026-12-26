@@ -5,6 +5,34 @@
 
 ## Handover
 
+### Scene MDG modules and parameter defaults — 2026-12-26
+
+- SPEC-1140 adds version 1 mdg resources with optional params. loadScene
+  prepares UTF-8 module snapshots alongside fonts and meshes. Pass its
+  resolver to compilation. Explicit import keys preserve SPEC-0025 source
+  identities, directive handling and the flat namespace. Parameter names
+  must be unique. Check each map against its declaring unit before applying
+  caller overrides. One resource configures all placements of that module.
+- Playground Assets supports adding and replacing MDG files, copying import
+  references, inspecting source and discovering transitive resources.
+  Portable saves retain applied imported control values. Uncompiled edits
+  preserve manifest settings. Standalone MDG opens clear the resolver.
+- Independent specification and conformance reviews passed. Both Node 24
+  checks passed (library 1,285 passed, 21 skipped, playground 235 passed,
+  17 skipped and 3 adapter tests passed). All eight new requirements have
+  designated evidence. Spec lint and workspace traceability passed.
+- Native Chromium verified initial and edited controls, nested imports,
+  portable download and reopen, bare document isolation and Assets add/remove.
+  ESM and UMD matched for README and garden examples. Separate and portable
+  garden files produced identical geometry with 8,688 triangles.
+- No open correctness questions. Consider per-placement parameters or
+  namespaces only if independent copies are needed. Keep scene-wide settings
+  in the root. Custom presentation pages remain separate integrations.
+- No version bump, publication or push. Preserve unrelated untracked spikes,
+  the pending Yggdrasil playground work and the RND-R215 coverage changes.
+
+## Historical handovers
+
 ### Shared local geometry — 2026-12-26
 
 - SPEC-1130 implements the contextual shared rule modifier. It implies rigid
@@ -28,8 +56,6 @@
   cross-file sharing are outside this change.
 - Library version remains 0.4.0. No publication or push. Preserve unrelated
   untracked spikes, pending playground work and the RND-R215 workspace row.
-
-## Historical handovers
 
 ### View update batching — 2026-12-26
 

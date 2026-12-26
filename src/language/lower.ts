@@ -229,7 +229,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     new Set<string>(),
   );
 
-  const params = collectParams(statements, options.params);
+  const params = collectParams(statements, options.params, sources, options.resolver);
   const presets = collectPresets(statements, params.defs);
   const bindings = {
     values: params.values,
@@ -555,6 +555,8 @@ function expandProgram(
 function collectParams(
   statements: readonly UnitStatement[],
   supplied: Readonly<Record<string, ParamValue>> | undefined,
+  sources: SceneDef['sources'],
+  resolver: ModuleResolver | undefined,
 ): {
   readonly defs: readonly ParamDef[];
   readonly values: Readonly<Record<string, ParamValue>>;
@@ -575,6 +577,50 @@ function collectParams(
     });
   }
 
+  // Validate each module in isolation before applying caller overrides to
+  // the flat namespace. A parent cannot configure a nested import's values.
+  if (resolver?.resolveParams) {
+    const groups = new Map<number, ParamDef[]>();
+    for (const def of defs) {
+      const id = def.source?.sourceId;
+      if (!id) continue;
+      let group = groups.get(id);
+      if (!group) {
+        group = [];
+        groups.set(id, group);
+      }
+      group.push(def);
+    }
+    const defaults = new Map<string, ParamValue>();
+    for (const { id, uri } of sources) {
+      if (id === 0 || uri === null) continue;
+      let settings: Readonly<Record<string, ParamValue>> | undefined;
+      try {
+        settings = resolver.resolveParams(uri);
+        if (settings === undefined) continue;
+        if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw Error();
+        settings = { ...settings };
+      } catch {
+        throw new LowerFailure({
+          code: 'MOD-E001',
+          sourceId: id,
+          message: `Unable to resolve parameters for module "${uri}"`,
+        });
+      }
+      const checked = bindParams(groups.get(id) ?? [], settings);
+      if (!checked.ok)
+        throw new LowerFailure({
+          code: checked.diagnostic.code,
+          sourceId: id,
+          message: `Module "${uri}": ${checked.diagnostic.message}`,
+        });
+      for (const [name, value] of Object.entries(settings)) defaults.set(name, value);
+    }
+    for (const [i, def] of defs.entries()) {
+      const value = defaults.get(def.name);
+      if (value !== undefined) defs[i] = { ...def, defaultValue: value };
+    }
+  }
   const bound = bindParams(defs, supplied);
   if (!bound.ok) {
     const diagnostic = bound.diagnostic;

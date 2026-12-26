@@ -1,6 +1,7 @@
 import { type EnvironmentMap, snapshotEnvironmentMap } from '../environment/index.js';
 import { loadFont } from '../fonts/index.js';
 import type { FontResources } from '../fonts/types.js';
+import type { ModuleResolver, ParamValue } from '../language/params.js';
 import {
   type MeshFormat,
   type MeshResources,
@@ -15,7 +16,8 @@ export { decodeRadianceHDR } from './hdr.js';
 export type { EnvironmentImage, EnvironmentMap } from '../environment/index.js';
 
 export interface SceneResource {
-  readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader' | 'audio';
+  readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader' | 'audio' | 'mdg';
+  readonly params?: Readonly<Record<string, ParamValue>>;
   readonly format?: MeshFormat;
   readonly uri: string;
 }
@@ -83,6 +85,8 @@ export type SceneResult<T> =
   | { readonly ok: true; readonly value: T; readonly diagnostics: readonly [] }
   | { readonly ok: false; readonly value: null; readonly diagnostics: readonly SceneDiagnostic[] };
 export interface LoadedScene {
+  /** Resolves only named MDG resources prepared by this load. */
+  readonly resolver?: ModuleResolver;
   readonly meshes?: MeshResources;
   readonly manifest: SceneManifest;
   readonly source: string;
@@ -193,16 +197,26 @@ export function parseSceneManifest(json: string): SceneResult<SceneManifest> {
       : {};
     for (const [name, value] of Object.entries(resources)) {
       text(name, 'resource name', true);
-      const r = object(value, ['kind', 'uri', 'format'], `resource ${name}`);
+      const r = object(value, ['kind', 'uri', 'format', 'params'], `resource ${name}`);
       if (
         typeof r.kind !== 'string' ||
-        !['font', 'image', 'environment', 'mesh', 'shader', 'audio'].includes(r.kind)
+        !['font', 'image', 'environment', 'mesh', 'shader', 'audio', 'mdg'].includes(r.kind)
       )
         throw Error(`Invalid resource kind: ${name}`);
       if (r.kind === 'mesh') {
         if (name.length > 256 || !['obj', 'stl'].includes(r.format as string))
           throw Error(`Mesh ${name} requires obj/stl format and name<=256`);
       } else if (r.format !== undefined) throw Error('format is only valid for mesh resources');
+      if (Object.hasOwn(r, 'params')) {
+        if (r.kind !== 'mdg') throw Error(`Resource ${name}: params require an MDG module`);
+        for (const [key, value] of entries(r.params, `resource ${name} params`)) {
+          if (
+            !key ||
+            !(typeof value === 'boolean' || typeof value === 'string' || Number.isFinite(value))
+          )
+            throw Error(`Resource ${name}: invalid parameter "${key}"`);
+        }
+      }
       text(r.uri, `resource ${name} uri`, true);
     }
     for (const key of ['title', 'description']) if (Object.hasOwn(m, key)) text(m[key], key);
@@ -306,7 +320,7 @@ export async function loadSceneResource(
     );
   }
 }
-/** Prepare source and fonts together, without compiling or activating a scene. */
+/** Prepare the source and eager resources without compiling or activating a scene. */
 export async function loadScene(
   manifest: SceneManifest,
   options: SceneLoadOptions = {},
@@ -319,6 +333,7 @@ export async function loadScene(
     const source = new TextDecoder('utf-8', { fatal: true }).decode(
       await readBytes(accepted.source, settings),
     );
+    const modules = new Map<string, { source: string; params: SceneResource['params'] }>();
     const fonts: Record<string, FontResources[string]> = Object.create(null);
     const meshes: Record<string, MeshResources[string]> = Object.create(null);
     const meshNames = Object.values(accepted.resources ?? {}).filter(
@@ -337,9 +352,16 @@ export async function loadScene(
         meshes[name] = decoded.mesh;
         continue;
       }
-      if (resource.kind !== 'font') continue;
+      if (resource.kind !== 'font' && resource.kind !== 'mdg') continue;
       try {
         const bytes = await readBytes(resource.uri, settings);
+        if (resource.kind === 'mdg') {
+          modules.set(name, {
+            source: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
+            params: resource.params && Object.freeze({ ...resource.params }),
+          });
+          continue;
+        }
         const font = loadFont(bytes.buffer as ArrayBuffer);
         if (!font.ok) throw Error(font.diagnostics[0]?.message ?? 'Invalid font');
         fonts[name] = font.font;
@@ -351,6 +373,14 @@ export async function loadScene(
       manifest: accepted,
       source,
       fonts,
+      ...(modules.size
+        ? {
+            resolver: {
+              resolve: (key: string) => modules.get(key)?.source,
+              resolveParams: (key: string) => modules.get(key)?.params,
+            },
+          }
+        : {}),
       ...(Object.keys(meshes).length ? { meshes: snapshotMeshResources(meshes) } : {}),
     });
   } catch (error) {

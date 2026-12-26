@@ -23,6 +23,8 @@ export interface PresetDef {
 
 export interface ModuleResolver {
   resolve(spec: string): string | undefined;
+  /** Scene defaults for parameters declared directly in this module. */
+  resolveParams?(spec: string): Readonly<Record<string, ParamValue>> | undefined;
 }
 
 export interface ParamDiagnostic {

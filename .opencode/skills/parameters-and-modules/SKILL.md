@@ -15,6 +15,11 @@ SPEC-1060. Bounded live numeric declarations keep a binding on rigid transform o
 
 SPEC-1070. The live camera accepts pose operands in one untargeted frame. Validate the entire live fov range in degrees. getLiveParams reads compiled defaults and patches independently of staged values.
 
+SPEC-1140. Resolve named MDG resources through the prepared scene resolver.
+Bind resolveParams settings to each imported source's own declarations after
+checking global uniqueness. Validate scene defaults before caller overrides.
+Keep module source, source IDs, import order and staged override semantics intact.
+
 ## Principles
 
 - **No text substitution.** Values are typed data bound during

@@ -4,12 +4,14 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
 
 ## Summary
+
+SPEC-1140 adds optional resolver-provided parameter defaults. Validate each map against its declaring module and apply it before explicit overrides.
 
 SPEC-1070 — Bind lens operands and the single-frame camera exception to live parameters.
 
@@ -165,6 +167,7 @@ export interface PresetDef {
 
 export interface ModuleResolver {
   resolve(spec: string): string | undefined;
+  resolveParams?(spec: string): Readonly<Record<string, ParamValue>> | undefined;
 }
 
 export interface LowerOptions {
@@ -406,6 +409,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1140 adds optional per-module parameter defaults to scene MDG resources and resolver binding.
 
 - 2026-12-25 — SPEC-1070 — Bind lens operands and the single-frame camera exception to live parameters.
 

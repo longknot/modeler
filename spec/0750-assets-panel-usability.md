@@ -4,12 +4,14 @@ title: Assets Panel Usability
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # SPEC-0750 — Assets Panel Usability
 
 ## Summary
+
+SPEC-1140 extends playground dependency discovery to reachable scene MDG modules.
 
 Make multiple named scene resources discoverable with grouped lists, explicit add/
 replace, previews, usage/copy helpers, safe removal and a visible portable save.
@@ -78,7 +80,7 @@ external URI; embedded preexisting resources are honestly labelled Embedded.
 Usage collects every literal GLYPH/GLYPHS font and MATERIAL texture anywhere in a
 valid root AST, including unreachable/overridden references. Include thumbnail,
 active environment and named preset references. Invalid root source marks DSL usage
-unknown; module discovery remains outside scope. Except for the combined detach and remove actions for shaders and audio, known referenced removal is disabled
+unknown. SPEC-1140 covers MDG module discovery. Except for the combined detach and remove actions for shaders and audio, known referenced removal is disabled
 and explains what must be edited/detached. Unknown usage permits removal with an
 explicit warning; manifest preset safety remains enforced by existing validation.
 Environment None detaches without deleting. Conservative references never claim full
@@ -144,6 +146,8 @@ known-used font removal UI; library removal helper remains available unchanged.
 None. Previews are on demand to avoid eagerly decoding unused image resources.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1140 extends playground dependency discovery to reachable scene MDG modules.
 
 - 2026-12-21 — SPEC-0960 adds explicit atomic detach and remove for referenced audio.
 

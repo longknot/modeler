@@ -4,12 +4,14 @@ title: Scene Manifests and Resource Loading
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # SPEC-0610 — Scene Manifests and Resource Loading
 
 ## Summary
+
+SPEC-1140 extends scene resources with mdg and LoadedScene with an optional resolver.
 
 Optional `./scene` entry point associates model source, fonts, environment images
 and preset thumbnails through a versioned JSON manifest and replaceable byte loader.
@@ -48,7 +50,7 @@ SPEC-0960 extends version 1 with audio resources and optional root audio tracks.
 Version 1 additionally permits shader resources and render.shaders groups at root and preset level. See SPEC-0950.
 
 ```ts
-interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'|'audio'; readonly format?: MeshFormat; readonly uri: string }
+interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'|'audio'|'mdg'; readonly format?: MeshFormat; readonly params?: Readonly<Record<string, ParamValue>>; readonly uri: string }
 interface SceneEnvironment { readonly resource: string; readonly intensity?: number; readonly rotation?: number }
 interface SceneRender { readonly environment?: SceneEnvironment; readonly shaders?: SceneShaderReferences }
 interface ScenePreset {
@@ -71,7 +73,7 @@ interface SceneLoadOptions { readonly baseURL?: string; readonly load?: SceneRes
 interface SceneDiagnostic { readonly code: 'API-E006'|'API-E007'; readonly message: string }
 type SceneResult<T> = { readonly ok:true; readonly value:T; readonly diagnostics:readonly [] }
   | { readonly ok:false; readonly value:null; readonly diagnostics:readonly SceneDiagnostic[] };
-interface LoadedScene { readonly manifest:SceneManifest; readonly source:string; readonly fonts:FontResources }
+interface LoadedScene { readonly resolver?:ModuleResolver; readonly manifest:SceneManifest; readonly source:string; readonly fonts:FontResources }
 parseSceneManifest(json: string): SceneResult<SceneManifest>;
 loadSceneResource(manifest:SceneManifest, name:string, options?:SceneLoadOptions): Promise<SceneResult<Uint8Array>>;
 loadScene(manifest:SceneManifest, options?:SceneLoadOptions): Promise<SceneResult<LoadedScene>>;
@@ -86,7 +88,7 @@ are nonempty strings. Names are nonempty; arbitrary JSON keys (including
 Environment intensity is finite >=0, default1; rotation is finite radians, default0;
 omitted values remain omitted in metadata. References must exist as own entries.
 Preset names link by convention to DSL presets; compilation remains responsible
-for actual preset existence/parameter validation. No parameter values in manifest.
+for actual preset existence/parameter validation. Only named MDG resources carry parameter defaults under SPEC-1140.
 
 Public async operations revalidate/snapshot the manifest before awaiting anything.
 Load options are snapshotted before the first await. Resource bytes are copied from loader output. Each source/resource has a16MiB
@@ -102,7 +104,7 @@ not its directory. No base is needed for absolute URIs or data URIs. Relative
 URIs without a base fail. Any non-data scheme is delegated to the explicit loader.
 An unknown resource name is API-E006. Missing external loader is API-E007.
 No caching or global state: each call loads independently. loadScene visits source
-then fonts in own-key order, returning no partial scene on failure. UTF-8 source
+then fonts, meshes and MDG resources in own-key order, returning no partial scene on failure. UTF-8 source
 uses fatal decoding. Images/thumbnails/environment bytes are only loaded explicitly.
 Font failures are mapped to API-E007 with the resource name. Data and loader errors
 are values; the explicit fetch adapter rejects on HTTP/network failures, which the
@@ -151,9 +153,11 @@ and synchronous compilation are unchanged.
 
 ## Open Questions
 
-Future: archives, manifest module maps, presets in wrapper UI and environment-map shading.
+Archives remain future work. SPEC-1140 covers named MDG modules.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1140 adds optional MDG resource loading, an optional resolver on LoadedScene and per-module parameter defaults.
 
 - 2026-12-21 — Extend the scene contract for synchronized audio under SPEC-0960.
 

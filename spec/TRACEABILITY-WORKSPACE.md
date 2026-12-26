@@ -143,6 +143,9 @@
 | API-R054 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/batch.test.ts` |
 | API-R055 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/batch.test.ts` |
 | API-R056 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/batch.test.ts` |
+| API-R057 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
+| API-R058 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
+| API-R059 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -449,6 +452,7 @@
 | MOD-R002 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/cycles.test.ts` |
 | MOD-R003 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/sources.test.ts` |
 | MOD-R004 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/determinism.test.ts` |
+| MOD-R005 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
 | MSH-R001 | 0760-mesh-assets.md | Verified | modeler-v2 | `modeler-v2/test/conformance/meshes/import.test.ts` |
 | MSH-R002 | 0760-mesh-assets.md | Verified | modeler-v2 | `modeler-v2/test/conformance/meshes/import.test.ts`<br>`modeler-v2/test/conformance/meshes/placement.test.ts` |
 | MSH-R003 | 0760-mesh-assets.md | Verified | modeler-v2 | `modeler-v2/test/conformance/meshes/import.test.ts` |
@@ -691,3 +695,7 @@
 | RND-R220 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts` |
 | RND-R221 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R222 | 1120-raster-frustum-culling.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/frustum.test.ts`<br>`modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R223 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
+| RND-R224 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
+| RND-R225 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
+| RND-R226 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
