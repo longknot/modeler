@@ -67,7 +67,7 @@
 | ANIM-R060 | 0890-connect-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
 | ANIM-R061 | 0890-connect-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
 | ANIM-R062 | 0890-connect-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
-| ANIM-R063 | 0890-connect-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
+| ANIM-R063 | 0890-connect-tracks.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts`<br>`modeler-v2/test/conformance/api/batch.test.ts` |
 | ANIM-R064 | 0900-guide-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
 | ANIM-R065 | 0900-guide-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
 | ANIM-R066 | 0900-guide-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connect.test.ts` |
@@ -140,6 +140,9 @@
 | API-R051 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | API-R052 | 1080-custom-surface-shaders.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/surface-shader.test.ts` |
 | API-R053 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
+| API-R054 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/batch.test.ts` |
+| API-R055 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/batch.test.ts` |
+| API-R056 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/batch.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |

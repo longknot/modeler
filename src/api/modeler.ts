@@ -178,6 +178,9 @@ class ModelerViewImpl implements ModelerView {
   private uploadedBuffers: GeometryBuffers | null = null;
   private timeline: Timeline | null = null;
   private disposed = false;
+  private updateDepth = 0;
+  private redrawPending = false;
+  private posePending = false;
 
   constructor(
     backend: RenderBackend | null,
@@ -282,6 +285,7 @@ class ModelerViewImpl implements ModelerView {
     this.uploadedBuffers = null;
     this.uploadedParts = null;
     this.fovOverride = undefined;
+    this.posePending = false;
     this.compiled = {
       liveValues: new Map(),
       time: 0,
@@ -299,10 +303,7 @@ class ModelerViewImpl implements ModelerView {
       presets: lowered.presets,
     };
     this.timeline = this.createTimelineFor(lowered.document.scene);
-    if (this.backend?.isAvailable()) {
-      this.ensureUploaded();
-      this.backend.render(this.frame());
-    }
+    this.renderCamera();
     return { ok: true, diagnostics: [] };
   }
 
@@ -317,6 +318,38 @@ class ModelerViewImpl implements ModelerView {
   pause(): void {
     this.assertActive();
     this.timeline?.pause();
+  }
+
+  beginUpdate(): void {
+    this.assertActive();
+    this.updateDepth++;
+  }
+
+  endUpdate(): void {
+    this.assertActive();
+    if (this.updateDepth === 0) failure('API-E004', 'endUpdate requires a matching beginUpdate');
+    if (this.updateDepth > 1 || !this.redrawPending) {
+      this.updateDepth--;
+      return;
+    }
+    try {
+      this.resolvePose();
+    } finally {
+      this.redrawPending = false;
+      this.updateDepth = 0;
+    }
+    this.renderCamera();
+  }
+
+  batch<T>(callback: () => T): T {
+    this.assertActive();
+    if (typeof callback !== 'function') failure('API-E004', 'batch requires a callback');
+    this.beginUpdate();
+    try {
+      return callback();
+    } finally {
+      if (!this.disposed) this.endUpdate();
+    }
   }
 
   seek(t: number): void {
@@ -394,7 +427,15 @@ class ModelerViewImpl implements ModelerView {
     if (!checked.ok) failure('API-E004', checked.diagnostic.message);
     const liveValues = new Map(compiled.liveValues);
     for (const [name, value] of entries) liveValues.set(name, value);
-    this.evaluateAt(compiled.time, liveValues);
+    // Live parameters require a fully retained scene. A following seek can
+    // sample these edits together with the new time, without an interim pose.
+    if (this.updateDepth > 0) {
+      this.compiled = { ...compiled, liveValues };
+      this.posePending = true;
+      this.redrawPending = true;
+    } else {
+      this.evaluateAt(compiled.time, liveValues);
+    }
     this.params = { ...this.params, ...values };
   }
 
@@ -446,6 +487,7 @@ class ModelerViewImpl implements ModelerView {
 
   pan(dx: number, dy: number): void {
     this.assertActive();
+    this.resolvePose();
     this.camera = panCamera(
       this.effectiveCamera(),
       this.compiled?.camera ?? null,
@@ -479,6 +521,7 @@ class ModelerViewImpl implements ModelerView {
 
   getGeometry(): GeometryBuffers {
     this.assertActive();
+    this.resolvePose();
     const compiled = this.compiled;
     if (compiled === null) failure('API-E004', 'No compiled scene is available for export');
     return snapshotPose(compiled.parts ?? [compiled.buffers], compiled.bones);
@@ -490,6 +533,7 @@ class ModelerViewImpl implements ModelerView {
 
   exportSTL(): Uint8Array {
     this.assertActive();
+    this.resolvePose();
     const compiled = this.compiled;
     if (compiled === null) {
       failure('API-E004', 'No compiled scene is available for export');
@@ -505,6 +549,7 @@ class ModelerViewImpl implements ModelerView {
 
   exportPNG(width: number, height: number): Promise<Blob> {
     this.assertActive();
+    this.resolvePose();
     const compiled = this.compiled;
     if (compiled === null || !this.backend?.isAvailable()) {
       failure('API-E004', 'No compiled scene or renderer is available for export');
@@ -526,6 +571,9 @@ class ModelerViewImpl implements ModelerView {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.updateDepth = 0;
+    this.redrawPending = false;
+    this.posePending = false;
     this.stopTimeline();
     this.progressCallbacks.clear();
     this.compiled = null;
@@ -562,7 +610,12 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private renderCamera(): void {
-    if (this.compiled === null || !this.backend?.isAvailable()) return;
+    if (this.compiled === null) return;
+    if (this.updateDepth > 0) {
+      this.redrawPending = true;
+      return;
+    }
+    if (!this.backend?.isAvailable()) return;
     this.ensureUploaded();
     this.backend.render(this.frame());
   }
@@ -614,6 +667,12 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private submitSample(next: CompiledState, previous: CompiledState): void {
+    if (this.updateDepth > 0) {
+      this.compiled = next;
+      this.posePending = false;
+      this.redrawPending = true;
+      return;
+    }
     if (this.backend?.isAvailable()) {
       try {
         if (next.parts) {
@@ -654,6 +713,10 @@ class ModelerViewImpl implements ModelerView {
       this.uploadedBuffers = null;
     }
     this.compiled = next;
+  }
+
+  private resolvePose(): void {
+    if (this.posePending && this.compiled) this.evaluateAt(this.compiled.time);
   }
 
   private evaluateAt(t: number, patch?: ReadonlyMap<string, number>): void {
@@ -728,6 +791,8 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private clearCompiled(): void {
+    this.redrawPending = false;
+    this.posePending = false;
     this.stopTimeline();
     this.compiled = null;
     this.uploadedBuffers = null;

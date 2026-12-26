@@ -5,6 +5,29 @@
 
 ## Handover
 
+### View update batching — 2026-12-26
+
+- SPEC-0100 API-R054 through API-R056 add beginUpdate, endUpdate and
+  synchronous batch to both view factories. Scopes nest and flush once.
+  A live patch can share its retained pose sample with a following seek.
+  Each seek still validates track constraints before advancing progress.
+- Independent specification and conformance reviews passed. The ANIM-R063
+  regression checks misses inside a batch, recovery and pending live edits.
+  Node 24 library check passed (1,267 passed, 21 skipped), as did ESM and
+  UMD smoke checks, playground checks (231 passed, 17 skipped, 3 adapter
+  tests passed) and workspace traceability.
+- Yggdrasil in the separate playground checkout uses one update loop for
+  first-person input, guided movement and animation. Chromium measured one
+  post pass per frame for 50 guided and 50 manual frames. At the entrance
+  draw calls fell from 6,612 to 3,306 with unchanged shaders and geometry.
+- No open correctness questions. Measure material submission overhead before
+  considering further renderer changes. The callback closes synchronously,
+  including when returning a promise. Explicit PNG capture still renders.
+- Library version remains 0.4.0. No publication or push. Preserve untracked
+  spikes and the separate pending playground scene and its coverage entry.
+
+## Historical handovers
+
 ### Raster frustum culling — 2026-12-26
 
 - SPEC-1120 adds automatic conservative bounds for built-in WebGL2 and
@@ -23,8 +46,6 @@
   thresholds or adding compiler hints. Occlusion and LOD remain separate.
 - Local library change only. Version stays at 0.4.0. No push or publication.
   Preserve the pre-existing untracked spike directories.
-
-## Historical handovers
 
 ### Modeler 0.4.0 — 2026-12-25
 

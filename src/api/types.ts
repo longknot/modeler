@@ -77,6 +77,12 @@ export interface ModelerView {
   compile(source: string): CompileResult;
   play(): void;
   pause(): void;
+  /** Defer ordinary rendering until the outermost matching endUpdate. */
+  beginUpdate(): void;
+  /** Close one update level and synchronously flush the final frame if dirty. */
+  endUpdate(): void;
+  /** Run a synchronous update scope. Returns the result without awaiting promises. */
+  batch<T>(callback: () => T): T;
   seek(t: number): void;
   onProgress(cb: (current: number, total: number) => void): () => void;
   getParams(): readonly ParamMetadata[];

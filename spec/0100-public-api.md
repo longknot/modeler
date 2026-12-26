@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # SPEC-0100 — Public API
@@ -242,6 +242,10 @@ fallback/retained-animation semantics supplement the contracts below.
   bytes remain unchanged; posed retained output obeys SPEC-0160's reference
   tolerances and deterministic within-plan byte requirements.
 
+- **API-R054** (MUST) Every view MUST coalesce ordinary redraws across nested update scopes as defined under Update batching.
+- **API-R055** (MUST) Every view MUST expose a synchronous exception-safe batch wrapper with the lifecycle and failure behavior below.
+- **API-R056** (MUST) Batched live poses and seeks MUST preserve ordered logical state and share a retained sample for consecutive live edits and the following seek or pose read as specified below.
+
 ## Grammar and Interface
 
 Under SPEC-0970, ./language exports MaterialDeclaration as a TopLevel alternative. Material has an optional reference. Named materials lower to the existing anonymous patch representation.
@@ -365,6 +369,9 @@ export interface ModelerView {
   compile(source: string): CompileResult;
   play(): void;
   pause(): void;
+  beginUpdate(): void;
+  endUpdate(): void;
+  batch<T>(callback: () => T): T;
   seek(t: number): void;
   onProgress(cb: (current: number, total: number) => void): () => void;
   getParams(): readonly ParamMetadata[];
@@ -487,6 +494,51 @@ rotation tuple; current-view interaction has no pitch limit.
 - `ParamMetadata` mirrors the `PARAM` declaration metadata projected from
   `spec/0025`; declarations themselves are not stored in the IR.
 
+### Update batching
+
+These opt-in rules qualify immediate redraw and sampling requirements in this
+spec and SPEC-1060/1070. Both factories return views with independent depth
+starting at zero. beginUpdate increments it. endUpdate decrements it. Only
+the transition to zero flushes pending work, synchronously. An empty scope
+does nothing. Outside scopes all existing behavior remains immediate.
+
+During a scope every operation that normally requests an ordinary render
+marks the view dirty instead. This includes successful compilation, camera
+and lens changes, valid resizes, live patches, seeks and playback ticks.
+Preserve existing no-ops (including duplicate timeline seeks). No value
+comparison beyond existing no-ops is required. Backend resize still runs at
+the call. The outer flush submits at most one ordinary render with the final
+state, exactly one if dirty with a compiled scene and available backend.
+Defer ordinary uploads too, reusing unchanged buffers. Unavailable backends
+retain logical changes for a later ordinary submission. Recompile supersedes
+pending scene work. Clearing the compiled scene or disposing discards it.
+Explicit PNG capture still submits its requested frame immediately. Its
+asynchronous restoration follows ordinary redraw rules at restoration time.
+
+Validation, logical changes, playback and progress notifications retain call
+order. A bad patch leaves prior accepted changes intact. Fully retained
+single-buffer scenes coalesce consecutive live patches into one sample of the
+latest inputs at the next actual seek or tick, pan, geometry read, export
+or outer flush, whichever comes first. Reuse that sample until inputs change.
+Each time change samples in order, so a failed connect() or other invalid track
+sample still throws at that call and cannot advance time or progress. A rejected
+seek preserves prior accepted live edits for a later read, seek or flush.
+Reads of live parameters, staged values and lens reflect accepted updates
+immediately. Dynamic and multipart evaluation stays in order, deferring only
+ordinary upload and render. Closing a scope consumes its dirty flag and
+releases depth before submission. A flush failure propagates from endUpdate,
+leaving accepted logical changes available for later redraw, without rollback.
+Immediate submission failure rules outside scopes are unchanged.
+
+batch validates a callable, begins one level, invokes the callback once
+without arguments and ends its level in finally unless disposed. It returns
+the callback result unchanged, including a promise (the scope ends before
+awaiting). Callback exceptions propagate after flushing accepted updates.
+If both callback and flush throw, normal finally semantics propagate the
+flush error. Manual begin/end calls inside the callback must be balanced by
+the caller. Disposal inside a callback discards pending work without an
+implicit endUpdate on the disposed view.
+
 ### Playback
 
 - A successful compile resets scene time to `0`. `seek(t)` validates that `t`
@@ -571,6 +623,9 @@ Feeds `.mdg` source through `LANG` (`parse`) and `IR` (`lowerProgram`) into a
 (`exportSTL`/`exportPNG`). Public types mirror the area interfaces;
 `ParamMetadata` stands in for `PARAM` metadata until `spec/0025` is implemented.
 
+Batch depth, pending redraw and retained pose invalidation belong to the
+view. Scene IR, the timeline clock and the backend contract are unchanged.
+
 ## Errors and Edge Cases
 
 | Code | Condition |
@@ -601,6 +656,9 @@ Other edge cases:
   `ModelerError`.
 - `attachOrbitControls` with a non-canvas element → `CameraError` `CAM-E001`
   (`spec/0110`); it is independent of the view lifecycle.
+
+An unmatched endUpdate or a non-callable batch argument throws API-E004
+without changing depth. All three methods check disposal first (API-E001).
 
 ## Acceptance Criteria
 
@@ -736,6 +794,14 @@ Then only root, ./language, and ./render subpaths exist, and no editor or
 CommonJS-only entry point is present
 ```
 
+- Given nested changes and an available backend, when the outer scope closes,
+  then one final frame is submitted. Empty scopes produce none.
+- Given a throwing callback, when batch exits, then accepted edits render and
+  subsequent setters work immediately. Invalid calls leave depth intact.
+- Given a retained view, when live changes are followed by one seek in a batch, then the
+  final pose matches sequential updates with one sample absent intervening
+  pose consumers. A mid-scope geometry read sees the latest pose.
+
 ## Test Plan
 
 | Requirement | Test |
@@ -764,7 +830,15 @@ CommonJS-only entry point is present
 | API-R021 | `test/conformance/camera-rule/api.test.ts` — `[API-R021] ...` |
 | API-R022 | `test/conformance/api/geometry-reuse.test.ts` — `[API-R022] ...` |
 
+| Requirement | Test in test/conformance/api/batch.test.ts |
+| --- | --- |
+| API-R054 | `[API-R054] coalesces nested redraws and final uploads` |
+| API-R055 | `[API-R055] balances callback scopes and preserves exceptions` |
+| API-R056 | `[API-R056] shares a retained sample across live changes and seeks` |
+
 ## Parity Notes
+
+Batching is a host API addition with no legacy grammar equivalent.
 
 Legacy `View` methods are the reference. Intentional v1 divergences:
 
@@ -807,6 +881,14 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-26 — Verified API-R054 through API-R056 with 10 focused tests, the library check (1,267 passed, 21 skipped), independent conformance review and browser render counts during manual and guided movement.
+
+- 2026-12-26 — Implemented API-R054 through API-R056 with scoped view updates and ten conformance tests. Independent conformance review passed after the invalid-seek regression fix.
+
+- 2026-12-26 — Approved API-R056 clarification under ADR-0009 after review identified time-dependent failures under ANIM-R063. Keep every timeline sample observable while coalescing preceding live edits into it.
+
+- 2026-12-26 — Approved API-R054 through API-R056 under ADR-0009 after independent review and checklist self-review. Explicit scopes preserve the immediate API while allowing hosts to avoid duplicate camera and timeline submissions in a single display frame.
 
 - 2026-12-25 — SPEC-1090 adds optional planarReflection, postShader and auxiliaryImages on the native raster paths, including capture. The raw override and generic features contracts remain unchanged.
 

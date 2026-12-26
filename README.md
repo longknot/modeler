@@ -169,6 +169,29 @@ Use `bindings` to map parameter names and `onMove` to update a HUD. Set
 `view.setFov(84)` overrides it until `resetCamera()` or successful compilation.
 `getCamera().fov` remains in radians. The default is 40 degrees.
 
+### Update a view once per frame
+
+When the camera and animation change together, group their updates. Both
+`createModeler` and `createModelerAsync` views support this pattern.
+
+```ts
+view.batch(() => {
+  view.setLiveParams(pose);
+  view.seek(elapsed);
+});
+```
+
+For manual scopes call `view.beginUpdate()` before the changes and
+`view.endUpdate()` in a `finally` block. Scopes nest. The outermost close
+draws once if needed. Consecutive live edits share a sample with the next
+seek. Each seek still validates its own time and pose. A geometry read
+inside the batch can trigger an intermediate sample. Explicit PNG capture
+still renders its own frame.
+
+`batch` returns the callback result and closes synchronously, even if the
+callback throws or returns a promise. Accepted changes survive exceptions.
+Keep asynchronous work outside the callback.
+
 ## Choose how the scene looks
 
 Use `await createModelerAsync({ element: canvas })` for an interactive preview.
