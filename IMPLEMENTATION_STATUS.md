@@ -5,6 +5,33 @@
 
 ## Handover
 
+### Optional MDG namespaces — 2026-12-27
+
+- SPEC-1150 introduces `import "small" as Young`. Qualified names apply to
+  rules, tracks, profiles, materials, parameters, selectors and presets.
+  Flat imports inherit the enclosing scope. The root controls the start
+  shape, lighting, camera and timeline. Preserve local linerule defaults.
+- Use distinct resource keys with one URI for independent configurations.
+  Resource params use local names. Runtime overrides use qualified names.
+  Keep one import per key across the graph, including nested dependencies.
+  The playground groups controls by scope and saves applied overrides on
+  the declaring resource. Keep legacy dotted names intact.
+- Independent specification and conformance reviews passed. Chromium
+  verified keyboard controls, independent static and live edits, save and
+  reopen, and flat dotted names. The grove example produced identical
+  geometry from external ESM and embedded UMD inputs (540 triangles).
+- Both Node 24 checks passed. Library 1,291 passed and 21 skipped.
+  Playground 238 passed and 17 skipped, plus three adapter tests passed.
+  Specification lint and workspace traceability passed. All six new
+  requirements have designated tests.
+- No open correctness questions. If a future scene needs to duplicate a
+  whole import tree, revisit module identity for transitive dependencies.
+  Explicit exports and sharing geometry across namespaces remain separate.
+- Local changes only. No version bump, publication or push. Preserve the
+  unrelated spikes, pending Yggdrasil work and RND-R215 report changes.
+
+## Historical handovers
+
 ### Scene MDG modules and parameter defaults — 2026-12-26
 
 - SPEC-1140 adds version 1 mdg resources with optional params. loadScene
@@ -30,8 +57,6 @@
   in the root. Custom presentation pages remain separate integrations.
 - No version bump, publication or push. Preserve unrelated untracked spikes,
   the pending Yggdrasil playground work and the RND-R215 coverage changes.
-
-## Historical handovers
 
 ### Shared local geometry — 2026-12-26
 

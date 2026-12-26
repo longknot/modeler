@@ -47,6 +47,7 @@ import type {
   TopLevel,
 } from './ast.js';
 import type { ExprNode } from './expression.js';
+import { ModuleScope } from './namespaces.js';
 import {
   type ModuleResolver,
   type ParamDef,
@@ -218,18 +219,31 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
       hash: options.hash ?? null,
     },
   ];
-  const statements: UnitStatement[] = [];
+  const expanded: UnitStatement[] = [];
+  const root = new ModuleScope();
+  const scopes = [root];
   expandProgram(
     program,
     0,
     options.resolver,
     sources,
-    statements,
+    scopes,
+    expanded,
     new Set<string>(),
     new Set<string>(),
   );
 
-  const params = collectParams(statements, options.params, sources, options.resolver);
+  // Keep the original expansion for flat programs. A second pass for
+  // aliases sees declarations from later statements and flat imports too.
+  const statements = scopes.every((scope) => scope === root)
+    ? expanded
+    : expanded.flatMap((entry) => {
+        const scope = scopes[entry.sourceId];
+        if (!scope) failIr('scene.sources', 'Missing module scope');
+        const statement = scope.bind(entry.statement, entry.sourceId, root, namespaceConflict);
+        return statement ? [{ statement, sourceId: entry.sourceId }] : [];
+      });
+  const params = collectParams(statements, options.params, sources, options.resolver, scopes);
   const presets = collectPresets(statements, params.defs);
   const bindings = {
     values: params.values,
@@ -492,17 +506,25 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   };
 }
 
+function namespaceConflict(message: string, span: Span, sourceId: number): never {
+  return failAt('MOD-E004', message, span, sourceId);
+}
+
 function expandProgram(
   program: Program,
   sourceId: number,
   resolver: ModuleResolver | undefined,
   sources: SceneDef['sources'][number][],
+  scopes: ModuleScope[],
   statements: UnitStatement[],
   active: Set<string>,
   resolved: Set<string>,
 ): void {
+  const scope = scopes[sourceId];
+  if (!scope) failIr('scene.sources', 'Missing module scope');
   for (const statement of program.statements) {
     if (statement.kind !== 'import') {
+      scope.declare(statement);
       statements.push({ statement, sourceId });
       continue;
     }
@@ -527,6 +549,11 @@ function expandProgram(
     }
 
     const importedId = sources.length;
+    scopes.push(
+      statement.alias
+        ? scope.child(statement.alias, statement.span, sourceId, namespaceConflict)
+        : scope,
+    );
     sources.push({
       id: importedId,
       uri: spec,
@@ -544,7 +571,16 @@ function expandProgram(
 
     active.add(spec);
     try {
-      expandProgram(parsed.ast, importedId, resolver, sources, statements, active, resolved);
+      expandProgram(
+        parsed.ast,
+        importedId,
+        resolver,
+        sources,
+        scopes,
+        statements,
+        active,
+        resolved,
+      );
     } finally {
       active.delete(spec);
     }
@@ -557,6 +593,7 @@ function collectParams(
   supplied: Readonly<Record<string, ParamValue>> | undefined,
   sources: SceneDef['sources'],
   resolver: ModuleResolver | undefined,
+  scopes: readonly ModuleScope[],
 ): {
   readonly defs: readonly ParamDef[];
   readonly values: Readonly<Record<string, ParamValue>>;
@@ -599,7 +636,10 @@ function collectParams(
         settings = resolver.resolveParams(uri);
         if (settings === undefined) continue;
         if (!settings || typeof settings !== 'object' || Array.isArray(settings)) throw Error();
-        settings = { ...settings };
+        const prefix = scopes[id]?.prefix ?? '';
+        settings = Object.fromEntries(
+          Object.entries(settings).map(([name, value]) => [prefix + name, value]),
+        );
       } catch {
         throw new LowerFailure({
           code: 'MOD-E001',

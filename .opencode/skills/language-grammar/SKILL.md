@@ -42,6 +42,10 @@ SPEC-1130. Parse lowercase `shared` in the rule header only. It implies
 `rigid` and allows explicit `rigid` in either order. Preserve ordinary
 identifiers named shared. Reject weights, iterators and timing modifiers.
 
+SPEC-1150. Parse lowercase `as` contextually after an import string. Keep
+the optional simple alias in the import AST and span. Preserve dotted
+identifiers and parameter references for semantic binding.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

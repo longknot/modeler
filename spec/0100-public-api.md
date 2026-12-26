@@ -11,6 +11,8 @@ updated: 2026-12-26
 
 ## Summary
 
+SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
+
 SPEC-1140 adds optional resolver-provided parameter defaults. Validate each map against its declaring module and apply it before explicit overrides.
 
 SPEC-1140 extends scene resources with mdg and LoadedScene with an optional resolver.
@@ -886,6 +888,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
 - 2026-12-26 — SPEC-1140 adds optional MDG resource loading, an optional resolver on LoadedScene and per-module parameter defaults.
 

@@ -17,8 +17,13 @@ SPEC-1070. The live camera accepts pose operands in one untargeted frame. Valida
 
 SPEC-1140. Resolve named MDG resources through the prepared scene resolver.
 Bind resolveParams settings to each imported source's own declarations after
-checking global uniqueness. Validate scene defaults before caller overrides.
+checking uniqueness of qualified names. Validate scene defaults before caller overrides.
 Keep module source, source IDs, import order and staged override semantics intact.
+
+SPEC-1150. Flat imports share the current scope. An alias introduces a child
+scope. Bind references in `src/language/namespaces.ts` using the source ID.
+Keep resource settings local and runtime keys qualified. Preserve the
+one-import-per-key rule even when different keys resolve to one URI.
 
 ## Principles
 

@@ -415,6 +415,7 @@
 | LANG-R034 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | LANG-R035 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | LANG-R036 | 1130-shared-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/shared.test.ts` |
+| LANG-R037 | 1150-module-namespaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/namespaces.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |
@@ -453,6 +454,9 @@
 | MOD-R003 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/sources.test.ts` |
 | MOD-R004 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/determinism.test.ts` |
 | MOD-R005 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
+| MOD-R006 | 1150-module-namespaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/namespaces.test.ts` |
+| MOD-R007 | 1150-module-namespaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/namespaces.test.ts` |
+| MOD-R008 | 1150-module-namespaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/namespaces.test.ts` |
 | MSH-R001 | 0760-mesh-assets.md | Verified | modeler-v2 | `modeler-v2/test/conformance/meshes/import.test.ts` |
 | MSH-R002 | 0760-mesh-assets.md | Verified | modeler-v2 | `modeler-v2/test/conformance/meshes/import.test.ts`<br>`modeler-v2/test/conformance/meshes/placement.test.ts` |
 | MSH-R003 | 0760-mesh-assets.md | Verified | modeler-v2 | `modeler-v2/test/conformance/meshes/import.test.ts` |
@@ -699,3 +703,5 @@
 | RND-R224 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
 | RND-R225 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
 | RND-R226 | 1140-scene-mdg-modules.md | Verified | webapp | `modeler-playground/test/conformance/scene/modules.test.ts` |
+| RND-R227 | 1150-module-namespaces.md | Verified | webapp | `modeler-playground/test/conformance/scene/namespaces.test.ts` |
+| RND-R228 | 1150-module-namespaces.md | Verified | webapp | `modeler-playground/test/conformance/scene/namespaces.test.ts` |

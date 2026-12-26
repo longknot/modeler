@@ -207,6 +207,7 @@ export interface FunctionProperty {
 export interface Import {
   readonly kind: 'import';
   readonly spec: string;
+  readonly alias?: string;
   readonly span: Span;
 }
 

@@ -957,10 +957,11 @@ if (!loaded.ok) throw Error(loaded.diagnostics[0].message);
 const result = compileGeometry(loaded.value.source, loaded.value);
 ```
 
-A module can import other named resources. All files share one namespace.
-Give parameters unique names across the scene. Duplicate rule names form a
-rule group. Each import key may appear only once in the entire graph, and
-cycles fail compilation. Unimported models contribute no definitions.
+A flat import such as `import "tree"` shares the enclosing scope. Within a
+scope, parameters must have unique names and duplicate rule names form a
+rule group. A module can import other resources. Each key may appear only
+once in the entire import graph, including indirect imports. Cycles fail
+compilation. Unimported models contribute no definitions.
 
 Each configured value must match the declaring module's type and range.
 Use JSON numbers for integer and float parameters, booleans for bools and
@@ -968,6 +969,47 @@ strings for enum choices. The resource settings apply to all calls of that
 module. They become the defaults reported by `getParams()`. Explicit
 `params` or `setParams()` take priority. Calling `setParams({})` and compiling
 again restores the scene defaults. The original source stays unchanged.
+
+### Reuse one model with independent settings
+
+Give the same file two resource keys. In each resource, use the parameter
+names declared in the file.
+
+```json
+{
+  "version": 1,
+  "source": "./garden.mdg",
+  "resources": {
+    "small": { "kind": "mdg", "uri": "./parts/tree.mdg", "params": { "Height": 1.7 } },
+    "large": { "kind": "mdg", "uri": "./parts/tree.mdg", "params": { "Height": 3.2 } }
+  }
+}
+```
+
+In `garden.mdg`, import each key with a distinct alias. Both calls to
+`Young.TREE` share the smaller tree's settings.
+
+```mdg
+import "small" as Young
+import "large" as Old
+startshape GARDEN
+rule GARDEN {
+  Young.TREE { x -2 }
+  Old.TREE {}
+  Young.TREE { x 2 }
+}
+```
+
+Use `$Young.Height` to read the parameter from the main file. Use qualified
+keys in the view API, for example `view.setParams({ 'Young.Height': 2 })`,
+then compile again. The same qualification applies to live parameters,
+presets, rules, animation tracks, selectors and materials.
+
+An alias reserves its name and dot prefix in its enclosing scope. A conflict
+reports `MOD-E004`. Inside the module, references stay local. A flat import
+inherits that scope and a nested alias adds another level, as in
+`Young.Crown.LEAF`. The root controls the start shape, camera, lighting and
+timeline. A module's own `linerule` still supplies its default line profile.
 
 ### Scene audio
 

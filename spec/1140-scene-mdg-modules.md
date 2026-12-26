@@ -11,6 +11,8 @@ updated: 2026-12-26
 
 ## Summary
 
+SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
+
 A scene keeps one editable root source. Named MDG resources supply additional
 models through the existing MDG import declaration and synchronous resolver.
 
@@ -22,7 +24,7 @@ it once, and place its rules many times, including shared geometry.
 ## Goals and Non-goals
 
 Support external and embedded modules in the scene loader, playground editor
-and portable saves. Independent scene graphs, automatic placement, namespaces,
+and portable saves. Independent scene graphs, automatic placement,
 nested scene manifests, a multi-file text editor and changes to standalone
 custom presentation players are outside this work.
 
@@ -89,7 +91,7 @@ Unimported resources have schema and byte checks only. These values become
 the effective defaultValue for getParams and binding, including live defaults.
 Explicit options.params or setParams take precedence. Clearing overrides and
 recompiling restores scene defaults. getParamValues retains its API meaning
-of staged overrides. Flat global naming, presets and parameter restrictions
+of staged overrides. After alias qualification, flat global naming, presets and parameter restrictions
 continue to apply. No MDG source or declared parameter types are rewritten.
 
 The playground accepts the resolver with the prepared document, replacing it
@@ -172,9 +174,11 @@ An opt-in extension to version 1. No legacy text preprocessor is involved.
 
 ## Open Questions
 
-Separate model namespaces and independent timelines may be explored later.
+SPEC-1150 introduces namespaces. Independent timelines are separate work.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
 - 2026-12-26 — Verified with both full checks and Chromium. Nested controls, saving and reopening, standalone isolation and model asset controls passed.
 

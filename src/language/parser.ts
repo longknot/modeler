@@ -49,7 +49,7 @@ export type ParseResult =
     };
 
 const PROFILE_COMMANDS = new Set(['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT', 'BEVEL', 'BEZIERTO']);
-const V1_COMMANDS: ReadonlySet<string> = new Set([
+export const V1_COMMANDS: ReadonlySet<string> = new Set([
   'BALL',
   'MESH',
   'VERTEX',
@@ -262,11 +262,28 @@ class Parser {
       fail('LANG-E014', 'Import declarations must be on one line', token.span);
     }
     this.advance();
-    this.assertLineEnd(token.span, 'LANG-E014');
+    const next = this.peek();
+    let alias: Token | undefined;
+    if (next.kind === 'identifier' && next.text === 'as') {
+      if (next.span.line !== start.span.line)
+        fail('LANG-E014', 'Import aliases must be on the import line', next.span);
+      this.advance();
+      alias = this.peek();
+      if (
+        alias.kind !== 'identifier' ||
+        alias.span.line !== start.span.line ||
+        alias.text.includes('.')
+      )
+        fail('LANG-E014', 'Expected a simple import alias on the same line', alias.span);
+      this.advance();
+    }
+    const end = alias?.span ?? token.span;
+    this.assertLineEnd(end, 'LANG-E014');
     return {
       kind: 'import',
       spec: String(token.value ?? token.text),
-      span: makeSpan(start.span, token.span),
+      ...(alias && { alias: alias.text }),
+      span: makeSpan(start.span, end),
     };
   }
 

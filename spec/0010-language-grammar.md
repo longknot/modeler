@@ -11,6 +11,8 @@ updated: 2026-12-26
 
 ## Summary
 
+SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
+
 SPEC-1070 — Accept fov as a single numeric directive in degrees.
 
 [SPEC-1060](1060-live-pose-parameters.md) — Allow the contextual live modifier after param.
@@ -228,7 +230,8 @@ Case handling:
 ```ebnf
 program      = { top_level } ;
 top_level    = import | param | preset | rule | selector | directive | isosurface ;
-import       = "import" , string , newline ;
+import       = "import" , string , [ "as" , alias ] , newline ;
+alias = ( letter | "_" ) , { letter | digit | "_" } ;
 param        = "param" , [ "live" ] , param_type , ident , "=" , literal ,
                [ "[" , signed , "," , signed , "]" ] ,
                [ "{" , ident , { "," , ident } , "}" ] ;
@@ -657,6 +660,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
 - 2026-12-26 — SPEC-1130 adds the contextual shared rule modifier for invariant local geometry.
 

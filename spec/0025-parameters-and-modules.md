@@ -11,6 +11,8 @@ updated: 2026-12-26
 
 ## Summary
 
+SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
+
 SPEC-1140 adds optional resolver-provided parameter defaults. Validate each map against its declaring module and apply it before explicit overrides.
 
 SPEC-1070 — Bind lens operands and the single-frame camera exception to live parameters.
@@ -111,7 +113,8 @@ Final v1 syntax (this grammar is mirrored in `spec/0010-language-grammar.md`):
 ```ebnf
 program      = { top_level } ;
 top_level    = import | param | preset | rule | selector | directive | isosurface ;
-import       = "import" , string , newline ;
+import       = "import" , string , [ "as" , alias ] , newline ;
+alias = ( letter | "_" ) , { letter | digit | "_" } ;
 param        = "param" , [ "live" ] , param_type , ident , "=" , literal ,
                [ "[" , signed , "," , signed , "]" ] ,
                [ "{" , ident , { "," , ident } , "}" ] , newline ;
@@ -190,7 +193,7 @@ v1. A resolver that throws or returns a non-string value is treated as
 
 ### Parameters and binding
 
-- Declarations form one flat namespace across the main source and all imported
+- After SPEC-1150 qualification, declarations form one flat namespace across the main source and all imported
   modules. A duplicate parameter name is `PARAM-E001`.
 - A numeric declaration (`int`/`float`) has a numeric default and an optional
   inclusive `[min, max]` range. `int` defaults and bounds are integers; `float`
@@ -216,7 +219,7 @@ v1. A resolver that throws or returns a non-string value is treated as
 
 ### Presets
 
-- Presets form one flat namespace across all sources; a duplicate preset name is
+- Qualified presets form one flat namespace across all sources; a duplicate preset name is
   `PARAM-E004`.
 - Each assignment targets a declared parameter and is validated with the same
   rules as bound values. Unknown parameters, type mismatches, out-of-range
@@ -244,7 +247,7 @@ v1. A resolver that throws or returns a non-string value is treated as
   order. Imported rules, selectors, isosurfaces, parameters, presets, and
   directives participate exactly as if written at that position; rule names may
   duplicate (rule groups, `LANG-R016`).
-- Selector names share one flat namespace; a duplicate across modules is
+- Qualified selector names share one flat namespace; a duplicate across modules is
   `LANG-E011`. Isosurface names may duplicate (last declaration wins, as within
   one source).
 - The main source is source id `0` with the `lowerProgram` `uri`/`hash`.
@@ -409,6 +412,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
 - 2026-12-26 — SPEC-1140 adds optional per-module parameter defaults to scene MDG resources and resolver binding.
 

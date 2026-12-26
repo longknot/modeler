@@ -4,12 +4,14 @@ title: Named material composition
 status: Verified
 owners: [core]
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-26
 ---
 
 # SPEC-0970 — Named material composition
 
 ## Summary
+
+SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
 Declare reusable material patches, derive a patch from one parent and
 specialize it at a use site. This extends SPEC-0200 and SPEC-0740.
@@ -120,6 +122,8 @@ An additive MDG feature. Legacy compatibility requires no migration.
 None. Shader identity can be designed independently of physical record indices.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
 - 2026-12-21 — Verified MAT-R019–022 after conformance review and both check suites. Studio Metals reproduced all geometry buffers and byte-identical WebGPU PNG exports with the new palette.
 
