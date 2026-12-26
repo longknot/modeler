@@ -1,6 +1,6 @@
 import type { FrameProgram } from '../animation/program.js';
 import type { Track } from '../animation/tracks.js';
-import type { Frame } from '../ir/index.js';
+import type { Frame, Rule } from '../ir/index.js';
 import { freezeFrame } from './frame.js';
 import type { MutableFrame } from './frame.js';
 
@@ -9,6 +9,7 @@ export class EvaluationRecording {
   eligible = true;
   hasDynamic = false;
   timeDependentGeometry = false;
+  readonly sharedSweeps = new Map<number, Rule>();
   readonly dynamicFrames = new WeakSet<Frame>();
   readonly dynamicBoundaries: number[] = [];
   readonly frames = new WeakMap<Frame, FrameProgram>();

@@ -38,6 +38,10 @@ SPEC-1060. Parse contextual `live` after `param`. A rotation followed by `s $Siz
 
 SPEC-1070. Parse fov as one numeric operand at scene scope. Validate the value and any live range in degrees regardless of angle mode.
 
+SPEC-1130. Parse lowercase `shared` in the rule header only. It implies
+`rigid` and allows explicit `rigid` in either order. Preserve ordinary
+identifiers named shared. Reject weights, iterators and timing modifiers.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

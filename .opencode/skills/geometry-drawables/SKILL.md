@@ -15,6 +15,10 @@ identity slot zero and can be smaller than the geometry representation limit.
 SPEC-0940 adds local spherical UVs to weight.xy only on textured BALL meshes.
 Keep seam duplicates, pole midpoints, analytic metadata and untextured weights.
 
+SPEC-1130. Cache the layout of an eligible shared sweep by rule identity
+within one retained build. Apply the current placement's frames, reuse
+matching adjoining rings and preserve expanded buffers and triangle order.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # SPEC-0010 — Language Grammar
@@ -238,7 +238,8 @@ preset       = "preset" , ident , "{" ,
 assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
-rule         = spline_rule | ordinary_rule ;
+rule         = spline_rule | ordinary_rule | shared_rule ;
+shared_rule  = "rule" , ident , ( "shared" , [ "rigid" ] | "rigid" , "shared" ) , shape ;
 spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , [ "cyclic" ] , "spline" , "{", timed_frame, timed_frame, { timed_frame }, "}" ;
 timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
 ordinary_rule = "rule" , ident , { iterator_clause } , [ numeric_value ] ,
@@ -656,6 +657,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-26 — SPEC-1130 adds the contextual shared rule modifier for invariant local geometry.
 
 - 2026-12-25 — SPEC-1070 — Accept fov as a single numeric directive in degrees.
 

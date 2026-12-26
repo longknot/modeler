@@ -11,8 +11,12 @@ import { type AnimationPlan, createAnimationPlan } from './plan.js';
 function reject(message: string): never {
   throw new ModelerError('ANIM-E005', message);
 }
-function geometry(stream: CommandStream, options: GeometryOptions): GeometryBuffers {
-  const result = buildGeometry(stream, options);
+function geometry(
+  stream: CommandStream,
+  options: GeometryOptions,
+  sweeps?: EvaluationRecording['sharedSweeps'],
+): GeometryBuffers {
+  const result = buildGeometry(stream, options, sweeps);
   if (!result.ok) {
     const error = result.diagnostics[0];
     throw new ModelerError(error?.code ?? 'GEO-E004', error?.message ?? 'Geometry build failed');
@@ -166,7 +170,10 @@ export function compileAnimationGeometry(
       reject(
         'Rigid geometry cannot be retained safely; mark the changing construction dynamic or simplify its unsupported dependency',
       );
-    return { plan: retained.plan, buffers: geometry(retained.stream, options) };
+    return {
+      plan: retained.plan,
+      buffers: geometry(retained.stream, options, recording.sharedSweeps),
+    };
   }
   const analysis = new ProgramAnalysis();
   const cutoff = scene.settings.minsize ?? 0;

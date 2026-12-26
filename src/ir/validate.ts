@@ -2,10 +2,12 @@ import { validLiveAngle } from '../language/units.js';
 import { validateMaterialPatch } from '../materials/index.js';
 import { validBezierSegments } from './bezier.js';
 import { validIntervals } from './intervals.js';
+import { validateShared } from './shared.js';
 import {
   type CommandStream,
   type Document,
   IR_VERSION,
+  type SceneDef,
   TRACK_COMPONENTS,
   type Vec3,
   type Vec4,
@@ -146,6 +148,9 @@ function validateScene(value: unknown, path: string): void {
   });
   validateSettings(scene.settings, `${path}.settings`, sources);
   validateProfileEligibility(scene, `${path}.rules`);
+  validateShared(scene as unknown as SceneDef, (index, message) =>
+    fail('IR-E006', `${path}.rules[${index}].shared`, message),
+  );
 
   if (scene.paramValues !== undefined) {
     validateParamValues(scene.paramValues, `${path}.paramValues`);
@@ -214,6 +219,17 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
   if (fps !== null && fps <= 0) {
     fail('IR-E002', `${path}.fps`, 'Rule fps must be positive');
   }
+  if (
+    rule.shared !== undefined &&
+    (rule.shared !== true ||
+      rule.animationMode !== 'rigid' ||
+      rule.weight !== 1 ||
+      fps !== null ||
+      rule.cyclic ||
+      rule.splineTimes !== undefined ||
+      asArray(rule.iterators, `${path}.iterators`).length)
+  )
+    fail('IR-E002', `${path}.shared`, 'Expected a single untimed shared rigid rule');
   validateShape(rule.body, `${path}.body`, sources);
   if (rule.splineTimes !== undefined) validateSpline(rule, path);
   validateOptionalSourceRef(rule.source, `${path}.source`, sources);

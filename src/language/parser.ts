@@ -586,14 +586,30 @@ class Parser {
     }
 
     let animationMode: 'rigid' | 'dynamic' | undefined;
-    const modeToken = this.peek();
-    if (
-      modeToken.kind === 'identifier' &&
-      (modeToken.text === 'rigid' || modeToken.text === 'dynamic')
-    ) {
-      animationMode = modeToken.text;
+    let shared = false;
+    for (;;) {
+      const mode = this.peek();
+      if (mode.kind !== 'identifier') break;
+      if (mode.text === 'shared') {
+        if (
+          shared ||
+          animationMode === 'dynamic' ||
+          hasWeight ||
+          iterators.length ||
+          cyclic ||
+          fps !== null ||
+          fpsParam !== undefined
+        )
+          fail('LANG-E009', 'Shared rules require a single untimed rigid definition', mode.span);
+        shared = true;
+      } else if (mode.text === 'rigid' || mode.text === 'dynamic') {
+        if (animationMode !== undefined || (shared && mode.text === 'dynamic'))
+          fail('LANG-E009', 'Duplicate or incompatible animation mode', mode.span);
+        animationMode = mode.text;
+      } else break;
       this.advance();
     }
+    if (shared) animationMode = 'rigid';
     if (animationMode !== undefined && !this.isPunctuation('{'))
       fail(
         'LANG-E009',
@@ -603,6 +619,7 @@ class Parser {
     const body = this.parseShape();
     return {
       ...(cyclic && { cyclic: true as const }),
+      ...(shared && { shared: true as const }),
       ...(animationMode === undefined ? {} : { animationMode }),
       kind: 'rule',
       name: nameToken.text,

@@ -31,6 +31,7 @@ export interface Rule {
   readonly cyclic?: true;
   /** Absolute seconds aligned with transform-only FRAME items on spline rules. */
   readonly splineTimes?: readonly number[];
+  readonly shared?: true;
   readonly animationMode?: 'rigid' | 'dynamic';
   readonly kind: 'rule';
   readonly name: string;

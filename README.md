@@ -432,6 +432,37 @@ dependencies report `ANIM-E005`; backends without mixed-part submission report
 `ANIM-E006`. Separate articulated meshes can follow connected bones; a single
 triangle or sweep spanning independent motion roots is unsupported.
 
+### Reuse local geometry with `shared`
+
+Use `shared` when every call builds the same shape in its own local coordinates.
+Keep variation in the caller. Here the six leaves have separate placements
+and all use one blade definition.
+
+```mdg
+startshape SPRIG
+rule SPRIG { 6*{rz 137.5 z .2} BLADE {ry 60} }
+rule BLADE shared {
+  MOVETO {s .02}
+  LINETO(EDGE) {z 25 s 10}
+  LINETO(EDGE) {z 2.5 s .02}
+}
+rule EDGE { VERTEX {x -1 rx -90} VERTEX {x 1 rx -90} }
+```
+
+A shared rule implies `rigid`. Its helpers and line profiles must also be
+deterministic. Put random choices, animation tracks and live controls outside
+the rule. A caller can move, scale or recolor each placement. The compiler
+checks even unused declarations. Size pruning can omit a whole placement,
+but pruning a nested helper raises `EVAL-E012`.
+
+In a fully retained scene the CPU can reuse a sweep layout for a direct
+`MOVETO` followed by one or more `LINETO` commands naming the same simple,
+uncapped profile. Other accepted rules use ordinary expansion. Rendering and
+export still receive expanded triangles. See [SPEC-1130](spec/1130-shared-geometry.md)
+for the supported subset.
+
+### Animated sweeps
+
 By default, animated `LINETO` sweeps use `rigidchecks relaxed`. This lets
 meshes with nearly collapsed triangles at a pole stay rigid. Thin faces may
 flicker or shade differently. To enforce per-triangle precision checks, add

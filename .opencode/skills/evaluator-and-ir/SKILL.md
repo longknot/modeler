@@ -29,6 +29,11 @@ SPEC-1020. Keep Rule.cyclic and bound command sample metadata optional in SceneD
 
 SPEC-1030. Cache arc-length resampling per source track and interval count within the evaluation pass. Resolve the whole polyline before applying selectors, inverse or suffix links. Keep guide endpoints available.
 
+SPEC-1130. Validate shared rules after binding, following helpers and
+profiles in their respective contexts. Keep RNG consumption and traversal
+order intact. Whole placements may be pruned. Reject nested pruning with
+`EVAL-E012`. Keep sweep ranges private to the evaluation recording.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

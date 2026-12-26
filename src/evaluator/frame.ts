@@ -6,6 +6,7 @@ import { axisAngle, multiply, normalizeQuat, rotateVector } from '../math/quater
 import { fail } from './errors.js';
 
 export interface MutableFrame {
+  sharedRoot?: string;
   clock?: SampleClock;
   animationMode?: 'rigid' | 'dynamic' | undefined;
   material?: MaterialPatch | undefined;
@@ -30,12 +31,14 @@ export function rootFrame(): MutableFrame {
 
 export function cloneFrame(
   frame: Frame & {
+    readonly sharedRoot?: string;
     readonly clock?: SampleClock;
     readonly program?: FrameProgram | undefined;
     readonly animationMode?: 'rigid' | 'dynamic' | undefined;
   },
 ): MutableFrame {
   return {
+    ...(frame.sharedRoot !== undefined && { sharedRoot: frame.sharedRoot }),
     ...(frame.clock && { clock: frame.clock }),
     ...(frame.program === undefined ? {} : { program: frame.program }),
     ...(frame.animationMode === undefined ? {} : { animationMode: frame.animationMode }),

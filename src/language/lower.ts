@@ -638,6 +638,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
     name: rule.name,
     ...(rule.cyclic && { cyclic: rule.cyclic }),
     ...(rule.splineTimes === undefined ? {} : { splineTimes: rule.splineTimes }),
+    ...(rule.shared && { shared: rule.shared }),
     ...(rule.animationMode === undefined ? {} : { animationMode: rule.animationMode }),
     weight,
     iterators: rule.iterators.map((iterator) => ({

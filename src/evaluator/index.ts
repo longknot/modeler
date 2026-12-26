@@ -228,6 +228,7 @@ class EvalState {
   private readonly options: EvalOptions;
   private readonly mode: 'geometry' | 'light' | 'profile';
   private readonly limits: EvalLimits;
+  private readonly sweepEligibility = new Map<Rule, boolean>();
   private readonly groups = new Map<string, readonly Rule[]>();
   private readonly selectors = new Map<string, string>();
   private readonly isosurfaces = new Set<string>();
@@ -1012,13 +1013,19 @@ class EvalState {
       rigid
     )
       this.recording.guards.push(invocation.frame.program);
-    return (
+    const pruned =
       this.mode !== 'profile' &&
       cutoff !== null &&
       cutoff !== undefined &&
       cutoff > 0 &&
-      Math.abs(invocation.frame.scale) <= cutoff
-    );
+      Math.abs(invocation.frame.scale) <= cutoff;
+    if (pruned && invocation.frame.sharedRoot !== undefined)
+      fail(
+        'EVAL-E012',
+        `Size pruning would omit "${invocation.name}" inside shared rule "${invocation.frame.sharedRoot}"`,
+        invocation.name,
+      );
+    return pruned;
   }
 
   private checkInvocation(invocation: Invocation): void {
@@ -1532,8 +1539,39 @@ class EvalState {
     }
   }
 
+  private flatSweep(rule: Rule): boolean {
+    const known = this.sweepEligibility.get(rule);
+    if (known !== undefined) return known;
+    const items = rule.body.items;
+    const line = items[1];
+    const eligible =
+      line?.kind === 'command' &&
+      line.profile !== undefined &&
+      items.every(
+        (item, i) =>
+          item.kind === 'command' &&
+          !this.groups.has(item.name) &&
+          !this.isosurfaces.has(item.name) &&
+          (i === 0
+            ? item.name.toUpperCase() === 'MOVETO'
+            : item.name.toUpperCase() === 'LINETO' && item.profile === line.profile),
+      );
+    this.sweepEligibility.set(rule, eligible);
+    return eligible;
+  }
+
   private selectRule(invocation: Invocation): Rule | null {
     const rule = this.chooseRule(invocation);
+    if (
+      rule?.shared &&
+      this.mode === 'geometry' &&
+      this.collectingTracks.size === 0 &&
+      this.warpMode === null
+    ) {
+      invocation.frame.sharedRoot ??= rule.name;
+      if (this.recording && this.flatSweep(rule))
+        this.recording.sharedSweeps.set(this.commands.length, rule);
+    }
     if (rule?.animationMode !== undefined) invocation.frame.animationMode = rule.animationMode;
     if (
       this.mode === 'geometry' &&

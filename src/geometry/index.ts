@@ -4,6 +4,7 @@ import type {
   LineProfile,
   LineProfilePoint,
   Quat,
+  Rule,
   Vec3,
   Vec4,
 } from '../ir/index.js';
@@ -39,6 +40,7 @@ import { edgeCollapseBevel } from './edge-collapse-bevel.js';
 import { smoothstep } from './math.js';
 import type { AnalyticPrimitive } from './primitives.js';
 import { quantizedCapTriangles } from './quantized-cap.js';
+import { type SweepTemplate, createSweepTemplate } from './shared.js';
 import type {
   GeometryBuffers,
   GeometryDiagnostic,
@@ -275,9 +277,13 @@ function assertFloat32(values: readonly number[], commandIndex: number, what: st
   }
 }
 
-export function buildGeometry(stream: CommandStream, options?: GeometryOptions): GeometryResult {
+export function buildGeometry(
+  stream: CommandStream,
+  options?: GeometryOptions,
+  sweeps?: ReadonlyMap<number, Rule>,
+): GeometryResult {
   try {
-    return { ok: true, buffers: build(stream as unknown, options), diagnostics: [] };
+    return { ok: true, buffers: build(stream as unknown, options, sweeps), diagnostics: [] };
   } catch (error) {
     if (error instanceof MeshError)
       return {
@@ -301,7 +307,11 @@ export function buildGeometry(stream: CommandStream, options?: GeometryOptions):
   }
 }
 
-function build(input: unknown, options: GeometryOptions | undefined): GeometryBuffers {
+function build(
+  input: unknown,
+  options: GeometryOptions | undefined,
+  sweeps?: ReadonlyMap<number, Rule>,
+): GeometryBuffers {
   const stream = asRecord(input, 'CommandStream');
   if (!Array.isArray(stream.commands)) {
     fail('GEO-E001', 'CommandStream.commands must be an array');
@@ -316,6 +326,8 @@ function build(input: unknown, options: GeometryOptions | undefined): GeometryBu
     defaultProfile === null && profiles.size === 0 && !hasProfileSelector(commands)
       ? null
       : collectPathInfo(commands, defaultProfile, profiles);
+  const templates = new Map<Rule, SweepTemplate>();
+  let placement: SweepPlacement | undefined;
   const isosurfaces: IsosurfaceCache = { definitions: null, meshes: new Map() };
   commands.forEach((command, index) => {
     const record = asRecord(command, `commands[${index}]`);
@@ -355,17 +367,38 @@ function build(input: unknown, options: GeometryOptions | undefined): GeometryBu
       const from = readFrame(record.from, index);
       const to = readFrame(record.to, index);
       const commandName = readSegmentName(record, index);
+      const profileName = readProfileName(record.profile, index);
+      if (placement && index >= placement.end) placement = undefined;
+      const rule = sweeps?.get(index);
+      if (rule) {
+        const profile = profileName === undefined ? defaultProfile : profiles.get(profileName);
+        if (
+          profile &&
+          !profile.cap &&
+          !profile.bevel &&
+          !profile.contours &&
+          profile.points.length >= 2
+        ) {
+          let template = templates.get(rule);
+          if (!template) {
+            template = createSweepTemplate(profile, rule.body.items.length - 1);
+            templates.set(rule, template);
+          }
+          placement = { template, end: index + template.segments };
+        }
+      }
       emitSegment(
         builder,
         from,
         to,
         commandName,
         readPath(record.path, index),
-        readProfileName(record.profile, index),
+        profileName,
         defaultProfile,
         profiles,
         paths,
         index,
+        placement,
       );
       return;
     }
@@ -773,6 +806,7 @@ function emitSegment(
   profiles: Map<string, LineProfile>,
   paths: PathMap | null,
   index: number,
+  placement?: SweepPlacement,
 ): void {
   const mode = readSegmentMode(commandName);
   const delta = subtract(to.position, from.position);
@@ -800,7 +834,7 @@ function emitSegment(
     fail('GEO-E005', `Unknown line profile "${profileName}"`, index);
   }
   if (profile !== null && canProfile) {
-    emitProfileSegment(builder, from, to, profile, paths, path, index);
+    emitProfileSegment(builder, from, to, profile, paths, path, index, placement);
     return;
   }
 
@@ -838,6 +872,24 @@ interface ProfileVertex {
   readonly bone: number;
 }
 
+interface SweepPlacement {
+  readonly template: SweepTemplate;
+  readonly end: number;
+  previous?: { index: number; frame: BuildFrame; vertices: ProfileVertex[] };
+}
+
+function sameRing(a: BuildFrame, b: BuildFrame): boolean {
+  return (
+    a.bone === b.bone &&
+    Object.is(a.scale, b.scale) &&
+    a.position.every((v, i) => Object.is(v, b.position[i])) &&
+    a.orientation.every((v, i) => Object.is(v, b.orientation[i])) &&
+    a.color.every((v, i) => Object.is(v, b.color[i])) &&
+    a.weight.every((v, i) => Object.is(v, b.weight[i])) &&
+    (a.material === b.material || JSON.stringify(a.material) === JSON.stringify(b.material))
+  );
+}
+
 function emitProfileSegment(
   builder: Builder,
   from: BuildFrame,
@@ -846,6 +898,7 @@ function emitProfileSegment(
   paths: PathMap | null,
   path: number | undefined,
   index: number,
+  placement?: SweepPlacement,
 ): void {
   if (profile.bevel) {
     if (
@@ -1023,16 +1076,24 @@ function emitProfileSegment(
   }
   const points = profile.points;
   if (points.length < 2) return;
-  const fromPoints = points.map((point) => profileVertex(from, point, index));
+  const sweep = placement?.template.profile === profile ? placement : undefined;
+  const prev = sweep?.previous;
+  const fromPoints =
+    prev && prev.index === index - 1 && sameRing(prev.frame, from)
+      ? prev.vertices
+      : points.map((point) => profileVertex(from, point, index));
   const toPoints = points.map((point) => profileVertex(to, point, index));
-  const edges = profile.closed ? points.length : points.length - 1;
+  if (sweep) sweep.previous = { index, frame: to, vertices: toPoints };
+  const strips = sweep?.template.strips;
+  const edges = strips?.length ?? (profile.closed ? points.length : points.length - 1);
 
   for (let edge = 0; edge < edges; edge++) {
-    const next = (edge + 1) % points.length;
-    const a = fromPoints[edge];
-    const b = toPoints[edge];
+    const strip = strips?.[edge];
+    const next = strip ? strip[2] : (edge + 1) % points.length;
+    const a = fromPoints[strip?.[0] ?? edge];
+    const b = toPoints[strip?.[1] ?? edge];
     const c = toPoints[next];
-    const d = fromPoints[next];
+    const d = fromPoints[strip?.[3] ?? next];
     if (a === undefined || b === undefined || c === undefined || d === undefined) continue;
     emitProfileTriangle(builder, a, b, c, index);
     emitProfileTriangle(builder, a, c, d, index);

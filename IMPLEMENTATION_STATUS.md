@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Shared local geometry — 2026-12-26
+
+- SPEC-1130 implements the contextual shared rule modifier. It implies rigid
+  retention and validates local construction across helpers and profiles.
+  Evaluation preserves seeded choices and rejects partial size pruning.
+  Fully retained simple sweeps reuse per-definition CPU layouts and matching
+  adjoining rings. Renderer buffers and exports remain expanded.
+- Independent specification and conformance reviews passed. All four new
+  requirements have library coverage. Node 24 library check passed (1,278
+  passed, 21 skipped), as did workspace traceability, ESM and UMD checks
+  comparing geometry, GLB and STL. Playground check passed separately
+  (231 passed, 17 skipped, 3 adapter tests passed). The frozen catalog test
+  timed out under concurrent load, then passed in 8.6 s with unchanged limits.
+- Playground Yggdrasil marks BLADE shared. One definition served 46,992
+  placements. All buffers matched the ordinary scene at 460,458 triangles.
+  Chromium confirmed one post pass per frame for 50 guided and 50 manual
+  frames with no WebGL error. Both geometry builds took about 6.3 seconds
+  in one comparison. No performance gain established.
+- No open correctness questions. Measure upload and draw costs before choosing
+  a compact GPU instance format. GPU draws, multipart optimization and
+  cross-file sharing are outside this change.
+- Library version remains 0.4.0. No publication or push. Preserve unrelated
+  untracked spikes, pending playground work and the RND-R215 workspace row.
+
+## Historical handovers
+
 ### View update batching — 2026-12-26
 
 - SPEC-0100 API-R054 through API-R056 add beginUpdate, endUpdate and
@@ -25,8 +51,6 @@
   including when returning a promise. Explicit PNG capture still renders.
 - Library version remains 0.4.0. No publication or push. Preserve untracked
   spikes and the separate pending playground scene and its coverage entry.
-
-## Historical handovers
 
 ### Raster frustum culling — 2026-12-26
 
