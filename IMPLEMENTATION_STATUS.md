@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Static solid placement sweep — 2026-12-27
+
+- Measured the unmodified library at 72812a9 with 100 deterministic
+  placements and four operations per pair. See spikes/solid-placements/
+  for replay commands, results, diagnostics and timing distributions.
+  No changes to production code, syntax, limits or checks.
+- 379 exact constructions and 337 checked expansions succeeded. All
+  280 available volume equations held. 20 depended on rejected results.
+  Of 78 repair calls, 61 produced valid buffers. Independent review
+  passed and all 24 sampled operations matched without instrumentation.
+  Full npm run check passed (1,380 tests passed, 21 skipped).
+- Next investigate whether a legal order of edge contractions exists
+  for vertices rounding together in ball-ball/unit and ball-box/half.
+  Of 42 conversion rejections, 25 were at the contraction stage. Keep
+  fork-box/gap as a disconnected negative control. Do not assume every
+  rejection should succeed. Retain the link tests and full boundary audit.
+- This remains a spike. No public solid DSL decision yet. Local commit
+  only. Leave unrelated workspace traceability edits and spikes alone.
+
+## Historical handovers
+
 ### Float32 conversion of solid cuts — 2026-12-27
 
 - SPEC-1250 GEO-R111 and GEO-R112 address GEO-E011 for translated
@@ -28,8 +49,6 @@
   The library path remains internal. No new public API or syntax.
   Local commit only. Leave unrelated workspace traceability edits
   and untracked spikes alone.
-
-## Historical handovers
 
 ### Indexed solid queries and deferred normalization — 2026-12-27
 

@@ -392,3 +392,8 @@ Public syntax, further acceleration and larger budgets require future decisions.
   21 skipped). All eight BALL exports passed GLB and normal checks.
   The 245 box placements, reference volumes and byte-identical
   counterbore GLB passed.
+- 2026-12-27 — Added supplemental placement evidence for GEO-R099,
+  GEO-R101, GEO-R104 and GEO-R111 in spikes/solid-placements/results.md.
+  Of 400 operations, 379 built, 337 converted and 61 conversions used
+  successful diagonal repair. All 280 available volume identities passed.
+  No changes to the contract or production behavior.
