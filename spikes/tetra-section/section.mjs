@@ -134,9 +134,11 @@ export function planeOf(a, b, c) {
   return values.map((x) => x / factor);
 }
 
-// A handle changes Euler characteristic. A pinched vertex can do so too.
-// Check that each vertex has exactly one closed fan before accepting handles.
+// Opposite use of each edge makes each vertex link a permutation of
+// the neighboring vertices. It must form a single cycle. Visit neighbors
+// during that walk so we also require one connected shell per audit.
 function checkLinks(triangles) {
+  check(triangles.length > 0, 'empty shell');
   const links = new Map();
   for (const [a, b, c] of triangles) {
     for (const [i, j, k] of [
@@ -148,27 +150,41 @@ function checkLinks(triangles) {
       links.get(i).set(j, k);
     }
   }
-  for (const link of links.values()) {
+  const reached = new Set([triangles[0][0]]);
+  for (const vertex of reached) {
+    const link = links.get(vertex);
     const start = link.keys().next().value;
     let i = start;
     do {
+      reached.add(i);
       const next = link.get(i);
       check(link.delete(i), 'broken vertex link');
       i = next;
     } while (i !== start);
     check(!link.size, 'pinched vertex');
   }
+  check(reached.size === links.size, 'disconnected shell');
+  return reached;
 }
-export function auditShell(vertices, triangles, convex = true, genus = 0) {
+
+// Earlier section experiments require a specific topology. Keep that
+// assertion separate from inference on unrestricted non-convex surfaces.
+export function auditShell(vertices, triangles, convex = true, expectedGenus = 0) {
+  const shell = auditSurface(vertices, triangles, convex);
+  check(shell.genus === expectedGenus, 'Euler characteristic');
+  return shell;
+}
+
+export function auditSurface(vertices, triangles, convex = false) {
   const edges = incidence(triangles);
   check(
     [...edges.values()].every((list) => list.length === 2),
     'open edge',
   );
-  const ids = new Set(triangles.flat());
-  check(genus === 0 || (!convex && genus === 1), 'unsupported genus');
-  check(ids.size - edges.size + triangles.length === 2 - 2 * genus, 'Euler characteristic');
-  if (genus) checkLinks(triangles);
+  const ids = checkLinks(triangles);
+  const euler = ids.size - edges.size + triangles.length;
+  const genus = (2 - euler) / 2;
+  check(Number.isInteger(genus) && genus >= 0 && (!convex || genus === 0), 'Euler characteristic');
   const checked = new Set();
   let volume = [0n, 1n];
   for (const t of triangles) {
@@ -187,7 +203,7 @@ export function auditShell(vertices, triangles, convex = true, genus = 0) {
     volume = sum(volume, fraction(dot(a, cross(b, c)), 6n * a[3] * b[3] * c[3]));
   }
   check(volume[0] > 0n, 'nonpositive volume');
-  return { volume, edges: edges.size };
+  return { volume, edges: edges.size, euler, genus };
 }
 
 // Decode the actual expanded streams. Only accept bit-identical copies

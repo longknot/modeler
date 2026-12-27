@@ -1,18 +1,44 @@
+import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { exportGLB } from '../../src/index.ts';
-import { cartesian } from '../folded-seam/fold.mjs';
+import { cartesian, point } from '../folded-seam/fold.mjs';
 import { number } from '../tetra-section/section.mjs';
 import { examples, fork } from './cases.mjs';
+import { decode } from './decode.mjs';
 import { draw } from './draw.mjs';
-import { intersect, operand, output } from './intersect.mjs';
+import { auditComponents, intersect, operand, output } from './intersect.mjs';
 const here = (file) => new URL(file, import.meta.url);
 const read = (file) => readFile(here(file), 'utf8');
+// Read positions back from the actual GLB. Attribute seams may have
+// different indices even when the Float32 coordinates are identical.
+function topology(glb) {
+  const vertices = [];
+  const ids = new Map();
+  const triangles = decode(glb).faces.map((t) =>
+    t.slice(1).map((p) => {
+      const key = p.join();
+      if (!ids.has(key)) {
+        ids.set(key, vertices.length);
+        vertices.push(point(p));
+      }
+      return ids.get(key);
+    }),
+  );
+  return auditComponents(vertices, triangles).map((p) => p.genus);
+}
 const a = operand(fork);
 const cases = {};
 for (const [id, title, source] of examples) {
   const r = intersect(a, operand(source));
   const bytes = exportGLB(output(r));
-  if (id === 'fork-cut') await writeFile(here('fork-cut.glb'), bytes);
+  const glb = Buffer.from(bytes).toString('base64');
+  const genera = topology(glb);
+  assert.deepEqual(
+    genera,
+    r.parts.map((p) => p.genus),
+  );
+  if (['fork-cut', 'mixed', 'double', 'frames'].includes(id))
+    await writeFile(here(`${id}.glb`), bytes);
   const kept = r.faces.map((t, i) => [
     r.origins[i].input,
     ...t.map((j) => cartesian(r.vertices[j])),
@@ -26,7 +52,8 @@ for (const [id, title, source] of examples) {
     loops: r.loops,
     segments: r.seams.length,
     parts: r.parts.map((p) => number(p.volume)),
-    glb: Buffer.from(bytes).toString('base64'),
+    glb,
+    genera,
   };
 }
 async function page(name, template, code, script) {
@@ -41,11 +68,12 @@ const data = JSON.stringify({ fork, cases }).replaceAll('<', '\\u003c');
 await page('index.html', 'template.html', `const data=${data};`, 'viewer.mjs');
 const cuts = {};
 for (const id of ['vase-cut', 'horizontal', 'upper', 'oblique', 'cylinder', 'crossed']) {
-  cuts[id] = (await readFile(here(`${id}.glb`))).toString('base64');
+  const glb = (await readFile(here(`${id}.glb`))).toString('base64');
+  cuts[id] = { glb, genera: topology(glb) };
 }
 await page(
   'vase.html',
   'vase-template.html',
-  `const cuts=${JSON.stringify(cuts)};`,
+  `const cuts=${JSON.stringify(cuts)};\n${decode.toString()}`,
   'vase-view.mjs',
 );

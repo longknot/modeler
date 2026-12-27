@@ -22,6 +22,7 @@ function choose() {
   el('volume').textContent = item.parts.reduce((s, x) => s + x, 0);
   el('triangles').textContent = item.kept.length;
   el('loops').textContent = item.loops;
+  el('genus').textContent = item.genera.join(', ');
   el('breakdown').textContent =
     item.parts.length === 1
       ? 'One watertight shell'
@@ -29,7 +30,7 @@ function choose() {
   el('download').href = `data:model/gltf-binary;base64,${item.glb}`;
   el('download').download = `${select.value}.glb`;
   el('mdg').textContent = `A  /  Fork\n\n${data.fork}\nB  /  Cutter\n\n${item.source}`;
-  render();
+  reset();
 }
 for (const [i, id] of ['fork', 'bar'].entries())
   el(id).onclick = () => {
@@ -39,8 +40,9 @@ for (const [i, id] of ['fork', 'bar'].entries())
     render();
   };
 function reset() {
-  yaw = 0.43;
-  pitch = 0.92;
+  const perforated = data.cases[select.value].genera.some(Boolean);
+  yaw = perforated ? 0.15 : 0.43;
+  pitch = perforated ? 1.34 : 0.92;
   render();
 }
 function rotate(x, y) {
@@ -75,8 +77,12 @@ for (const canvas of document.querySelectorAll('canvas')) {
     }
   };
 }
-select.onchange = choose;
+select.onchange = () => {
+  history.replaceState(null, '', `#${select.value}`);
+  choose();
+};
 el('edges').onchange = render;
 el('reset').onclick = reset;
-reset();
+const initial = location.hash.slice(1);
+if (Object.hasOwn(data.cases, initial)) select.value = initial;
 choose();

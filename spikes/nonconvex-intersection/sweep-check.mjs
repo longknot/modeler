@@ -53,11 +53,15 @@ const slab = await readFile(new URL('horizontal.mdg', import.meta.url), 'utf8');
 const parts = [];
 for (const genus of [0, 1]) {
   const cutter = operand(genus ? slab.replaceAll('y -1 ', 'y 4 ') : slab);
-  const result = intersect(m, cutter, { genus });
+  const result = intersect(m, cutter);
+  assert.deepEqual(
+    result.parts.map((p) => p.genus),
+    [genus],
+  );
   checkRing(result, 8, 0, !!genus);
   assert(Math.abs(number(result.volume) - wall - (genus ? 0 : floor)) < 1e-12);
-  assert.deepEqual(result, intersect(m, cutter, { indexed: false, genus }));
-  assert.deepEqual(result.volume, intersect(cutter, m, { genus }).volume);
+  assert.deepEqual(result, intersect(m, cutter, { indexed: false }));
+  assert.deepEqual(result.volume, intersect(cutter, m).volume);
   if (genus) assert.throws(() => auditShell(result.vertices, result.faces, false), /Euler/);
   parts.push(result);
 }

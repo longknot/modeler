@@ -31,6 +31,23 @@ try {
   await page.selectOption('#case', 'fork-fork');
   assert.equal(await page.textContent('#volume'), '36');
   assert.equal(await page.textContent('#parts'), '1');
+  await page.uncheck('#edges');
+  for (const [id, genera, volume] of [
+    ['mixed', '0, 1', '14'],
+    ['frames', '1, 1', '12'],
+    ['double', '2', '16'],
+  ]) {
+    await page.selectOption('#case', id);
+    assert.equal(await page.textContent('#genus'), genera);
+    assert.equal(await page.textContent('#volume'), volume);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+    assert.deepEqual(
+      await readFile(await download.path()),
+      await readFile(new URL(`${id}.glb`, import.meta.url)),
+    );
+    if (process.argv[5])
+      await page.screenshot({ path: `${process.argv[5]}${id}.png`, fullPage: true });
+  }
   await page.selectOption('#case', 'oblique');
   assert.equal(await page.textContent('#parts'), '2');
   await page.click('#bar');
@@ -77,6 +94,10 @@ try {
     assert.equal(await page.textContent('#triangles'), count);
     assert.equal(await page.textContent('#segments'), segments);
     assert.equal(await page.textContent('#loops'), loops);
+    assert.equal(
+      await page.textContent('#genus'),
+      id === 'upper' ? '1' : id === 'cylinder' ? '0, 0' : '0',
+    );
     if (['horizontal', 'upper', 'oblique'].includes(id)) {
       const [center, ring] = await page.locator('#slices').evaluate((c) => {
         const ctx = c.getContext('2d');

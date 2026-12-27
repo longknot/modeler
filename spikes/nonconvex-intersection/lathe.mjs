@@ -67,14 +67,17 @@ if (selected.includes('horizontal') && !selected.includes('upper'))
 let lower;
 for (const mode of selected) {
   const top = mode === 'upper';
-  const genus = top ? 1 : 0;
   const name = mode === 'vase-cut' ? 'vase-cutter' : top ? 'horizontal' : mode;
   const mdg = mode === 'crossed' ? '' : await readFile(here(`${name}.mdg`), 'utf8');
   const cutter =
     mode === 'crossed' ? crossed() : operand(top ? mdg.replaceAll('y -1 ', 'y 4 ') : mdg);
   const stats = {};
   console.time(mode);
-  const result = intersect(vase, cutter, { stats, genus });
+  const result = intersect(vase, cutter, { stats });
+  assert.deepEqual(
+    result.parts.map((p) => p.genus),
+    mode === 'cylinder' ? [0, 0] : [top ? 1 : 0],
+  );
   console.timeEnd(mode);
   assert.equal(result.parts.length, mode === 'cylinder' ? 2 : 1);
   assert(result.rounded.ok && result.rounded.maxPartError < 1e-6);
@@ -84,6 +87,7 @@ for (const mode of selected) {
   );
   console.log(stats, {
     volume: number(result.volume),
+    genera: result.parts.map((p) => p.genus),
     triangles: result.faces.length,
     loops: result.loops,
     segments: result.seams.length,
@@ -116,7 +120,7 @@ for (const mode of selected) {
   let sum = [0n, 1n];
   for (const part of result.parts) {
     const skin = part.skin.map((t) => roundtrip.faces[ids.get(t)]);
-    sum = addFraction(sum, auditShell(decoded, skin, false, genus).volume);
+    sum = addFraction(sum, auditShell(decoded, skin, false, part.genus).volume);
   }
   assert.deepEqual(sum, result.rounded.volume);
   assert.deepEqual(new Set(cut.materialIds), new Set([0, 1]));
@@ -131,7 +135,7 @@ for (const mode of selected) {
   if (exhaustive || options.includes('--verify-audit')) {
     const label = exhaustive ? 'Exhaustive traversal and audit' : 'Exhaustive planar audit';
     console.time(label);
-    const ref = intersect(vase, cutter, { indexed: !exhaustive, indexAudit: false, genus });
+    const ref = intersect(vase, cutter, { indexed: !exhaustive, indexAudit: false });
     console.timeEnd(label);
     for (const field of ['volume', 'vertices', 'faces', 'seams', 'origins', 'discarded'])
       assert.deepEqual(result[field], ref[field], field);

@@ -1,5 +1,9 @@
 # Non-convex intersection
 
+Open [a block beside a frame](index.html#mixed) or [a double frame](index.html#double)
+to compare solid topology. **Genus by solid** counts through-holes in each
+connected shell, ordered by minimum X in model coordinates.
+
 Open the [horizontal cut](vase.html#horizontal) offline. Use the selector
 to inspect six intersections. Drag the result or use the arrow keys to
 rotate it. **Mesh edges** reveals the triangles on both views. The viewer
@@ -10,11 +14,48 @@ Open [the fork examples](index.html) offline. Select **Fork** or **Cutter** to s
 which fragments of that input survive. Gray fragments are discarded.
 Rotate the two views together by dragging or using the arrow keys. Toggle
 **Mesh edges** to inspect subdivision. The selector switches between
-four precomputed cuts. Each result downloads as a static GLB.
+seven precomputed cuts. Each result downloads as a static GLB.
 
 The [default GLB](fork-cut.glb) contains two disconnected shells. Teal faces
 come from [fork.mdg](fork.mdg) and orange faces from [bar.mdg](bar.mdg).
 All clipping lives under `spikes/`. No change to production MDG or the API.
+
+## Automatic genus detection
+
+The caller supplies two solids to `intersect(a, b)`. The spike reports
+`genus` and `euler` on each operand and each result in `parts`. An empty
+intersection returns no parts. The number of seam loops alone cannot
+determine genus.
+
+1. Group triangles through shared edges. A vertex shared only at a point
+   between groups is rejected.
+2. Require two opposite traversals of every edge. At each vertex, the
+   oriented incident triangles must form exactly one circular fan. Walk
+   the neighboring vertices to confirm the shell is connected.
+3. Count only the vertices V, undirected edges E and triangles F used by
+   this component. Compute χ = V − E + F and g = (2 − χ) / 2. Reject a
+   negative or fractional genus. Continue to require nonzero face areas
+   and positive signed volume.
+4. Recompute the genus after Float32 conversion and check it against the
+   exact result. The viewer build also reads the exported GLBs, reunites
+   coincident position records split by attributes, then recomputes
+   components and genus for display.
+
+[The window cutter](windows.mdg) has two square openings. Each removes
+one unit of area through a depth of two in the fork. Move one opening
+into the gap to leave the left arm intact. Lower the entire cutter to
+keep the fork's connecting base instead.
+
+| Result | Euler characteristic by solid | Genus by solid | Exact volume by solid |
+| --- | --- | --- | --- |
+| [Block and frame](mixed.glb) | 2, 0 | 0, 1 | 8, 6 |
+| [Separate frames](frames.glb) | 0, 0 | 1, 1 | 6, 6 |
+| [Double frame](double.glb) | −2 | 2 | 16 |
+
+The two separate frames have total χ = 0. Applying the formula once
+to the whole mesh would incorrectly report a single genus-one shell.
+The tests also reject a pinched surface with χ = 0 and a mismatched
+genus during buffer validation.
 
 ## Cuts of the gallery vase
 
@@ -41,9 +82,8 @@ The two horizontal pieces share identical seam coordinates. Their volumes
 rational arithmetic. Both cut faces have a hole. Only the upper piece
 has a through-hole, because the floor closes the lower piece. That makes
 the Euler characteristic 0 for the upper shell and 2 for the lower.
-The upper test explicitly requests genus 1 and checks for a single closed
-fan of triangles at each vertex. A test with two pinched vertices shows
-why the Euler characteristic alone is insufficient.
+The upper test checks that the inferred genus is 1. The lower piece
+has genus 0 despite having the same two seam loops.
 
 The [24-sided cylinder](cylinder.mdg) crosses both walls and yields a
 plug from each. This is solid intersection, so the two plugs are the
@@ -71,6 +111,9 @@ conversion to Float32.
 | Oblique bar, y increases by 1.25 over depth 5 | 2 | 16 | 68 |
 | Through base and notch, y in [1,3] | 1 | 20 | 76 |
 | Two offset forks | 1 | 36 | 74 |
+| Block and frame | 2 | 14 | 112 |
+| Separate frames | 2 | 12 | 156 |
+| Double frame | 1 | 16 | 172 |
 | Across base only, y in [0.5,1.5] | 1 | 12 | 68 |
 | Outside the fork | 0 | 0 | 0 |
 | Inside the empty notch | 0 | 0 | 0 |
@@ -100,7 +143,7 @@ overlap area by depth 2 gives the expected volume 36.
    provenance. This also handles containment with no crossing segments.
 5. Check every transition between operands against the registered cuts.
    Find components through shared edges. Audit each separately for opposite
-   edge use, expected Euler characteristic, nonzero areas and positive signed volume.
+   edge use, vertex links, nonzero areas and positive signed volume. Infer genus.
    Recheck after rounding, then interpolate attributes on the source
    triangles using the [earlier adapter](../mdg-intersection/adapter.mjs).
 
@@ -111,10 +154,21 @@ every nonempty result.
 
 ## Limits
 
-Inputs must each be a single static, closed, orientable shell with no
-handles or self-intersections. Each result component must have the
-requested genus, either zero (default) or one. The caller supplies one
-expectation for the entire result. Mixed genera remain unsupported. The checks do not prove absence of self-intersections.
+Each operand must be a single static, closed, orientable shell without
+self-intersections. The checks do not prove absence of self-intersections.
+There is no preset genus limit. The fixtures exercise genera 0, 1 and 2.
+
+The two openings in `windows.mdg` are offset vertically by ±1/8.
+Removing both Y offsets leaves eight single-use edges in the compiled
+input (48 triangles instead of 52). The spike rejects this open mesh
+before intersection. A separate check on the three aligned contours
+gave 12 Earcut triangles per cap and area 16, yet two required boundary
+edges were missing. The [compound cap builder](../../src/geometry/compound-profile.ts)
+currently checks area. Applying the planar spike's [unit shear retry](../face-subdivision/subdivide.mjs)
+to the triangulation coordinates gave 14 triangles, area 16 and all 12
+required boundary edges when measured on the original positions. This
+is a candidate for a separate cap fix. No repair is applied to operands
+in this experiment.
 This experiment targets transverse cuts. It rejects coplanar triangle
 candidates with overlapping bounding boxes, even if the triangles are
 disjoint. Point contacts, overlapping edges, branching seams and nested
@@ -136,7 +190,7 @@ denominator for the orientation tests. Skipping fraction reduction here
 also speeds up the exhaustive reference. Stored seam vertices still use
 canonical coordinates.
 
-All eight small cases compare the entire result with `indexed: false`.
+All eleven small cases compare the entire result with `indexed: false`.
 The checks also cover 243 point classifications, negative and tangent rays,
 and separate bounds whose endpoints coincide when rounded to Float32.
 

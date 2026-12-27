@@ -1,0 +1,26 @@
+// A 9 by 2 cutter with two 1 by 1 through-holes.
+startshape BAR
+rule BAR {
+  MATERIAL { basecolor 1 .31 .065 metallicity .32 glossiness .52 }
+  MOVETO { y 3 z -2 }
+  LINETO(SECTION) { z 5 }
+}
+rule SECTION {
+  CONTOUR {
+    VERTEX { x -2 }
+    VERTEX { x -2 y 2 }
+    VERTEX { x 7 y 2 }
+    VERTEX { x 7 }
+    CLOSE
+  }
+  CONTOUR { x .5 y .125 WINDOW }
+  CONTOUR { x 4.5 y -.125 WINDOW }
+  CAP
+}
+rule WINDOW {
+  VERTEX { y .5 }
+  VERTEX { x 1 y .5 }
+  VERTEX { x 1 y 1.5 }
+  VERTEX { y 1.5 }
+  CLOSE
+}

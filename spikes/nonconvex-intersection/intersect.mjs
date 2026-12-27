@@ -18,7 +18,7 @@ import {
   projection,
 } from '../folded-seam/fold.mjs';
 import { expand } from '../mdg-intersection/adapter.mjs';
-import { auditShell, emit, planeOf } from '../tetra-section/section.mjs';
+import { auditSurface, emit, planeOf } from '../tetra-section/section.mjs';
 import { stabilize } from './diagonals.mjs';
 import { pairs, rayCandidates, tree } from './spatial.mjs';
 
@@ -96,10 +96,10 @@ export function orient(vertices, original) {
     sum = add(sum, [dot(a, cross(b, c)), a[3] * b[3] * c[3]]);
   }
   if (sum[0] < 0n) for (const t of faces) t.reverse();
-  const { volume } = auditShell(vertices, faces, false);
+  const { volume, genus, euler } = auditSurface(vertices, faces);
   const triangles = faces.map((t) => t.map((i) => vertices[i]));
   const planes = triangles.map((t) => planeOf(...t));
-  return { vertices, faces, volume, triangles, planes };
+  return { vertices, faces, volume, triangles, planes, genus, euler };
 }
 
 function section(tri, plane) {
@@ -258,11 +258,26 @@ function* exhaustive(a, b) {
     for (const j of b.triangles.keys()) if (overlaps(boxes[0][i], boxes[1][j])) yield [i, j];
 }
 
-export function intersect(
-  a,
-  b,
-  { indexed = true, stats = {}, genus = 0, indexAudit = indexed } = {},
-) {
+export function auditComponents(vertices, faces) {
+  // A vertex shared only at a point would have separate fans that
+  // each pass an isolated component audit.
+  const claimed = new Set();
+  return groups(faces)
+    .parts.map((indices) => {
+      const skin = indices.map((i) => faces[i]);
+      const { volume, genus, euler } = auditSurface(vertices, skin);
+      const ids = [...new Set(skin.flat())];
+      for (const i of ids) {
+        check(!claimed.has(i), 'components share a vertex');
+        claimed.add(i);
+      }
+      const box = bounds(ids.map((i) => vertices[i]));
+      return { skin, cap: [], volume, bounds: box, genus, euler };
+    })
+    .sort((l, r) => l.bounds[0][0] - r.bounds[0][0]);
+}
+
+export function intersect(a, b, { indexed = true, stats = {}, indexAudit = indexed } = {}) {
   const inputs = [a, b];
   const trees = indexed ? inputs.map((m) => tree(m.triangles)) : [];
   Object.assign(stats, { flips: 0, rays: 0, rayTests: 0, allRayTriangles: 0 });
@@ -313,14 +328,7 @@ export function intersect(
     boundary.size === seams.length && seams.every(([u, v]) => boundary.has(key(u, v))),
     'cut and output seams disagree',
   );
-  const parts = groups(faces)
-    .parts.map((indices) => {
-      const skin = indices.map((i) => faces[i]);
-      const { volume } = auditShell(vertices, skin, false, genus);
-      const box = bounds([...new Set(skin.flat())].map((i) => vertices[i]));
-      return { skin, cap: [], volume, bounds: box, genus };
-    })
-    .sort((l, r) => l.bounds[0][0] - r.bounds[0][0]);
+  const parts = auditComponents(vertices, faces);
   const volume = parts.reduce((s, p) => add(s, p.volume), [0n, 1n]);
   const rounded = faces.length ? emit(vertices, parts, volume) : null;
   if (rounded) check(rounded.ok, rounded.issue);

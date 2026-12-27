@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Automatic genus per connected shell — 2026-12-27
+
+- Open spikes/nonconvex-intersection/index.html#mixed or #double offline.
+  The two-window cutter gives [0,1], [1,1] and [2] in three placements.
+  Both offline viewers display genus recomputed from the exported GLBs.
+  No production, spec, dependency, grammar or gallery changes.
+- The non-convex spike infers genus on each input and separately on each
+  output shell after checking opposite edge use, vertex links, connectivity
+  and Euler characteristic. Reject shared vertices between components.
+  Confirm genus after Float32 conversion. Earlier experiments retain
+  their explicit expected-topology checks. No genus option on intersect.
+- Eleven fork cases, the cup, negative controls, previous section suites,
+  validator and offline Chromium checks passed. All six full vase cuts
+  regenerated with identical GLB hashes. Node 24 npm run check passed
+  with 1,348 tests passed and 21 skipped.
+- Next consider a spec-backed compound cap fix before production integration.
+  In windows.mdg, removing the ±1/8 Y offsets leaves eight open input
+  edges. Both triangulations give area 16 but only the shear retry retained
+  every boundary edge in an isolated test. See the spike README. Coplanar
+  overlap, branching seams and general contact remain open. Preserve the
+  RND-R215 workspace report edit and unrelated untracked spikes. No push.
+
+## Historical handovers
+
 ### Non-convex cuts with holes — 2026-12-27
 
 - Open spikes/nonconvex-intersection/vase.html#horizontal offline. Six
@@ -30,8 +54,6 @@
   Coplanar overlap, touch and branching seams remain open. Preserve the
   pre-existing RND-R215 workspace report edit and unrelated untracked
   spikes. No push or publication.
-
-## Historical handovers
 
 ### Indexed vase intersection experiment — 2026-12-27
 

@@ -5,10 +5,18 @@ import { triangulate } from '../face-subdivision/subdivide.mjs';
 import { addFraction } from '../face-subdivision/sum.mjs';
 import { cartesian, dot, normal, point } from '../folded-seam/fold.mjs';
 import { adapt } from '../mdg-intersection/adapter.mjs';
-import { auditShell, number } from '../tetra-section/section.mjs';
+import { auditBuffers, auditShell, auditSurface, number } from '../tetra-section/section.mjs';
 import { at, examples, fork } from './cases.mjs';
 import { stabilize } from './diagonals.mjs';
-import { crossing, defer, inside, intersect, operand, output } from './intersect.mjs';
+import {
+  auditComponents,
+  crossing,
+  defer,
+  inside,
+  intersect,
+  operand,
+  output,
+} from './intersect.mjs';
 import { pairs, rayCandidates, tree } from './spatial.mjs';
 // After translation by the first vertex, two exact corners on the upper
 // boundary collapse in binary64. Both must survive the retry in order.
@@ -104,7 +112,7 @@ for (let x = -1; x <= 7; x++)
       assert.equal(inside(p, a, index), inside(p, a));
     }
 const scenarios = [
-  ...examples.map(([id, , source, expected]) => [id, source, expected]),
+  ...examples.map(([id, , source, expected, genera]) => [id, source, expected, genera]),
   ['one bar', at(0.5).replaceAll('y 2 }', 'y 1 }'), [12]],
   ['outside', at(7), []],
   ['inside gap', at(3).replaceAll('x -2', 'x 2.5').replaceAll('x 7', 'x 3.5'), []],
@@ -118,10 +126,38 @@ const scenarios = [
     [2],
   ],
 ];
-for (const [name, source, volumes] of scenarios) {
+for (const [name, source, volumes, genera = volumes.map(() => 0)] of scenarios) {
   const b = operand(source);
   const stats = {};
   const r = intersect(a, b, { stats });
+  assert.deepEqual(
+    r.parts.map((p) => p.genus),
+    genera,
+    name,
+  );
+  assert.deepEqual(
+    r.parts.map((p) => p.euler),
+    genera.map((g) => 2 - 2 * g),
+    name,
+  );
+  if (genera.some(Boolean)) {
+    assert.equal(b.genus, 2);
+    assert.deepEqual(b.volume, [80n, 1n]);
+    const damaged = structuredClone(r);
+    damaged.parts.at(-1).genus = 0;
+    assert.throws(() => auditBuffers(damaged), /Euler/);
+  }
+  // Two disjoint tori have total Euler characteristic zero too. Treating
+  // them as one surface would incorrectly report a single torus.
+  if (name === 'frames')
+    assert.throws(() => auditSurface(r.vertices, r.faces), /disconnected shell/);
+  if (name === 'mixed') {
+    const [left, right] = r.parts;
+    const i = left.skin[0][0];
+    const j = right.skin[0][0];
+    const touching = r.faces.map((t) => t.map((v) => (v === j ? i : v)));
+    assert.throws(() => auditComponents(r.vertices, touching), /components share a vertex/);
+  }
   const reference = intersect(a, b, { indexed: false });
   assert.deepEqual(r, reference, name);
   assert(stats.pairTests <= stats.allPairs && stats.rayTests < stats.allRayTriangles);
@@ -136,6 +172,10 @@ for (const [name, source, volumes] of scenarios) {
   );
   assert.deepEqual(r.volume, [BigInt(volumes.reduce((x, y) => x + y, 0)), 1n]);
   const swapped = intersect(b, a);
+  assert.deepEqual(
+    swapped.parts.map((p) => p.genus),
+    genera,
+  );
   const keys = (m) => m.vertices.map((p) => p.join()).sort();
   assert.deepEqual(keys(swapped), keys(r));
   assert.deepEqual(swapped.volume, r.volume);
@@ -146,9 +186,13 @@ for (const [name, source, volumes] of scenarios) {
     const expanded = adapt(buffers);
     assert.equal(expanded.vertices.length, r.vertices.length);
     const decoded = expanded.vertices.map(point);
+    assert.deepEqual(
+      auditComponents(decoded, expanded.faces).map((p) => p.genus),
+      genera,
+    );
     for (const part of r.parts) {
       const skin = part.skin.map((t) => expanded.faces[r.faces.indexOf(t)]);
-      const { volume } = auditShell(decoded, skin, false);
+      const { volume } = auditShell(decoded, skin, false, part.genus);
       if (name === 'fork-cut') assert.deepEqual(volume, part.volume);
       assert(Math.abs(number(volume) - number(part.volume)) < 1e-6);
     }
