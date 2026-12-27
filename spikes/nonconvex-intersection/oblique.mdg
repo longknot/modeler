@@ -1,0 +1,14 @@
+// y = 13/8 + x/4. The plane crosses both walls just below the neck.
+startshape CUTTER
+rule CUTTER {
+  MATERIAL { basecolor .97 .37 .075 metallicity .15 glossiness .5 }
+  MOVETO { z -2 }
+  LINETO(SLAB) { z 14 }
+}
+rule SLAB {
+  VERTEX { x -2 y -1 }
+  VERTEX { x -2 y 1.125 }
+  VERTEX { x 2 y 2.125 }
+  VERTEX { x 2 y -1 }
+  CLOSE CAP
+}

@@ -285,7 +285,7 @@ function draw(canvas, triangles, yaw, pitch, wire) {
         const z = (l * a[2] + m * b[2] + o * c[2]) / area;
         if (depth[i] >= z) continue;
         depth[i] = z;
-        const brightness = wire && (l < lu || m < lv || o < lt) ? 0.36 : shade;
+        const brightness = wire && (l < lu || m < lv || o < lt) ? 0.36 : Math.max(0.56, shade);
         for (let k = 0; k < 3; k++) pixels.data[4 * i + k] = brightness * colors[color][k];
         pixels.data[4 * i + 3] = 255;
       }

@@ -65,6 +65,37 @@ try {
   assert.equal(await snap(), startView);
   await page.check('#edges');
   assert.notEqual(await snap(), startView);
+  await page.uncheck('#edges');
+  for (const [id, count, segments, loops] of [
+    ['horizontal', '9,984', '384', '2'],
+    ['upper', '12,096', '384', '2'],
+    ['oblique', '15,042', '402', '2'],
+    ['cylinder', '996', '370', '4'],
+    ['crossed', '1,260', '394', '3'],
+  ]) {
+    await page.selectOption('#cut', id);
+    assert.equal(await page.textContent('#triangles'), count);
+    assert.equal(await page.textContent('#segments'), segments);
+    assert.equal(await page.textContent('#loops'), loops);
+    if (['horizontal', 'upper', 'oblique'].includes(id)) {
+      const [center, ring] = await page.locator('#slices').evaluate((c) => {
+        const ctx = c.getContext('2d');
+        return [
+          ctx.getImageData(c.width / 2, c.height / 2, 1, 1).data[3],
+          ctx.getImageData(0, c.height / 2, c.width, 1).data.some((x) => x),
+        ];
+      });
+      assert.equal(center, 0);
+      assert(ring);
+    }
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+    assert.deepEqual(
+      await readFile(await download.path()),
+      await readFile(new URL(`${id}.glb`, import.meta.url)),
+    );
+    if (process.argv[5])
+      await page.screenshot({ path: `${process.argv[5] + id}.png`, fullPage: true });
+  }
   await page.setViewportSize({ width: 375, height: 812 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);

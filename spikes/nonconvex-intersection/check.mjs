@@ -7,6 +7,7 @@ import { cartesian, dot, normal, point } from '../folded-seam/fold.mjs';
 import { adapt } from '../mdg-intersection/adapter.mjs';
 import { auditShell, number } from '../tetra-section/section.mjs';
 import { at, examples, fork } from './cases.mjs';
+import { stabilize } from './diagonals.mjs';
 import { crossing, defer, inside, intersect, operand, output } from './intersect.mjs';
 import { pairs, rayCandidates, tree } from './spatial.mjs';
 // After translation by the first vertex, two exact corners on the upper
@@ -29,6 +30,23 @@ assert.equal(retry.triangles.length, 4);
 for (const i of [2, 3, 4]) {
   assert(retry.triangles.some((t) => t.includes(i) && t[(t.indexOf(i) + 1) % 3] === i + 1));
 }
+// The exact corner just below x=y rounds onto the internal diagonal.
+// Changing that diagonal can preserve both triangles without moving a point.
+const skinny = [
+  [0, 0, 0],
+  [1, 1 - 2 ** -28, 0],
+  [2, 2, 0],
+  [0, 3, 0],
+].map(point);
+const thin = [
+  [0, 1, 2],
+  [0, 2, 3],
+];
+const fixed = structuredClone(thin);
+assert.equal(stabilize(skinny, fixed), 1);
+assert(fixed.every((t) => t.includes(1) && t.includes(3)));
+assert.equal(stabilize(skinny, fixed), 0);
+assert.equal(stabilize(skinny, [thin[0]]), 0);
 const a = operand(fork);
 assert.deepEqual(addFraction([3n, 14n], [-6n, 28n]), [0n, 1n]);
 assert.deepEqual(addFraction([2n, 15n], [6n, 10n]), [11n, 15n]);
@@ -69,6 +87,12 @@ const patch = (x) =>
 const treeA = tree([patch(1), patch(1 + tiny)]);
 const treeB = tree([patch(1 + tiny)]);
 assert.deepEqual(pairs(treeA, treeB), [[1, 0]]);
+// Two extreme triangles share a leaf whose bounds straddle the other
+// tree. Reject them before attempting all pairs in the two leaves.
+const broad = tree([patch(-2), patch(2)]);
+const filtered = {};
+assert.deepEqual(pairs(treeA, broad, filtered), []);
+assert.equal(filtered.pairTests, 0);
 assert.deepEqual(rayCandidates(treeA, point([1 + tiny, 1, 0]), [0n, 0n, 1n]), [1]);
 assert.deepEqual(rayCandidates(treeA, point([2, 0, 0]), [-1n, 0n, 0n]), [0, 1]);
 assert.deepEqual(rayCandidates(treeA, point([0, 2, 0]), [1n, 0n, 0n]), []);

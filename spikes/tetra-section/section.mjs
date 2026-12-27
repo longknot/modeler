@@ -134,14 +134,41 @@ export function planeOf(a, b, c) {
   return values.map((x) => x / factor);
 }
 
-export function auditShell(vertices, triangles, convex = true) {
+// A handle changes Euler characteristic. A pinched vertex can do so too.
+// Check that each vertex has exactly one closed fan before accepting handles.
+function checkLinks(triangles) {
+  const links = new Map();
+  for (const [a, b, c] of triangles) {
+    for (const [i, j, k] of [
+      [a, b, c],
+      [b, c, a],
+      [c, a, b],
+    ]) {
+      if (!links.has(i)) links.set(i, new Map());
+      links.get(i).set(j, k);
+    }
+  }
+  for (const link of links.values()) {
+    const start = link.keys().next().value;
+    let i = start;
+    do {
+      const next = link.get(i);
+      check(link.delete(i), 'broken vertex link');
+      i = next;
+    } while (i !== start);
+    check(!link.size, 'pinched vertex');
+  }
+}
+export function auditShell(vertices, triangles, convex = true, genus = 0) {
   const edges = incidence(triangles);
   check(
     [...edges.values()].every((list) => list.length === 2),
     'open edge',
   );
   const ids = new Set(triangles.flat());
-  check(ids.size - edges.size + triangles.length === 2, 'Euler characteristic');
+  check(genus === 0 || (!convex && genus === 1), 'unsupported genus');
+  check(ids.size - edges.size + triangles.length === 2 - 2 * genus, 'Euler characteristic');
+  if (genus) checkLinks(triangles);
   const checked = new Set();
   let volume = [0n, 1n];
   for (const t of triangles) {
@@ -198,7 +225,7 @@ export function auditBuffers({ vertices, parts, volume }) {
         'Float32 zero area or reversed face',
       );
     }
-    const shell = auditShell(decoded, triangles, false);
+    const shell = auditShell(decoded, triangles, false, part.genus);
     total = sum(total, shell.volume);
     maxPartError = Math.max(maxPartError, relative(shell.volume, part.volume));
   }

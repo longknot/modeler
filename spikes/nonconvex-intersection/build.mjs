@@ -39,5 +39,13 @@ async function page(name, template, code, script) {
 }
 const data = JSON.stringify({ fork, cases }).replaceAll('<', '\\u003c');
 await page('index.html', 'template.html', `const data=${data};`, 'viewer.mjs');
-const glb = (await readFile(here('vase-cut.glb'))).toString('base64');
-await page('vase.html', 'vase-template.html', `const glb='${glb}';`, 'vase-view.mjs');
+const cuts = {};
+for (const id of ['vase-cut', 'horizontal', 'upper', 'oblique', 'cylinder', 'crossed']) {
+  cuts[id] = (await readFile(here(`${id}.glb`))).toString('base64');
+}
+await page(
+  'vase.html',
+  'vase-template.html',
+  `const cuts=${JSON.stringify(cuts)};`,
+  'vase-view.mjs',
+);

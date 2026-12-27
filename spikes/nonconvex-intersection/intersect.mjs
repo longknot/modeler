@@ -19,6 +19,7 @@ import {
 } from '../folded-seam/fold.mjs';
 import { expand } from '../mdg-intersection/adapter.mjs';
 import { auditShell, emit, planeOf } from '../tetra-section/section.mjs';
+import { stabilize } from './diagonals.mjs';
 import { pairs, rayCandidates, tree } from './spatial.mjs';
 
 function check(ok, why) {
@@ -201,14 +202,15 @@ export function defer(a, b, c) {
   );
 }
 
-function split(tri, cuts) {
+function split(tri, cuts, indexed, stats) {
   if (!cuts.length) return [tri];
   const { project, lift } = projection(tri);
   const xy = tri.map(project);
   const lines = cuts.map((pair) => pair.map(project));
   const pieces = subdivideExact(xy, lines, defer);
-  auditExact(xy, lines, pieces);
   const lifted = pieces.points.map(lift);
+  for (const cell of pieces.faces) stats.flips += stabilize(lifted, cell.triangles);
+  auditExact(xy, lines, pieces, { indexed: indexed && lines.length > 1 });
   const flip = turn(...xy) < 0;
   return pieces.triangles.map((t) => {
     const out = t.map((i) => lifted[i]);
@@ -256,10 +258,14 @@ function* exhaustive(a, b) {
     for (const j of b.triangles.keys()) if (overlaps(boxes[0][i], boxes[1][j])) yield [i, j];
 }
 
-export function intersect(a, b, { indexed = true, stats = {} } = {}) {
+export function intersect(
+  a,
+  b,
+  { indexed = true, stats = {}, genus = 0, indexAudit = indexed } = {},
+) {
   const inputs = [a, b];
   const trees = indexed ? inputs.map((m) => tree(m.triangles)) : [];
-  Object.assign(stats, { rays: 0, rayTests: 0, allRayTriangles: 0 });
+  Object.assign(stats, { flips: 0, rays: 0, rayTests: 0, allRayTriangles: 0 });
   const candidates = indexed ? pairs(trees[0], trees[1], stats) : exhaustive(a, b);
   const cuts = inputs.map((m) => m.faces.map(() => []));
   const vertices = [];
@@ -286,7 +292,7 @@ export function intersect(a, b, { indexed = true, stats = {} } = {}) {
   const count = loops(seams);
   for (const [input, m] of inputs.entries())
     for (const [triangle, t] of m.triangles.entries()) {
-      for (const piece of split(t, cuts[input][triangle])) {
+      for (const piece of split(t, cuts[input][triangle], indexAudit, stats)) {
         if (inside(centroid(piece), inputs[1 - input], trees[1 - input], stats)) {
           faces.push(piece.map(intern));
           origins.push({ input, triangle });
@@ -310,9 +316,9 @@ export function intersect(a, b, { indexed = true, stats = {} } = {}) {
   const parts = groups(faces)
     .parts.map((indices) => {
       const skin = indices.map((i) => faces[i]);
-      const { volume } = auditShell(vertices, skin, false);
+      const { volume } = auditShell(vertices, skin, false, genus);
       const box = bounds([...new Set(skin.flat())].map((i) => vertices[i]));
-      return { skin, cap: [], volume, bounds: box };
+      return { skin, cap: [], volume, bounds: box, genus };
     })
     .sort((l, r) => l.bounds[0][0] - r.bounds[0][0]);
   const volume = parts.reduce((s, p) => add(s, p.volume), [0n, 1n]);

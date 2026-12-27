@@ -49,16 +49,25 @@ export function pairs(a, b, stats = {}) {
   const candidates = [];
   stats.allPairs = a.boxes.length * b.boxes.length;
   stats.pairTests = 0;
+  stats.leafTests = 0;
   stats.nodePairs = 0;
   function visit(x, y) {
     stats.nodePairs++;
     if (!overlaps(x, y)) return;
     if (x.ids && y.ids) {
-      for (const i of x.ids)
-        for (const j of y.ids) {
+      // A slab leaf can span the whole solid even though most of its
+      // triangles miss this patch. Reject each against the opposite leaf
+      // once before testing it against the individual triangles inside.
+      for (const j of y.ids) {
+        if (x.ids.length > 1) {
+          stats.leafTests++;
+          if (!overlaps(x, b.boxes[j])) continue;
+        }
+        for (const i of x.ids) {
           stats.pairTests++;
           if (overlaps(a.boxes[i], b.boxes[j])) candidates.push([i, j]);
         }
+      }
     } else if (x.size >= y.size) for (const child of x.children) visit(child, y);
     else for (const child of y.children) visit(x, child);
   }

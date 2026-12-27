@@ -5,6 +5,34 @@
 
 ## Handover
 
+### Non-convex cuts with holes — 2026-12-27
+
+- Open spikes/nonconvex-intersection/vase.html#horizontal offline. Six
+  selectable GLBs include both horizontal halves, an oblique neck cut,
+  two wall plugs and the intersection of two transformed gallery vases.
+  See README.md in that folder for reproduction commands and limits.
+  No library source, grammar, spec, dependency or gallery changes.
+- The horizontal annulus has 384 edges in two loops. Exact seams match
+  and the two volumes sum exactly to the vase volume. The upper half is
+  genus one, checked explicitly with vertex links before and after rounding.
+  A second 16-step cup covers analytic volumes, operand swaps, an incomplete
+  sweep and a pinched mesh. Closed lathe identities apply to static
+  centered Y-axis sweeps with two poles, before rigid placement.
+- Indexed planar checks use exact coordinate ranks. Filtering each cutter
+  triangle against the other leaf avoids expanding every box pair on the
+  oblique slab. Local diagonal flips preserve orientation in Float32 on
+  curved cuts. All six matched exhaustive planar checks including GLB bytes.
+  Full exhaustive triangle traversal was compared on the small fixtures.
+  Offline Chromium, GLB validation, previous section and subdivision checks
+  and Node 24 npm run check passed (1,348 passed and 21 skipped).
+- Next consider inferring genus per connected component with manifold
+  checks. Current callers specify zero or one for the entire result.
+  Coplanar overlap, touch and branching seams remain open. Preserve the
+  pre-existing RND-R215 workspace report edit and unrelated untracked
+  spikes. No push or publication.
+
+## Historical handovers
+
 ### Indexed vase intersection experiment — 2026-12-27
 
 - Open spikes/nonconvex-intersection/vase.html offline for the cutaway,
@@ -32,8 +60,6 @@
   Only static genus-zero shells and transverse cuts are targeted. General
   coplanar contact and branching seams remain open. Preserve the existing
   RND-R215 workspace report edit and unrelated untracked spikes. No push.
-
-## Historical handovers
 
 ### Non-convex intersection experiment — 2026-12-27
 

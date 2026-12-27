@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { compare, exact, intersection, turn } from '../../src/geometry/clipping/rational.ts';
+import { auditIndex } from './audit-index.mjs';
 import { audit } from './audit.mjs';
 import { cases, triangle } from './cases.mjs';
 import { subdivide } from './subdivide.mjs';
@@ -7,12 +8,18 @@ import { subdivide } from './subdivide.mjs';
 function run(source, cuts, expected) {
   const mesh = subdivide(source, cuts);
   const summary = audit(source, cuts, mesh);
+  assert.deepEqual(audit(source, cuts, mesh, { indexed: true }), summary);
   if (expected !== undefined) assert.equal(mesh.faces.length, expected);
   const reversed = cuts.map(([a, b]) => [b, a]).reverse();
   assert.deepEqual(subdivide([source[2], source[1], source[0]], reversed), mesh);
   assert.deepEqual(subdivide(source, cuts), mesh);
   return { mesh, summary };
 }
+// Distinct X coordinates round to 1 in binary64. Equal-Y ties must
+// include the entire boundary, including the horizontal middle point.
+const w = 1n << 64n;
+const tiny = [0n, 1n, 2n, 3n].map((n) => ({ x: w + n, y: w, w }));
+assert.deepEqual(auditIndex(tiny).query([0, 2]).sort(), [0, 1, 2]);
 const rows = [];
 for (const { name, cuts, faces } of cases) {
   const { mesh, summary } = run(triangle, cuts, faces);
@@ -155,6 +162,8 @@ assert.throws(() => audit(triangle, cases[0].cuts, bad), /orientation/);
 const missing = subdivide(triangle, []);
 assert.throws(() => audit(triangle, cases[0].cuts, missing), /coverage/);
 
+assert.throws(() => audit(triangle, cases[0].cuts, bad, { indexed: true }), /orientation/);
+assert.throws(() => audit(triangle, cases[0].cuts, missing, { indexed: true }), /coverage/);
 let seed = 7021;
 const random = (n) => {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

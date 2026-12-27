@@ -1,154 +1,143 @@
-// Optional, model-specific topology experiment. The supplied MDG stays untouched.
+// Optional experiment. The supplied MDG stays untouched.
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import validator from 'gltf-validator';
-import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
-import { expandGeometry } from '../../src/geometry/intermediate.ts';
 import { exportGLB } from '../../src/index.ts';
 import { resolveMaterial } from '../../src/materials/index.ts';
 import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
-import { point } from '../folded-seam/fold.mjs';
+import { addFraction } from '../face-subdivision/sum.mjs';
+import { cartesian, gcd, point } from '../folded-seam/fold.mjs';
 import { adapt } from '../mdg-intersection/adapter.mjs';
 import { auditShell, emit, number } from '../tetra-section/section.mjs';
+import { checkComplement, checkRing } from './annulus.mjs';
 import { inside, intersect, operand, orient, output } from './intersect.mjs';
+import { closedLathe } from './sweep.mjs';
 
+const here = (name) => new URL(name, import.meta.url);
 const source = await readFile(process.argv[2], 'utf8');
 const input = stream(source.replace('startshape SCENE', 'startshape VASE'));
-const { commands } = input;
-assert(
-  commands.length === 96 && commands.every((c) => c.kind === 'segment' && c.profile === 'MERIDIAN'),
-);
-const built = buildIntermediateGeometry(input);
-assert(built.ok);
-const m = built.mesh;
-const edgeCounts = {};
-for (const e of m.edges) edgeCounts[e.corners.length] = (edgeCounts[e.corners.length] ?? 0) + 1;
-let repeated = 0;
-for (let i = 0; i < m.indices.length; i += 3)
-  if (new Set(m.indices.slice(i, i + 3)).size < 3) repeated++;
-console.log('As emitted', {
-  positions: m.positions.length,
-  triangles: m.indices.length / 3,
-  edgeCounts,
-  repeated,
-});
-
-// Identify the intended ring using command order. Both axial endpoints
-// of this particular meridian have radius 1 + local X = 0.
-const ids = new Map();
-const positions = [];
-let maxShift = 0;
-const indices = m.sources.map(({ commandIndex: i, profile: p }, corner) => {
-  const cmd = commands[i];
-  const endpoint = p.translation.join() === cmd.from.position.join() ? 0 : 1;
-  if (endpoint) assert.deepEqual(p.translation, cmd.to.position);
-  const axial = p.local[0] === -1 && p.local[2] === 0;
-  const ring = axial ? 0 : (i + endpoint) % commands.length;
-  const key = [ring, ...p.local].join();
-  const xyz = m.positions[m.indices[corner]];
-  if (!ids.has(key)) {
-    ids.set(key, positions.length);
-    positions.push(axial ? [0, p.local[1], 0] : xyz);
-  }
-  const id = ids.get(key);
-  maxShift = Math.max(maxShift, Math.hypot(...xyz.map((v, k) => v - positions[id][k])));
-  return id;
-});
-// Guard the stated model assumptions. Proximity never selects identities.
-assert(maxShift < 1e-12);
-const triangles = [];
-const kept = [];
-for (let i = 0; i < indices.length; i += 3) {
-  const f = indices.slice(i, i + 3);
-  if (new Set(f).size === 3) {
-    triangles.push(f);
-    kept.push(i / 3);
-  }
+assert.equal(input.commands.length, 96);
+const vase = closedLathe(input);
+assert.equal(vase.faces.length, 20544);
+function paint(m, rgb) {
+  m.buffers.materialIds = new Uint32Array(m.faces.length);
+  m.buffers.materials = [resolveMaterial({ glossiness: 0.62, metallicity: 0.08 }, [...rgb, 1])];
+  return m;
 }
-assert.equal(m.indices.length / 3 - triangles.length, 2 * commands.length);
-const shell = orient(positions.map(point), triangles);
+paint(vase, [0.12, 0.65, 0.63]);
 const rounded = emit(
-  shell.vertices,
-  [{ skin: shell.faces, cap: [], volume: shell.volume }],
-  shell.volume,
+  vase.vertices,
+  [{ skin: vase.faces, cap: [], volume: vase.volume }],
+  vase.volume,
 );
 assert(rounded.ok, rounded.issue);
-assert.equal(inside(point([0, 1, 0]), shell), false);
-assert.equal(inside(point([0, 0.08, 0]), shell), true);
-console.log('Ring and pole identities', {
-  positions: positions.length,
-  triangles: triangles.length,
-  maxShift,
-  volume: number(shell.volume),
-  float32RelativeError: rounded.relativeError,
-});
+assert.equal(inside(point([0, 1, 0]), vase), false);
+assert.equal(inside(point([0, 0.08, 0]), vase), true);
+console.log('Lathe', vase.vertices.length, vase.faces.length, number(vase.volume), vase.maxShift);
 
-const original = expandGeometry(m);
-const buffers = {};
-for (const [field, width] of Object.entries({
-  positions: 4,
-  normals: 3,
-  weights: 4,
-  colors: 4,
-  bones: 1,
-})) {
-  const data = original[field];
-  const trimmed = new data.constructor(kept.length * 3 * width);
-  for (const [to, from] of kept.entries()) {
-    trimmed.set(data.subarray(from * 3 * width, (from + 1) * 3 * width), to * 3 * width);
+// +90 degrees around X, then a dyadic translation. Preserve the exact
+// positions, face order and normals for interpolation on the second vase.
+function crossed() {
+  const vertices = vase.vertices.map(([x, y, z, w]) => {
+    const p = [64n * x + 99n * w, -64n * z + 60n * w, 64n * y - 63n * w, 64n * w];
+    const divisor = p.reduce(gcd, 0n);
+    return p.map((v) => v / divisor);
+  });
+  const buffers = structuredClone(vase.buffers);
+  for (let i = 0; i < buffers.normals.length; i += 3) {
+    const y = buffers.normals[i + 1];
+    buffers.normals[i + 1] = -buffers.normals[i + 2];
+    buffers.normals[i + 2] = y;
   }
-  buffers[field] = trimmed;
+  for (const [i, t] of vase.original.entries())
+    for (const [k, j] of t.entries()) buffers.positions.set(cartesian(vertices[j]), 12 * i + 4 * k);
+  const second = orient(vertices, vase.original);
+  assert.deepEqual(second.volume, vase.volume);
+  return paint({ ...second, original: vase.original, buffers }, [0.97, 0.37, 0.075]);
 }
-// Keep the gallery's teal on the isolated VASE rule.
-assert(!original.materials);
-buffers.materialIds = new Uint32Array(kept.length);
-buffers.materials = [
-  resolveMaterial({ glossiness: 0.62, metallicity: 0.08 }, [0.12, 0.65, 0.63, 1]),
-];
-const here = (file) => new URL(file, import.meta.url);
-const vase = { ...shell, original: triangles, buffers };
-const cutter = operand(await readFile(here('vase-cutter.mdg'), 'utf8'));
-const stats = {};
-console.time('intersection');
-const result = intersect(vase, cutter, { stats });
-console.timeEnd('intersection');
-assert.equal(result.parts.length, 1);
-assert(result.rounded.ok);
-assert(result.rounded.relativeError < 1e-6);
-assert(stats.pairTests < stats.allPairs && stats.rayTests < stats.allRayTriangles);
-console.log(stats, {
-  volume: number(result.volume),
-  triangles: result.faces.length,
-  loops: result.loops,
-  segments: result.seams.length,
-  error: result.rounded.relativeError,
-});
-assert.equal(result.loops, 1);
-assert(
-  result.seams.every((pair) =>
-    pair.every((i) => 128n * result.vertices[i][2] === 15n * result.vertices[i][3]),
-  ),
-);
-const cut = output(result);
-const roundtrip = adapt(cut);
-assert.equal(roundtrip.vertices.length, result.vertices.length);
-assert.deepEqual(
-  auditShell(roundtrip.vertices.map(point), roundtrip.faces, false).volume,
-  result.rounded.volume,
-);
-assert.deepEqual(new Set(cut.materialIds), new Set([0, 1]));
-const bytes = exportGLB(cut);
-const { issues } = await validator.validateBytes(bytes);
-assert.equal(issues.numErrors + issues.numWarnings, 0, JSON.stringify(issues.messages.slice(0, 3)));
-if (process.argv.includes('--verify')) {
-  console.time('exhaustive');
-  const reference = intersect(vase, cutter, { indexed: false });
-  console.timeEnd('exhaustive');
-  for (const field of ['volume', 'vertices', 'faces', 'seams', 'origins', 'discarded']) {
-    assert.deepEqual(result[field], reference[field], field);
+
+const options = process.argv.slice(3);
+const modes = ['vase-cut', 'horizontal', 'upper', 'oblique', 'cylinder', 'crossed'];
+const selected = options.includes('--all')
+  ? modes
+  : modes.filter((m) => options.includes(`--${m}`));
+if (!selected.length) selected.push('vase-cut');
+if (selected.includes('horizontal') && !selected.includes('upper'))
+  selected.splice(selected.indexOf('horizontal') + 1, 0, 'upper');
+let lower;
+for (const mode of selected) {
+  const top = mode === 'upper';
+  const genus = top ? 1 : 0;
+  const name = mode === 'vase-cut' ? 'vase-cutter' : top ? 'horizontal' : mode;
+  const mdg = mode === 'crossed' ? '' : await readFile(here(`${name}.mdg`), 'utf8');
+  const cutter =
+    mode === 'crossed' ? crossed() : operand(top ? mdg.replaceAll('y -1 ', 'y 4 ') : mdg);
+  const stats = {};
+  console.time(mode);
+  const result = intersect(vase, cutter, { stats, genus });
+  console.timeEnd(mode);
+  assert.equal(result.parts.length, mode === 'cylinder' ? 2 : 1);
+  assert(result.rounded.ok && result.rounded.maxPartError < 1e-6);
+  assert(
+    stats.pairTests < stats.allPairs && stats.rayTests < stats.allRayTriangles,
+    JSON.stringify(stats),
+  );
+  console.log(stats, {
+    volume: number(result.volume),
+    triangles: result.faces.length,
+    loops: result.loops,
+    segments: result.seams.length,
+    error: result.rounded.relativeError,
+  });
+  if (mode === 'vase-cut') {
+    assert.equal(result.loops, 1);
+    assert(
+      result.seams
+        .flat()
+        .every((i) => 128n * result.vertices[i][2] === 15n * result.vertices[i][3]),
+    );
+  } else if (top || mode === 'horizontal') {
+    checkRing(result, 8, 0, top);
+    assert.equal(result.seams.length, 384);
+    if (top && lower) checkComplement(lower, result, vase);
+    if (!top) lower = result;
+  } else if (mode === 'oblique') checkRing(result, 13, 2, false);
+  else if (mode === 'cylinder') {
+    assert.equal(result.loops, 4);
+    assert(
+      result.parts.some((p) => p.bounds[1][2] < 0) && result.parts.some((p) => p.bounds[0][2] > 0),
+    );
+  } else assert.equal(result.loops, 3);
+  const cut = output(result);
+  const roundtrip = adapt(cut);
+  assert.equal(roundtrip.vertices.length, result.vertices.length);
+  const decoded = roundtrip.vertices.map(point);
+  const ids = new Map(result.faces.map((t, i) => [t, i]));
+  let sum = [0n, 1n];
+  for (const part of result.parts) {
+    const skin = part.skin.map((t) => roundtrip.faces[ids.get(t)]);
+    sum = addFraction(sum, auditShell(decoded, skin, false, genus).volume);
   }
-  assert.deepEqual(exportGLB(output(reference)), bytes);
-  console.log('Exact mesh, classifications and GLB match exhaustive traversal');
+  assert.deepEqual(sum, result.rounded.volume);
+  assert.deepEqual(new Set(cut.materialIds), new Set([0, 1]));
+  const bytes = exportGLB(cut);
+  const { issues } = await validator.validateBytes(bytes);
+  assert.equal(
+    issues.numErrors + issues.numWarnings,
+    0,
+    JSON.stringify(issues.messages.slice(0, 3)),
+  );
+  const exhaustive = options.includes('--verify');
+  if (exhaustive || options.includes('--verify-audit')) {
+    const label = exhaustive ? 'Exhaustive traversal and audit' : 'Exhaustive planar audit';
+    console.time(label);
+    const ref = intersect(vase, cutter, { indexed: !exhaustive, indexAudit: false, genus });
+    console.timeEnd(label);
+    for (const field of ['volume', 'vertices', 'faces', 'seams', 'origins', 'discarded'])
+      assert.deepEqual(result[field], ref[field], field);
+    assert.deepEqual(exportGLB(output(ref)), bytes);
+    console.log('Exact mesh, classifications and GLB match');
+  }
+  await writeFile(here(`${mode}.glb`), bytes);
+  console.log('Validated GLB', bytes.length);
 }
-await writeFile(here('vase-cut.glb'), bytes);
-console.log('Validated GLB', bytes.length);

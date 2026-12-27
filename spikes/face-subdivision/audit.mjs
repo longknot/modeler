@@ -1,4 +1,5 @@
 import { compare, exact, intersection, turn } from '../../src/geometry/clipping/rational.ts';
+import { auditIndex } from './audit-index.mjs';
 import { addFraction } from './sum.mjs';
 const key = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 const insist = (ok, message) => {
@@ -13,15 +14,21 @@ const twice = (a, b, c) => [
 // Separate from triangulation. Use exact coordinates throughout the audit.
 // Recompute the portion of every input line inside the triangle directly
 // against the three half-planes, independent of the subdivision index.
-export function audit(source, cuts, mesh) {
+export function audit(source, cuts, mesh, options) {
   return auditExact(
     source.map(exact),
     cuts.map((edge) => edge.map(exact)),
     mesh,
+    options,
   );
 }
 
-export function auditExact(corners, cuts, { points, edges, triangles, faces }) {
+export function auditExact(
+  corners,
+  cuts,
+  { points, edges, triangles, faces },
+  { indexed = false } = {},
+) {
   const orientation = turn(...corners);
   const sides = pairs(corners);
   const inside = (p) => sides.every(([a, b]) => orientation * turn(a, b, p) >= 0);
@@ -75,27 +82,36 @@ export function auditExact(corners, cuts, { points, edges, triangles, faces }) {
   insist(sum * d === BigInt(orientation) * n * den, 'exact area mismatch');
   for (const k of mandatory.keys()) insist(uses.has(k), 'missing mandatory edge');
   const segments = [...uses.values()];
-  for (const [idx, { i, j, count, net }] of segments.entries()) {
+  // The contour index assumes at most 8192 entries. Keep the independent
+  // exhaustive path for larger meshes and for verification.
+  const index = indexed && segments.length <= 8192 ? auditIndex(points) : null;
+  const query = (ids) => (index ? index.query(ids) : points.keys());
+  for (const { i, j, count, net } of segments) {
     const rim = mandatory.get(key(i, j))?.boundary;
     insist(rim ? count === 1 : count === 2 && net === 0, 'edge incidence');
     const a = points[i];
     const b = points[j];
-    for (const [k, p] of points.entries())
-      if (k !== i && k !== j) insist(!between(a, b, p), 'unsplit edge');
-    for (let h = 0; h < idx; h++) {
-      const { i: k, j: l } = segments[h];
-      const c = points[k];
-      const e = points[l];
-      if (turn(a, b, c) * turn(a, b, e) < 0)
-        insist(turn(c, e, a) * turn(c, e, b) >= 0, 'crossing triangles');
-    }
+    for (const k of query([i, j]))
+      if (k !== i && k !== j) insist(!between(a, b, points[k]), 'unsplit edge');
   }
+  function checkPair(first, second) {
+    const { i, j } = segments[first];
+    const { i: k, j: l } = segments[second];
+    const a = points[i];
+    const b = points[j];
+    const c = points[k];
+    const e = points[l];
+    if (turn(a, b, c) * turn(a, b, e) < 0)
+      insist(turn(c, e, a) * turn(c, e, b) >= 0, 'crossing triangles');
+  }
+  if (index) index.pairs(segments, checkPair);
+  else for (let i = 0; i < segments.length; i++) for (let j = 0; j < i; j++) checkPair(j, i);
   // Proper edge crossings, T-junctions and duplicate oriented edges were
   // excluded above. Also reject a triangle strictly inside another triangle.
   for (const t of triangles) {
     const boundary = pairs(t.map((i) => points[i]));
-    for (const p of points)
-      insist(!boundary.every(([a, b]) => turn(a, b, p) > 0), 'overlapping interiors');
+    for (const k of query(t))
+      insist(!boundary.every(([a, b]) => turn(a, b, points[k]) > 0), 'overlapping interiors');
   }
   insist(points.length - uses.size + triangles.length === 1, 'disk Euler characteristic');
   for (const { rings, triangles: local } of faces) {

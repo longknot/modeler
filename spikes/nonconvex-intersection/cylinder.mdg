@@ -1,0 +1,11 @@
+// A 24-sided cylinder passes through both walls at the belly.
+startshape CUTTER
+rule CUTTER {
+  MATERIAL { basecolor .97 .37 .075 metallicity .15 glossiness .5 }
+  MOVETO { x .03125 y .875 z -2 }
+  LINETO(ROUND) { z 4 }
+}
+rule ROUND {
+  24*{rz 15} VERTEX {x .1875}
+  CLOSE CAP
+}

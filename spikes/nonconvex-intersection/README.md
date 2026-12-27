@@ -1,8 +1,10 @@
 # Non-convex intersection
 
-Open [the lathe vase cut](vase.html) offline to rotate the cutaway and
-inspect its orange cross-section. The viewer reads the embedded
-[GLB](vase-cut.glb) and offers the same bytes for download.
+Open the [horizontal cut](vase.html#horizontal) offline. Use the selector
+to inspect six intersections. Drag the result or use the arrow keys to
+rotate it. **Mesh edges** reveals the triangles on both views. The viewer
+reads each embedded GLB and downloads the same bytes. Teal faces come
+from the first operand and orange faces from the second.
 
 Open [the fork examples](index.html) offline. Select **Fork** or **Cutter** to see
 which fragments of that input survive. Gray fragments are discarded.
@@ -13,6 +15,45 @@ four precomputed cuts. Each result downloads as a static GLB.
 The [default GLB](fork-cut.glb) contains two disconnected shells. Teal faces
 come from [fork.mdg](fork.mdg) and orange faces from [bar.mdg](bar.mdg).
 All clipping lives under `spikes/`. No change to production MDG or the API.
+
+## Cuts of the gallery vase
+
+| Result | Components | Seam loops | Seam edges | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| [Vertical](vase-cut.glb) | 1 | 1 | 536 | 13,018 |
+| [Horizontal, below](horizontal.glb) | 1 | 2 | 384 | 9,984 |
+| [Horizontal, above](upper.glb) | 1 | 2 | 384 | 12,096 |
+| [Oblique neck cut](oblique.glb) | 1 | 2 | 402 | 15,042 |
+| [Cylinder through both walls](cylinder.glb) | 2 | 4 | 370 | 996 |
+| [Crossed vases](crossed.glb) | 1 | 3 | 394 | 1,260 |
+
+[The horizontal slab](horizontal.mdg) ends at y = 1. Its triangulation
+diagonal stays clear of the entire section. The two nested seam loops
+therefore lie inside one cutter triangle. The existing planar subdivision
+assembles the rings. Parity classification keeps the annulus and discards
+the center. [The ring checks](annulus.mjs) require the correct plane,
+outward orientation, exactly the registered seam edges along the boundary,
+and an unobstructed center. The [oblique slab](oblique.mdg) repeats this
+test at y = 13/8 + x/4.
+
+The two horizontal pieces share identical seam coordinates. Their volumes
+(about 0.39211119 and 0.26734814) sum **exactly** to the input volume in
+rational arithmetic. Both cut faces have a hole. Only the upper piece
+has a through-hole, because the floor closes the lower piece. That makes
+the Euler characteristic 0 for the upper shell and 2 for the lower.
+The upper test explicitly requests genus 1 and checks for a single closed
+fan of triangles at each vertex. A test with two pinched vertices shows
+why the Euler characteristic alone is insufficient.
+
+The [24-sided cylinder](cylinder.mdg) crosses both walls and yields a
+plug from each. This is solid intersection, so the two plugs are the
+retained material. For the crossed pair, rotate the second full vase 90°
+around X, then translate by (99, 60, −63)/64 in world coordinates. This
+exercises two non-convex inputs, including their interior walls. The
+rotation and translation preserve the second operand's exact volume.
+Of 422,055,936 possible triangle pairs, 1,754 reach section tests. The
+BVH reduces 876,489,216 potential ray–triangle pairs to 143,364 tests.
+Both of these counts refer to the crossed pair at 96 steps per vase.
 
 ## A result we can check by hand
 
@@ -50,15 +91,16 @@ overlap area by depth 2 gives the expected volume 36.
    against each other's planes. Intersect the two intervals on their common
    line and give both faces the same exact segment. Require closed seam loops.
 3. Project each affected triangle, subdivide it with the existing
-   [planar experiment](../face-subdivision/README.md) and independently
-   audit the pieces. Lift the corners onto the original face plane.
+   [planar experiment](../face-subdivision/README.md) and lift the corners
+   onto the original face plane. Check triangle orientation after rounding,
+   try alternate diagonals within each cell and audit the planar pieces.
 4. Classify each fragment centroid against the opposite solid by ray parity.
    Retry deterministically if the ray meets an edge, vertex or coplanar
    plane. Keep inside fragments with their original material and corner
    provenance. This also handles containment with no crossing segments.
 5. Check every transition between operands against the registered cuts.
    Find components through shared edges. Audit each separately for opposite
-   edge use, Euler characteristic 2, nonzero areas and positive signed volume.
+   edge use, expected Euler characteristic, nonzero areas and positive signed volume.
    Recheck after rounding, then interpolate attributes on the source
    triangles using the [earlier adapter](../mdg-intersection/adapter.mjs).
 
@@ -70,8 +112,9 @@ every nonempty result.
 ## Limits
 
 Inputs must each be a single static, closed, orientable shell with no
-handles or self-intersections. The same genus-zero condition applies to
-each result component. The checks do not prove absence of self-intersections.
+handles or self-intersections. Each result component must have the
+requested genus, either zero (default) or one. The caller supplies one
+expectation for the entire result. Mixed genera remain unsupported. The checks do not prove absence of self-intersections.
 This experiment targets transverse cuts. It rejects coplanar triangle
 candidates with overlapping bounding boxes, even if the triangles are
 disjoint. Point contacts, overlapping edges, branching seams and nested
@@ -100,14 +143,39 @@ and separate bounds whose endpoints coincide when rounded to Float32.
 | Work | Fork and bar | Lathe vase and slab |
 | --- | ---: | ---: |
 | Possible triangle pairs | 336 | 246,528 |
-| Individual box pairs tested | 252 | 148,608 |
+| Node pairs tested | 55 | 39,931 |
+| Cutter triangles tested against a leaf | 72 | 59,328 |
+| Individual box pairs tested | 84 | 1,628 |
 | Triangle pairs reaching section tests | 64 | 1,072 |
 | Potential ray–triangle pairs | 3,880 | 22,529,088 |
 | Ray–triangle tests performed | 287 | 29,373 |
 
 Potential ray work counts every opposite triangle for each ray, including
 retries. An exhaustive ray can stop early on an ambiguous hit. The long
-slab overlaps many boxes, so the main saving here is in classification.
+slab overlaps many boxes. A leaf containing several faces of a slab can
+cover the entire vase. Testing each cutter triangle against the opposite
+leaf before expanding pairs cuts the oblique case from 246,528 individual
+box tests to 21,768, with 98,304 triangle-to-leaf tests. Closed-box
+comparisons retain tangencies throughout.
+
+### Planar validation
+
+The [audit index](../face-subdivision/audit-index.mjs) sorts exact rational
+coordinates along each axis and assigns equal coordinates the same rank.
+This lets the existing contour index reject disjoint edge boxes using
+integers. A second query visits only points in each closed edge or triangle
+box for T-junction and overlap checks. All final predicates are exact.
+Constraint coverage and exact area checks remain independent. Single cuts
+and meshes with more than 8,192 segments keep exhaustive checks. Dense
+overlapping boxes can still take quadratic work.
+
+On some curved cuts, Earcut selects a diagonal that creates a triangle
+whose orientation becomes invalid in Float32. [diagonals.mjs](diagonals.mjs)
+tries the other diagonal of a pair of triangles in the same planar cell.
+It accepts the swap only if both triangles face forward in exact and
+rounded coordinates. No vertex or constrained edge moves. The planar
+and final buffer checks still run. Local swaps cannot repair every possible
+degeneracy.
 
 ## Lathe vase trial
 
@@ -116,9 +184,17 @@ slab overlaps many boxes, so the main saving here is in classification.
 96 sweeps emit 20,736 triangles. Exact numeric indexing leaves 387 single-use
 edges, 22 edges used more than twice and 22 triangles with repeated IDs.
 
-For this model only, the trial identifies each vertex by meridian point and
-ring number modulo 96. Each of the two axial endpoints has one identity
-across all rings. Dropping the resulting 192 collapsed triangles gives
+[closedLathe](sweep.mjs) explicitly assumes a static sweep about Y with
+one open meridian running between two poles. The first frame starts at
+(radius, 0, 0) in the identity orientation. It identifies vertices by
+meridian point and command endpoint modulo the number of sweep steps.
+The two axial endpoints each have one identity across all rings. A
+16-step straight cup with a different radius independently checks this
+construction against analytic polygonal volumes. An incomplete sweep
+is rejected. The helper accepts this family of sweeps with no material
+table. The gallery experiment assigns materials after preparing the mesh.
+
+For the vase, dropping the 192 collapsed triangles gives
 10,274 positions and 20,544 triangles. Maximum movement was 3.55 × 10⁻¹⁵
 model units. This shell passed the topology and Float32 checks, with
 volume about 0.65945933. Ray parity puts (0,1,0) in the empty interior
@@ -131,7 +207,7 @@ of 536 segments and volume 0.38196409. Float32 conversion changes the
 volume by about 2.68 × 10⁻⁸ relative. The script reindexes the emitted
 buffers and checks both materials and the GLB with the Khronos validator.
 
-The full `--verify` run matched exact geometry, fragment classifications,
+The original vertical `--verify` run matched exact geometry, fragment classifications,
 source faces and the 363,276 GLB bytes. Intersection alone took 13.1 s
 indexed and 178.0 s exhaustive on one Node 24 run. These figures exclude
 preparing the input and exporting the result. They illustrate this cut
@@ -154,16 +230,22 @@ The cap exposed two issues with larger cuts.
 From the library root with dependencies and Playwright Chromium installed,
 
 ```sh
+node --import tsx spikes/face-subdivision/check.mjs
 node --import tsx spikes/nonconvex-intersection/check.mjs
+node --import tsx spikes/nonconvex-intersection/sweep-check.mjs
 node --import tsx spikes/nonconvex-intersection/build.mjs
 node spikes/nonconvex-intersection/browser.mjs
 ```
 
-The viewer build uses the checked-in GLB. To regenerate it from a sibling
-playground checkout, run the following before `build.mjs`. The optional
-`--verify` also runs the slower exhaustive traversal and compares the
-vertices, faces, seams, classifications, provenance, volume and GLB bytes.
+The viewer build reads the checked-in GLBs. To regenerate all of them
+from a sibling playground checkout, run the following before `build.mjs`.
+`--verify-audit` repeats each intersection with exhaustive planar validation
+and compares exact volume, vertices, faces, seams, classifications,
+provenance and GLB bytes. Both passes use the triangle BVH. `--verify`
+also disables the BVH for the reference run and is much slower, especially
+for two vases. Use `--horizontal` in place of `--all` for just the two
+halves. Omitting the case flags gives the original vertical cut.
 
 ```sh
-node --import tsx spikes/nonconvex-intersection/lathe.mjs ../modeler-playground/public/samples/experimental/lathe-vase.mdg --verify
+node --import tsx spikes/nonconvex-intersection/lathe.mjs ../modeler-playground/public/samples/experimental/lathe-vase.mdg --all --verify-audit
 ```
