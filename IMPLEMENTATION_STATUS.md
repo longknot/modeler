@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Convex intersection of oriented boxes — 2026-12-27
+
+- Open spikes/convex-intersection/index.html offline. The README covers
+  clipping against six successive half-spaces, reversing the sequence,
+  swapping operands and comparing retained edges with merged patches.
+  Shared the exact stage and shell helpers from the prior two spikes.
+  No production, spec or dependency edits.
+- Keep only active exact vertices after each cut. Rebuild all coplanar
+  patches together, anchor each polygon at its least XYZ corner and sort
+  the final vertices and triangles. The tilted cubes fall from 88 to 20
+  triangles in the default order. All 720 permutations agreed on ordered
+  geometry, signed volume 99144/575 and Float32 audit results.
+- Verified corners independently from triples of supporting planes.
+  Nine examples and 50 seeded pairs passed swap and reverse checks.
+  Pure contact yields no solid. The large-coordinate example requires
+  a local origin for Float32. Earlier section checks and all three
+  offline Chromium viewers passed. Node 24 npm run check passed with
+  1,339 tests passed and 21 skipped.
+- Next consider convex inputs with varying face counts. This experiment
+  assumes known supporting planes and a single patch per plane. General
+  meshes and attribute seams remain open. Preserve unrelated untracked
+  spikes and the existing RND-R215 workspace report edit. No push or
+  publication.
+
+## Historical handovers
+
 ### Triangulated box section experiment — 2026-12-27
 
 - Open spikes/box-section/index.html offline. Flip the source diagonals
@@ -28,8 +54,6 @@
   mesh intersection and multiple loops remain open. Preserve unrelated
   untracked spikes and the existing RND-R215 workspace report edit.
   No push or publication.
-
-## Historical handovers
 
 ### Closed tetrahedron section experiment — 2026-12-27
 

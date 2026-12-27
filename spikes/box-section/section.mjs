@@ -3,7 +3,7 @@ import { sectionConvex } from '../tetra-section/section.mjs';
 
 // Each ring runs counterclockwise as seen from outside the box.
 // The corresponding mask bit selects its other diagonal.
-const quads = [
+export const quads = [
   [0, 3, 2, 1],
   [4, 5, 6, 7],
   [0, 1, 5, 4],

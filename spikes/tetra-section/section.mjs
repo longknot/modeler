@@ -63,7 +63,7 @@ function incidence(triangles) {
 
 // Each open edge runs opposite to the desired cap. Walk successors,
 // avoiding a floating-point angular sort or a reconstructed point cloud.
-function boundary(skin) {
+export function boundary(skin) {
   const next = new Map();
   for (const uses of incidence(skin).values())
     if (uses.length === 1) {
@@ -195,7 +195,7 @@ export function auditBuffers({ vertices, parts, volume }) {
   };
 }
 
-function emit(vertices, parts, volume) {
+export function emit(vertices, parts, volume) {
   const xyz = vertices.map((p) => new Float32Array(cartesian(p)));
   for (const p of parts) {
     p.positions = new Float32Array(
@@ -234,6 +234,14 @@ export function section({ points, plane }) {
 // The two spikes supply outward triangles and independently measured
 // input volumes. Copy the registry before appending the new crossings.
 export function sectionConvex(input, faces, plane, volume) {
+  const section = sectionExact(input, faces, plane, volume);
+  const float = emit(section.vertices, section.parts, volume);
+  return { ...section, float };
+}
+
+// Subsequent cuts consume the exact registry. Buffer conversion is
+// independent of the topology and can wait until the final section.
+export function sectionExact(input, faces, plane, volume) {
   const vertices = input.slice();
   const { endpoints, sides: distances, coeff } = intersections(vertices, faces, plane);
   const sides = vertices.map((_, i) => sign(distances[i] ?? 0n));
@@ -260,5 +268,5 @@ export function sectionConvex(input, faces, plane, volume) {
     total = sum(total, p.volume);
   }
   check(total[0] === volume[0] && total[1] === volume[1], 'volume conservation');
-  return { vertices, ...rim, parts, volume, float: emit(vertices, parts, volume) };
+  return { vertices, ...rim, parts, volume };
 }
