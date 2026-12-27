@@ -44,9 +44,22 @@ try {
     await page.selectOption('#example', value);
     assert.equal(await page.textContent('#volume'), v);
   }
+  await page.selectOption('#example', 'tilted');
+  await count(116);
+  assert.equal(await page.textContent('#volume'), '108.40642');
+  await page.click('[data-mode="clean"]');
+  await count(36);
+  await page.click('[data-mode="cut"]');
+  const [tilted] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  assert.deepEqual(
+    await readFile(await tilted.path()),
+    await readFile(new URL('tilted.glb', import.meta.url)),
+  );
   await page.setViewportSize({ width: 375, height: 812 });
   if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: true });
   await page.click('summary');
+  assert((await page.textContent('#sources')).includes('rx 27 ry 31'));
+  await page.selectOption('#example', 'banded');
   assert((await page.textContent('#sources')).includes('LINETO(DIAMOND)'));
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);

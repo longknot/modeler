@@ -6,8 +6,9 @@ Drag or use the arrow keys to rotate. The selector changes the cutter.
 The viewer embeds precomputed snapshots and offers a GLB of each result.
 [banded.glb](banded.glb) is the default cut.
 
-The experiment takes ordinary `compileGeometry()` output from two MDG
-sources and returns static buffers for `exportGLB()`. It uses the
+The first four examples take ordinary `compileGeometry()` output. The
+[tilted block](index.html#tilted) uses the internal profile placements of
+two MDG sources. All five return static buffers for `exportGLB()` and use the
 [indexed convex intersection experiment](../convex-intersection/README.md).
 It adds no language syntax, public API or runtime dependency.
 
@@ -24,6 +25,7 @@ of area 2 from a 6 × 6 square. Its volume is (36 − 8) × 4 = 112.
 | [Moving diamond](moving.mdg) at 0.5 s | 104 | 24 | 80 | 42 |
 | Moving diamond at 1 s | 84 | 16 | 44 | 24 |
 | Diamond with final scale 0.5 | 72 | 28 | 68 | 36 |
+| [Tilted block](tilted.glb) | 108.406420 | 36 | 116 | 60 |
 
 The moving test samples 0, 0.5, 1, 1.5 and 2 seconds independently.
 Volumes are 112, 104, 84, 104 and 112. Each sample has a closed shell
@@ -85,23 +87,58 @@ same plane predicates to its unrounded positions. The maximum drops from
 4.27 × 10⁻⁷ to 4.31 × 10⁻¹⁶ model units. Four triangle planes still have
 points on both sides. Expanding that mesh reproduces the compiled buffers.
 
-The next experiment should derive supporting planes from the saved local
-profile and placement frames. Check closure after final conversion and
-measure displacement. Keep the triangulated sphere as a separate test of
-source tessellation. A global weld tolerance risks erasing thin features.
+## Tilted block with exact placement
+
+Select **Tilted block · 27° / 31°** or open [the tilted view](index.html#tilted).
+The purple cutter is `block.mdg` with `BLOCK {rx 27 ry 31}`. Both inputs
+use [SPEC-1220](../../spec/1220-convex-profile-planes.md). Each corner
+is reconstructed from the local profile, scale, quaternion and translation
+with rational arithmetic. The translation anchors remain exactly as evaluated.
+This gives six supporting planes on the cutter, each containing four corners.
+The checks on ordinary buffers above still reject the same source.
+
+Every compact clipping step agrees with an independent enumeration of
+intersections of plane triples. Reversing clipping order or swapping
+operands gives the same 20 compact vertices and 36 triangles. The mesh
+with source boundaries has the same exact volume, approximately
+108.4064202214. Re-indexing its Float32 output gives a closed, consistently
+oriented shell. Maximum corner displacement was 1.19 × 10⁻⁷ model units
+and relative volume error was 4.30 × 10⁻¹⁰. The three-material
+[GLB](tilted.glb) passes the Khronos validator without errors or warnings.
+
+### Remaining precision limits
+
+The optional `--angles` diagnostic checks that every cutter below gives
+six planes, then reports where subsequent operations succeed or stop.
+
+| Cutter rotation | Compact result | With material seams |
+| --- | --- | --- |
+| `ry 17 rz 56` | Pass | 116 triangles |
+| `rx -35 ry 41 rz 12` | Pass | 108 triangles |
+| `rz 45` | Pass | 100 triangles |
+| `rx 90` | Pass, volume 96 | Distinct vertices collapse in Float32 |
+| `rz 90` | Earcut fails the face audit | No result |
+| `rx .000001 ry .000002` | Float32 orientation or area fails | Earcut fails the face audit |
+
+A quaternion computed for a quarter turn can have slightly unequal
+components. Exact arithmetic preserves that distinction. Thin intersections
+can still exceed the precision of triangulation or buffer storage. Investigate
+those two stages separately before making this a language feature. Avoid
+silently welding nearby vertices. The triangulated BALL remains a separate
+source tessellation problem.
 
 ## Reproduce
 
 From the library root with dependencies and Playwright Chromium installed,
 
 ```sh
-node --import tsx spikes/mdg-intersection/check.mjs
+node --import tsx spikes/mdg-intersection/check.mjs --angles
 node --import tsx spikes/mdg-intersection/build.mjs
 node spikes/mdg-intersection/browser.mjs
 ```
 
 The first command runs the standalone assertions. The second regenerates
-the HTML and GLB from the MDG files. The third checks the offline page,
+the HTML and both GLBs from the MDG files. The third checks the offline page,
 interaction, mobile layout and downloaded GLB bytes.
 
 For a minimal example in this directory using Node with `--import tsx`,

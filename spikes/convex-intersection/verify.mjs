@@ -41,16 +41,16 @@ export function verify(s, expected) {
   assert.deepEqual(auditShell(s.vertices, s.faces).volume, s.volume);
 }
 const last = (run) => run.steps.at(-1);
-export function checkPair(spec) {
-  const run = intersect(spec);
+export function checkPair(spec, runPair = intersect) {
+  const run = runPair(spec);
   assert.equal(run.steps.length, run.b.planes.length + 1);
   const { a, b } = run;
   const oracle = corners([...a.planes, ...b.planes]);
   const result = last(run);
   verify(result, oracle);
   if (spec.expected !== undefined) assert.deepEqual(result.volume, [BigInt(spec.expected), 1n]);
-  const reversed = last(intersect(spec, { order: run.sequence.slice().reverse() }));
-  const swapped = last(intersect(spec, { swap: true }));
+  const reversed = last(runPair(spec, { order: run.sequence.slice().reverse() }));
+  const swapped = last(runPair(spec, { swap: true }));
   for (const other of [reversed, swapped]) {
     verify(other, oracle);
     assert.deepEqual(other.volume, result.volume);

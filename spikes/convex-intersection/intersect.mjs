@@ -144,9 +144,17 @@ export function advance(current, plane, merge = true) {
   );
   return { ...mesh, volume, planes, change: 'cut', before: pieces.length };
 }
-export function intersect({ a, b }, { swap = false, order, merge = true, reverse = false } = {}) {
-  const left = solid(swap ? b : a);
-  const right = solid(swap ? a : b);
+export function intersect({ a, b }, options) {
+  return intersectSolids({ a: solid(a), b: solid(b) }, options);
+}
+
+// Inputs already carry exact vertices, outward planes and audited volumes.
+export function intersectSolids(
+  { a, b },
+  { swap = false, order, merge = true, reverse = false } = {},
+) {
+  const left = swap ? b : a;
+  const right = swap ? a : b;
   const indices = right.planes.map((_, i) => i);
   const sequence = order ?? (reverse ? indices.slice().reverse() : indices);
   check(

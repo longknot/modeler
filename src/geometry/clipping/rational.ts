@@ -9,7 +9,7 @@ export type Pair = [number, number];
 
 const abs = (n: bigint) => (n < 0n ? -n : n);
 export const sign = (n: bigint) => (n < 0n ? -1 : n > 0n ? 1 : 0);
-function gcd(a: bigint, b: bigint) {
+export function gcd(a: bigint, b: bigint) {
   let x = abs(a);
   let y = abs(b);
   while (y !== 0n) [x, y] = [y, x % y];
@@ -22,7 +22,7 @@ function reduced(x: bigint, y: bigint, w: bigint): Point {
 }
 
 const bits = new DataView(new ArrayBuffer(8));
-function dyadic(value: number): [bigint, number] {
+export function dyadic(value: number): [bigint, number] {
   if (!Number.isFinite(value)) throw Error('Nonfinite profile coordinate');
   if (Number.isInteger(value)) return [BigInt(value), 0];
   bits.setFloat64(0, Math.abs(value));

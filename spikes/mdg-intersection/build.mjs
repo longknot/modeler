@@ -1,9 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
 import { compileGeometry, exportGLB } from '../../src/index.ts';
+import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
 import { solid } from '../convex-intersection/intersect.mjs';
 import { cartesian } from '../folded-seam/fold.mjs';
 import { number } from '../tetra-section/section.mjs';
-import { adapt, cut } from './adapter.mjs';
+import { adapt, cut, cutProfiles, profileOperand } from './adapter.mjs';
 const here = (file) => new URL(file, import.meta.url);
 const read = (file) => readFile(here(file), 'utf8');
 function snapshot(source, time = 0) {
@@ -43,6 +45,24 @@ for (const [id, title, mdg, time] of [
     file: Buffer.from(bytes).toString('base64'),
   };
 }
+function profile(mdg) {
+  const captured = buildIntermediateGeometry(stream(mdg));
+  if (!captured.ok) throw Error(JSON.stringify(captured.diagnostics));
+  return profileOperand(captured.mesh);
+}
+const tilted = (await read('block.mdg')).replace('BLOCK {}', 'BLOCK {rx 27 ry 31}');
+const cutter = profile(tilted);
+const result = cutProfiles(profile(source), cutter);
+const bytes = exportGLB(result.buffers);
+await writeFile(here('tilted.glb'), bytes);
+examples.tilted = {
+  title: 'Tilted block · 27° / 31°',
+  mdg: tilted,
+  b: pack(cutter.solid, cutter.buffers),
+  clean: pack(result.clean),
+  cut: pack(result, result.buffers),
+  file: Buffer.from(bytes).toString('base64'),
+};
 const data = { a: pack(solid(adapt(a)), a), source, examples };
 const html = (await read('template.html')).replace(
   '/*SCRIPT*/',

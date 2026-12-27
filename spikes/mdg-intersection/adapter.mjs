@@ -1,5 +1,7 @@
+import { prepareConvexProfile } from '../../src/geometry/convex.ts';
+import { expandGeometry } from '../../src/geometry/intermediate.ts';
 import { LEGACY_MATERIAL_ID as legacy } from '../../src/materials/index.ts';
-import { intersect, measure } from '../convex-intersection/intersect.mjs';
+import { intersect, intersectSolids, measure } from '../convex-intersection/intersect.mjs';
 import { triangulate } from '../face-subdivision/subdivide.mjs';
 import {
   cartesian,
@@ -261,7 +263,35 @@ function expand(surface, sources, meshes, solids) {
 export function cut(left, right) {
   const a = adapt(left);
   const b = adapt(right);
-  const run = intersect({ a, b });
+  return finishCut(intersect({ a, b }), left, right, a, b);
+}
+
+export function profileOperand(mesh) {
+  const prepared = prepareConvexProfile(mesh);
+  check(prepared.ok, prepared.diagnostics[0]?.message);
+  const { vertices, faces, planes } = prepared;
+  const { volume } = auditShell(vertices, faces);
+  const original = Array.from({ length: faces.length }, (_, i) =>
+    mesh.indices.slice(3 * i, 3 * i + 3),
+  );
+  return {
+    solid: { vertices, faces, planes, volume, change: 'start' },
+    buffers: expandGeometry(mesh),
+    faces: original,
+  };
+}
+
+export function cutProfiles(left, right) {
+  return finishCut(
+    intersectSolids({ a: left.solid, b: right.solid }),
+    left.buffers,
+    right.buffers,
+    left,
+    right,
+  );
+}
+
+function finishCut(run, left, right, a, b) {
   const clean = run.steps.at(-1);
   if (!clean.faces.length) return { ...clean, clean, buffers: null, origins: [], insertions: 0 };
   const surface = triangulateSurface(run);

@@ -3,6 +3,7 @@ function preview({ a, examples, source }) {
   const svg = el('drawing');
   const selector = el('example');
   for (const [id, item] of Object.entries(examples)) selector.add(new Option(item.title, id));
+  if (location.hash === '#tilted') selector.value = 'tilted';
   let mode = 'cut';
   let yaw;
   let pitch;
@@ -13,7 +14,7 @@ function preview({ a, examples, source }) {
     const item = examples[selector.value];
     const mesh = mode === 'a' ? a : item[mode];
     el('count').textContent = mesh.faces.length;
-    el('volume').textContent = mesh.volume;
+    el('volume').textContent = Number(mesh.volume.toFixed(6));
     el('points').textContent = mesh.vertices.length;
     const { sin, cos } = Math;
     const eye = [sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch)];
@@ -48,6 +49,10 @@ function preview({ a, examples, source }) {
     const example = examples[selector.value];
     el('sources').textContent =
       `A  /  Banded block\n\n${source}\nB  /  ${example.title}\n\n${example.mdg}`;
+    el('note').textContent =
+      selector.value === 'tilted'
+        ? 'The purple block rotates 27° around X and 31° around Y. Its six planes come from the original profile and placements. Both meshes enclose the same volume.'
+        : 'Blue and teal come from the block. The orange faces come from the cutter. Each GLB contains the cut with materials.';
     el('download').href = `data:model/gltf-binary;base64,${example.file}`;
     el('download').download = `${selector.value}.glb`;
     draw();

@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Exact supporting planes for profile meshes — 2026-12-27
+
+- SPEC-1220 adds internal prepareConvexProfile in src/geometry/convex.ts
+  for a single closed convex SPEC-1210 profile shell in slot zero. Evaluate
+  stored rotations, scale and anchors as exact rationals. Preserve position
+  and face IDs, verify incidence and require exact supporting planes.
+  The exhaustive test allows up to four million vertex–triangle pairs.
+- Open spikes/mdg-intersection/index.html#tilted. The previously rejected
+  rx 27 ry 31 block has six exact planes. The intersection with the banded
+  block gives volume 108.4064202214 and 36 compact or 116 attributed
+  triangles. Independent plane triples and reversed cuts agree. The GLB
+  and offline Chromium checks passed. The older polyhedra and box checks
+  passed, including 720 orders and 50 seeded pairs.
+- Node 24 npm run check passed with 1,348 tests passed and 21 skipped.
+  GEO-R088 through GEO-R090 have tagged coverage and independent review.
+- Next investigate the thin-fragment cases in the standalone check.mjs
+  --angles run. rz 90 fails triangulation, rx 90 fails Float32 conversion
+  on the mesh with material seams, and very small rotations stress both.
+  Keep strict rejection. Clipping remains in the spike. No public API,
+  grammar or package version change.
+- Preserve the existing RND-R215 workspace report edit and unrelated
+  untracked spikes. No push or publication.
+
+## Historical handovers
+
 ### Internal indexed geometry — 2026-12-27
 
 - SPEC-1210 adds buildIntermediateGeometry for evaluated command streams
@@ -27,8 +52,6 @@
   intersection and MDG solid expressions remain outside SPEC-1210.
 - Preserve the existing RND-R215 workspace report edit and unrelated
   untracked spikes. No push or publication.
-
-## Historical handovers
 
 ### Compiled MDG intersection experiment — 2026-12-27
 

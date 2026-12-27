@@ -5,11 +5,11 @@ import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
 import { expandGeometry } from '../../src/geometry/intermediate.ts';
 import { compileGeometry, exportGLB } from '../../src/index.ts';
 import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
-import { solid } from '../convex-intersection/intersect.mjs';
+import { intersectSolids, measure, solid } from '../convex-intersection/intersect.mjs';
 import { checkPair } from '../convex-intersection/verify.mjs';
-import { point } from '../folded-seam/fold.mjs';
-import { auditShell } from '../tetra-section/section.mjs';
-import { adapt, cut, diagnose, diagnoseMesh } from './adapter.mjs';
+import { cartesian, point } from '../folded-seam/fold.mjs';
+import { auditShell, number } from '../tetra-section/section.mjs';
+import { adapt, cut, cutProfiles, diagnose, diagnoseMesh, profileOperand } from './adapter.mjs';
 const read = (name) => readFile(new URL(name, import.meta.url), 'utf8');
 const [bands, diamond, block] = await Promise.all(
   ['banded.mdg', 'cutter.mdg', 'block.mdg'].map(read),
@@ -165,3 +165,76 @@ assert.equal(before.vertices, 8);
 assert(before.maxOutside < 1e-13 && before.maxOutside < row.maxOutside);
 assert.deepEqual(expandGeometry(captured.mesh), rotated);
 console.log('Tilted block before Float32 conversion', before);
+
+function prepared(source) {
+  const r = buildIntermediateGeometry(stream(source));
+  assert(r.ok);
+  return profileOperand(r.mesh);
+}
+const placed = profileOperand(captured.mesh);
+assert.equal(placed.solid.planes.length, 6);
+assert(Math.abs(number(placed.solid.volume) - 144) < 1e-12);
+const left = prepared(bands);
+const compact = checkPair({ a: left.solid, b: placed.solid }, intersectSolids);
+assert.equal(compact.vertices.length, 20);
+assert.equal(compact.faces.length, 36);
+assert(measure(compact).ok);
+const tiltedCut = cutProfiles(left, placed);
+assert.deepEqual(tiltedCut.volume, compact.volume);
+assert.deepEqual(cutProfiles(placed, left).volume, compact.volume);
+assert.deepEqual(tiltedCut.buffers.materials, [...a.materials, ...rotated.materials]);
+assert.deepEqual(new Set(tiltedCut.buffers.materialIds), new Set([0, 1, 2]));
+assert.equal(tiltedCut.faces.length, 116);
+assert(tiltedCut.rounded.relativeError < 1e-8);
+roundTrip(tiltedCut);
+let maxDisplacement = 0;
+for (const [i, id] of tiltedCut.faces.flat().entries()) {
+  const delta = cartesian(tiltedCut.vertices[id]).map(
+    (v, k) => v - tiltedCut.buffers.positions[4 * i + k],
+  );
+  maxDisplacement = Math.max(maxDisplacement, Math.hypot(...delta));
+}
+assert(maxDisplacement < 3e-7);
+const tiltedGlb = exportGLB(tiltedCut.buffers);
+const validation = await validator.validateBytes(tiltedGlb);
+assert.equal(
+  validation.issues.numErrors + validation.issues.numWarnings,
+  0,
+  JSON.stringify(validation.issues.messages),
+);
+console.log('Tilted intersection', {
+  volume: number(tiltedCut.volume),
+  triangles: tiltedCut.faces.length,
+  relativeVolumeError: tiltedCut.rounded.relativeError,
+  maxDisplacement,
+  glbBytes: tiltedGlb.length,
+});
+
+// Diagnostic sweep. Input preparation must succeed even when a later
+// triangulation or conversion cannot represent a very thin fragment.
+if (process.argv.includes('--angles')) {
+  for (const pose of [
+    'ry 17 rz 56',
+    'rx -35 ry 41 rz 12',
+    'rz 45',
+    'rx 90',
+    'rz 90',
+    'rx .000001 ry .000002',
+  ]) {
+    const operand = prepared(block.replace('BLOCK {}', `BLOCK {${pose}}`));
+    assert.equal(operand.solid.planes.length, 6);
+    let stage = 'compact intersection';
+    try {
+      const shape = intersectSolids({ a: left.solid, b: operand.solid }).steps.at(-1);
+      const audit = measure(shape);
+      console.log(pose, 'compact', number(shape.volume), audit.ok ? 'Float32 OK' : audit.issue);
+      stage = 'material seams';
+      const surface = cutProfiles(left, operand);
+      roundTrip(surface);
+      console.log(pose, stage, surface.faces.length, 'triangles');
+    } catch (e) {
+      if (!/^(Earcut did not preserve the face|Float32 vertex collapse)$/.test(e.message)) throw e;
+      console.log(pose, stage, 'rejected', e.message);
+    }
+  }
+}

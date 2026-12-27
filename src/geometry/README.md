@@ -35,3 +35,18 @@ quaternion and signed scale for a swept corner. These can reconstruct the
 placement even when the transformed positions have lost exact planarity.
 Other commands supply the source command index only. Ordinary builds omit
 the topology and placement capture. This interface is private to the library.
+
+## Convex profile preparation
+
+[`prepareConvexProfile(mesh)`](convex.ts) consumes a successful, unmodified
+intermediate mesh. [SPEC-1220](../../spec/1220-convex-profile-planes.md)
+covers a single closed convex shell of profile triangles in bone slot zero.
+The result preserves vertex and face IDs, orients triangles and supplies
+distinct outward integer planes. A point `[x,y,z,w]` lies inside the
+half-space `[a,b,c,h]` when `a*x + b*y + c*z <= h*w`.
+
+The support test uses exact rational placement and checks all positions
+against every triangle plane. Inputs above four million vertex–triangle
+pairs or outside the supported scope return `GEO-E008`. Only the
+[standalone experiment](../../spikes/mdg-intersection/README.md) consumes
+these planes for clipping.

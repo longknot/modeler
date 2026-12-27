@@ -335,6 +335,9 @@
 | GEO-R085 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
 | GEO-R086 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
 | GEO-R087 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
+| GEO-R088 | 1220-convex-profile-planes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/convex.test.ts` |
+| GEO-R089 | 1220-convex-profile-planes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/convex.test.ts` |
+| GEO-R090 | 1220-convex-profile-planes.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/convex.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
