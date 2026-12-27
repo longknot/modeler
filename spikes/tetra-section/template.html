@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A solid in two · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--text:#142f37;--muted:#4b6469;--green:#00695d;--line:#cbd6d3;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:#f5f6f1;color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1160px,94%);margin:0 auto;padding:28px 0}
+header,.row,.toolbar,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:23px;align-items:end}
+h1,h2,p{margin:0}
+h1{font-size:clamp(34px,4vw,47px);line-height:1.04;font-weight:650;letter-spacing:-.05em}
+.brand,.eyebrow{font:bold 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.brand{color:var(--green);margin-bottom:10px;display:flex;align-items:center;gap:10px}
+header p{max-width:415px;color:var(--muted);font-size:15px}
+article{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.board{background:#102931;color:#fff;border-radius:16px;overflow:hidden}
+.toolbar{padding:18px 22px 4px;flex-wrap:wrap}
+button,input,select{font:inherit;cursor:pointer;accent-color:var(--green)}
+button{border:1px solid var(--line);background:none;color:inherit;font-weight:550;font-size:14px;padding:5px 12px;border-radius:7px}
+button:focus-visible,select:focus-visible,input:focus-visible,svg:focus-visible{outline:3px solid #ee9b51;outline-offset:2px}
+.toolbar button{border-color:#617880;font-size:13px;color:#e3f1f0}
+.toolbar button:hover{background:#29474f}
+.toolbar label{font-size:13px;color:#d0e0df}
+#status{font:14px var(--mono);color:#89efd1}
+#status[data-ok=false]{color:#ffb36b}
+#drawing{user-select:none;touch-action:none;cursor:grab;width:100%;display:block;max-height:440px;background-image:radial-gradient(#294650 .8px,transparent .8px);background-size:18px 18px}
+#drawing:active{cursor:grabbing}
+.legend{color:#eef5f1;font-size:13px;gap:20px;padding:0 20px 16px;justify-content:center;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{width:24px;border-top:3px solid #ffab62}
+.legend span:nth-child(2) i{border-top:3px solid #64d4bc}
+.legend span:last-child i{border-top:3px solid #8bc3ff}
+.stats{border-top:1px solid #39525a;padding:14px 20px;font:14px var(--mono);color:#cedddb;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+#position{color:#85e7d4}#count{color:#abdaff}
+aside,.details{background:white;border:1px solid var(--line);border-radius:16px;padding:20px}
+aside{display:grid;gap:14px}
+.eyebrow{color:var(--green)}
+.row button:hover{background:#eef4f2}
+select{display:block;width:100%;padding:10px 9px;border:1px solid #aebfbc;border-radius:8px;color:inherit;font-weight:650;background:#f7faf9}
+p{font-size:15px;color:var(--muted)}
+#note{min-height:67px}
+section{border-top:1px solid var(--line);padding-top:14px}
+label{font-weight:600;display:flex;align-items:center;gap:7px;font-size:15px}
+input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#70d5be}
+input[type=range]{width:100%;margin:12px 0 0}
+output{font:13px var(--mono);white-space:nowrap;color:var(--green)}
+
+#gap{width:96px;margin:0}
+#section{display:block;width:100%;height:128px}
+#caption{font-size:14px}
+.details{margin-top:18px;display:grid;grid-template-columns:1.15fr 1fr;gap:26px;align-items:center}
+#equation{font:600 clamp(15px,2vw,20px)/1.4 var(--mono);overflow-wrap:anywhere;margin:8px 0}
+#bar{display:flex;height:10px;border-radius:4px;overflow:hidden;background:#467eb0}
+#bar i{background:#239682}
+#shares{font:14px var(--mono);margin-top:6px;display:flex;justify-content:space-between}
+#precision{margin-top:8px;font-size:14px}
+.toolbar{padding:16px;gap:10px}
+#status{font-size:13px}
+#position,#count{font-size:13px}
+footer{color:var(--muted);font-size:13px;margin:14px 0}
+@media(max-width:980px){.toolbar{padding:13px}.stats{font-size:13px}.details{grid-template-columns:1fr}}
+@media(max-width:800px){
+#gap{width:clamp(44px,17vw,80px)}.toolbar .row{gap:7px;flex-wrap:wrap}.toolbar button{white-space:nowrap}
+article{grid-template-columns:1fr}header{display:block;margin-bottom:16px}header p{margin-top:10px;max-width:none}
+main{padding-top:18px}.legend{gap:13px;font-size:12px;padding:4px 8px 13px}.legend i{width:16px}
+#note{min-height:0}aside,.details{gap:12px;padding:15px}
+.toolbar{gap:6px}.stats{padding:12px;gap:4px}#status{font-size:12px}
+
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="brand"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20 13 2l11 18Z M7 12l12 0-6 8Z"/></svg>modeler.js &nbsp;/&nbsp; Geometry</div>
+<h1>A solid in two</h1></div>
+<p>Move a plane through a tetrahedron. Follow the open edges to form a loop, then seal both halves with the same triangles facing opposite ways.</p>
+</header>
+<article>
+<div class="board">
+<div class="toolbar">
+<div id="status" role="status"></div>
+<div class="row"><label for="gap">Separate <input type="range" min="0" max="100" value="65" id="gap"></label><label><input id="mesh" type="checkbox" checked>Mesh</label><button id="reset">Reset view</button></div>
+</div>
+<svg id="drawing" viewBox="0 0 720 410" tabindex="0" role="img" aria-label="Cut tetrahedron. Drag or use arrow keys to rotate."></svg>
+<div class="legend"><span><i></i>Cap</span><span><i></i>Negative side</span><span><i></i>Positive side</span></div>
+<div class="stats"><span id="position"></span><span id="count"></span></div>
+</div>
+<aside>
+<div class="row"><span id="counter" class="eyebrow"></span><div><button id="prev" aria-label="Previous example">←</button> <button id="next" aria-label="Next example">→</button></div></div>
+<select id="sample" aria-label="Example"></select>
+<p id="note"></p>
+<section>
+<div class="row"><label for="slider">Plane offset</label><output id="value" for="slider"></output><button id="origin">Zero</button></div>
+<input type="range" min="-12" max="12" step=".25" value="0" id="slider">
+</section>
+<section>
+<h2 class="eyebrow">Section loop</h2>
+<svg id="section" viewBox="0 0 280 128" role="img" aria-label="Cap triangulation seen from the positive side"></svg>
+<p id="caption"></p>
+</section>
+</aside>
+</article>
+<div class="details">
+<div><h2 class="eyebrow">Exact volume</h2><div id="equation"></div><div id="bar"><i></i></div><div id="shares"></div></div>
+<div><h2 class="eyebrow">Float32 buffers</h2><p id="precision"></p></div>
+</div>
+<footer>Drag the solid or use the arrow keys to rotate. Separation only affects the drawing. The volume checks use the assembled mesh.</footer>
+</main>
+<script>/*BUNDLE*/</script>
+</body></html>

@@ -156,7 +156,7 @@ function cells(points, edges) {
 // Earcut gets only non-collinear corners. Store each omitted chain as
 // a directed edge, then replace the one incident triangle with a fan.
 // A single triangle can need restoration on more than one side.
-function triangulate(points, rings) {
+export function triangulate(points, rings) {
   const corners = [];
   const holes = [];
   const chains = [];

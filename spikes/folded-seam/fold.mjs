@@ -92,7 +92,7 @@ function intersections(vertices, sources, plane) {
   const hit =
     hits.get(key(0, 1)) ??
     (sides[0] === 0n && sides[1] !== 0n ? 0 : sides[1] === 0n && sides[0] !== 0n ? 1 : null);
-  return { endpoints, hit, hitsComputed: hits.size };
+  return { endpoints, hit, hitsComputed: hits.size, sides, coeff };
 }
 
 function splitFace(vertices, source, cut) {
@@ -121,6 +121,22 @@ function splitFace(vertices, source, cut) {
     points: ids.map((id, i) => ({ id, xy: binary64(mesh.points[i]) })),
   };
 }
+
+// Shared with the closed tetrahedron experiment.
+export {
+  bits,
+  cross,
+  cycle,
+  dot,
+  gcd,
+  intersections,
+  key,
+  normal,
+  offset,
+  point,
+  projection,
+  splitFace,
+};
 
 // Recover the crease from emitted triangle edges rather than trusting the
 // input cut list. The outer patch boundary is intentionally open.

@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Closed tetrahedron section experiment — 2026-12-27
+
+- Open spikes/tetra-section/index.html offline. The README documents
+  splitting a tetrahedron with a plane. Reused the folded-seam and
+  face-subdivision spikes. No production, spec or dependency edits.
+- Follow unmatched edges of both halves to recover opposite section
+  loops. Triangulate once and reverse the cap on the second half.
+  Check paired edges, outward faces, Euler characteristic, positive
+  signed volumes and exact agreement with the source determinant.
+- All 78 nonconstant sign assignments, 679 slider positions and 500
+  seeded cuts passed exact checks. Three Float32 results failed in
+  the translated example. An entire half can flatten despite valid
+  face normals. Subtracting a shared origin before conversion preserved
+  total volume at all 97 offsets of that example.
+- The previous two geometry spikes and all three offline Chromium
+  desktop/mobile checks passed. Node 24 npm run check passed with
+  1,339 tests passed and 21 skipped.
+- Next consider sectioning a triangulated box, keeping collinear rim
+  vertices introduced by face diagonals. Repeated plane clipping and
+  general mesh Booleans remain open. Preserve unrelated untracked
+  spikes and the existing RND-R215 workspace report change. No push
+  or publication.
+
+## Historical handovers
+
 ### Folded triangle seam experiment — 2026-12-27
 
 - Open spikes/folded-seam/index.html offline. The README documents
@@ -25,8 +50,6 @@
   leaves solid classification and coplanar overlap unresolved. Keep
   unrelated untracked spikes and the existing RND-R215 workspace report
   change untouched. No push or publication.
-
-## Historical handovers
 
 ### Planar face subdivision experiment — 2026-12-27
 
