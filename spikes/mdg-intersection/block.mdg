@@ -1,0 +1,14 @@
+startshape MAIN
+rule MAIN { BLOCK {} }
+rule BLOCK {
+  MATERIAL { basecolor .5 .3 .84 glossiness .55 }
+  MOVETO { z -2 }
+  LINETO(SECTION) { z 4 }
+}
+rule SECTION {
+  VERTEX { x -3 y -3 }
+  VERTEX { x -3 y 3 }
+  VERTEX { x 3 y 3 }
+  VERTEX { x 3 y -3 }
+  CLOSE CAP
+}

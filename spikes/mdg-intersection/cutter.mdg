@@ -1,0 +1,15 @@
+startshape BODY
+
+rule BODY {
+  MATERIAL { basecolor 1 .38 .08 metallicity .45 glossiness .7 }
+  MOVETO { z -3 }
+  LINETO(DIAMOND) { z 6 }
+}
+
+rule DIAMOND {
+  VERTEX { x -4 }
+  VERTEX { y 4 }
+  VERTEX { x 4 }
+  VERTEX { y -4 }
+  CLOSE CAP
+}

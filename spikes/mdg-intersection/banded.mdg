@@ -1,0 +1,16 @@
+startshape BODY
+
+rule BODY {
+  MATERIAL { basecolor .06 .24 .55 glossiness .54 metallicity .25 }
+  MOVETO { z -2 }
+  LINETO(SQUARE) { z 2 MATERIAL { basecolor .06 .72 .58 glossiness .68 } }
+  LINETO(SQUARE) { z 2 }
+}
+
+rule SQUARE {
+  VERTEX { x -3 y -3 }
+  VERTEX { x -3 y  3 u 1 }
+  VERTEX { x  3 y  3 u 1 v 1 }
+  VERTEX { x  3 y -3 v 1 }
+  CLOSE CAP
+}

@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Compiled MDG intersection experiment — 2026-12-27
+
+- Open spikes/mdg-intersection/index.html offline. The README covers
+  reproduction, the static GLB and the limits of compiled Float32 input.
+  Only experiment files and this handover changed.
+- Index equal XYZ corners independently of material and shading data.
+  Clip source triangles, match seam vertices and interpolate per-corner
+  attributes. The left input owns coincident faces. The banded block and
+  diamond give volume 112 with 28 compact or 100 attributed triangles.
+  Five independently compiled times give 112, 104, 84, 104 and 112.
+- Standalone assertions, GLB validation (three groups, no warnings or
+  errors), offline Chromium desktop/mobile and download checks passed.
+  Node 24 npm run check passed with 1,339 tests passed and 21 skipped.
+- The tilted block retains eight positions but four triangle planes
+  straddle its vertices. The BALL fallback fails on 448 of 960 triangles.
+  Keep strict rejection. Next test applying transforms before rounding
+  to Float32 and compare the final shell with the local convex model.
+  Concave solids and attribute-aware simplification remain open.
+- Preserve the existing RND-R215 workspace report edit and unrelated
+  untracked spikes. No push or publication.
+
+## Historical handovers
+
 ### Indexed convex polyhedron intersection — 2026-12-27
 
 - Open spikes/convex-intersection/index.html offline. The README shows
@@ -27,8 +50,6 @@
   planar faces, attribute seams and nonconvex solids remain open.
   Preserve unrelated untracked spikes and the existing RND-R215
   workspace report change. No push or publication.
-
-## Historical handovers
 
 ### Convex intersection of oriented boxes — 2026-12-27
 
