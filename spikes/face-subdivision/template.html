@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangle subdivision · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--text:#142f37;--muted:#51676b;--green:#00695d;--line:#cbd6d3;--mono:ui-monospace,Consolas,monospace}
+body{margin:0;background:#f5f6f1;color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1150px,94%);margin:0 auto;padding:32px 0}
+header,.row,.toolbar,.stats,.legend,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:25px;align-items:end}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,4vw,48px);line-height:1.04;font-weight:650;letter-spacing:-.05em}
+.brand,.eyebrow{font:bold 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.brand{color:var(--green);margin-bottom:11px;display:flex;align-items:center;gap:10px}
+header p{max-width:395px;color:var(--muted);font-size:15px}
+article{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:20px;align-items:start}
+.board{background:#102931;color:#fff;border-radius:16px;overflow:hidden}
+.toolbar{padding:18px 22px 4px;flex-wrap:wrap}
+nav{background:#0b1e24;padding:4px;gap:1px;border-radius:10px}
+button,input,select{font:inherit;cursor:pointer;accent-color:var(--green)}
+button{border:none;background:none;color:inherit;font-weight:550;font-size:14px;padding:8px 14px;border-radius:7px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ee9b51;outline-offset:3px}
+nav button{color:#bbced0}
+nav button[aria-pressed=true]{background:#e8f3ec;color:var(--text)}
+nav button:hover:not([aria-pressed=true]){background:#263f46}
+#status{font:13px var(--mono);color:#89efd1}
+#diagram{display:block;width:100%;height:auto;max-height:53vh;min-height:230px}
+.legend{color:#e0eaea;font-size:13px;gap:21px;padding:0 23px 15px;justify-content:center;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:24px;border-top:3px solid #ffab62}
+.legend span:nth-child(2) i{border-top:2px dashed #9cb7c1}
+.legend span:last-child i{border:2px solid #f6f6ed;background:#102931;border-radius:50%;width:11px;height:11px}
+.stats{border-top:1px solid #39525a;padding:15px 3%;gap:0}
+.stats div{flex:1;text-align:center;border-right:1px solid #39525a;font-size:13px;color:#c3d6d5}
+.stats div:last-child{border:0}
+.stats b{display:block;font:500 24px/1.2 var(--mono);color:white;margin-bottom:4px}
+aside{background:white;border:1px solid var(--line);border-radius:16px;padding:21px;display:grid;gap:17px}
+.eyebrow{color:var(--green)}
+.row button{padding:3px 10px;border:1px solid var(--line);font-size:18px}
+.row button:hover{background:#eef4f2}
+select{display:block;width:100%;padding:10px 9px;border:1px solid #aebfbc;border-radius:8px;color:inherit;font-weight:650;background:#f7faf9}
+p{font-size:15px;color:var(--muted)}
+#note{min-height:112px}
+section{border-top:1px solid var(--line);padding-top:15px}
+section p{font-size:14px;margin-top:8px}
+label{font-weight:600;display:flex;align-items:center;gap:7px;font-size:15px}
+input[type=checkbox]{width:17px;height:17px;margin:0}
+input[type=range]{width:100%;margin:12px 0 0}
+output{font:13px var(--mono);white-space:nowrap;color:var(--green)}
+#checks{font-size:14px;list-style:none;padding:0;line-height:1.95;margin:7px 0 0}
+#checks li:before{content:'✓';margin-right:9px;color:var(--green);font-weight:bold}
+#exception{color:#923e1b}
+footer{margin-top:17px;color:var(--muted);font-size:13px}
+@media(max-width:850px){
+article{grid-template-columns:1fr}
+header{display:block;margin-bottom:18px}header p{margin-top:12px;max-width:none}
+main{padding-top:18px}.toolbar{padding:12px}.stats div{font-size:12px}.stats b{font-size:20px}
+#note{min-height:0}aside{gap:12px;padding:16px}
+#diagram{min-height:0;max-height:none}.legend{gap:12px;font-size:12px;padding:4px 9px 13px}
+}
+@media(max-width:540px){nav button{padding:6px 9px;font-size:13px}.toolbar{gap:6px}#status{font-size:11px}.stats{padding:13px 2px}.stats div{font-size:11px}.legend i{width:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><div class="brand"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20 13 2l11 18Z M7 12l12 0-6 8Z"/></svg>modeler.js &nbsp;/&nbsp; Geometry</div>
+<h1>Triangle subdivision</h1></div>
+<p>Follow a cut across one mesh triangle. Each new face must keep every edge it shares with a neighbour.</p>
+</header>
+<article>
+<div class="board">
+<div class="toolbar">
+<nav aria-label="Construction stage">
+<button data-step="0">Cuts</button><button data-step="1">Faces</button><button data-step="2" aria-pressed="true">Triangles</button>
+</nav>
+<div id="status" role="status"></div>
+</div>
+<svg id="diagram" viewBox="-3 -3 38 26" role="img" aria-label="Subdivided triangle"></svg>
+<div class="legend"><span><i></i>Cut</span><span><i></i>Diagonal</span><span><i></i>Vertex</span></div>
+<div class="stats" id="stats"></div>
+</div>
+<aside>
+<div class="row"><span id="counter" class="eyebrow"></span><div><button id="prev" aria-label="Previous example">←</button> <button id="next" aria-label="Next example">→</button></div></div>
+<select id="sample" aria-label="Example"></select>
+<p id="note"></p>
+<section>
+<div class="row"><label><input type="checkbox" id="extra">Add a vertical cut</label><output id="x" for="slider"></output></div>
+<input aria-label="Cut position" type="range" min=".5" max="31.5" step="1" value="10.5" id="slider">
+<p>Move the slider to cut the current example again.</p>
+</section>
+<section>
+<div class="eyebrow">Geometry checks</div>
+<ul id="checks"></ul>
+<p id="exception"></p>
+</section>
+</aside>
+</article>
+<footer>Coordinates are exact fractions. Earcut receives a local 2D copy. The checks use the original coordinates and run again after each edit.</footer>
+</main>
+<script>/*BUNDLE*/</script>
+</body></html>

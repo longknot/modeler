@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Planar face subdivision experiment — 2026-12-27
+
+- Investigated preserving arbitrary separating cuts in one triangle.
+  Open spikes/face-subdivision/index.html offline. All experiment code
+  stays under spikes/face-subdivision. No production or dependency edits.
+- The spike uses the native contour index and exact intersection math,
+  walks both sides of each cut, triangulates the cells with Earcut and
+  restores mandatory collinear edge chains. Two aligned holes lost
+  corners in Earcut. A single shear retry passed the exact audit.
+- All 11 examples, 352 slider variants, 200 seeded line sets and the
+  shared-edge checks passed. Browser checks passed offline in Chromium
+  at desktop and mobile widths. Node 24 npm run check passed with
+  1,339 tests passed and 21 skipped.
+- Next experiment could project two adjacent non-coplanar triangles
+  into different local planes and verify a single shared 3D seam ID
+  through lifting and Float32 conversion. Interior slits and touching
+  walks remain unsupported. No solid classification or watertight 3D
+  claim. Preserve unrelated untracked spikes and the existing RND-R215
+  workspace report change. No push or publication.
+
+## Historical handovers
+
 ### Native planar clipping — 2026-12-27
 
 - Replaced polygon-clipping and removed its two transitive packages.
@@ -28,8 +50,6 @@
   No open blockers. Version unchanged, no push or publication.
   Preserve unrelated untracked spikes and the RND-R215 change in
   spec/TRACEABILITY-WORKSPACE.md.
-
-## Historical handovers
 
 ### Native clipping experiment — 2026-12-27
 
