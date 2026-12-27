@@ -1,7 +1,8 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { prepareConvexProfile } from '../../../src/geometry/convex.js';
 import { buildIntermediateGeometry } from '../../../src/geometry/index.js';
 import { indexGeometry } from '../../../src/geometry/intermediate.js';
+import * as exact from '../../../src/geometry/solids/exact.js';
 import {
   type Result,
   type Solid,
@@ -250,4 +251,78 @@ it('[GEO-R105] rejects invalid and oversized inputs without mutation', () => {
   }
   expect(prepareSolid(source)).toEqual(prepareSolid(source));
   expect(source).toEqual(before);
+});
+
+it('[GEO-R106] certifies volume signs or resolves uncertain shells and totals exactly', () => {
+  const sums = vi.spyOn(exact, 'add');
+  try {
+    for (const exponent of [-400, 400]) {
+      sums.mockClear();
+      const size = 2 ** exponent;
+      const tetra = ok(
+        prepareSolid(
+          mesh(
+            [
+              [0, 0, 0],
+              [size, 0, 0],
+              [0, size, 0],
+              [0, 0, size],
+            ],
+            [
+              [0, 1, 2],
+              [0, 3, 1],
+              [0, 2, 3],
+              [1, 3, 2],
+            ],
+          ),
+        ),
+      );
+      expect(sums).toHaveBeenCalled();
+      expect(tetra.volume).toEqual(exponent < 0 ? [1n, 6n << 1200n] : [1n << 1199n, 3n]);
+    }
+    // Both shell signs are clear in isolation. Their difference is tiny.
+    const inset = 2 ** -51;
+    const inner = cube.map((v) =>
+      v.map((x, i) => (i === 2 ? x * (1 - inset) + inset : x * (1 - inset))),
+    );
+    sums.mockClear();
+    const thin = ok(
+      prepareSolid(
+        mesh([...cube, ...inner], [...closed, ...closed.map((t) => t.map((i) => i + 8))]),
+      ),
+    );
+    expect(sums).toHaveBeenCalled();
+    const calls = sums.mock.calls.length;
+    const scale = 1n << 51n;
+    expect(thin.volume).toEqual([scale ** 3n - (scale - 1n) ** 3n, 1n << 150n]);
+    expect(sums).toHaveBeenCalledTimes(calls);
+  } finally {
+    sums.mockRestore();
+  }
+});
+
+it('[GEO-R107] defers and caches exact volume across preparation, cuts and expansion', () => {
+  const sums = vi.spyOn(exact, 'add');
+  try {
+    const far = ok(
+      prepareSolid(
+        mesh(
+          cube.map((v) => v.map((x) => 1e8 + x)),
+          closed,
+        ),
+      ),
+    );
+    const part = apply('difference', from(box()), from(box(-1, -1, 0, 2, 2, 2)));
+    expect(ok(solidBuffers(part)).positions.length).toBeGreaterThan(0);
+    expect(sums).not.toHaveBeenCalled();
+    expect(part.volume).toEqual([24n, 1n]);
+    expect(sums).toHaveBeenCalled();
+    sums.mockClear();
+    expect(part.volume).toEqual([24n, 1n]);
+    expect(sums).not.toHaveBeenCalled();
+    expect(far.volume).toEqual([8n, 1n]);
+    expect(sums).toHaveBeenCalled();
+  } finally {
+    sums.mockRestore();
+  }
 });

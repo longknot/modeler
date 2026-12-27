@@ -46,6 +46,8 @@ source operands on the result.
 - **GEO-R103** (MUST) Expansion MUST produce the static attribute streams and triangle materials specified below.
 - **GEO-R104** (MUST) Conversion to Float32 MUST enforce the contraction and validation rules below before returning buffers.
 - **GEO-R105** (MUST) Invalid or unsupported calls MUST return the specified diagnostic without partial output or input mutation.
+- **GEO-R106** (MUST) Boundary validation MUST certify each shell and total volume sign before returning success, falling back to exact arithmetic for any uncertain sign.
+- **GEO-R107** (MUST) A solid MUST defer reduced rational volume summation until a sign requires it or the volume is read, and cache the exact volume per solid.
 
 ## Grammar and Interface
 
@@ -74,11 +76,29 @@ Use a successful, unmodified static SPEC-1210 mesh. If every corner has
 a profile placement, recover exact positions as in SPEC-1220. Otherwise
 use exact values of finite binary64 positions. Reconcile winding across
 edges, orient even depth outwards and odd depth inwards. Make all
-geometric sign, incidence and occupancy decisions using rational values.
+geometric sign, incidence and occupancy decisions consistent with exact
+rational values. Only volume signs may use the certified filter below.
 Return reduced positions with positive denominators and reduced volume
 in cubic model units. Volume is the sum of oriented tetrahedra with
 the origin. An empty input mesh is valid. Empty results have no vertices, triangles or shells, volume
 0/1 and expand to empty streams. Empty operands obey ordinary set identities.
+
+For a closed shell, changing the reference point of every tetrahedron
+to the same shell vertex preserves signed volume. Round each exact
+local contribution once to binary64 and use Neumaier compensated
+summation. Track a conservative absolute error covering term conversion,
+summation, subnormal rounding and the combination of signed shell sums.
+Accept a sign only if the resulting finite interval excludes zero.
+On an ambiguous or nonfinite estimate or bound, compute the exact sign
+by balanced rational addition. Apply the same rules during preparation,
+combination and the rounded boundary audit. Repair reversed winding only
+during preparation. A failed sign check still fails immediately.
+
+The read-only volume property returns the same reduced fraction on every
+read, including after repair or exact fallback. A read may trigger
+balanced summation but never deferred validation. Combining or expanding
+an existing solid must not require reading its volume. Keep caches local
+to each immutable result. No new public entry point.
 
 Split faces at boundary intersections, conform shared edges, retain
 outward triangles with material on exactly one side and orient toward
@@ -144,6 +164,12 @@ A failure yields no value. Do not silently drop small triangles.
 - Given a cube with one extra edge subdivision rounding onto a corner,
   when expanded, then twelve triangles survive. Given two
   unrelated shells rounding into contact, then return GEO-E011.
+- Given a translated solid with well-separated volume signs, when prepared,
+  combined or expanded, then no fraction addition is required until the
+  first volume read. Subsequent reads reuse the reduced result.
+- Given an underflowing or overflowing tetrahedron or nearly cancelling
+  nested shells, when validated, then the correct exact signs and reduced
+  volume survive, including repaired winding.
 
 ## Test Plan
 
@@ -159,6 +185,8 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts`.
 | GEO-R103 | [GEO-R103] expands source attributes and reversed walls |
 | GEO-R104 | [GEO-R104] checks rounded contractions and rejects lost topology |
 | GEO-R105 | [GEO-R105] rejects invalid and oversized inputs without mutation |
+| GEO-R106 | [GEO-R106] certifies volume signs or resolves uncertain shells and totals exactly |
+| GEO-R107 | [GEO-R107] defers and caches exact volume across preparation, cuts and expansion |
 
 ## Parity Notes
 
@@ -182,3 +210,16 @@ Public syntax, acceleration and larger budgets require future decisions.
 - 2026-12-27 — Verified by npm run check (1,366 passing, 21 skipped),
   nine tagged tests, the library fixture sweep, independent GLB validation
   and offline viewer checks. The stepped bore retains genus one.
+- 2026-12-27 — Proposed a certified binary64 filter and lazy exact volume
+  after profiling repeated GCDs on a triangulated ball difference.
+- 2026-12-27 — Approved the amendment under ADR-0009 after checklist
+  self-review and independent volume_spec_review approval. The certified
+  filter retains exact validation and observable volume, and both new
+  requirements have deterministic library tests planned.
+- 2026-12-27 — Implemented the local determinant filter, balanced fallback
+  and per-solid cache. Independent volume_conformance review passed all
+  ten requirements with eleven tagged tests.
+- 2026-12-27 — Verified by npm run check (1,368 passed, 21 skipped),
+  the 245-placement sweep, byte-identical counterbore GLB and three
+  volume comparisons against an independent global-origin sum. Both
+  ball cuts still reject unsafe Float32 conversion with GEO-E011.

@@ -209,6 +209,7 @@ node --import tsx spikes/coplanar/check.mjs
 node --import tsx spikes/coplanar/contact-check.mjs
 node --import tsx spikes/coplanar/precision.mjs
 node --import tsx spikes/coplanar/library-check.mjs spikes/coplanar/counterbore.glb
+node --import tsx spikes/coplanar/volume-check.mjs
 node --import tsx spikes/coplanar/build.mjs
 node spikes/coplanar/browser.mjs
 ```
@@ -224,6 +225,12 @@ also pass GLB validation.
 tangent edge, the seven shared-plane examples, the counterbore and 245
 box placements. It runs Khronos GLB validation on the nonempty fork,
 wedge, shared-plane and counterbore exports.
+
+`volume-check.mjs` times three runs of the stepped cut and two differences
+of native BALL meshes. It reports construction and first exact volume read
+separately. Each reduced result must match a sequential global-origin
+sum using the earlier spike accumulator. The two ball cuts still trip the
+Float32 triangle orientation check. Timing excludes that conversion.
 
 ## Limits of the original experiment
 

@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Certified solid volume signs and lazy exact measurement — 2026-12-27
+
+- SPEC-1250 GEO-R106 and GEO-R107 remove eager rational summation.
+  In src/geometry/solids/volume.ts, translate tetrahedra to one shell
+  vertex, round each exact term once, compensate the sum and certify
+  the sign with an absolute error bound. Ambiguous signs and the first
+  volume read use balanced rational addition. Reuse the reduced fraction
+  per solid. No new public API or MDG syntax.
+- Full npm run check passed (1,368 tests passed, 21 skipped). Independent
+  spec and conformance reviews passed. Eleven tagged tests
+  include tiny and huge tetrahedra, nested shells with almost zero total,
+  repair, translation, deferral and caching. The 245 box placements,
+  contact cases and GLB checks passed. The stepped bore export stayed
+  byte-identical. Run node --import tsx spikes/coplanar/volume-check.mjs
+  for three exact comparisons against a sequential global-origin sum.
+- Both prepared BALL subtractions now take about one second before the
+  optional exact read. The new translated-ball profile shows about 30%
+  in fragment classification and 29% in boundary face-pair checks.
+  Next investigate GEO-E011 on both BALL cuts before public exposure.
+  Preserve the checked Float32 contract. Spatial acceleration remains
+  open. Keep the unrelated workspace report edit and untracked spikes.
+  Local commit only.
+
+## Historical handovers
+
 ### Static solid Booleans in the library — 2026-12-27
 
 - SPEC-1250 adds private prepareSolid, combineSolids and solidBuffers in
@@ -31,8 +56,6 @@
   exposure and MDG syntax remain open. No XOR outside the experiment.
   Keep unrelated RND-R215 workspace report edit and untracked spikes.
   Local commit only.
-
-## Historical handovers
 
 ### Point and edge contacts in the Boolean experiment — 2026-12-27
 

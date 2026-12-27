@@ -41,7 +41,7 @@ export function exact([x, y]: Pair): Point {
 }
 
 // Scale before division to round once, including subnormal and halfway cases.
-function rounded(value: bigint, w: bigint) {
+export function rounded(value: bigint, w: bigint) {
   if (!value) return 0;
   let n = abs(value);
   let d = w;

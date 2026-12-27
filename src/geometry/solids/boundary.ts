@@ -4,13 +4,10 @@ import {
   type Face,
   type Fraction,
   type Points,
-  add,
   at,
   compare,
   corners,
   covers,
-  cross,
-  dot,
   edges,
   inside,
   meet,
@@ -18,6 +15,7 @@ import {
   side,
   triangle,
 } from './exact.js';
+import { Volume } from './volume.js';
 
 export interface Source {
   readonly mesh: IntermediateGeometry;
@@ -133,27 +131,46 @@ export function boundary(
   const groups = connected(faces, repair, flipFace);
   for (const [i, f] of shapes.entries()) for (let j = 0; j < i; j++) checkPair(f, at(shapes, j));
   const skins = groups.map((ids) => ids.map((i) => at(shapes, i)));
-  let volume: Fraction = [0n, 1n];
+  const volumes: Volume[] = [];
   const shells = groups.map((indices, s) => {
     const sample = at(at(skins, s), 0).t[0];
     const depth = skins.filter((skin, j) => j !== s && inside(sample, skin)).length;
     const count = new Set(indices.flatMap((i) => at(faces, i))).size;
     const genus = 1 - (count - indices.length / 2) / 2;
     requireSolid(Number.isInteger(genus) && genus >= 0, 'Invalid solid genus');
-    let sum: Fraction = [0n, 1n];
-    for (const i of indices) {
-      const [a, b, c] = corners(vertices, at(faces, i));
-      sum = add(sum, [dot(a, cross(b, c)), 6n * a[3] * b[3] * c[3]]);
-    }
-    requireSolid(sum[0] !== 0n, 'Zero volume shell');
-    if (sum[0] < 0n !== (depth % 2 === 1)) {
+    let sum = Volume.shell(
+      vertices,
+      indices.map((i) => at(faces, i)),
+    );
+    const direction = sum.sign;
+    requireSolid(direction !== 0, 'Zero volume shell');
+    if (direction < 0 !== (depth % 2 === 1)) {
       requireSolid(repair, 'Incorrect shell orientation');
       for (const i of indices) flipFace(i);
-      sum = [-sum[0], sum[1]];
+      sum = sum.reverse();
     }
-    volume = add(volume, sum);
+    volumes.push(sum);
     return { indices, depth, genus };
   });
-  requireSolid(!faces.length || volume[0] > 0n, 'Nonpositive solid volume');
-  return { vertices, faces, sources, volume, shells };
+  return finish(vertices, faces, sources, shells, Volume.total(volumes));
+}
+
+// Keep the lazy getter outside the scope of the temporary contact and nesting data.
+function finish(
+  vertices: Tuple[],
+  faces: Triangle[],
+  sources: Source[],
+  shells: Solid['shells'],
+  volume: Volume,
+): Solid {
+  requireSolid(!faces.length || volume.sign > 0, 'Nonpositive solid volume');
+  return {
+    vertices,
+    faces,
+    sources,
+    get volume() {
+      return volume.exact;
+    },
+    shells,
+  };
 }
