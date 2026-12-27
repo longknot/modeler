@@ -158,17 +158,19 @@ Each operand must be a single static, closed, orientable shell without
 self-intersections. The checks do not prove absence of self-intersections.
 There is no preset genus limit. The fixtures exercise genera 0, 1 and 2.
 
-The two openings in `windows.mdg` are offset vertically by ±1/8.
-Removing both Y offsets leaves eight single-use edges in the compiled
-input (48 triangles instead of 52). The spike rejects this open mesh
-before intersection. A separate check on the three aligned contours
-gave 12 Earcut triangles per cap and area 16, yet two required boundary
-edges were missing. The [compound cap builder](../../src/geometry/compound-profile.ts)
-currently checks area. Applying the planar spike's [unit shear retry](../face-subdivision/subdivide.mjs)
-to the triangulation coordinates gave 14 triangles, area 16 and all 12
-required boundary edges when measured on the original positions. This
-is a candidate for a separate cap fix. No repair is applied to operands
-in this experiment.
+The two openings in `windows.mdg` retain the original ±1/8 Y offsets.
+Before [SPEC-1230](../../spec/1230-compound-cap-boundaries.md), aligning
+both openings gave the correct area of 16 per cap but left eight single-use
+edges. The library now retains all 12 wall edges per cap in that case
+and emits 52 triangles. The spike still rejects open input meshes and
+does no operand repair.
+
+With both Y offsets removed, the cutter passes input validation at genus 2
+and volume 80. The `mixed` and `frames` placements also pass intersection.
+The aligned `double` placement (bar at Y = 1) still fails the output
+edge audit with and without the BVH. Keep that separate from the input
+cap regression when investigating face subdivision.
+
 This experiment targets transverse cuts. It rejects coplanar triangle
 candidates with overlapping bounding boxes, even if the triangles are
 disjoint. Point contacts, overlapping edges, branching seams and nested

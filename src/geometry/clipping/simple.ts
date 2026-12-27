@@ -1,5 +1,5 @@
 import { visitContourPairs } from '../contour-index.js';
-import { type Pair, binary64, exact, intersection } from './rational.js';
+import { type Pair, binary64, determinantError, exact, intersection } from './rational.js';
 import { type Loop, type Membership, type Region, at, group, isHole } from './regions.js';
 
 // Ordinary loops have a unique successor at each retained vertex. Ambiguous
@@ -28,7 +28,7 @@ function turn(a: Pair, b: Pair, c: Pair) {
   const determinant = x - y;
   // Include the absolute floor for subnormal products. Overflow, collinearity
   // and cancellation too close to call all trigger exact evaluation.
-  const error = 32 * (Number.EPSILON * (Math.abs(x) + Math.abs(y)) + Number.MIN_VALUE);
+  const error = determinantError(x, y);
   if (!(Math.abs(determinant) > error)) throw general;
   return Math.sign(determinant);
 }

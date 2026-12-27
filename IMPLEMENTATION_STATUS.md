@@ -5,6 +5,33 @@
 
 ## Handover
 
+### Compound cap boundaries — 2026-12-27
+
+- SPEC-1230 protects grouped caps for authored and Boolean profiles.
+  Check triangle orientation, wall edges, opposite interior uses and
+  area. Preserve valid Earcut output, then try a unit shear and exact
+  subdivision before GEO-E005. Keep prepared cap reuse. Six tagged
+  tests and independent review cover GEO-R091 through GEO-R094.
+- Node 24 npm run check passed (1,354 passed, 21 skipped). The aligned
+  window cutter now gives 52 triangles, 78 paired edges and genus 2.
+  All 500 grid trials repeated deterministically (240 direct, 179 shear,
+  81 subdivision). Forty matching gallery sources compiled with font
+  resources as needed. Non-convex check and sweep-check passed.
+- A local interleaved comparison against cf824c1 measured median mesh
+  times in microseconds of 347 to 351 for the ordinary cutter, 317 to 370
+  for the formerly open aligned cutter, 3424 to 3570 for a 128-point
+  ring and 5435 to 5390 for 32 spans. These are indicative only.
+- Next investigate the aligned double placement in the non-convex spike.
+  Its output edge audit fails with either BVH setting. The aligned mixed
+  and frames placements work. See the spike README. Within one cap group
+  holes sharing a corner may be untriangulable. Keep exact orientation
+  for tiny triangles. Consider retriangulation for target precision
+  loss on dense rails before solid export. No fixed area cutoff.
+- Library only, no API or dependency changes. Preserve unrelated RND-R215
+  workspace report edit and untracked spikes. No push.
+
+## Historical handovers
+
 ### Automatic genus per connected shell — 2026-12-27
 
 - Open spikes/nonconvex-intersection/index.html#mixed or #double offline.
@@ -26,8 +53,6 @@
   every boundary edge in an isolated test. See the spike README. Coplanar
   overlap, branching seams and general contact remain open. Preserve the
   RND-R215 workspace report edit and unrelated untracked spikes. No push.
-
-## Historical handovers
 
 ### Non-convex cuts with holes — 2026-12-27
 

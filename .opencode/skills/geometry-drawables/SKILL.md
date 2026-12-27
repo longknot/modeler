@@ -33,7 +33,10 @@ when a cached profile occurs twice and round only at operation boundaries.
 SPEC-1200. Use direct validation below 32 edges, otherwise adaptive
 bands with a bounded sweep fallback. Preserve inclusive tolerance and
 adjacent reversal checks. Reuse prepared compound caps per normalized
-profile only within one geometry build.
+profile only within one geometry build. Follow SPEC-1230 for grouped
+caps. Validate boundary and interior edges and area on the original XY
+points. Retry with a shear only on failure, then subdivide exactly
+collinear edges and revalidate before accepting any repaired result.
 
 ## Model
 

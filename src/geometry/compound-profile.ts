@@ -1,5 +1,5 @@
-import earcut from 'earcut';
 import type { LineProfileContour, LineProfilePoint } from '../ir/index.js';
+import { triangulateCap } from './compound-cap.js';
 import { CONTOUR_EPSILON, visitContourPairs } from './contour-index.js';
 
 function at<T>(values: readonly T[], index: number): T {
@@ -155,22 +155,6 @@ function triangulateGroups(groups: readonly (readonly (Ring | LineProfileContour
         flat.push(p.position[0], p.position[1]);
       }
     }
-    const ids = earcut(flat, holes);
-    let actual = 0;
-    for (let i = 0; i < ids.length; i += 3) {
-      const a = at(ids, i);
-      const b = at(ids, i + 1);
-      const c = at(ids, i + 2);
-      actual +=
-        Math.abs(
-          orient(
-            [at(flat, a * 2), at(flat, a * 2 + 1)],
-            [at(flat, b * 2), at(flat, b * 2 + 1)],
-            [at(flat, c * 2), at(flat, c * 2 + 1)],
-          ),
-        ) / 2;
-      triangles.push([offset + a, offset + b, offset + c]);
-    }
     const expected = group.reduce(
       (s, r, i) =>
         s +
@@ -180,12 +164,10 @@ function triangulateGroups(groups: readonly (readonly (Ring | LineProfileContour
           ),
       0,
     );
-    if (
-      !Number.isFinite(actual) ||
-      !Number.isFinite(expected) ||
-      Math.abs(actual - expected) > Math.max(1e-9, expected * 1e-5)
-    )
-      throw Error('Cap area mismatch');
+    const ids = triangulateCap(flat, holes, expected);
+    for (let i = 0; i < ids.length; i += 3) {
+      triangles.push([offset + at(ids, i), offset + at(ids, i + 1), offset + at(ids, i + 2)]);
+    }
   }
   return { points, triangles };
 }
