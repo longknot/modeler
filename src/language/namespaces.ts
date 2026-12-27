@@ -53,6 +53,8 @@ export class ModuleScope {
       case 'selector':
       case 'isosurface':
         return { ...item, name };
+      case 'profileExpression':
+        return { ...item, name, profile: this.prefix + item.profile };
       case 'trackExpression':
         return { ...item, name, ...this.operand(item) };
       case 'preset':

@@ -92,6 +92,47 @@ parameters such as `$Height` and `$Steps`. A profile can generate up to
 outward side normals. Use `BEZIERTO` inside a profile consumed by a sweep.
 For camera paths, use a timed spline.
 
+### Named sweep profiles
+
+Use `rule SECTION = profile(TUBE)` to give a cross section a reusable name.
+This pipe narrows in the middle. Both contours follow the taper, and
+`CAP` closes the wall at each end while leaving the bore open.
+
+```mdg
+startshape DISPLAY
+camerarule CAMERA
+lightrule LIGHTS
+rule CAMERA { FRAME {z 6 ry 180} }
+rule LIGHTS {
+  LIGHT {x -3 y 4 z 5 R 1 G .95 B .86}
+  LIGHT {x 4 y -2 z 1 R .48 G .67 B 1}
+}
+
+rule SECTION = profile(TUBE)
+rule DISPLAY {
+  rx -25 ry 35 R .2 G .65 B .8
+  MOVETO {z -1.2}
+  LINETO(SECTION) {z .6}
+  LINETO(SECTION) {z .6 s .75}
+  LINETO(SECTION) {z 1.6}
+}
+rule TUBE {
+  CONTOUR {32*{rz 11.25} VERTEX {x 1 ry 90} CLOSE}
+  CONTOUR {32*{rz -11.25} VERTEX {x .72 ry -90} CLOSE}
+  CAP
+}
+```
+
+You can also use `ALINETO(SECTION)`, set `linerule SECTION` as the default,
+or write `LINETO(profile(TUBE))` inline. Open profiles stay open. The
+original name and all its aliases share one profile evaluation per sample.
+Switching between those names along a path adds no intermediate caps.
+
+A source can come from another module, as in `profile(Parts.TUBE)`.
+A bare alias such as `rule OTHER = SECTION` inherits the profile kind.
+Writing `rule OTHER = TUBE` directly against a procedural rule creates
+a track. Using a track as a profile or vice versa produces `LANG-E016`.
+
 ## One design, many variations
 
 Typed parameters expose numbers, switches, and choices to your application.
@@ -610,7 +651,7 @@ start when it loops.
 
 ### Named track expressions
 
-Use `rule NAME = expression` to name a track operand. In this example,
+Use `rule NAME = expression` with a track operation to name a track operand. In this example,
 the studs and the moving marker use the same positions. With the default
 count, the studs occupy 16 distinct sites and the marker returns to its
 starting point every four seconds.

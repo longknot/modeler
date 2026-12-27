@@ -11,6 +11,7 @@ export interface Program {
 export type TopLevel =
   | Rule
   | TrackExpression
+  | ProfileExpression
   | Selector
   | Directive
   | Isosurface
@@ -43,6 +44,14 @@ export interface TrackOperand extends TrackModifiers {
     readonly radius?: NumberLiteral | ParamReference;
     readonly span: Span;
   })[];
+}
+
+export interface ProfileExpression {
+  readonly kind: 'profileExpression';
+  readonly name: string;
+  readonly profile: string;
+  readonly profileSpan: Span;
+  readonly span: Span;
 }
 
 export interface TrackExpression extends TrackOperand {

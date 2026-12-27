@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1180 — Bare aliases of profile bindings inherit the profile kind. Bare aliases of procedural rules remain tracks.
+
 SPEC-1170 — Allow nested calls and derived guides. Connections begin new stages and lower to live forwarding rules. This supersedes the original one-operation and procedural-guide restrictions.
 
 Bind an existing iterator operand to a name with `rule PATH = resample(ROUTE, 48)`.
@@ -138,6 +140,8 @@ An opt-in MDG extension. No legacy text expansion or runtime change.
 General expression composition and other consumers are deferred.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1180 — Bare aliases of profile bindings inherit the profile kind. Bare aliases of procedural rules remain tracks.
 
 - 2026-12-27 — SPEC-1170 — Allow nested calls and derived guides. Connections begin new stages and lower to live forwarding rules. This supersedes the original one-operation and procedural-guide restrictions.
 

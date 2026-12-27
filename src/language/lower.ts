@@ -59,8 +59,8 @@ import {
   validatePresets,
 } from './params.js';
 import { parse } from './parser.js';
+import { type UnitStatement, bindRuleExpressions } from './rule-expressions.js';
 import type { Span } from './token.js';
-import { type UnitStatement, bindTrackExpressions } from './track-expressions.js';
 import { toRadians, validLiveAngle } from './units.js';
 
 export interface LowerOptions {
@@ -117,6 +117,7 @@ function constantParam(name: string, bindings: NumericBindings, span: Span) {
 }
 
 interface LowerContext {
+  readonly profiles: ReadonlyMap<string, string>;
   readonly materials: ReadonlyMap<string, MaterialPatch>;
   readonly sourceId: number;
   readonly bindings: NumericBindings;
@@ -246,9 +247,9 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   };
   const materials = collectMaterials(statements, bindings);
 
-  const bound = bindTrackExpressions(
+  const { units: bound, profiles } = bindRuleExpressions(
     statements,
-    (arg, sourceId) => lowerIntervals(arg, { bindings, materials, sourceId }),
+    (arg, sourceId) => lowerIntervals(arg, { bindings, sourceId }),
     (message, span, sourceId) => failAt('LANG-E016', message, span, sourceId),
   );
 
@@ -282,7 +283,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   const selectorNames = new Set<string>();
 
   for (const { statement, sourceId } of bound) {
-    const context: LowerContext = { sourceId, bindings, materials };
+    const context: LowerContext = { sourceId, bindings, materials, profiles };
     switch (statement.kind) {
       case 'import':
       case 'param':
@@ -412,6 +413,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
             break;
           case 'linerule':
             linerule = directiveIdentifier(statement, 'scene.settings.linerule');
+            linerule = profiles.get(linerule) ?? linerule;
             break;
           case 'camerarule':
             camerarule = directiveIdentifier(statement, 'scene.settings.camerarule');
@@ -797,7 +799,10 @@ function numericArgument(
   return r.value;
 }
 
-function lowerIntervals(arg: NumberLiteral | ParamReference, context: LowerContext): number {
+function lowerIntervals(
+  arg: NumberLiteral | ParamReference,
+  context: Pick<LowerContext, 'bindings' | 'sourceId'>,
+): number {
   const count = numericArgument(arg, context.bindings, context.sourceId);
   if (!validIntervals(count))
     failAt(
@@ -938,7 +943,9 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
     }),
     ...(command.continuation === undefined ? {} : { continuation: command.continuation }),
     body: command.body === null ? null : lowerShape(command.body, context),
-    ...(command.profile === undefined ? {} : { profile: command.profile }),
+    ...(command.profile === undefined
+      ? {}
+      : { profile: context.profiles.get(command.profile) ?? command.profile }),
     ...(command.mesh === undefined ? {} : { mesh: command.mesh }),
     ...(command.glyphs === undefined ? {} : { glyphs: command.glyphs }),
     ...(command.bezier === undefined ? {} : { bezier: lowerBezier(command.bezier, context) }),

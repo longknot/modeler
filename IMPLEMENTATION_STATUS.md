@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Named sweep profiles — 2026-12-27
+
+- SPEC-1180 adds `rule SECTION = profile(OUTLINE)`, bare profile aliases
+  and inline profile selectors. LINETO, ALINETO and linerule accept named
+  profiles. Bare aliases of procedural rules still designate tracks.
+- Resolve qualified dependencies together in rule-expressions.ts and
+  lower profile aliases to the original rule before shared validation.
+  This preserves SceneDef v1, seeded profile evaluation, open ribbons,
+  holes and end caps. No renderer changes.
+- Independent specification and conformance reviews passed. All four
+  requirements have library coverage. Node 24 npm run check passed
+  (1,320 tests passed, 21 skipped). ESM and UMD geometry matched direct
+  selectors for the README pipe, the projected pendulum at five seeks
+  and the lathe vase at three parameter settings.
+- No open Phase 3 issues. Before implementing planar Booleans, specify
+  filled-region inputs, including how to handle open, degenerate and
+  nonplanar contours. Keep ordinary sweep profiles permissive.
+- Local library work only. Gallery sources are unchanged. No version
+  bump, publication or push. Preserve unrelated untracked spikes and
+  the pre-existing RND-R215 workspace report hunk.
+
+## Historical handovers
+
 ### Nested and connected track expressions — 2026-12-27
 
 - SPEC-1170 extends named track expressions with nested calls and
@@ -27,8 +50,6 @@
 - Local library work only. Gallery sources are unchanged. No version
   bump, publication or push. Preserve unrelated untracked spikes and
   the pre-existing RND-R215 workspace report hunk.
-
-## Historical handovers
 
 ### Named track expressions — 2026-12-27
 

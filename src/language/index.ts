@@ -17,6 +17,7 @@ export type {
   ParamReference,
   ParamType,
   Preset,
+  ProfileExpression,
   Program,
   Rule,
   Selector,

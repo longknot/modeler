@@ -4,12 +4,14 @@ title: Multiple Line Profiles
 status: Verified
 owners: [core]
 created: 2026-11-16
-updated: 2026-11-29
+updated: 2026-12-27
 ---
 
 # SPEC-0126 — Multiple Line Profiles
 
 ## Summary
+
+SPEC-1180 — Resolve named profile bindings to their source before applying the existing line-profile rules.
 
 Adds explicit per-segment line-profile selection to `LINETO` and `ALINETO` using
 `LINETO(PROFILE)` / `ALINETO(PROFILE)`, while keeping the global `linerule` as
@@ -52,12 +54,12 @@ selector.
 ## Requirements
 
 - **LANG-R022** (MUST) The parser MUST accept an optional profile selector
-  `(NAME)` immediately after a `LINETO` or `ALINETO` command name and before
+  `(NAME)` or `(profile(NAME))` immediately after a `LINETO` or `ALINETO` command name and before
   its optional shape body. `NAME` is an identifier preserved case-sensitively.
   An empty selector is `LANG-E014`; a selector on any other command or rule
   reference is `LANG-E009`.
 - **IR-R031** (MUST) Lowering MUST copy a present AST `Command.profile` string
-  unchanged to `CommandInvocation.profile`. Evaluation MUST expose every distinct
+  after lexical qualification and SPEC-1180 alias resolution to `CommandInvocation.profile`. Evaluation MUST expose every distinct
   explicit profile used by an evaluated `LINETO`/`ALINETO` segment as an entry in
   `CommandStream.lineProfiles`, except a selector equal to the default
   `linerule`. Any such segment whose effective profile differs from the default
@@ -106,7 +108,9 @@ selector.
 ```ebnf
 command         = profile_command
                 | ident , [ shape ] ;
-profile_command = ( "LINETO" | "ALINETO" ) , [ "(" , ident , ")" ] , [ shape ] ;
+profile_call = "profile", "(", ident, ")" ;
+profile_selector = "(", ( ident | profile_call ), ")" ;
+profile_command = ( "LINETO" | "ALINETO" ), [ profile_selector ], [ shape ] ;
 ```
 
 Only `profile_command` may use the parenthesized selector. The `LINETO` and
@@ -115,7 +119,7 @@ profile name itself is case-sensitive. Whitespace around the parentheses and
 name is insignificant. The shape body remains optional and comes after the
 selector. `LINETO()` and an unterminated selector are `LANG-E014`; a selector on
 any other command or rule reference is `LANG-E009`. The AST `Command` gains
-`profile?: string`, which lowering copies to `CommandInvocation.profile`.
+`profile?: string`, which lowering resolves to the canonical name in `CommandInvocation.profile`.
 
 ```ts
 export interface CommandInvocation {
@@ -342,6 +346,8 @@ evaluation remains template-based rather than legacy endpoint-based
 - Whether named profiles may be cached across `t` when time-independent.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1180 — Resolve named profile bindings to their source before applying the existing line-profile rules.
 
 - 2026-11-17 — Implemented and verified: parser/AST/lowering selectors, IR
   validation, geometry-only named profile passes, reachable path ids, geometry

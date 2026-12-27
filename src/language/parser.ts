@@ -19,6 +19,7 @@ import type {
   ParamLiteral,
   ParamReference,
   Preset,
+  ProfileExpression,
   Program,
   Repeat,
   Rule,
@@ -35,8 +36,8 @@ import type { Diagnostic } from './diagnostics.js';
 import { ParseFailure, fail } from './diagnostics.js';
 import { parseExpressionTokens } from './expression.js';
 import { lex } from './lexer.js';
+import { MAX_TRACK_LINKS } from './rule-expressions.js';
 import { type Span, type Token, makeSpan } from './token.js';
-import { MAX_TRACK_LINKS } from './track-expressions.js';
 import { ANGLE_UNITS, DEFAULT_ANGLE_MODE, isAngleUnit, toRadians } from './units.js';
 
 export type ParseResult =
@@ -482,8 +483,32 @@ class Parser {
     return radius;
   }
 
-  private parseTrackExpression(start: Token, name: Token): TrackExpression {
+  private isProfileCall(): boolean {
+    return this.peek().text === 'profile' && this.peekAhead(1)?.text === '(';
+  }
+
+  private parseProfileCall(): { source: Token; end: Token } {
+    this.advance(); // profile
+    this.expectPunctuation('(');
+    const source = this.expectIdentifier();
+    return { source, end: this.expectPunctuation(')') };
+  }
+
+  private parseRuleExpression(start: Token, name: Token): TrackExpression | ProfileExpression {
     this.advance(); // =
+    if (this.isProfileCall()) {
+      const { source, end } = this.parseProfileCall();
+      if (end.span.line !== start.span.line)
+        fail('LANG-E014', 'Profile expressions must be on one line', end.span);
+      this.assertLineEnd(end.span, 'LANG-E014');
+      return {
+        kind: 'profileExpression',
+        name: name.text,
+        profile: source.text,
+        profileSpan: source.span,
+        span: makeSpan(start.span, end.span),
+      };
+    }
     const { operand, end } = this.parseTrackOperand(0);
     if (end.span.line !== start.span.line)
       fail('LANG-E014', 'Track expressions must be on one line', end.span);
@@ -551,7 +576,7 @@ class Parser {
     return { operand: { ...driver, links: [...(driver.links ?? []), link] }, end };
   }
 
-  private parseRule(): Rule | TrackExpression {
+  private parseRule(): Rule | TrackExpression | ProfileExpression {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
     if (nameToken.text.toUpperCase() === 'MATERIAL')
@@ -566,7 +591,7 @@ class Parser {
         nameToken.span,
       );
     }
-    if (this.isPunctuation('=')) return this.parseTrackExpression(start, nameToken);
+    if (this.isPunctuation('=')) return this.parseRuleExpression(start, nameToken);
     const iterators: RuleIterator[] = [];
     while (this.isPunctuation(':') || this.isPunctuation('*')) {
       const modeToken = this.advance();
@@ -1316,7 +1341,9 @@ class Parser {
       if (this.isPunctuation(')')) {
         fail('LANG-E014', 'Line profile selector requires a rule name', this.peek().span);
       }
-      const profileToken = this.expectIdentifier();
+      const profileToken = this.isProfileCall()
+        ? this.parseProfileCall().source
+        : this.expectIdentifier();
       const close = this.expectPunctuation(')');
       profile = profileToken.text;
       end = close.span;

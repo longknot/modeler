@@ -43,6 +43,10 @@ with a sequential selector per connect. Preserve the RNG sequence and
 driver timing. Resolve all indexed guide keys including the return key
 after any guide resampling, selection and inversion.
 
+SPEC-1180. Canonicalize profile aliases in selectors and linerule before
+shared validation. Emit the original rule name in SceneDef v1. Preserve
+one profile evaluation per source per sample and seeded group selection.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

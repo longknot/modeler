@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1180 — Expose ProfileExpression in the language TopLevel union. Keep the existing line command and runtime interfaces.
+
 SPEC-1170 — Expose TrackOperand and optional TrackExpression.links. Guide modifiers are optional in IR v1.
 
 SPEC-1160 — Expose TrackExpression in the language AST and TopLevel union. Runtime APIs are unchanged.
@@ -892,6 +894,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1180 — Expose ProfileExpression in the language TopLevel union. Keep the existing line command and runtime interfaces.
 
 - 2026-12-27 — SPEC-1170 — Expose TrackOperand and optional TrackExpression.links. Guide modifiers are optional in IR v1.
 

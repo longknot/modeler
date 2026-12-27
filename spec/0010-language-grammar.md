@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1180 — Add profile bindings and inline profile selectors.
+
 SPEC-1170 — Extend track_rhs with nested stages and connect calls.
 
 SPEC-1160 — Add one-line named track expressions.
@@ -245,7 +247,8 @@ preset       = "preset" , ident , "{" ,
 assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
-rule         = spline_rule | ordinary_rule | shared_rule | track_binding ;
+rule         = spline_rule | ordinary_rule | shared_rule | track_binding | profile_binding ;
+profile_binding = "rule", ident, "=", profile_call, newline ;
 track_binding = "rule", ident, "=", track_rhs, newline ;
 track_rhs = [ "~" ], ( stage_path | component, "(", stage_path, ")" ) ;
 stage_path = base | "resample", "(", base, ",", numeric_value, ")" ;
@@ -265,7 +268,9 @@ shape_item   = transform | repeat | command | rule_ref ;
 command      = bezierto | profile_command | ident , [ shape ] ;
 bezierto     = "BEZIERTO", "(", pair, ",", pair, ",", pair, [ ",", numeric_value ], ")" ;
 pair         = numeric_value, ",", numeric_value ;
-profile_command = ( "LINETO" | "ALINETO" ) , [ "(" , ident , ")" ] , [ shape ] ;
+profile_call = "profile", "(", ident, ")" ;
+profile_selector = "(", ( ident | profile_call ), ")" ;
+profile_command = ( "LINETO" | "ALINETO" ), [ profile_selector ], [ shape ] ;
 sample_call  = "sample", "(", ident, ",", [ "reverse" ], numeric_value, ")", [ shape ] ;
 rule_ref     = sample_call | ident , [ shape ] ;  (* resolved by the evaluator, EVAL-R011 *)
 repeat       = [ numeric_value ] , [ "/" , numeric_value ] , "*" ,
@@ -377,7 +382,7 @@ isosurface name is also accepted as a command and is preserved
 case-sensitively (`spec/0080`).
 
 `LINETO` and `ALINETO` MAY carry an explicit line-profile selector written as
-`(NAME)` before an optional body (`SPEC-0126`). No other command accepts this
+`(NAME)` or `(profile(NAME))` before an optional body (`SPEC-0126`). No other command accepts this
 selector.
 
 ### Rule references (v1)
@@ -502,7 +507,7 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 | `LANG-E013` | Invalid directive/property value or arity |
 | `LANG-E014` | Unexpected or missing token |
 | `LANG-E015` | Rule name collides case-insensitively with a built-in drawable |
-| `LANG-E016` | Invalid track expression binding, composition or use (SPEC-1160) |
+| `LANG-E016` | Invalid expression binding, composition or use (SPEC-1160, SPEC-1180) |
 
 - Empty input is a valid empty program.
 - Diagnostics carry a `Span`; multiple diagnostics MAY be returned for one parse.
@@ -669,6 +674,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1180 — Add profile bindings and inline profile selectors.
 
 - 2026-12-27 — SPEC-1170 — Extend track_rhs with nested stages and connect calls.
 

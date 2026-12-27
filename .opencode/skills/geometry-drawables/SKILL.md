@@ -19,6 +19,10 @@ SPEC-1130. Cache the layout of an eligible shared sweep by rule identity
 within one retained build. Apply the current placement's frames, reuse
 matching adjoining rings and preserve expanded buffers and triangle order.
 
+SPEC-1180. Named profiles preserve open paths, holes, winding and caps.
+Changing aliases of one source along a sweep adds no path boundaries.
+Keep validation lazy and apply ordinary profile and bevel rules.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

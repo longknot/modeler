@@ -1,6 +1,7 @@
 import type {
   NumberLiteral,
   ParamReference,
+  ProfileExpression,
   RuleIterator,
   Shape,
   TopLevel,
@@ -15,7 +16,7 @@ export interface UnitStatement {
 }
 
 interface Binding {
-  readonly expr: TrackExpression;
+  readonly expr: TrackExpression | ProfileExpression;
   readonly sourceId: number;
 }
 
@@ -33,17 +34,26 @@ const ruleDirectives = new Set([
   'cameratarget',
 ]);
 
+interface Reference {
+  readonly name: string;
+  readonly span: Span;
+}
+
 // Only operand syntax is recursive and is bounded by the parser. Named
 // dependencies may be arbitrarily deep, so visit those on an explicit stack.
-function* references(value: TrackOperand): Generator<TrackOperand> {
-  yield value;
+function* references(value: TrackOperand | ProfileExpression): Generator<Reference> {
+  if ('profile' in value) {
+    yield { name: value.profile, span: value.profileSpan };
+    return;
+  }
+  yield { name: value.track, span: value.trackSpan };
   for (const link of value.links ?? []) yield* references(link.guide);
 }
 
 function* orderedBindings(definitions: Map<string, Binding>, rules: Set<string>, fail: Failure) {
   const active = new Set<string>();
   const done = new Set<string>();
-  const stack: { binding: Binding; refs: Generator<TrackOperand> }[] = [];
+  const stack: { binding: Binding; refs: Generator<Reference> }[] = [];
   function enter(binding: Binding) {
     active.add(binding.expr.name);
     stack.push({ binding, refs: references(binding.expr) });
@@ -62,23 +72,28 @@ function* orderedBindings(definitions: Map<string, Binding>, rules: Set<string>,
         yield frame.binding;
         continue;
       }
-      const { track, trackSpan } = next.value;
-      if (done.has(track)) continue;
-      if (active.has(track)) fail(`Cyclic track binding "${track}"`, trackSpan, sourceId);
-      const child = definitions.get(track);
+      const { name, span } = next.value;
+      if (done.has(name)) continue;
+      if (active.has(name)) fail(`Cyclic rule binding "${name}"`, span, sourceId);
+      const child = definitions.get(name);
       if (child) enter(child);
-      else if (!rules.has(track)) fail(`Unknown source track "${track}"`, trackSpan, sourceId);
+      else if (!rules.has(name)) fail(`Unknown source rule "${name}"`, span, sourceId);
     }
   }
 }
 
-/** Eliminate names before lowering, preserving the original iterator's clock and links. */
-export function bindTrackExpressions(
+function isBinding(item: TopLevel): item is Binding['expr'] {
+  return item.kind === 'trackExpression' || item.kind === 'profileExpression';
+}
+
+/** Flatten track operands and resolve profiles to the original sweep identity. */
+export function bindRuleExpressions(
   units: readonly UnitStatement[],
   count: (arg: NumberLiteral | ParamReference, sourceId: number) => number,
   fail: Failure,
-): readonly UnitStatement[] {
-  if (!units.some(({ statement }) => statement.kind === 'trackExpression')) return units;
+): { units: readonly UnitStatement[]; profiles: ReadonlyMap<string, string> } {
+  const profiles = new Map<string, string>();
+  if (!units.some(({ statement }) => isBinding(statement))) return { units, profiles };
 
   const rules = new Set<string>();
   const definitions = new Map<string, Binding>();
@@ -87,9 +102,9 @@ export function bindTrackExpressions(
   let nextHelper = 0;
   for (const { statement, sourceId } of units) {
     if (statement.kind === 'rule') rules.add(statement.name);
-    if (statement.kind !== 'trackExpression') continue;
+    if (!isBinding(statement)) continue;
     if (definitions.has(statement.name))
-      fail(`Duplicate track binding "${statement.name}"`, statement.span, sourceId);
+      fail(`Duplicate rule binding "${statement.name}"`, statement.span, sourceId);
     definitions.set(statement.name, { expr: statement, sourceId });
   }
 
@@ -142,8 +157,17 @@ export function bindTrackExpressions(
     );
   }
 
+  function track(name: string, span: Span, id: number) {
+    if (profiles.has(name)) fail(`Expected a track, found profile "${name}"`, span, id);
+    return resolved.get(name);
+  }
+
+  function requireProfile(name: string, span: Span, id: number) {
+    if (resolved.has(name)) fail(`Expected a profile, found track "${name}"`, span, id);
+  }
+
   function resolve(value: TrackOperand, id: number): Resolved {
-    const base = resolved.get(value.track);
+    const base = track(value.track, value.trackSpan, id);
     let depth = base?.depth ?? 0;
     let operand = applyStage(
       base?.operand ?? { name: value.track },
@@ -202,19 +226,30 @@ export function bindTrackExpressions(
     return { operand, depth };
   }
 
-  for (const { expr, sourceId } of orderedBindings(definitions, rules, fail))
-    resolved.set(expr.name, resolve(expr, sourceId));
+  for (const { expr, sourceId } of orderedBindings(definitions, rules, fail)) {
+    if (expr.kind === 'profileExpression') {
+      requireProfile(expr.profile, expr.profileSpan, sourceId);
+      profiles.set(expr.name, profiles.get(expr.profile) ?? expr.profile);
+      continue;
+    }
+    // A bare alias inherits a binding's kind. A bare procedural rule
+    // remains a track, regardless of which commands appear in its body.
+    const profile = profiles.get(expr.track);
+    if (profile && !expr.intervals && !expr.component && !expr.inverse && !expr.links)
+      profiles.set(expr.name, profile);
+    else resolved.set(expr.name, resolve(expr, sourceId));
+  }
 
   function requireRule(name: string | undefined, span: Span, id: number) {
     if (name && definitions.has(name))
-      fail(`Track binding "${name}" may only be used as an iterator operand`, span, id);
+      fail(`Expected a procedural rule, found binding "${name}"`, span, id);
   }
 
   function checkShape(shape: Shape, id: number) {
     for (const part of shape.items) {
       if (part.kind === 'command') {
         requireRule(part.name, part.span, id);
-        requireRule(part.profile, part.span, id);
+        if (part.profile) requireProfile(part.profile, part.span, id);
         requireRule(part.rails?.lower, part.span, id);
         requireRule(part.rails?.upper, part.span, id);
       }
@@ -226,10 +261,13 @@ export function bindTrackExpressions(
   const result: UnitStatement[] = [];
   for (const unit of units) {
     const { statement, sourceId } = unit;
-    if (statement.kind === 'trackExpression') continue;
+    if (isBinding(statement)) continue;
     if (statement.kind === 'directive' && ruleDirectives.has(statement.name)) {
       const value = statement.values[0];
-      if (value?.kind === 'identifier') requireRule(value.value, value.span, sourceId);
+      if (value?.kind === 'identifier') {
+        if (statement.name === 'linerule') requireProfile(value.value, value.span, sourceId);
+        else requireRule(value.value, value.span, sourceId);
+      }
     }
     if (
       statement.kind === 'rule' ||
@@ -237,7 +275,7 @@ export function bindTrackExpressions(
       statement.kind === 'selector'
     ) {
       if (definitions.has(statement.name))
-        fail(`Conflicting track binding "${statement.name}"`, statement.span, sourceId);
+        fail(`Conflicting rule binding "${statement.name}"`, statement.span, sourceId);
     }
     if (statement.kind !== 'rule') {
       result.push(unit);
@@ -249,9 +287,9 @@ export function bindTrackExpressions(
       continue;
     }
     const iterators = statement.iterators.map((item) => {
-      const source = resolved.get(item.name);
+      const source = track(item.name, item.span, sourceId);
       const connections = item.connections?.map((link) => {
-        const guide = resolved.get(link.name);
+        const guide = track(link.name, link.span, sourceId);
         return guide ? { ...link, ...guide.operand } : link;
       });
       return {
@@ -262,5 +300,5 @@ export function bindTrackExpressions(
     });
     result.push({ sourceId, statement: { ...statement, iterators } });
   }
-  return result.concat(helpers);
+  return { units: result.concat(helpers), profiles };
 }

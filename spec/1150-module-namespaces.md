@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1180 — Qualify profile bindings and their source references in the declaring scope.
+
 SPEC-1170 — Qualify nested track operands, guides, counts and radii at their declarations.
 
 SPEC-1160 — Qualify track bindings, their sources and interval parameters within the declaring module.
@@ -150,6 +152,8 @@ Optional syntax extends MDG. The existing flat import path remains compatible.
 Explicit exports and sharing geometry across namespaces remain separate work.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1180 — Qualify profile bindings and their source references in the declaring scope.
 
 - 2026-12-27 — SPEC-1170 — Qualify nested track operands, guides, counts and radii at their declarations.
 
