@@ -188,7 +188,11 @@ at one point yield an empty intersection. Empty results sweep no geometry.
 Use `CAP` on any operand to cap the result. An empty result drops this
 request. Generated boundaries get outward normals, zero additive colour
 and weight, and no bevel. Apply colour and material to the sweep.
-Each source and result is limited to 8,192 points. Invalid geometry
+Each operation rounds its intersections to JavaScript numbers. Small
+gaps can survive, so use identical coordinates where edges should meet.
+Each source and result is limited to 8,192 points. Each operation allows
+up to 250,000 interior edge splits, counting a crossing of two edges
+twice. Exceeding either limit or collapsing an edge during rounding
 reports `GEO-E005`.
 
 ## One design, many variations

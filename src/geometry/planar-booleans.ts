@@ -1,14 +1,14 @@
-import clip, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping';
 import type {
   LineProfile,
   LineProfileContour,
   LineProfilePoint,
   ProfileOperator,
 } from '../ir/types.js';
+import { type Pair, type Region, type Ring, clipRegions } from './clipping/index.js';
 import { classifiedPolygons, polygonGroups } from './compound-profile.js';
 
 /** Convert a source only once. Clipping accepts separate polygons with explicit holes. */
-function region(profile: LineProfile): MultiPolygon {
+function region(profile: LineProfile): Region {
   const contours = profile.contours ?? (profile.points.length || profile.closed ? [profile] : []);
   const groups = profile.polygonStarts
     ? polygonGroups(contours, profile.polygonStarts)
@@ -22,30 +22,6 @@ function at<T>(values: readonly T[], index: number): T {
   const value = values[index];
   if (value === undefined) throw Error('Missing polygon element');
   return value;
-}
-
-function comparePoint(a: Pair, b: Pair) {
-  return a[0] - b[0] || a[1] - b[1];
-}
-function compareRing(a: Ring, b: Ring) {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    const order = comparePoint(at(a, i), at(b, i));
-    if (order) return order;
-  }
-  return a.length - b.length;
-}
-
-// Clipping returns CCW exteriors and CW holes, each with a duplicate endpoint.
-function canonical(ring: Ring): Ring {
-  const points = ring.slice(0, -1);
-  if (points.length < 3) throw Error('Degenerate Boolean contour');
-  let first = 0;
-  for (const [i, p] of points.entries()) {
-    if (!Number.isFinite(p[0]) || !Number.isFinite(p[1]))
-      throw Error('Nonfinite Boolean coordinate');
-    if (comparePoint(p, at(points, first)) < 0) first = i;
-  }
-  return points.slice(first).concat(points.slice(0, first));
 }
 
 function contour(points: Ring): LineProfileContour {
@@ -73,7 +49,7 @@ function contour(points: Ring): LineProfileContour {
 }
 
 export function createProfileClipper() {
-  const regions = new WeakMap<LineProfile, MultiPolygon>();
+  const regions = new WeakMap<LineProfile, Region>();
   function input(profile: LineProfile) {
     const cached = regions.get(profile);
     if (cached) return cached;
@@ -82,15 +58,7 @@ export function createProfileClipper() {
     return value;
   }
   return (op: ProfileOperator, profiles: readonly LineProfile[]): LineProfile => {
-    const [first, ...rest] = profiles.map(input);
-    if (!first || !rest.length) throw Error('Expected two or more profiles');
-    const operation = op === 'intersect' ? clip.intersection : clip[op];
-    const polygons = operation(first, ...rest).map((polygon) => {
-      const [outer, ...holes] = polygon.map(canonical);
-      if (!outer) throw Error('Missing exterior');
-      return [outer, ...holes.sort(compareRing)];
-    });
-    polygons.sort((a, b) => compareRing(at(a, 0), at(b, 0)));
+    const polygons = clipRegions(op, profiles.map(input));
     const contours: LineProfileContour[] = [];
     const polygonStarts: number[] = [];
     let count = 0;

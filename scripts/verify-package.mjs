@@ -87,6 +87,17 @@ assert.deepEqual(actual.publishConfig, {
   registry: 'https://registry.npmjs.org/',
 });
 console.log('[API-R034] Installed public-registry metadata and version match.');
+for (const path of paths.filter((p) => /\.c?js\.map$/.test(p))) {
+  const map = JSON.parse(await readFile(join(installed, path.slice('package/'.length)), 'utf8'));
+  for (const source of map.sources) {
+    assert.doesNotMatch(source, /(?:^|\/)(?:polygon-clipping|splaytree|robust-predicates)(?:\/|$)/);
+  }
+}
+const clippingModel = `startshape S
+rule S { MOVETO {} LINETO(SECTION) {z 1} }
+rule SECTION = difference(profile(A),profile(B))
+rule A { VERTEX {} VERTEX {x 2} VERTEX {x 2 y 2} VERTEX {y 2} CLOSE CAP }
+rule B { VERTEX {x .5 y .5} VERTEX {x 1.5 y .5} VERTEX {x 1.5 y 1.5} VERTEX {x .5 y 1.5} CLOSE }`;
 const importTest = `
 import assert from 'node:assert/strict';
 import {VERSION, compileGeometry, exportGLB, createModeler, createModelerAsync, attachOrbitControls} from '@longknot/modeler';
@@ -98,6 +109,9 @@ assert.equal(VERSION, ${JSON.stringify(pkg.version)});
 for (const fn of [createModeler,createModelerAsync,attachOrbitControls,parse,createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend,parseSceneManifest,loadFont]) assert.equal(typeof fn,'function');
 assert.equal(parse('startshape S\\nrule S { BALL { s .2 } }').ok,true);
 assert.equal(parse('rule {').ok,false);
+const clipped = compileGeometry(${JSON.stringify(clippingModel)});
+assert.equal(clipped.ok,true);
+assert.equal(clipped.geometry.positions.length/12,32);
 const snapshot = compileGeometry('startshape S\\nrule S { BALL { s .2 } }');
 assert.equal(snapshot.ok,true);
 assert.equal(new DataView(exportGLB(snapshot.geometry).buffer).getUint32(0,true),0x46546c67);
@@ -199,7 +213,10 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(origin);
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate((model) => {
+    const clipped = Modeler.compileGeometry(model);
+    if (!clipped.ok || clipped.geometry.positions.length / 12 !== 32)
+      throw Error('Installed UMD failed to extrude the clipped profile');
     const canvas = document.querySelector('canvas');
     const view = Modeler.createModeler({ element: canvas });
     try {
@@ -235,7 +252,7 @@ rule S {
     } finally {
       view.dispose();
     }
-  });
+  }, clippingModel);
   assert.equal(result.version, pkg.version);
   assert.ok(result.colored > 20, `No visible geometry: ${JSON.stringify(result)}`);
   assert.equal(result.error, 0);

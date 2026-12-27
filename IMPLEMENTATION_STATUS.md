@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Native planar clipping — 2026-12-27
+
+- Replaced polygon-clipping and removed its two transitive packages.
+  SPEC-1190 and SPEC-0810 verified. Native clipping uses a filtered
+  path and an exact rational arrangement for difficult cases. Each
+  operation retains the existing point limit and permits 250,000
+  interior splits. There is no user precision setting or API change.
+- Compared production with the exact spike and the old adapter from
+  c674740. All 5,232 generated operations matched area and grouping.
+  Nine of 16 MDG meshes matched exactly. At the three-circle XOR
+  junction the result has four pieces instead of three, with the
+  same area and 608 triangles. All 16 installed browser examples
+  retained triangle counts. The UMD is 412,366 bytes, down 18,384
+  (5,153 saved with gzip).
+- Independent review confirmed the fix for an aliased input ring in
+  repeated operands. Node 24 npm run check passed (1,339 passed,
+  21 skipped). npm run test:package passed including ESM, types,
+  notices, source maps and Chromium 148 with software rendering.
+- Next, capture concrete failures as fixtures before further tuning.
+  Dense crossings and coincident edges can cost more than before.
+  No open blockers. Version unchanged, no push or publication.
+  Preserve unrelated untracked spikes and the RND-R215 change in
+  spec/TRACEABILITY-WORKSPACE.md.
+
+## Historical handovers
+
 ### Native clipping experiment — 2026-12-27
 
 - Investigated replacing polygon-clipping per Boolean operation. See
@@ -24,8 +50,6 @@
   shortcuts, a near-contact policy and validation after rounding. Keep
   the two prototypes in spikes. Preserve unrelated untracked spikes and
   the existing RND-R215 workspace report hunk. No push or publication.
-
-## Historical handovers
 
 ### Boolean expression sweep experiment — 2026-12-27
 

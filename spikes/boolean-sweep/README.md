@@ -1,5 +1,10 @@
 # Can one sweep evaluate a whole Boolean expression?
 
+> Historical comparison. Production now uses native clipping. The offline
+> report still works here. To rerun the comparison with the original
+> adapter and dependencies, use a separate checkout of `c674740` and
+> run `npm ci` there first.
+
 [Open the interactive report](./index.html) directly in a browser. Select a
 fixture, switch methods and scrub across the drawing. The gold intervals
 show which combinations of source profiles survive. Expand the source panel

@@ -1,6 +1,11 @@
 # Can Modeler clip profiles without polygon-clipping?
 
-**Yes in a private build. Keep the current dependency in production for now.**
+> Historical comparison. Production now uses native clipping. The offline
+> report still works here. To rerun the comparison with the original
+> adapter and dependencies, use a separate checkout of `c674740` and
+> run `npm ci` there first.
+
+**Both private builds passed the comparison.**
 The native clipper is smaller, and its filtered version was faster on ten of
 the sixteen MDG examples in both fixture orders. Coincident edges and dense
 arrangements still have substantial costs. One XOR example changes how the

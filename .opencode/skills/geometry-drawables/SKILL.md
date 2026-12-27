@@ -26,6 +26,9 @@ Keep validation lazy and apply ordinary profile and bevel rules.
 SPEC-1190. Classify each Boolean source with nonzero winding before
 clipping. Triangulate generated polygon groups separately so point
 contacts between regions do not weaken authored contour validation.
+Keep clipping local to each operation. Use the exact arrangement for
+uncertain signs and shared junctions. Preserve per-operand membership
+when a cached profile occurs twice and round only at operation boundaries.
 
 SPEC-1200. Use direct validation below 32 edges, otherwise adaptive
 bands with a bounded sweep fallback. Preserve inclusive tolerance and

@@ -12,15 +12,11 @@ const notices = ['Bundled third-party software\n'];
 const licenses = {
   earcut: 'LICENSE',
   '@fredli74/typr': 'LICENSE',
-  'polygon-clipping': 'LICENSE.md',
-  'robust-predicates': 'LICENSE',
-  splaytree: 'Readme.md',
 };
 for (const [name, file] of Object.entries(licenses)) {
   const dependency = `${root}/node_modules/${name}`;
   const pkg = JSON.parse(await readFile(`${dependency}/package.json`, 'utf8'));
-  const text = await readFile(`${dependency}/${file}`, 'utf8');
-  const license = (name === 'splaytree' ? text.split('## License')[1] : text)?.trim();
+  const license = (await readFile(`${dependency}/${file}`, 'utf8')).trim();
   if (!license) throw Error(`Missing license for ${name}`);
   notices.push(`${pkg.name}@${pkg.version}\nLicense: ${pkg.license}\n\n${license}\n`);
 }
