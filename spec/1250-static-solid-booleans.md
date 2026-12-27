@@ -49,6 +49,8 @@ source operands on the result.
 - **GEO-R106** (MUST) Boundary validation MUST certify each shell and total volume sign before returning success, falling back to exact arithmetic for any uncertain sign.
 - **GEO-R107** (MUST) A solid MUST defer reduced rational volume summation until a sign requires it or the volume is read, and cache the exact volume per solid.
 - **GEO-R108** (MUST) Exact volume addition MUST return a reduced fraction with positive denominator, using the common-factor shortcut only for two known reduced inputs.
+- **GEO-R109** (MUST) Solid face queries MUST return each overlapping closed binary64 face box exactly once in original index order, pruning disjoint subtrees without changing exact results or diagnostics.
+- **GEO-R110** (MUST) Solid triangle interval comparisons MUST use exact positive-weight coordinates without GCD reduction of temporary crossings, canonicalizing retained endpoints before identity or subdivision.
 
 ## Grammar and Interface
 
@@ -111,6 +113,33 @@ are known reduced, the numerator is coprime to p and q. Reduce against
 h alone, skipping the second GCD for h = 1. Otherwise use the full
 denominator for reduction. Equal denominators may be combined directly.
 Zero results always use 0/1.
+
+Use an operation-local CPU hierarchy over face bounds for cross-operand
+pairs, boundary validation (including rounded output), fragment tests
+and ray parity. Take bounds from the per-axis min and max of correctly
+rounded binary64 vertex coordinates. Parent boxes enclose their children.
+Monotone rounding permits rejection only on strict interval separation.
+Keep equal endpoints, planar faces, zero-width axes and rounded ties.
+No Float32 conversion or epsilon padding participates in this filter.
+
+For each query visit matching face indices in increasing order, restricting
+to indices less than the current face for a boundary self-check. For
+cross-operand pairs, query B for each face of A in original order.
+A point queries its singleton box. For parity ray (1,k,k²), each axis
+ranges from its rounded origin to positive infinity if the component
+is positive and equals the rounded origin otherwise. Keep all existing
+exact tests and retry rules after filtering. Empty sets have no hits.
+Do not reorder caller data or materialize all pairs. Dense overlap can
+still require all pairs.
+
+For a strict edge-plane crossing, weight each homogeneous endpoint
+by the absolute plane evaluation at the opposite endpoint. This yields
+a positive denominator. Compare homogeneous positions by exact cross
+multiplication. No GCD is required when clipping the two intervals or
+checking boundary contacts. Before either operand records a retained
+cut, reduce every endpoint to a positive-weight tuple with no shared
+factor. Use the same tuples for both faces. Existing canonical vertex
+references can be reused. Do not defer normalization of keys or output.
 
 Split faces at boundary intersections, conform shared edges, retain
 outward triangles with material on exactly one side and orient toward
@@ -186,10 +215,19 @@ A failure yields no value. Do not silently drop small triangles.
   inputs including zero, when added, then results match full reduction.
   Given an uneven face tree, when evaluated, then a raw leaf paired
   with a partial sum still uses general reduction.
+- Given shuffled, tied, flat, empty or extreme face bounds, when queried
+  for pairs, contacts, points or rays, then candidates match exhaustive
+  inclusive scans in order. Given a sparse query, disjoint subtrees are
+  skipped. Given indexed Boolean cuts, then exact identity, orientation,
+  materials, checked output and diagnostics match the exhaustive path.
+- Given two triangles with a proper intersection, when their intervals
+  are compared in either order, then no GCD runs, weights are positive
+  and reducing the result gives the same endpoints. Given a cut through
+  several faces, then the retained vertices are canonical and reusable.
 
 ## Test Plan
 
-Library-owned `test/conformance/geometry/solid-booleans.test.ts`.
+Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 
 | Requirement | Test title |
 | --- | --- |
@@ -205,6 +243,10 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts`.
 | GEO-R107 | [GEO-R107] defers and caches exact volume across preparation, cuts and expansion |
 | GEO-R108 | [GEO-R108] reduces raw terms and shortcuts only certified pairs |
 | GEO-R108 | [GEO-R108] guards uneven face trees and combines reduced shells |
+| GEO-R109 | `test/conformance/geometry/solid-spatial.test.ts` — [GEO-R109] matches exhaustive closed-box queries in source order |
+| GEO-R109 | `test/conformance/geometry/solid-spatial.test.ts` — [GEO-R109] prunes sparse queries and preserves rounded ties |
+| GEO-R109 | [GEO-R109] matches exhaustive Boolean selection and validation |
+| GEO-R110 | [GEO-R110] defers crossing reduction until recording canonical endpoints |
 
 ## Parity Notes
 
@@ -212,7 +254,7 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 
 ## Open Questions
 
-Public syntax, acceleration and larger budgets require future decisions.
+Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
 
@@ -254,3 +296,22 @@ Public syntax, acceleration and larger budgets require future decisions.
   21 skipped), 245 box placements, unchanged counterbore GLB and
   independent exact volume comparisons. See spikes/coplanar/README.md
   for separate construction and first-read profiles.
+- 2026-12-27 — Proposed GEO-R109 after profiling exhaustive face scans.
+  Preserve the conservative binary64 bounds and exact contact rules.
+- 2026-12-27 — Approved GEO-R109 under ADR-0009 after checklist
+  self-review and independent spatial_spec_review approval. Closed
+  intervals and stable traversal allow exhaustive reference tests.
+- 2026-12-27 — Implemented GEO-R109. Indexed and exhaustive tests and
+  independent spatial_conformance review passed. Proposed GEO-R110
+  after coordinate GCDs took roughly a third of indexed ball-cut time.
+- 2026-12-27 — Approved GEO-R110 under ADR-0009 after checklist
+  self-review and independent spatial_spec_review approval. Exact
+  comparisons permit temporary scale factors while canonical keys
+  and all externally observable results remain unchanged.
+- 2026-12-27 — Implemented GEO-R110 using positive weights and shared
+  endpoint reduction. Independent spatial_conformance review passed,
+  including 8,100 interval comparisons with the original algorithm.
+- 2026-12-27 — Verified GEO-R109 and GEO-R110 with npm run check
+  (1,374 passed, 21 skipped), 245 box placements, a byte-identical
+  counterbore GLB and 49 complete comparisons to 295236c. Timings
+  and CPU profiles are in spikes/coplanar/README.md.

@@ -7,6 +7,7 @@ import {
   type Points,
   type Result,
   at,
+  canonical,
   cartesian,
   checked,
   corners,
@@ -20,6 +21,7 @@ import {
   triangle,
 } from './exact.js';
 import { type SolidOperation, fragmentWinding } from './selection.js';
+import { FaceIndex } from './spatial.js';
 import { subdivide } from './subdivision.js';
 
 export function prepareSolid(mesh: IntermediateGeometry): Result<Solid> {
@@ -48,15 +50,15 @@ export function prepareSolid(mesh: IntermediateGeometry): Result<Solid> {
   });
 }
 
-function winding(op: SolidOperation, input: 0 | 1, face: Face, part: Points, other: Face[]) {
+function winding(op: SolidOperation, input: 0 | 1, face: Face, part: Points, other: FaceIndex) {
   // The homogeneous sum is strictly interior. A shared region may
   // straddle the other mesh's internal diagonal. Either incident face
   // there gives the same answer because their oriented planes agree.
   const [a, b, c] = part;
   const p: Tuple = [a[0] + b[0] + c[0], a[1] + b[1] + c[1], a[2] + b[2] + c[2], a[3] + b[3] + c[3]];
   const xyz = cartesian(p);
-  for (const f of other) {
-    if (f.bounds.some(([lo, hi], i) => at(xyz, i) < lo || at(xyz, i) > hi)) continue;
+  for (const id of other.point(xyz)) {
+    const f = at(other.faces, id);
     if (distance(f, p) || !covers(f, p)) continue;
     requireSolid(
       face.t.every((q) => !distance(f, q)),
@@ -66,7 +68,7 @@ function winding(op: SolidOperation, input: 0 | 1, face: Face, part: Points, oth
     const aligned = dot(face.n, f.n) > 0n;
     return aligned === (op !== 'difference') ? 1 : 0;
   }
-  return fragmentWinding(op, input, inside(p, other));
+  return fragmentWinding(op, input, inside(p, other, xyz));
 }
 
 export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<Solid> {
@@ -77,6 +79,7 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
     );
     const inputs = [a, b] as const;
     const shapes = inputs.map((m) => m.faces.map((t) => triangle(corners(m.vertices, t))));
+    const indexes = shapes.map((fs) => new FaceIndex(fs));
     // High-valence fans may report the same contact once per face pair.
     const hits = shapes.map((fs) =>
       fs.map(() => ({ lines: new Map<string, Tuple[]>(), points: new Set<string>() })),
@@ -96,10 +99,12 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
     // The boundary of a coplanar patch is also a cut by the adjacent
     // nonparallel walls of a closed mesh. Internal coplanar diagonals
     // need no overlay because the first operand owns coincident material.
+    const right = at(indexes, 1);
     for (const [i, f] of at(shapes, 0).entries())
-      for (const [j, g] of at(shapes, 1).entries()) {
-        const line = meet(f, g);
-        if (!line?.length) continue;
+      for (const j of right.query(f)) {
+        const hit = meet(f, at(right.faces, j));
+        if (!hit?.length) continue;
+        const line = hit.map(canonical);
         record(0, i, line);
         record(1, j, line);
       }
@@ -125,7 +130,7 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
           splits.byFace.get(i) ?? [],
         );
         for (const t of pieces) {
-          const w = winding(op, k, f, t, at(shapes, 1 - k));
+          const w = winding(op, k, f, t, at(indexes, 1 - k));
           if (!w) continue;
           const src = at(m.sources, i);
           faces.push([intern(t[0]), intern(t[w > 0 ? 1 : 2]), intern(t[w > 0 ? 2 : 1])]);

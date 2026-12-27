@@ -2,6 +2,7 @@ import type { Vec3 } from '../../ir/index.js';
 import { binary64, dyadic, gcd, sign } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
 import type { GeometryDiagnostic } from '../types.js';
+import type { FaceIndex } from './spatial.js';
 
 export type Result<T> =
   | { ok: true; value: T }
@@ -38,7 +39,7 @@ export function add([a, b]: Fraction, [c, d]: Fraction, inputs: FractionInputs =
   const k = gcd(n, reduced ? h : w);
   return k === 1n ? [n, w] : [n / k, w / k];
 }
-function reduce(x: bigint, y: bigint, z: bigint, w: bigint): Tuple {
+export function canonical([x, y, z, w]: Tuple): Tuple {
   const k = gcd(gcd(x, y), gcd(z, w)) * (w < 0n ? -1n : 1n);
   return [x / k, y / k, z / k, w / k];
 }
@@ -46,7 +47,7 @@ export function exactPoint(p: Vec3): Tuple {
   requireSolid(p.every(Number.isFinite), 'Nonfinite position');
   const [[x, i], [y, j], [z, k]] = [dyadic(p[0]), dyadic(p[1]), dyadic(p[2])] as const;
   const m = Math.max(i, j, k);
-  return reduce(x << BigInt(m - i), y << BigInt(m - j), z << BigInt(m - k), 1n << BigInt(m));
+  return canonical([x << BigInt(m - i), y << BigInt(m - j), z << BigInt(m - k), 1n << BigInt(m)]);
 }
 export function cartesian([x, y, z, w]: Tuple): Vec3 {
   const [a, b] = binary64({ x, y, w });
@@ -93,7 +94,8 @@ export function triangle(t: Points) {
   return { t, n, bounds };
 }
 export type Face = ReturnType<typeof triangle>;
-export function separated(a: Face, b: Face) {
+export type Box = Pick<Face, 'bounds'>;
+export function separated(a: Box, b: Box) {
   return a.bounds.some(([lo, hi], i) => {
     const [l, h] = at(b.bounds, i);
     return lo > h || hi < l;
@@ -111,9 +113,13 @@ function section(t: Points, f: Face) {
     const s = distance(f, a);
     const d = distance(f, b);
     if (!s) hit.push(a);
-    else if (s * d < 0n) {
-      const x = (i: number) => s * at(b, i) - d * at(a, i);
-      hit.push(reduce(x(0), x(1), x(2), x(3)));
+    else if (d && s < 0n !== d < 0n) {
+      // Opposite signs give a positive-weight representative in either
+      // edge direction. Interval comparisons ignore the common factor.
+      const left = d < 0n ? -d : d;
+      const right = s < 0n ? -s : s;
+      const x = (i: number) => left * at(a, i) + right * at(b, i);
+      hit.push([x(0), x(1), x(2), x(3)]);
     }
   }
   return hit;
@@ -123,7 +129,8 @@ export function compare(a: Tuple, b: Tuple) {
   return sign(x) || sign(y) || sign(z);
 }
 // A nonparallel pair meets in a closed interval, possibly a point.
-// A null result denotes a common plane. Never round interval endpoints.
+// A null result denotes a common plane. Endpoints are exact but may
+// be unreduced. Canonicalize before keying, never for comparisons alone.
 export function meet(a: Face, b: Face): Tuple[] | null {
   if (separated(a, b)) return [];
   const u = section(a.t, b);
@@ -143,16 +150,12 @@ export function meet(a: Face, b: Face): Tuple[] | null {
 
 // Exact ray parity. Retry when a ray hits a triangle boundary or
 // lies entirely in a supporting plane.
-export function inside(p: Tuple, faces: readonly Face[]) {
-  const xyz = cartesian(p);
+export function inside(p: Tuple, index: FaceIndex, xyz = cartesian(p)) {
   direction: for (let k = 0n; k < 64n; k++) {
     const ray: V = [1n, k, k * k];
     let odd = false;
-    for (const f of faces) {
-      // All trial rays have nonnegative components. Strictly disjoint
-      // rounded intervals imply disjoint exact intervals by monotonicity.
-      if (f.bounds.some(([lo, hi], i) => at(xyz, i) > hi || (!at(ray, i) && at(xyz, i) < lo)))
-        continue;
+    for (const id of index.point(xyz, ray)) {
+      const f = at(index.faces, id);
       const d = distance(f, p);
       const s = dot(f.n, ray);
       if (!s) {

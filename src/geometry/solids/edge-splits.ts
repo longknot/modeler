@@ -1,6 +1,7 @@
-import { gcd, sign } from '../clipping/rational.js';
+import { sign } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
 import type { GeometryDiagnostic } from '../types.js';
+import { canonical } from './exact.js';
 
 type Event = readonly [face: number, point: Tuple];
 export type SplitPlan =
@@ -26,11 +27,6 @@ function strictlyBetween(a: Tuple, b: Tuple, p: Tuple) {
   const w = p[2] * a[3] - a[2] * p[3];
   return x * v === y * u && x * w === z * u && y * w === z * v;
 }
-function canonical([x, y, z, w]: Tuple): Tuple {
-  const d = gcd(gcd(x, y), gcd(z, w));
-  return [x / d, y / d, z / d, w / d];
-}
-
 const key = (a: number, b: number) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 const invalid = (message: string): SplitPlan => ({
   ok: false,

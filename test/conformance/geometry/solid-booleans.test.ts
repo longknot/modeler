@@ -12,6 +12,7 @@ import {
   prepareSolid,
   solidBuffers,
 } from '../../../src/geometry/solids/index.js';
+import { FaceIndex } from '../../../src/geometry/solids/spatial.js';
 import { stream } from './linerule-helpers.js';
 
 function ok<T>(r: Result<T>) {
@@ -367,4 +368,66 @@ it('[GEO-R108] guards uneven face trees and combines reduced shells', () => {
   } finally {
     sums.mockRestore();
   }
+});
+
+it('[GEO-R109] matches exhaustive Boolean selection and validation', () => {
+  function run() {
+    const a = from(box());
+    const b = from(box(-1, -1, 1, 2, 2, 2, '1 .3 0'));
+    const part = apply('difference', a, b);
+    const contact = combineSolids('union', a, from(box(2, 2)));
+    const gap = apply('union', a, from(box(2 + 2 ** -30)));
+    return { part, buffers: solidBuffers(part), contact, unsafe: solidBuffers(gap) };
+  }
+  const indexed = run();
+  expect(indexed.buffers.ok).toBe(true);
+  expect(indexed.contact.ok).toBe(false);
+  expect(indexed.unsafe.ok).toBe(false);
+  const scan = vi.spyOn(FaceIndex.prototype, 'query').mockImplementation(function (
+    this: FaceIndex,
+    box,
+    limit = this.faces.length,
+  ) {
+    return this.faces.flatMap((f, i) => (i < limit && !exact.separated(f, box) ? [i] : []));
+  });
+  try {
+    expect(run()).toEqual(indexed);
+    expect(scan).toHaveBeenCalled();
+  } finally {
+    scan.mockRestore();
+  }
+});
+
+it('[GEO-R110] defers crossing reduction until recording canonical endpoints', () => {
+  // At x = 0 the horizontal triangle spans y = 0..2. The second
+  // triangle spans y = -1..1 there, with opposite z on its two sides.
+  const a = exact.triangle([
+    [-1n, 0n, 0n, 2n],
+    [1n, 0n, 0n, 1n],
+    [-1n, 6n, 0n, 2n],
+  ]);
+  const b = exact.triangle([
+    [0n, -1n, -1n, 1n],
+    [0n, -1n, 1n, 1n],
+    [0n, 3n, 1n, 1n],
+  ]);
+  const reverse = ([p, q, r]: exact.Points) => exact.triangle([p, r, q]);
+  const flipped = reverse(a.t);
+  const gcd = vi.spyOn(rational, 'gcd');
+  try {
+    const cuts = [exact.meet(a, b), exact.meet(b, flipped)];
+    expect(gcd).not.toHaveBeenCalled();
+    for (const cut of cuts) {
+      expect(cut?.every((p) => p[3] > 0n)).toBe(true);
+      expect(cut?.map(exact.canonical)).toEqual([
+        [0n, 0n, 0n, 1n],
+        [0n, 1n, 0n, 1n],
+      ]);
+    }
+  } finally {
+    gcd.mockRestore();
+  }
+  const part = apply('difference', from(box()), from(drill(0.875, 2)));
+  expect(part.vertices.map(exact.canonical)).toEqual(part.vertices);
+  expect(apply('intersect', part, from(box())).volume).toEqual(part.volume);
 });

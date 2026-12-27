@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Indexed solid queries and deferred normalization — 2026-12-27
+
+- SPEC-1250 GEO-R109 uses a CPU hierarchy over closed binary64 face
+  boxes for ordered pair, point and parity queries. GEO-R110 compares
+  positive-weight crossings without reduction, canonicalizing retained
+  endpoints before recording keys. No renderer or public API changes.
+- Full npm run check passed (1,374 passed, 21 skipped). Independent
+  reviews and 20 targeted tests passed. Compared complete
+  results of 49 operations against 295236c, including both ball cases.
+  The 245 box placements and byte-identical stepped bore GLB passed.
+- See spikes/coplanar/README.md for the CPU profile and reproduce timings
+  with node --import tsx spikes/coplanar/volume-check.mjs. Construction
+  medians fell from 858 to 422 ms and 946 to 475 ms for two ball cuts.
+  Boundary validation and fragment classification are now the leading
+  stages. Dense overlap can still produce all pairs.
+- Next investigate GEO-E011 during Float32 conversion on both ball cuts.
+  Keep exact contact and checked output guarantees. Public syntax,
+  adaptive predicates and larger budgets remain open. Local commit only.
+  Leave unrelated workspace report edits and untracked spikes alone.
+
+## Historical handovers
+
 ### Hybrid GCD for solid volume and cost profile — 2026-12-27
 
 - SPEC-1250 GEO-R108 lets one adder reduce partial sums against the
@@ -25,8 +47,6 @@
   Exact intersection coordinate reduction is still significant on the
   overlapping candidates. No decision yet on adaptive predicates.
   Local commit only. Keep the unrelated workspace report and spikes.
-
-## Historical handovers
 
 ### Certified solid volume signs and lazy exact measurement — 2026-12-27
 

@@ -15,6 +15,7 @@ import {
   side,
   triangle,
 } from './exact.js';
+import { FaceIndex } from './spatial.js';
 import { Volume } from './volume.js';
 
 export interface Source {
@@ -129,11 +130,16 @@ export function boundary(
     sources[i] = { ...src, reversed: !src.reversed };
   }
   const groups = connected(faces, repair, flipFace);
-  for (const [i, f] of shapes.entries()) for (let j = 0; j < i; j++) checkPair(f, at(shapes, j));
-  const skins = groups.map((ids) => ids.map((i) => at(shapes, i)));
+  const index = new FaceIndex(shapes);
+  for (const [i, f] of shapes.entries())
+    for (const j of index.query(f, i)) checkPair(f, at(shapes, j));
+  const skins =
+    groups.length === 1
+      ? [index]
+      : groups.map((ids) => new FaceIndex(ids.map((i) => at(shapes, i))));
   const volumes: Volume[] = [];
   const shells = groups.map((indices, s) => {
-    const sample = at(at(skins, s), 0).t[0];
+    const sample = at(at(skins, s).faces, 0).t[0];
     const depth = skins.filter((skin, j) => j !== s && inside(sample, skin)).length;
     const count = new Set(indices.flatMap((i) => at(faces, i))).size;
     const genus = 1 - (count - indices.length / 2) / 2;

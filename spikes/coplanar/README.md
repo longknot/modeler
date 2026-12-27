@@ -84,10 +84,10 @@ and avoids overlaying every internal diagonal from the other mesh.
 The original experiment below builds a full overlay for comparison.
 
 Keep inputs and results within 4,096 triangles and subdivisions within
-128 points per source triangle. Pair testing can take quadratic time and
-completing a face can take cubic time in the local point count. This
-path targets modest meshes. The next performance investigation should
-measure spatial indexing against these same fixtures.
+128 points per source triangle. The [CPU face index](../../src/geometry/solids/spatial.ts)
+prunes disjoint boxes. Dense overlap can still produce a quadratic
+number of pairs, and completing a face can take cubic time in the
+local point count. See [measurements](#indexed-queries-and-deferred-reduction).
 
 ## One selection rule
 
@@ -265,13 +265,56 @@ rows. These percentages overlap the stage totals. GCD took 84.9% and
 91.8% of the separate first-read profiles. On the counterbore, face-pair
 validation was the largest measured construction stage at 44.3%.
 
-Both ball cases scan 921,600 input triangle pairs. Only 2,986 and 2,063
+Before indexing, both ball cases scanned 921,600 input triangle pairs. Only 2,986 and 2,063
 pairs respectively survive the existing inclusive bounding-box test.
 Output validation likewise visits 813,450 and 857,395 pairs, with
-11,198 and 11,527 overlapping bounds. A spatial index could avoid
-enumerating disjoint pairs. Measure its effect separately from the cost
-of exact constructions on overlapping bounds. Keep grazing contacts and
-deterministic pair ordering in any comparison.
+11,198 and 11,527 overlapping bounds.
+
+### Indexed queries and deferred reduction
+
+The renderer BVHs assume Float32 input, with GPU packing or draw ranges.
+The earlier experiment refitted a GPU partition. Library solids can lie
+outside Float32 range and already have binary64 bounds, so GEO-R109
+builds a CPU tree directly over these boxes. Each query orders its
+candidates by original face index. Only strict separation can discard a
+pair. The same index serves singleton point queries and positive parity
+rays. Preparation and Float32 conversion use the same boundary audit.
+
+GEO-R110 keeps temporary crossings in positive-weight homogeneous
+coordinates. Comparing two intervals only needs cross multiplication.
+A retained endpoint is reduced before it is used as a key or sent to
+either operand. This also removes GCD work from boundary contact checks.
+
+Construction medians in milliseconds from three local runs per column
+of `node --import tsx spikes/coplanar/volume-check.mjs` on Node 24.24.0.
+The fixtures and timing boundaries match the previous table.
+
+| Case | Baseline `295236c` | Index only | Index and deferred reduction |
+| --- | ---: | ---: | ---: |
+| Counterbore | 394 | 430 | 360 |
+| Translated balls | 858 | 636 | 422 |
+| Rotated balls | 946 | 694 | 475 |
+
+The smaller counterbore showed no clear indexing benefit. The two
+larger cases took about half the previous time with both changes.
+Across 49 operations the revised results matched `295236c` including
+vertices, faces, source data, volumes, buffers and diagnostics. Both
+ball differences still fail Float32 expansion with GEO-E011.
+
+The follow-up V8 construction profile used the same sampling procedure.
+Approximate shares include callees. The GCD row cuts across stages.
+
+| Stage | Translated balls | Rotated balls | Counterbore |
+| --- | ---: | ---: | ---: |
+| Boundary face validation | 27.5% | 33.4% | 40.4% |
+| Fragment classification | 28.6% | 19.9% | 17.7% |
+| Subdivision | 12.0% | 16.4% | 18.2% |
+| GCD self time, index alone | 33.9% | 35.9% | 19.9% |
+| GCD self time, both changes | 4.1% | 5.9% | 3.2% |
+
+Optional first exact volume reads remain separate. GCD still dominates
+those reads. The next construction experiments should focus on
+face validation and classification while preserving exact contact rules.
 
 ## Limits of the original experiment
 
