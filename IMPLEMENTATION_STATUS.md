@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Non-convex intersection experiment — 2026-12-27
+
+- Open spikes/nonconvex-intersection/index.html offline. Its README covers
+  the two inputs, selectable cuts and optional read-only lathe diagnostic.
+  Reused the earlier spike's attribute interpolation helper. No production,
+  grammar, dependency, playground or spec changes.
+- Section triangle pairs with exact rational predicates, subdivide both
+  faces and classify centroids by ray parity. Check every source transition
+  against a seam and every shell independently. The U and bar give four
+  closed loops and two watertight solids, volume 8 each. Two offset U
+  shapes give one shell of volume 36. Eight standalone cases, GLB validation,
+  prior compiled-MDG checks and offline Chromium desktop/mobile tests passed.
+  The first full run was interrupted. Node 24 npm run check passed on
+  rerun with 1,348 tests passed and 21 skipped.
+- lathe.mjs with the gallery's lathe-vase.mdg prepares the vase alone in
+  memory. Identifying the 96-step ring closure and the two axial poles
+  gives 20,544 triangles, one closed shell and successful Float32 checks.
+  This assumes that specific construction. No vase cut yet.
+- Next consider spatial indexing for ray queries and triangle pairs, then
+  a transverse cut on a small lathe. The spike requires genus-zero shells.
+  Coplanar pairs, branching seams and general contact remain open.
+  Preserve the pre-existing RND-R215 workspace report edit and unrelated
+  untracked spikes. No push or publication.
+
+## Historical handovers
+
 ### Exact supporting planes for profile meshes — 2026-12-27
 
 - SPEC-1220 adds internal prepareConvexProfile in src/geometry/convex.ts
@@ -27,8 +53,6 @@
   grammar or package version change.
 - Preserve the existing RND-R215 workspace report edit and unrelated
   untracked spikes. No push or publication.
-
-## Historical handovers
 
 ### Internal indexed geometry — 2026-12-27
 

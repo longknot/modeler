@@ -1,0 +1,14 @@
+startshape BAR
+
+rule BAR {
+  MATERIAL { basecolor 1 .31 .065 metallicity .32 glossiness .52 }
+  MOVETO { y 3 z -2 }
+  LINETO(SECTION) { z 5 }
+}
+rule SECTION {
+  VERTEX { x -2 }
+  VERTEX { x -2 y 2 }
+  VERTEX { x 7 y 2 }
+  VERTEX { x 7 }
+  CLOSE CAP
+}

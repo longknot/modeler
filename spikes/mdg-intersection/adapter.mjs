@@ -209,7 +209,7 @@ function unit(n) {
   const length = Math.hypot(...n);
   return length ? n.map((x) => x / length) : n;
 }
-function expand(surface, sources, meshes, solids) {
+export function expand(surface, sources, meshes, solids) {
   const positions = [];
   const colors = [];
   const normals = [];

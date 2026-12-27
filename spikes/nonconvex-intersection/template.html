@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Non-convex intersection · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ef;color:#143137;font:15px/1.5 system-ui,sans-serif}
+main{width:min(100% - 40px,1040px);margin:32px auto}
+header,nav,footer,.tools,.stats{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small{font:600 12px monospace;letter-spacing:1.6px;color:#367469}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.12;letter-spacing:-.04em;margin:8px 0}
+p{margin:4px 0 16px}
+button,select,a{border-radius:8px;border:1px solid #becdc7;background:#fdfefa;color:inherit;font:600 14px system-ui;cursor:pointer;padding:10px 14px}
+a,[aria-pressed=true]{background:#145e57;color:white;text-decoration:none;border-color:#145e57}
+button:hover,select:hover,a:hover{box-shadow:0 0 0 2px #76aba9}
+nav{margin:14px 0 10px;justify-content:start;gap:6px}
+.tools{margin-left:auto;font-size:14px}
+input{accent-color:#14685d;vertical-align:middle}
+section{overflow:hidden;border-radius:16px;background-color:#102931;color:#fff}
+canvas{display:block;width:100%;height:auto;touch-action:none;cursor:grab;background:radial-gradient(ellipse at center,#25495755,transparent 74%),radial-gradient(#9acace23 .8px,transparent 1px) center/20px 20px}
+canvas:focus-visible{outline:2px solid #83e9cb;outline-offset:-3px}
+canvas:active{cursor:grabbing}
+.stats{padding:14px 24px;color:#b1ccce;font-size:14px;border-top:1px solid #ffffff22}
+b{font:600 19px monospace;color:#fff;margin-right:4px}
+footer{padding:16px 0}
+footer span{max-width:680px}
+details{border-top:1px solid #c9d6d3;padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+@media(max-width:720px){
+ main{width:calc(100% - 24px);margin:18px auto}
+ nav{display:grid;grid-template-columns:repeat(2,1fr)}
+ .tools{grid-column:span 2;margin:0}
+ .stats{gap:4px;padding:12px;font-size:12px}
+ b{display:block}
+ select,header label{width:100%}
+ .panes{grid-template-columns:1fr!important}figure+figure{border-top:1px solid #ffffff22}
+}
+
+.panes{display:grid;grid-template-columns:1fr 1fr}
+figure{margin:0;min-width:0}
+figure+figure{border-left:1px solid #ffffff22}
+figcaption{padding:16px 18px 0;color:#cee0e3;font-size:14px}
+.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+i{display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px}
+</style>
+<main>
+<header>
+<div><small>MODELER.JS &nbsp; / &nbsp; GEOMETRY LAB</small>
+<h1>Non-convex intersection</h1></div>
+<label><select id="case" aria-label="Cut position"></select></label>
+</header>
+<nav aria-label="Inspect input">
+<button id="fork" aria-pressed="true">A · Fork</button>
+<button id="bar" aria-pressed="false">B · Cutter</button>
+<div class="tools"><label><input id="edges" type="checkbox"> Mesh edges</label>
+<button id="reset">Reset view</button></div>
+</nav>
+<section>
+<div class="panes">
+<figure><figcaption>01 &nbsp; Input · gray fragments are discarded</figcaption><canvas width="920" height="700" id="source" tabindex="0" aria-label="Input with selected fragments. Drag or use arrow keys to rotate."></canvas></figure>
+<figure><figcaption>02 &nbsp; Intersection · <span id="breakdown"></span></figcaption><canvas width="920" height="700" id="result" tabindex="0" aria-label="Intersection. Drag or use arrow keys to rotate."></canvas></figure>
+</div>
+<div class="stats" aria-live="polite">
+<span><b id="parts"></b> <span id="unit">solids</span></span><span><b id="loops"></b> seam loops</span><span><b id="triangles"></b> triangles</span><span><b id="volume"></b> volume</span>
+</div>
+</section>
+<footer><span class="legend"><span><i style="background:#27b89e"></i>Fork</span><span><i style="background:#ff9348"></i>Cutter</span>Drag either model to rotate both.</span>
+<a id="download" download>Download cut ↓ GLB</a></footer>
+<details><summary>View MDG sources</summary><pre id="mdg"></pre></details>
+</main>
+<script>
+/*SCRIPT*/
+</script>
+</html>

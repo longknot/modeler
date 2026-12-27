@@ -1,0 +1,18 @@
+startshape FORK
+
+rule FORK {
+  MATERIAL { basecolor .045 .62 .54 metallicity .25 glossiness .52 }
+  MOVETO { z -1 }
+  LINETO(U) { z 2 }
+}
+rule U {
+  VERTEX {}
+  VERTEX { y 6 }
+  VERTEX { x 2 y 6 }
+  VERTEX { x 2 y 2 }
+  VERTEX { x 4 y 2 }
+  VERTEX { x 4 y 6 }
+  VERTEX { x 6 y 6 }
+  VERTEX { x 6 }
+  CLOSE CAP
+}

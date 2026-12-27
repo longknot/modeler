@@ -1,0 +1,311 @@
+import { turn } from '../../src/geometry/clipping/rational.ts';
+import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
+import { expandGeometry } from '../../src/geometry/intermediate.ts';
+import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
+import { auditExact } from '../face-subdivision/audit.mjs';
+import { subdivideExact } from '../face-subdivision/subdivide.mjs';
+import {
+  cartesian,
+  cross,
+  cycle,
+  dot,
+  gcd,
+  key,
+  normal,
+  offset,
+  point,
+  projection,
+} from '../folded-seam/fold.mjs';
+import { expand } from '../mdg-intersection/adapter.mjs';
+import { auditShell, emit, planeOf } from '../tetra-section/section.mjs';
+
+function check(ok, why) {
+  if (!ok) throw Error(why);
+}
+function reduce(p) {
+  const d = p.reduce(gcd, 0n) * (p[3] < 0n ? -1n : 1n);
+  return p.map((x) => x / d);
+}
+const distance = (n, p) => dot(n, p) - n[3] * p[3];
+function add([x, w], [y, v]) {
+  const a = x * v + y * w;
+  const b = w * v;
+  const d = gcd(a, b);
+  return [a / d, b / d];
+}
+function neighbours(faces) {
+  const edges = new Map();
+  const adjacent = faces.map(() => []);
+  for (const [i, t] of faces.entries())
+    for (const [a, b] of cycle(t)) {
+      const id = key(a, b);
+      if (!edges.has(id)) edges.set(id, []);
+      edges.get(id).push([i, a]);
+    }
+  for (const uses of edges.values()) {
+    check(uses.length === 2, 'open or non-manifold edge');
+    const [[i, a], [j, b]] = uses;
+    adjacent[i].push([j, a === b]);
+    adjacent[j].push([i, a === b]);
+  }
+  return adjacent;
+}
+function groups(faces) {
+  const adjacent = neighbours(faces);
+  const reverse = new Map();
+  const parts = [];
+  for (const start of faces.keys()) {
+    if (reverse.has(start)) continue;
+    const ids = new Set([start]);
+    reverse.set(start, false);
+    for (const i of ids)
+      for (const [j, flip] of adjacent[i]) {
+        const sign = reverse.get(i) !== flip;
+        if (reverse.has(j)) check(reverse.get(j) === sign, 'non-orientable surface');
+        else {
+          reverse.set(j, sign);
+          ids.add(j);
+        }
+      }
+    parts.push([...ids]);
+  }
+  return { parts, reverse };
+}
+
+// Winding cannot be inferred by testing a concave shell against its own
+// planes. Propagate it across edges, then choose positive signed volume.
+export function operand(source) {
+  const r = buildIntermediateGeometry(stream(source));
+  check(r.ok, JSON.stringify(r.diagnostics));
+  const m = r.mesh;
+  check(
+    m.bones.every((b) => b === 0),
+    'expected static geometry',
+  );
+  const vertices = m.positions.map(point);
+  const original = Array.from({ length: m.indices.length / 3 }, (_, i) =>
+    m.indices.slice(i * 3, i * 3 + 3),
+  );
+  return { ...orient(vertices, original), original, buffers: expandGeometry(m) };
+}
+
+export function orient(vertices, original) {
+  const { parts, reverse } = groups(original);
+  check(parts.length === 1, 'expected one connected shell');
+  const faces = original.map((t, i) => (reverse.get(i) ? t.slice().reverse() : t.slice()));
+  let sum = [0n, 1n];
+  for (const t of faces) {
+    const [a, b, c] = t.map((i) => vertices[i]);
+    sum = add(sum, [dot(a, cross(b, c)), a[3] * b[3] * c[3]]);
+  }
+  if (sum[0] < 0n) for (const t of faces) t.reverse();
+  const { volume } = auditShell(vertices, faces, false);
+  const triangles = faces.map((t) => t.map((i) => vertices[i]));
+  const planes = triangles.map((t) => planeOf(...t));
+  return { vertices, faces, volume, triangles, planes };
+}
+
+function section(tri, plane) {
+  const hits = [];
+  for (const [a, b] of cycle(tri)) {
+    const u = distance(plane, a);
+    const v = distance(plane, b);
+    if (!u) hits.push(a);
+    if (u * v < 0n) hits.push(reduce(a.map((x, k) => u * b[k] - v * x)));
+  }
+  return hits;
+}
+function compare(p, q, axis) {
+  const d = p[axis] * q[3] - q[axis] * p[3];
+  return d < 0n ? -1 : d ? 1 : 0;
+}
+// Section each triangle by the other's plane. Their common interval
+// is ordered along any nonconstant coordinate of the intersection line.
+export function crossing(a, b, na = planeOf(...a), nb = planeOf(...b)) {
+  const p = section(a, nb);
+  check(p.length !== 3, 'coplanar candidate');
+  if (p.length < 2) return null;
+  const q = section(b, na);
+  if (q.length < 2) return null;
+  const axis = cross(na, nb).findIndex(Boolean);
+  check(axis >= 0, 'parallel planes');
+  const cmp = (i, j) => compare(i, j, axis);
+  p.sort(cmp);
+  q.sort(cmp);
+  const first = cmp(p[0], q[0]) > 0 ? p[0] : q[0];
+  const last = cmp(p[1], q[1]) < 0 ? p[1] : q[1];
+  return cmp(first, last) < 0 ? [first, last] : null;
+}
+
+function centroid([a, b, c]) {
+  const w = a[3] * b[3] * c[3];
+  return reduce(
+    [0, 1, 2]
+      .map((k) => a[k] * b[3] * c[3] + b[k] * a[3] * c[3] + c[k] * a[3] * b[3])
+      .concat(3n * w),
+  );
+}
+
+// Classify an interior sample of a fragment. A ray hitting a shared edge
+// or vertex is ambiguous. Retry deterministically instead of nudging it.
+export function inside(p, mesh) {
+  direction: for (let k = 0n; k < 64n; k++) {
+    const ray = [1n, k, k * k];
+    let hits = 0;
+    for (const [i, n] of mesh.planes.entries()) {
+      const d = distance(n, p);
+      const s = dot(n, ray);
+      if (!s) {
+        if (!d) continue direction;
+        continue;
+      }
+      if (d * s > 0n) continue;
+      const q = reduce([p[0] * s - d, p[1] * s - d * k, p[2] * s - d * k * k, p[3] * s]);
+      const signs = cycle(mesh.triangles[i]).map(([a, b]) =>
+        dot(n, cross(offset(b, a), offset(q, a))),
+      );
+      if (signs.some((x) => x < 0n)) continue;
+      check(d !== 0n, 'sample on boundary');
+      if (signs.some((x) => !x)) continue direction;
+      hits++;
+    }
+    return hits % 2 === 1;
+  }
+  throw Error('ray retries exhausted');
+}
+
+function split(tri, cuts) {
+  if (!cuts.length) return [tri];
+  const { project, lift } = projection(tri);
+  const xy = tri.map(project);
+  const lines = cuts.map((pair) => pair.map(project));
+  const pieces = subdivideExact(xy, lines);
+  auditExact(xy, lines, pieces);
+  const lifted = pieces.points.map(lift);
+  const flip = turn(...xy) < 0;
+  return pieces.triangles.map((t) => {
+    const out = t.map((i) => lifted[i]);
+    return flip ? out.reverse() : out;
+  });
+}
+
+function bounds(points) {
+  const xyz = points.map(cartesian);
+  return [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...xyz.map((p) => p[k]))));
+}
+function overlaps([lo, hi], [min, max]) {
+  return lo.every((x, k) => x <= max[k] && min[k] <= hi[k]);
+}
+
+function loops(seams) {
+  const map = new Map();
+  for (const [u, v] of seams)
+    for (const [a, b] of [
+      [u, v],
+      [v, u],
+    ]) {
+      if (!map.has(a)) map.set(a, []);
+      map.get(a).push(b);
+    }
+  const seen = new Set();
+  let count = 0;
+  for (const start of map.keys()) {
+    if (seen.has(start)) continue;
+    count++;
+    const ids = new Set([start]);
+    for (const id of ids) {
+      const next = map.get(id);
+      check(next.length === 2, 'open or branching seam');
+      for (const j of next) ids.add(j);
+      seen.add(id);
+    }
+  }
+  return count;
+}
+
+export function intersect(a, b) {
+  const inputs = [a, b];
+  const boxes = inputs.map((m) => m.triangles.map(bounds));
+  const cuts = inputs.map((m) => m.faces.map(() => []));
+  const vertices = [];
+  const faces = [];
+  const origins = [];
+  const seams = [];
+  const discarded = [];
+  const ids = new Map();
+  function intern(p) {
+    const k = p.join();
+    if (!ids.has(k)) {
+      ids.set(k, vertices.length);
+      vertices.push(p);
+    }
+    return ids.get(k);
+  }
+  for (const [i, t] of a.triangles.entries())
+    for (const [j, u] of b.triangles.entries()) {
+      if (!overlaps(boxes[0][i], boxes[1][j])) continue;
+      const hit = crossing(t, u, a.planes[i], b.planes[j]);
+      if (!hit) continue;
+      cuts[0][i].push(hit);
+      cuts[1][j].push(hit);
+      seams.push(hit.map(intern));
+    }
+  const count = loops(seams);
+  for (const [input, m] of inputs.entries())
+    for (const [triangle, t] of m.triangles.entries()) {
+      for (const piece of split(t, cuts[input][triangle])) {
+        if (inside(centroid(piece), inputs[1 - input])) {
+          faces.push(piece.map(intern));
+          origins.push({ input, triangle });
+        } else discarded.push({ input, triangle, points: piece });
+      }
+    }
+  // Every transition between operands must coincide with one registered cut.
+  const boundary = new Set();
+  const owners = new Map();
+  for (const [i, t] of faces.entries())
+    for (const [u, v] of cycle(t)) {
+      const id = key(u, v);
+      const from = origins[i].input;
+      if (owners.has(id) && owners.get(id) !== from) boundary.add(id);
+      owners.set(id, from);
+    }
+  check(
+    boundary.size === seams.length && seams.every(([u, v]) => boundary.has(key(u, v))),
+    'cut and output seams disagree',
+  );
+  const parts = groups(faces)
+    .parts.map((indices) => {
+      const skin = indices.map((i) => faces[i]);
+      const { volume } = auditShell(vertices, skin, false);
+      const box = bounds([...new Set(skin.flat())].map((i) => vertices[i]));
+      return { skin, cap: [], volume, bounds: box };
+    })
+    .sort((l, r) => l.bounds[0][0] - r.bounds[0][0]);
+  const volume = parts.reduce((s, p) => add(s, p.volume), [0n, 1n]);
+  const rounded = faces.length ? emit(vertices, parts, volume) : null;
+  if (rounded) check(rounded.ok, rounded.issue);
+  return {
+    vertices,
+    faces,
+    origins,
+    inputs,
+    discarded,
+    parts,
+    volume,
+    rounded,
+    seams,
+    loops: count,
+  };
+}
+
+export function output(result) {
+  check(result.faces.length, 'empty mesh');
+  const { inputs } = result;
+  return expand(
+    result,
+    inputs.map((m) => m.buffers),
+    inputs.map((m) => ({ faces: m.original })),
+    inputs,
+  );
+}
