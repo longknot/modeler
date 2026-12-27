@@ -29,6 +29,18 @@ const views = {
     'Near plug · detail',
     'The cylinder intersects the near and far walls separately.',
   ],
+  difference: [
+    [0.08, 0.06],
+    [0.6, 0.32],
+    'Inside the bore · near wall',
+    'Subtracting the cylinder opens both walls. Orange shows the bore lining.',
+  ],
+  union: [
+    [1.01, 0.3],
+    [1.32, 0.22],
+    'Exposed cylinder surfaces',
+    'The bar extends through the vase and bridges its hollow interior.',
+  ],
   crossed: [
     [1.02, 0.37],
     [1.02 + Math.PI, -0.37],
@@ -48,17 +60,20 @@ function select() {
   el('genus').textContent = cuts[mode].genera.join(', ');
   faces = mesh.faces;
   detail =
-    mode === 'cylinder'
-      ? faces.filter((t) => t[1][1] < 0)
-      : mode === 'crossed'
-        ? faces
-        : faces.filter((t) => t[0] === 1);
+    mode === 'difference'
+      ? faces.filter((t) => t[0] === 1 && t[1][1] < 0)
+      : mode === 'cylinder'
+        ? faces.filter((t) => t[1][1] < 0)
+        : mode === 'crossed'
+          ? faces
+          : faces.filter((t) => t[0] === 1);
   const [primary, secondary, label, note] = views[mode];
   preset = primary;
   angle = secondary;
   el('label').textContent = el('cut').selectedOptions[0].textContent;
   el('section').textContent = label;
-  el('material').textContent = mode === 'crossed' ? 'Second vase' : 'Cut surface';
+  el('material').textContent =
+    mode === 'crossed' ? 'Second vase' : mode === 'union' ? 'Cylinder' : 'Cut surface';
   el('note').textContent = note;
   el('loops').textContent = mesh.loops;
   el('segments').textContent = mesh.segments;
@@ -82,7 +97,8 @@ function reset() {
   show(...preset);
 }
 function update() {
-  draw(el('slices'), detail, ...angle, el('edges').checked);
+  const context = el('cut').value === 'difference' ? faces : detail;
+  draw(el('slices'), context, ...angle, el('edges').checked, detail);
   show(yaw, pitch);
 }
 el('edges').onchange = update;

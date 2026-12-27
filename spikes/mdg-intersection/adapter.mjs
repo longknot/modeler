@@ -219,7 +219,7 @@ export function expand(surface, sources, meshes, solids) {
   const remap = new Map();
   const xyz = surface.vertices.map(cartesian);
   for (const [i, t] of surface.faces.entries()) {
-    const { input, triangle } = surface.origins[i];
+    const { input, triangle, reversed } = surface.origins[i];
     const src = sources[input];
     const id = src.materialIds?.[triangle] ?? legacy;
     if (id === legacy) materialIds.push(legacy);
@@ -244,7 +244,8 @@ export function expand(surface, sources, meshes, solids) {
         );
       colors.push(...interpolate(src.colors, 4));
       weights.push(...interpolate(src.weights, 4));
-      const n = unit(interpolate(src.normals, 3));
+      const original = unit(interpolate(src.normals, 3));
+      const n = reversed ? original.map((x) => -x) : original;
       normals.push(...(dot(n, outward) > 0 ? n : outward));
     }
   }

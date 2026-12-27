@@ -16,6 +16,7 @@ import {
   intersect,
   operand,
   output,
+  partition,
 } from './intersect.mjs';
 import { pairs, rayCandidates, tree } from './spatial.mjs';
 // After translation by the first vertex, two exact corners on the upper
@@ -129,7 +130,8 @@ const scenarios = [
 for (const [name, source, volumes, genera = volumes.map(() => 0)] of scenarios) {
   const b = operand(source);
   const stats = {};
-  const r = intersect(a, b, { stats });
+  const plan = partition(a, b, { stats });
+  const r = plan.select('intersect');
   assert.deepEqual(
     r.parts.map((p) => p.genus),
     genera,
@@ -158,7 +160,8 @@ for (const [name, source, volumes, genera = volumes.map(() => 0)] of scenarios) 
     const touching = r.faces.map((t) => t.map((v) => (v === j ? i : v)));
     assert.throws(() => auditComponents(r.vertices, touching), /components share a vertex/);
   }
-  const reference = intersect(a, b, { indexed: false });
+  const exhaustive = partition(a, b, { indexed: false });
+  const reference = exhaustive.select('intersect');
   assert.deepEqual(r, reference, name);
   assert(stats.pairTests <= stats.allPairs && stats.rayTests < stats.allRayTriangles);
   if (name === 'fork-cut') {
@@ -171,7 +174,8 @@ for (const [name, source, volumes, genera = volumes.map(() => 0)] of scenarios) 
     name,
   );
   assert.deepEqual(r.volume, [BigInt(volumes.reduce((x, y) => x + y, 0)), 1n]);
-  const swapped = intersect(b, a);
+  const swappedPlan = partition(b, a);
+  const swapped = swappedPlan.select('intersect');
   assert.deepEqual(
     swapped.parts.map((p) => p.genus),
     genera,
@@ -179,6 +183,55 @@ for (const [name, source, volumes, genera = volumes.map(() => 0)] of scenarios) 
   const keys = (m) => m.vertices.map((p) => p.join()).sort();
   assert.deepEqual(keys(swapped), keys(r));
   assert.deepEqual(swapped.volume, r.volume);
+  const rays = stats.rays;
+  const union = plan.select('union');
+  assert.deepEqual(union, exhaustive.select('union'));
+  assert.deepEqual(union.seams, r.seams);
+  assert.deepEqual(union.volume, swappedPlan.select('union').volume);
+  assert.deepEqual(addFraction(union.volume, r.volume), addFraction(a.volume, b.volume));
+  if (name === 'contained') {
+    // A minus a wholly internal B needs a nested, negatively oriented shell.
+    assert.throws(() => plan.select('difference'), /nonpositive volume/);
+    assert.deepEqual(swappedPlan.select('difference').faces, []);
+  } else {
+    const difference = plan.select('difference');
+    assert.deepEqual(difference, exhaustive.select('difference'));
+    assert.deepEqual(difference.seams, r.seams);
+    assert.deepEqual(addFraction(difference.volume, r.volume), a.volume);
+    assert.deepEqual(addFraction(swappedPlan.select('difference').volume, r.volume), b.volume);
+    if (name === 'aligned') {
+      assert.equal(r.faces.length, 156);
+      assert.deepEqual(union.volume, [120n, 1n]);
+      assert.deepEqual(difference.volume, [40n, 1n]);
+      assert.equal(difference.parts.length, 5);
+    }
+    for (const selected of [union, difference]) {
+      const buffers = output(selected);
+      const expanded = adapt(buffers);
+      const parts = auditComponents(expanded.vertices.map(point), expanded.faces);
+      assert.deepEqual(
+        parts.map((p) => p.genus),
+        selected.parts.map((p) => p.genus),
+      );
+      for (const [i, origin] of selected.origins.entries()) {
+        const reversed = selected === difference && origin.input === 1;
+        assert.equal(!!origin.reversed, reversed);
+        const source = selected.inputs[origin.input].triangles[origin.triangle];
+        const triangle = selected.faces[i].map((j) => selected.vertices[j]);
+        const n = normal(...triangle);
+        assert.equal(dot(n, normal(...source)) < 0n, reversed);
+        if (reversed) {
+          const axis = n.map((v) => Number(v));
+          for (let offset = 9 * i; offset < 9 * (i + 1); offset += 3)
+            assert(dot(axis, [...buffers.normals.slice(offset, offset + 3)]) > 0);
+        }
+      }
+      const { issues } = await validator.validateBytes(exportGLB(buffers));
+      assert.equal(issues.numWarnings + issues.numErrors, 0, JSON.stringify(issues.messages));
+    }
+  }
+  assert.equal(stats.rays, rays);
+  assert.deepEqual(r, plan.select('intersect'));
   assert.deepEqual(r, intersect(a, b));
   if (r.faces.length) {
     assert(r.rounded.ok && r.rounded.relativeError < 1e-6);

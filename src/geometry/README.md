@@ -36,6 +36,19 @@ placement even when the transformed positions have lost exact planarity.
 Other commands supply the source command index only. Ordinary builds omit
 the topology and placement capture. This interface is private to the library.
 
+## Solid fragments
+
+[Solid helpers](solids/index.ts) implement [SPEC-1240](../../spec/1240-solid-fragments.md).
+For one prepared, indexed solid, `planEdgeSplits` takes exact positions,
+oriented faces and seam endpoints tagged by face index. Supply each
+affected face with its ordered boundary points even if it has no cutting
+segment. Use a separate plan per operand.
+
+After classification, `fragmentWinding` returns 0 to discard a fragment,
+1 to retain it and −1 to reverse both winding and normals. The complete
+Boolean pipeline remains in the [non-convex experiment](../../spikes/nonconvex-intersection/README.md).
+Neither helper is a public package export.
+
 ## Convex profile preparation
 
 [`prepareConvexProfile(mesh)`](convex.ts) consumes a successful, unmodified

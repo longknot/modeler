@@ -10,7 +10,7 @@ import { cartesian, gcd, point } from '../folded-seam/fold.mjs';
 import { adapt } from '../mdg-intersection/adapter.mjs';
 import { auditShell, emit, number } from '../tetra-section/section.mjs';
 import { checkComplement, checkRing } from './annulus.mjs';
-import { inside, intersect, operand, orient, output } from './intersect.mjs';
+import { inside, operand, orient, output, partition } from './intersect.mjs';
 import { closedLathe } from './sweep.mjs';
 
 const here = (name) => new URL(name, import.meta.url);
@@ -73,7 +73,8 @@ for (const mode of selected) {
     mode === 'crossed' ? crossed() : operand(top ? mdg.replaceAll('y -1 ', 'y 4 ') : mdg);
   const stats = {};
   console.time(mode);
-  const result = intersect(vase, cutter, { stats });
+  const split = partition(vase, cutter, { stats });
+  const result = split.select('intersect');
   assert.deepEqual(
     result.parts.map((p) => p.genus),
     mode === 'cylinder' ? [0, 0] : [top ? 1 : 0],
@@ -112,6 +113,30 @@ for (const mode of selected) {
       result.parts.some((p) => p.bounds[1][2] < 0) && result.parts.some((p) => p.bounds[0][2] > 0),
     );
   } else assert.equal(result.loops, 3);
+  await validateExport(mode, result, cutter, 'intersect');
+  if (mode === 'cylinder') {
+    for (const [op, genus] of [
+      ['difference', 2],
+      ['union', 1],
+    ]) {
+      const selected = split.select(op);
+      assert.deepEqual(selected.seams, result.seams);
+      assert.deepEqual(
+        selected.parts.map((p) => p.genus),
+        [genus],
+      );
+      assert.deepEqual(
+        addFraction(selected.volume, result.volume),
+        op === 'union' ? addFraction(vase.volume, cutter.volume) : vase.volume,
+      );
+      assert(selected.rounded.ok && selected.rounded.maxPartError < 1e-6);
+      console.log(op, selected.faces.length, 'triangles', number(selected.volume), 'volume');
+      await validateExport(op, selected, cutter, op);
+    }
+  }
+}
+
+async function validateExport(mode, result, cutter, op) {
   const cut = output(result);
   const roundtrip = adapt(cut);
   assert.equal(roundtrip.vertices.length, result.vertices.length);
@@ -135,7 +160,7 @@ for (const mode of selected) {
   if (exhaustive || options.includes('--verify-audit')) {
     const label = exhaustive ? 'Exhaustive traversal and audit' : 'Exhaustive planar audit';
     console.time(label);
-    const ref = intersect(vase, cutter, { indexed: !exhaustive, indexAudit: false });
+    const ref = partition(vase, cutter, { indexed: !exhaustive, indexAudit: false }).select(op);
     console.timeEnd(label);
     for (const field of ['volume', 'vertices', 'faces', 'seams', 'origins', 'discarded'])
       assert.deepEqual(result[field], ref[field], field);

@@ -48,6 +48,10 @@ try {
     if (process.argv[5])
       await page.screenshot({ path: `${process.argv[5]}${id}.png`, fullPage: true });
   }
+  await page.selectOption('#case', 'aligned');
+  assert.equal(await page.textContent('#genus'), '2');
+  assert.equal(await page.textContent('#triangles'), '156');
+  assert.equal(await page.textContent('#volume'), '16');
   await page.selectOption('#case', 'oblique');
   assert.equal(await page.textContent('#parts'), '2');
   await page.click('#bar');
@@ -83,21 +87,20 @@ try {
   await page.check('#edges');
   assert.notEqual(await snap(), startView);
   await page.uncheck('#edges');
-  for (const [id, count, segments, loops] of [
+  for (const [id, count, segments, loops, genus = '0'] of [
     ['horizontal', '9,984', '384', '2'],
-    ['upper', '12,096', '384', '2'],
+    ['upper', '12,096', '384', '2', '1'],
     ['oblique', '15,042', '402', '2'],
-    ['cylinder', '996', '370', '4'],
+    ['cylinder', '996', '370', '4', '0, 0'],
+    ['difference', '21,028', '370', '4', '2'],
+    ['union', '21,120', '370', '4', '1'],
     ['crossed', '1,260', '394', '3'],
   ]) {
     await page.selectOption('#cut', id);
     assert.equal(await page.textContent('#triangles'), count);
     assert.equal(await page.textContent('#segments'), segments);
     assert.equal(await page.textContent('#loops'), loops);
-    assert.equal(
-      await page.textContent('#genus'),
-      id === 'upper' ? '1' : id === 'cylinder' ? '0, 0' : '0',
-    );
+    assert.equal(await page.textContent('#genus'), genus);
     if (['horizontal', 'upper', 'oblique'].includes(id)) {
       const [center, ring] = await page.locator('#slices').evaluate((c) => {
         const ctx = c.getContext('2d');

@@ -67,7 +67,16 @@ async function page(name, template, code, script) {
 const data = JSON.stringify({ fork, cases }).replaceAll('<', '\\u003c');
 await page('index.html', 'template.html', `const data=${data};`, 'viewer.mjs');
 const cuts = {};
-for (const id of ['vase-cut', 'horizontal', 'upper', 'oblique', 'cylinder', 'crossed']) {
+for (const id of [
+  'vase-cut',
+  'horizontal',
+  'upper',
+  'oblique',
+  'cylinder',
+  'difference',
+  'union',
+  'crossed',
+]) {
   const glb = (await readFile(here(`${id}.glb`))).toString('base64');
   cuts[id] = { glb, genera: topology(glb) };
 }

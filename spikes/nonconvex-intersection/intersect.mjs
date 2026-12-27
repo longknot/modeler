@@ -1,6 +1,7 @@
 import { binary64, turn } from '../../src/geometry/clipping/rational.ts';
 import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
 import { expandGeometry } from '../../src/geometry/intermediate.ts';
+import { fragmentWinding, planEdgeSplits } from '../../src/geometry/solids/index.ts';
 import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
 import { auditExact } from '../face-subdivision/audit.mjs';
 import { subdivideExact } from '../face-subdivision/subdivide.mjs';
@@ -202,12 +203,12 @@ export function defer(a, b, c) {
   );
 }
 
-function split(tri, cuts, indexed, stats) {
-  if (!cuts.length) return [tri];
+function split(tri, cuts, rim, indexed, stats) {
+  if (!cuts.length && !rim.length) return [tri];
   const { project, lift } = projection(tri);
   const xy = tri.map(project);
   const lines = cuts.map((pair) => pair.map(project));
-  const pieces = subdivideExact(xy, lines, defer);
+  const pieces = subdivideExact(xy, lines, defer, rim.map(project));
   const lifted = pieces.points.map(lift);
   for (const cell of pieces.faces) stats.flips += stabilize(lifted, cell.triangles);
   auditExact(xy, lines, pieces, { indexed: indexed && lines.length > 1 });
@@ -277,16 +278,48 @@ export function auditComponents(vertices, faces) {
     .sort((l, r) => l.bounds[0][0] - r.bounds[0][0]);
 }
 
-export function intersect(a, b, { indexed = true, stats = {}, indexAudit = indexed } = {}) {
+export function intersect(a, b, options) {
+  return partition(a, b, options).select('intersect');
+}
+
+// Split and classify once, retaining source triangle IDs for every operation.
+export function partition(a, b, { indexed = true, stats = {}, indexAudit = indexed } = {}) {
   const inputs = [a, b];
   const trees = indexed ? inputs.map((m) => tree(m.triangles)) : [];
   Object.assign(stats, { flips: 0, rays: 0, rayTests: 0, allRayTriangles: 0 });
   const candidates = indexed ? pairs(trees[0], trees[1], stats) : exhaustive(a, b);
   const cuts = inputs.map((m) => m.faces.map(() => []));
+  const segments = [];
+  for (const [i, j] of candidates) {
+    const hit = crossing(a.triangles[i], b.triangles[j], a.planes[i], b.planes[j]);
+    if (!hit) continue;
+    cuts[0][i].push(hit);
+    cuts[1][j].push(hit);
+    segments.push(hit);
+  }
+  const fragments = [];
+  for (const [input, m] of inputs.entries()) {
+    const events = [];
+    for (const [id, lines] of cuts[input].entries())
+      for (const line of lines) for (const p of line) events.push([id, p]);
+    const plan = planEdgeSplits(m.vertices, m.faces, events);
+    if (!plan.ok) throw Error(plan.diagnostics[0].message);
+    for (const [triangle, t] of m.triangles.entries()) {
+      const rim = plan.byFace.get(triangle) ?? [];
+      for (const points of split(t, cuts[input][triangle], rim, indexAudit, stats)) {
+        const within = inside(centroid(points), inputs[1 - input], trees[1 - input], stats);
+        fragments.push({ input, triangle, points, within });
+      }
+    }
+  }
+  return { select: (op) => assemble(op, inputs, segments, fragments) };
+}
+
+function assemble(op, inputs, segments, fragments) {
+  check(['intersect', 'union', 'difference'].includes(op), 'unknown solid operation');
   const vertices = [];
   const faces = [];
   const origins = [];
-  const seams = [];
   const discarded = [];
   const ids = new Map();
   function intern(p) {
@@ -297,23 +330,19 @@ export function intersect(a, b, { indexed = true, stats = {}, indexAudit = index
     }
     return ids.get(k);
   }
-  for (const [i, j] of candidates) {
-    const hit = crossing(a.triangles[i], b.triangles[j], a.planes[i], b.planes[j]);
-    if (!hit) continue;
-    cuts[0][i].push(hit);
-    cuts[1][j].push(hit);
-    seams.push(hit.map(intern));
-  }
+  const seams = segments.map((hit) => hit.map(intern));
   const count = loops(seams);
-  for (const [input, m] of inputs.entries())
-    for (const [triangle, t] of m.triangles.entries()) {
-      for (const piece of split(t, cuts[input][triangle], indexAudit, stats)) {
-        if (inside(centroid(piece), inputs[1 - input], trees[1 - input], stats)) {
-          faces.push(piece.map(intern));
-          origins.push({ input, triangle });
-        } else discarded.push({ input, triangle, points: piece });
-      }
+  for (const { input, triangle, points, within } of fragments) {
+    const winding = fragmentWinding(op, input, within);
+    if (!winding) {
+      discarded.push({ input, triangle, points });
+      continue;
     }
+    const ids = points.map(intern);
+    if (winding < 0) ids.reverse();
+    faces.push(ids);
+    origins.push(winding < 0 ? { input, triangle, reversed: true } : { input, triangle });
+  }
   // Every transition between operands must coincide with one registered cut.
   const boundary = new Set();
   const owners = new Map();

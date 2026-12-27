@@ -342,6 +342,9 @@
 | GEO-R092 | 1230-compound-cap-boundaries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-cap-boundaries.test.ts` |
 | GEO-R093 | 1230-compound-cap-boundaries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-cap-boundaries.test.ts` |
 | GEO-R094 | 1230-compound-cap-boundaries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/compound-cap-boundaries.test.ts` |
+| GEO-R095 | 1240-solid-fragments.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-fragments.test.ts` |
+| GEO-R096 | 1240-solid-fragments.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-fragments.test.ts` |
+| GEO-R097 | 1240-solid-fragments.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-fragments.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

@@ -38,6 +38,11 @@ caps. Validate boundary and interior edges and area on the original XY
 points. Retry with a shear only on failure, then subdivide exactly
 collinear edges and revalidate before accepting any repaired result.
 
+SPEC-1240. Keep solid helpers internal to `src/geometry/solids/`.
+Share exact seam points by indexed edge before subdividing either
+incident face. Select fragments after classification. Reverse the
+retained cutter surfaces and normals for subtraction.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

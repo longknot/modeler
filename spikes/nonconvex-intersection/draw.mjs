@@ -1,5 +1,5 @@
 // Orthographic software depth buffer. The arms can obscure each other.
-export function draw(canvas, triangles, yaw, pitch, wire) {
+export function draw(canvas, triangles, yaw, pitch, wire, focus = triangles) {
   const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
   const sub = (a, b) => a.map((v, i) => v - b[i]);
   const cross = ([x, y, z], [u, v, w]) => [y * w - z * v, z * u - x * w, x * v - y * u];
@@ -10,7 +10,7 @@ export function draw(canvas, triangles, yaw, pitch, wire) {
   const project = (p) => [dot(p, right), -dot(p, up), dot(p, eye)];
   const w = canvas.width;
   const h = canvas.height;
-  const projected = triangles.flatMap((t) => t.slice(1).map(project));
+  const projected = focus.flatMap((t) => t.slice(1).map(project));
   const span = (k) => {
     const values = projected.map((p) => p[k]);
     const l = Math.min(...values);
@@ -51,10 +51,10 @@ export function draw(canvas, triangles, yaw, pitch, wire) {
     const lu = line(u);
     const lv = line(v);
     const lt = line(t);
-    const x0 = Math.floor(Math.min(a[0], b[0], c[0]));
-    const x1 = Math.ceil(Math.max(a[0], b[0], c[0]));
-    const y0 = Math.floor(Math.min(a[1], b[1], c[1]));
-    const y1 = Math.ceil(Math.max(a[1], b[1], c[1]));
+    const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+    const x1 = Math.min(w - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+    const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+    const y1 = Math.min(h - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
     for (let y = y0; y <= y1; y++)
       for (let x = x0; x <= x1; x++) {
         const i = y * w + x;

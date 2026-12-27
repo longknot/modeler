@@ -1,11 +1,42 @@
-# Non-convex intersection
+# Non-convex solid Booleans
+
+Open the [drilled vase](vase.html#difference) offline. Compare the
+[intersection](vase.html#cylinder) and [union](vase.html#union) from the
+same cylinder through both walls. The detail pane shows the near bore,
+one plug or the exposed surfaces of the cylinder. The bar is solid.
+
+| Operation | Result | Triangles | Genus by shell | Volume |
+| --- | --- | ---: | --- | ---: |
+| [Intersection](cylinder.glb) | Two plugs | 996 | 0, 0 | 0.017595 |
+| [Difference](difference.glb) | Drilled vase | 21,028 | 2 | 0.641865 |
+| [Union](union.glb) | Vase with transverse bar | 21,120 | 1 | 1.078622 |
+
+All three results share four seam loops and 370 seam edges. Volumes in
+the table are rounded. The generator checks both volume identities with
+exact fractions before writing the exports.
+
+```js
+const pieces = partition(vase, cylinder);
+const plugs = pieces.select('intersect');
+const drilled = pieces.select('difference');
+const combined = pieces.select('union');
+```
+
+`partition` computes triangle intersections, subdivides both operands
+and classifies each fragment once. Selection keeps inside fragments for
+intersection, outside fragments for union, or A outside B and B inside
+A for difference. Reverse both winding and normals on the retained walls
+of B for difference. Each selection runs a fresh topology audit.
+`intersect(a, b)` remains available for a single intersection.
+
+## Other examples
 
 Open [a block beside a frame](index.html#mixed) or [a double frame](index.html#double)
 to compare solid topology. **Genus by solid** counts through-holes in each
 connected shell, ordered by minimum X in model coordinates.
 
 Open the [horizontal cut](vase.html#horizontal) offline. Use the selector
-to inspect six intersections. Drag the result or use the arrow keys to
+to inspect the six intersections, difference and union. Drag the result or use the arrow keys to
 rotate it. **Mesh edges** reveals the triangles on both views. The viewer
 reads each embedded GLB and downloads the same bytes. Teal faces come
 from the first operand and orange faces from the second.
@@ -14,11 +45,14 @@ Open [the fork examples](index.html) offline. Select **Fork** or **Cutter** to s
 which fragments of that input survive. Gray fragments are discarded.
 Rotate the two views together by dragging or using the arrow keys. Toggle
 **Mesh edges** to inspect subdivision. The selector switches between
-seven precomputed cuts. Each result downloads as a static GLB.
+eight precomputed cuts. Each result downloads as a static GLB.
 
 The [default GLB](fork-cut.glb) contains two disconnected shells. Teal faces
 come from [fork.mdg](fork.mdg) and orange faces from [bar.mdg](bar.mdg).
-All clipping lives under `spikes/`. No change to production MDG or the API.
+The experimental pipeline uses the library’s private [SPEC-1240
+helpers](../../src/geometry/solids/index.ts) for shared edge splits and
+fragment selection. The complete solid operations remain in `spikes/`.
+MDG syntax and the public API are unchanged.
 
 ## Automatic genus detection
 
@@ -114,6 +148,7 @@ conversion to Float32.
 | Block and frame | 2 | 14 | 112 |
 | Separate frames | 2 | 12 | 156 |
 | Double frame | 1 | 16 | 172 |
+| [Aligned double frame](index.html#aligned) | 1 | 16 | 156 |
 | Across base only, y in [0.5,1.5] | 1 | 12 | 68 |
 | Outside the fork | 0 | 0 | 0 |
 | Inside the empty notch | 0 | 0 | 0 |
@@ -133,14 +168,16 @@ overlap area by depth 2 gives the expected volume 36.
 2. Check triangle bounding boxes. For each candidate, section both triangles
    against each other's planes. Intersect the two intervals on their common
    line and give both faces the same exact segment. Require closed seam loops.
-3. Project each affected triangle, subdivide it with the existing
+3. Register exact seam endpoints by source edge within each operand.
+   Pass them to both adjacent faces, including faces that have no cutting
+   segment of their own. Project each affected triangle, subdivide it with the existing
    [planar experiment](../face-subdivision/README.md) and lift the corners
    onto the original face plane. Check triangle orientation after rounding,
    try alternate diagonals within each cell and audit the planar pieces.
 4. Classify each fragment centroid against the opposite solid by ray parity.
    Retry deterministically if the ray meets an edge, vertex or coplanar
-   plane. Keep inside fragments with their original material and corner
-   provenance. This also handles containment with no crossing segments.
+   plane. Select fragments according to the requested operation and
+   preserve source materials and corner provenance.
 5. Check every transition between operands against the registered cuts.
    Find components through shared edges. Audit each separately for opposite
    edge use, vertex links, nonzero areas and positive signed volume. Infer genus.
@@ -167,14 +204,17 @@ does no operand repair.
 
 With both Y offsets removed, the cutter passes input validation at genus 2
 and volume 80. The `mixed` and `frames` placements also pass intersection.
-The aligned `double` placement (bar at Y = 1) still fails the output
-edge audit with and without the BVH. Keep that separate from the input
-cap regression when investigating face subdivision.
+The [aligned double frame](index.html#aligned) at Y = 1 previously had
+four T-junctions where the seam met a fork triangle at a single point.
+Sharing split points closes all four. Intersection gives volume 16,
+union gives 120 and subtraction leaves five solids totalling 40.
 
 This experiment targets transverse cuts. It rejects coplanar triangle
 candidates with overlapping bounding boxes, even if the triangles are
 disjoint. Point contacts, overlapping edges, branching seams and nested
-cavity shells have no general policy. A ray has at most 64 candidate
+cavity shells have no general policy. Subtracting a fully enclosed
+cutter currently fails the positive volume check on the inner shell.
+The reverse subtraction gives an empty result. A ray has at most 64 candidate
 directions. The planar triangulator and Float32 conversion can still
 reject thin fragments. There is no tolerance-based repair.
 
@@ -192,7 +232,7 @@ denominator for the orientation tests. Skipping fraction reduction here
 also speeds up the exhaustive reference. Stored seam vertices still use
 canonical coordinates.
 
-All eleven small cases compare the entire result with `indexed: false`.
+All twelve small cases compare the entire result with `indexed: false`.
 The checks also cover 243 point classifications, negative and tangent rays,
 and separate bounds whose endpoints coincide when rounded to Float32.
 
@@ -295,7 +335,8 @@ node spikes/nonconvex-intersection/browser.mjs
 
 The viewer build reads the checked-in GLBs. To regenerate all of them
 from a sibling playground checkout, run the following before `build.mjs`.
-`--verify-audit` repeats each intersection with exhaustive planar validation
+`--cylinder` alone regenerates the three cylinder operations.
+`--verify-audit` repeats each selection with exhaustive planar validation
 and compares exact volume, vertices, faces, seams, classifications,
 provenance and GLB bytes. Both passes use the triangle BVH. `--verify`
 also disables the BVH for the reference run and is much slower, especially

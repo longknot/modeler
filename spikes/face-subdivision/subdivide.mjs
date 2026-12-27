@@ -16,7 +16,7 @@ const edgeKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
 // The input is a triangle and independent segments, rather than filled rings.
 // Intersect all segments, including the rim, before discarding exterior pieces.
-function split(corners, cuts) {
+function split(corners, cuts, boundaryPoints) {
   if (corners.length !== 3) throw Error('expected triangle');
   const orientation = turn(...corners);
   if (!orientation) throw Error('degenerate triangle');
@@ -37,6 +37,14 @@ function split(corners, cuts) {
   });
   function insert(e, p) {
     if (compare(e.u, p) * compare(e.v, p) <= 0) e.nodes.add(p);
+  }
+  // A seam can meet a neighbouring face at only one point. Include that
+  // point in the rim, without inventing a zero-length cutting segment.
+  for (const point of boundaryPoints) {
+    const p = intern(point);
+    for (const side of segments.slice(0, 3)) {
+      if (!turn(side.u, side.v, p)) insert(side, p);
+    }
   }
   if (segments.length > 8192) throw Error('contour index limit');
   visitContourPairs(segments, (i, j) => {
@@ -240,8 +248,8 @@ export function subdivide(source, cuts) {
 
 // Projected edge hits are already reduced homogeneous triples. Preserve
 // their identity through splitting. Only the broad phase needs doubles.
-export function subdivideExact(source, cuts, defer) {
-  const { points, edges } = split(source, cuts);
+export function subdivideExact(source, cuts, defer, boundaryPoints = []) {
+  const { points, edges } = split(source, cuts, boundaryPoints);
   const faces = cells(points, edges).map((rings) => triangulate(points, rings, defer));
   return { points, edges, faces, triangles: faces.flatMap((f) => f.triangles) };
 }
