@@ -59,8 +59,10 @@ The library keeps exact coordinates through the chain. For Float32
 conversion it can contract an edge whose endpoints become identical
 if its two incident triangles supply exactly the common neighbours.
 It then checks the surviving orientations, contacts, shell depths and
-genus. Equal coordinates on unrelated shells are rejected. The original
-corner attributes stay attached to each surviving triangle.
+genus. Equal coordinates on unrelated shells are rejected. Each emitted
+corner gets its attributes from the original source triangle. See
+[the diagonal retry](#float32-diagonal-retry) for cuts that fail the first
+audit.
 
 | Second operation | Exact library triangles | Emitted triangles | Genus |
 | --- | ---: | ---: | ---: |
@@ -229,8 +231,8 @@ wedge, shared-plane and counterbore exports.
 `volume-check.mjs` times three runs of the stepped cut and two differences
 of native BALL meshes. It reports construction and first exact volume read
 separately. Each reduced result must match a sequential global-origin
-sum using the earlier spike accumulator. The two ball cuts still trip the
-Float32 triangle orientation check. Timing excludes that conversion.
+sum using the earlier spike accumulator. Each case must also pass Float32
+conversion on its first run. Timing excludes that conversion.
 
 ### Hybrid fraction addition and CPU profile
 
@@ -298,8 +300,8 @@ The fixtures and timing boundaries match the previous table.
 The smaller counterbore showed no clear indexing benefit. The two
 larger cases took about half the previous time with both changes.
 Across 49 operations the revised results matched `295236c` including
-vertices, faces, source data, volumes, buffers and diagnostics. Both
-ball differences still fail Float32 expansion with GEO-E011.
+vertices, faces, source data, volumes, buffers and diagnostics. At that
+revision both ball differences failed Float32 expansion with GEO-E011.
 
 The follow-up V8 construction profile used the same sampling procedure.
 Approximate shares include callees. The GCD row cuts across stages.
@@ -315,6 +317,44 @@ Approximate shares include callees. The GCD row cuts across stages.
 Optional first exact volume reads remain separate. GCD still dominates
 those reads. The next construction experiments should focus on
 face validation and classification while preserving exact contact rules.
+
+### Float32 diagonal retry
+
+Both BALL differences are valid in exact coordinates. Rounding reverses
+some narrow triangles along the cut. In the rotated case, repairing only
+the reversals leaves forward-facing slivers crossing the nearby surface.
+The corresponding intersections exposed the opposite problem. Slivers
+retaining just 6–8% of their projected area also crossed the surface.
+
+| Second BALL | Operation | Exact triangles | Emitted triangles |
+| --- | --- | ---: | ---: |
+| `x .5` | Difference | 1,276 | 1,236 |
+| `x .47 y .11 rz 17` | Difference | 1,310 | 1,310 |
+| `x .5` | Intersection | 940 | 900 |
+| `x .47 y .11 rz 17` | Intersection | 1,014 | 1,014 |
+
+The existing edge contractions account for the 40 fewer triangles in
+each translated case. Twenty pairs of vertices coincide at Float32
+precision. The diagonal changes preserve all surviving positions and
+face counts.
+
+After a failed audit, GEO-R111 permits one pass over the surviving faces.
+The two differences had 14 and 13 reversed triangles respectively. The
+retry considers reversals, collapses and any triangle whose projected
+area falls to half its original value or less, or doubles or more.
+The new diagonal must lie inside a strictly convex pair on one source
+triangle.
+Both new triangles must pass the same stability test. The complete
+rounded mesh must pass the original checks again. A repair that would
+cross a source boundary still fails with GEO-E011.
+
+GEO-R112 preserves the exact coordinates used to interpolate attributes.
+The three barycentric subareas now share the cut point as their anchor
+so their homogeneous denominators scale equally. A linear color ramp
+at x = 0.5 on a slab spanning −1 to 1 now yields 0.75 instead of 0.60.
+For both placements, intersection, union and both orders of subtraction
+passed Khronos GLB validation, with unit normals pointing out of the
+remaining solid. The counterbore GLB was unchanged.
 
 ## Limits of the original experiment
 

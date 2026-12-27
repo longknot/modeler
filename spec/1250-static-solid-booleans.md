@@ -51,6 +51,8 @@ source operands on the result.
 - **GEO-R108** (MUST) Exact volume addition MUST return a reduced fraction with positive denominator, using the common-factor shortcut only for two known reduced inputs.
 - **GEO-R109** (MUST) Solid face queries MUST return each overlapping closed binary64 face box exactly once in original index order, pruning disjoint subtrees without changing exact results or diagnostics.
 - **GEO-R110** (MUST) Solid triangle interval comparisons MUST use exact positive-weight coordinates without GCD reduction of temporary crossings, canonicalizing retained endpoints before identity or subdivision.
+- **GEO-R111** (MUST) If a rounded boundary fails validation after valid contractions, conversion MUST attempt the bounded source-local diagonal repair below and accept only a fully revalidated result.
+- **GEO-R112** (MUST) Diagonal repair MUST preserve source ownership, exact geometry, surviving face slots, vertex positions and corner interpolation, leaving the triangulation of successful first attempts unchanged.
 
 ## Grammar and Interface
 
@@ -175,6 +177,36 @@ or genus per shell, or nonpositive volume for nonempty output. Preserve
 each surviving corner's source attributes. No tolerance welding.
 Conversion can fail independently of an exact operation.
 
+If contractions pass but the rounded orientation or boundary audit
+fails, allow a single deterministic retry on a private copy of the exact
+triangle list. Never retry a failed contraction or attribute conversion.
+Visit surviving face slots once in slot order. Let N and R be the
+oriented area vectors (edge cross products in Cartesian coordinates)
+of a triangle before and after rounding. A triangle is stable for the
+repair heuristic when dot(N,N)/2 < dot(N,R) < 2 dot(N,N), evaluated
+exactly. A reversal, collapse or change by a factor of two or more
+in either direction makes a triangle a candidate. This comparison
+uses the signed area projected onto the original plane. It guides
+diagonal selection only.
+A valid first conversion always wins.
+
+For an unstable triangle (a,b,c), consider each cyclic edge (a,b) in
+order. Its surviving neighbour must use (b,a,d) in the exact mesh.
+Both slots must have identical original mesh identity, source triangle
+index and reversal flag. Thus they lie on the same oriented planar
+source. Replace the first eligible pair by (c,a,d) and (d,b,c) in
+those slots. Both replacements must face forward relative to the old
+exact triangle in exact coordinates (strictly convex union) and both
+must be stable. Keep the four perimeter edges. Never move or merge
+vertices as part of this repair. Use current triangles after each flip.
+
+If no edge qualifies anywhere, return GEO-E011. Otherwise rerun all
+contractions, orientation checks and boundary validation on the revised
+triangulation. Require the same surviving face indices as the first
+contraction pass. On failure return GEO-E011. Interpolate each revised
+corner at its original exact position on the unchanged source face.
+Do not modify the input solid, its cached volume or its source data.
+
 ## IR Mapping
 
 This opt-in path consumes indexed intermediate geometry and returns a
@@ -224,6 +256,16 @@ A failure yields no value. Do not silently drop small triangles.
   are compared in either order, then no GCD runs, weights are positive
   and reducing the result gives the same endpoints. Given a cut through
   several faces, then the retained vertices are canonical and reusable.
+- Given a native BALL minus another at x .5 or x .47 y .11 rz 17,
+  when converted, then the closed rounded shells pass all audits and
+  emit 1,236 and 1,310 triangles respectively. Repetition is identical.
+- Given the same two BALL placements, when their intersections are
+  converted, then the closed rounded shells pass all audits and emit
+  900 and 1,014 triangles respectively. Repetition is identical.
+- Given a repairable cut, then original corner attributes follow the
+  revised indices and the exact solid remains unchanged. Given a sliver
+  across different source faces, then the diagonal cannot change and
+  unsafe conversion still returns GEO-E011.
 
 ## Test Plan
 
@@ -237,6 +279,7 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R101 | [GEO-R101] separates contact from branching seams |
 | GEO-R102 | [GEO-R102] chains a flush counterbore without rounding |
 | GEO-R103 | [GEO-R103] expands source attributes and reversed walls |
+| GEO-R103 | [GEO-R103] interpolates fractional cuts on integer source corners |
 | GEO-R104 | [GEO-R104] checks rounded contractions and rejects lost topology |
 | GEO-R105 | [GEO-R105] rejects invalid and oversized inputs without mutation |
 | GEO-R106 | [GEO-R106] certifies volume signs or resolves uncertain shells and totals exactly |
@@ -247,6 +290,10 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R109 | `test/conformance/geometry/solid-spatial.test.ts` — [GEO-R109] prunes sparse queries and preserves rounded ties |
 | GEO-R109 | [GEO-R109] matches exhaustive Boolean selection and validation |
 | GEO-R110 | [GEO-R110] defers crossing reduction until recording canonical endpoints |
+| GEO-R111 | [GEO-R111] repairs translated and rotated BALL differences |
+| GEO-R111 | [GEO-R111] repairs translated and rotated BALL intersections |
+| GEO-R112 | [GEO-R112] preserves exact cut vertices and attributes on repaired faces |
+| GEO-R112 | [GEO-R112] refuses to flip across distinct source triangles |
 
 ## Parity Notes
 
@@ -315,3 +362,33 @@ Public syntax, further acceleration and larger budgets require future decisions.
   (1,374 passed, 21 skipped), 245 box placements, a byte-identical
   counterbore GLB and 49 complete comparisons to 295236c. Timings
   and CPU profiles are in spikes/coplanar/README.md.
+- 2026-12-27 — Proposed an expansion-only diagonal retry. The two
+  BALL cuts expose both reversed slivers and forward-facing slivers
+  that intersect nearby triangles after rounding.
+- 2026-12-27 — Approved GEO-R111 and GEO-R112 under ADR-0009 after
+  checklist self-review and independent diagonal_spec approval. The
+  retry preserves exact geometry, source boundaries and every output
+  validity check. The stability criterion uses Cartesian area vectors.
+- 2026-12-27 — Clarified that the first-pass guarantee concerns
+  triangulation. Added a GEO-R103 regression after a fractional cut
+  exposed unequal scaling of homogeneous subareas in interpolation.
+  The existing linear interpolation requirement is unchanged.
+- 2026-12-27 — Implemented GEO-R111 and GEO-R112 with one bounded
+  retry and corrected GEO-R103 interpolation at fractional cut corners.
+  Independent diagonal_conformance review passed all three requirements.
+- 2026-12-27 — Proposed symmetric factor-of-two limits for GEO-R111.
+  Intersecting the same balls exposed crossings at forward slivers
+  retaining only 6–8% of their original projected area. The one-pass
+  retry, source boundaries and acceptance audit remain unchanged.
+- 2026-12-27 — Approved the GEO-R111 amendment under ADR-0009
+  after self-review and independent diagonal_spec review. The strict
+  limits cover shrinkage as well as growth without changing which
+  first-pass outputs succeed.
+- 2026-12-27 — Implemented the GEO-R111 lower bound with exact
+  cross multiplication. Both intersection fixtures reproduced
+  GEO-E011 before the change and passed afterwards.
+- 2026-12-27 — Verified GEO-R103, GEO-R111 and GEO-R112 with
+  independent conformance review and npm run check (1,380 passed,
+  21 skipped). All eight BALL exports passed GLB and normal checks.
+  The 245 box placements, reference volumes and byte-identical
+  counterbore GLB passed.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { corners, cross, dot } from '../../src/geometry/solids/exact.ts';
 import { solidBuffers } from '../../src/geometry/solids/index.ts';
 import { addFraction } from '../face-subdivision/sum.mjs';
-import { combine, counterbore, solid } from './library.mjs';
+import { combine, counterbore, solid, value } from './library.mjs';
 
 // Independent reference using the original global origin and a sequential sum.
 function reference({ vertices, faces }) {
@@ -29,13 +29,8 @@ function measure(label, run) {
     expected ??= reference(result);
     assert.deepEqual(volume, expected);
     if (!i) {
-      const out = solidBuffers(result);
-      console.log(
-        label,
-        result.faces.length,
-        'faces',
-        out.ok ? `${out.value.positions.length / 12} emitted` : out.diagnostics,
-      );
+      const out = value(solidBuffers(result));
+      console.log(label, result.faces.length, 'faces', out.positions.length / 12, 'emitted');
     }
     timings.push({ operationMs: Math.round(built - start), exactReadMs: Math.round(read - built) });
   }

@@ -431,3 +431,72 @@ it('[GEO-R110] defers crossing reduction until recording canonical endpoints', (
   expect(part.vertices.map(exact.canonical)).toEqual(part.vertices);
   expect(apply('intersect', part, from(box())).volume).toEqual(part.volume);
 });
+
+for (const [op, pose, count] of [
+  ['difference', 'x .5', 1236],
+  ['difference', 'x .47 y .11 rz 17', 1310],
+  ['intersect', 'x .5', 900],
+  ['intersect', 'x .47 y .11 rz 17', 1014],
+] as const) {
+  const operation = op === 'difference' ? 'differences' : 'intersections';
+  it(`[GEO-R111] repairs translated and rotated BALL ${operation} (${pose}) [GEO-R112] preserves exact cut vertices and attributes on repaired faces`, () => {
+    function ball(placement: string, color: string) {
+      const input = capture(`startshape MAIN
+rule MAIN { MATERIAL {basecolor ${color}} BALL {${placement}} }`);
+      const weights = input.indices.flatMap((i) => [...exact.at(input.positions, i), 1]);
+      return ok(prepareSolid({ ...input, weights }));
+    }
+    const cut = apply(op, ball('', '1 .2 .1'), ball(pose, '.1 .2 1'));
+    const triangles = cut.faces.map((t) => [...t]);
+    const vertices = cut.vertices.map((p) => [...p]);
+    const positions = cut.vertices.map((p) => exact.cartesian(p).map(Math.fround));
+    const volume = cut.volume;
+    const out = ok(solidBuffers(cut));
+    expect(out.positions.length / 12).toBe(count);
+    expect(out.materials).toHaveLength(2);
+    expect(new Set(out.materialIds).size).toBe(2);
+    const emitted = new Set<string>();
+    for (let i = 0; i < out.positions.length; i += 4)
+      emitted.add(out.positions.subarray(i, i + 3).join());
+    expect(emitted).toEqual(new Set(positions.map((v) => v.join())));
+    // The test weight field is the position on the original source face.
+    expect(out.weights.every((w, i) => Math.abs(w - Number(out.positions[i])) < 2e-7)).toBe(true);
+    expect(ok(solidBuffers(cut))).toEqual(out);
+    expect(cut.faces).toEqual(triangles);
+    expect(cut.volume).toBe(volume);
+    expect(cut.vertices).toEqual(vertices);
+  }, 30000);
+}
+
+it('[GEO-R112] refuses to flip across distinct source triangles', () => {
+  // The added point rounds onto the other top face's diagonal. Swapping
+  // that diagonal would cross the authored triangle boundary.
+  const part = ok(
+    prepareSolid(
+      mesh(
+        [...cube, [0.25, 0.25 + 2 ** -30, 2]],
+        [...base, [4, 5, 6], [4, 6, 8], [6, 7, 8], [7, 4, 8]],
+      ),
+    ),
+  );
+  expect(solidBuffers(part)).toMatchObject({ ok: false, diagnostics: [{ code: 'GEO-E011' }] });
+  expect(part.volume).toEqual([8n, 1n]);
+});
+
+it('[GEO-R103] interpolates fractional cuts on integer source corners', () => {
+  const slab = capture(box(-1, -1, 0, 2, 2, 2));
+  const colors = slab.indices.flatMap((i) => [(exact.at(slab.positions, i)[0] + 1) / 2, 0, 0, 1]);
+  const part = apply(
+    'difference',
+    ok(prepareSolid({ ...slab, colors })),
+    from(box(0.5, -2, -1, 3, 4, 4, '1 .3 0')),
+  );
+  const out = ok(solidBuffers(part));
+  let cuts = 0;
+  for (let i = 0; i < out.positions.length; i += 4) {
+    if (out.materialIds?.[Math.floor(i / 12)] !== 0 || out.positions[i] !== 0.5) continue;
+    expect(out.colors[i]).toBe(0.75);
+    cuts++;
+  }
+  expect(cuts).toBeGreaterThan(0);
+});

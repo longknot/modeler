@@ -9,6 +9,7 @@ import type { Triangle, Tuple } from '../convex.js';
 import { type IntermediateGeometry, packGeometry } from '../intermediate.js';
 import type { GeometryBuffers } from '../types.js';
 import { type Solid, boundary } from './boundary.js';
+import { repairDiagonals } from './diagonals.js';
 import {
   type Points,
   type Result,
@@ -50,19 +51,24 @@ function contract(faces: Map<number, Triangle>, a: number, b: number) {
       faces.set(i, [x === b ? a : x, y === b ? a : y, z === b ? a : z]);
 }
 
-function rounded(s: Solid) {
-  const xyz = s.vertices.map((v): Vec3 => {
-    const [x, y, z] = cartesian(v);
-    return [Math.fround(x), Math.fround(y), Math.fround(z)];
-  });
-  const points = xyz.map(exactPoint);
+function contracted(input: readonly Triangle[], points: Tuple[]) {
   const ids = new Map<string, number>();
-  const faces = new Map(s.faces.entries());
+  const faces = new Map(input.entries());
   for (const [i, p] of points.entries()) {
     const id = ids.get(p.join());
     if (id === undefined) ids.set(p.join(), i);
     else contract(faces, id, i);
   }
+  return faces;
+}
+
+function audit(
+  s: Solid,
+  input: readonly Triangle[],
+  points: Tuple[],
+  faces: Map<number, Triangle>,
+  sourceIds: number[],
+) {
   const vertices: Tuple[] = [];
   const remap = new Map<number, number>();
   function compact(i: number) {
@@ -71,10 +77,9 @@ function rounded(s: Solid) {
     remap.set(i, vertices.length);
     return vertices.push(at(points, i)) - 1;
   }
-  const sourceIds = [...faces.keys()];
   const triangles: Triangle[] = [];
   for (const [i, f] of faces) {
-    const before = normal(corners(s.vertices, at(s.faces, i)));
+    const before = normal(corners(s.vertices, at(input, i)));
     const after = normal(corners(points, f));
     requireSolid(dot(before, after) > 0n, 'Collapsed or reversed Float32 triangle');
     triangles.push([compact(f[0]), compact(f[1]), compact(f[2])]);
@@ -96,7 +101,31 @@ function rounded(s: Solid) {
       'Float32 shell topology changed',
     );
   }
-  return { sourceIds, xyz, points };
+}
+
+function rounded(s: Solid) {
+  const xyz = s.vertices.map((v): Vec3 => {
+    const [x, y, z] = cartesian(v);
+    return [Math.fround(x), Math.fround(y), Math.fround(z)];
+  });
+  const points = xyz.map(exactPoint);
+  let input = s.faces;
+  const faces = contracted(input, points);
+  const sourceIds = [...faces.keys()];
+  try {
+    audit(s, input, points, faces, sourceIds);
+  } catch (error) {
+    const revised = repairDiagonals(s, points, sourceIds);
+    if (!revised) throw error;
+    const retry = contracted(revised, points);
+    requireSolid(
+      retry.size === sourceIds.length && sourceIds.every((i) => retry.has(i)),
+      'Float32 contraction changed',
+    );
+    audit(s, revised, points, retry, sourceIds);
+    input = revised;
+  }
+  return { sourceIds, xyz, points, input };
 }
 
 function unit([x, y, z]: Vec3): Vec3 {
@@ -110,14 +139,15 @@ function direction([x, y, z]: V): Vec3 {
   return unit([a, b, binary64({ x: z, y: 0n, w })[0]]);
 }
 
-// Common factors in the three projected subareas cancel. Retain the
-// source point denominator opposite each subtriangle.
+// normal() includes the first vertex weight twice. Anchor every
+// subarea at p and supply the missing opposite corner weight so all
+// three share the same scale p.w² * a.w * b.w * c.w.
 function barycentric(t: Points, p: Tuple) {
   const [a, b, c] = t;
   const n = normal(t);
   const x = dot(n, normal([p, b, c])) * a[3];
-  const y = dot(n, normal([a, p, c])) * b[3];
-  const z = dot(n, normal([a, b, p])) * c[3];
+  const y = dot(n, normal([p, c, a])) * b[3];
+  const z = dot(n, normal([p, a, b])) * c[3];
   requireSolid(x >= 0n && y >= 0n && z >= 0n, 'Outside source triangle');
   const w = x + y + z;
   return [...binary64({ x, y, w }), binary64({ x: z, y: 0n, w })[0]];
@@ -125,7 +155,7 @@ function barycentric(t: Points, p: Tuple) {
 
 export function solidBuffers(s: Solid): Result<GeometryBuffers> {
   return checked('GEO-E011', () => {
-    const { xyz, sourceIds, points } = rounded(s);
+    const { xyz, sourceIds, points, input } = rounded(s);
     const positions: number[] = [];
     const normals: number[] = [];
     const weights: number[] = [];
@@ -134,7 +164,7 @@ export function solidBuffers(s: Solid): Result<GeometryBuffers> {
     const materialIds: number[] = [];
     const tables = new Map<IntermediateGeometry, Map<number, number>>();
     for (const i of sourceIds) {
-      const f = at(s.faces, i);
+      const f = at(input, i);
       const src = at(s.sources, i);
       const { mesh, face } = src;
       const id = mesh.materialIds[face] ?? LEGACY_MATERIAL_ID;

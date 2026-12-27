@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Float32 conversion of solid cuts — 2026-12-27
+
+- SPEC-1250 GEO-R111 and GEO-R112 address GEO-E011 for translated
+  and rotated BALL differences and intersections. After a successful
+  contraction pass and failed audit, try one pass of diagonal flips
+  inside original source triangles. Preserve the exact solid and
+  surviving slots. Rerun contractions and every boundary check.
+- The factor-of-two criterion only selects candidates for repair.
+  Forward slivers can cross other faces when rounding either amplifies
+  or shrinks projected area. Keep rejecting unsafe results. GEO-R103
+  interpolation now uses one homogeneous anchor for all three subareas.
+- Independent reviews and npm run check passed (1,380 tests passed,
+  21 skipped). All eight exports for the two placements
+  (intersection, union and both orders of difference) passed Khronos
+  validation and outward unit normal checks. Reproduce the 245 box
+  placements and unchanged counterbore with spikes/coplanar/library-check.mjs.
+  The volume-check.mjs benchmark checks exact values and requires
+  successful Float32 conversion. See spikes/coplanar/README.md.
+- Next consider a broader placement sweep to quantify remaining
+  conversion failures before exposing solid operations through MDG.
+  The library path remains internal. No new public API or syntax.
+  Local commit only. Leave unrelated workspace traceability edits
+  and untracked spikes alone.
+
+## Historical handovers
+
 ### Indexed solid queries and deferred normalization — 2026-12-27
 
 - SPEC-1250 GEO-R109 uses a CPU hierarchy over closed binary64 face
@@ -24,8 +50,6 @@
   Keep exact contact and checked output guarantees. Public syntax,
   adaptive predicates and larger budgets remain open. Local commit only.
   Leave unrelated workspace report edits and untracked spikes alone.
-
-## Historical handovers
 
 ### Hybrid GCD for solid volume and cost profile — 2026-12-27
 
