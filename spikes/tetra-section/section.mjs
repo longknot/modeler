@@ -1,5 +1,6 @@
 import { binary64, sign, turn } from '../../src/geometry/clipping/rational.ts';
 import { triangulate } from '../face-subdivision/subdivide.mjs';
+import { addFraction as sum } from '../face-subdivision/sum.mjs';
 import {
   bits,
   cartesian,
@@ -22,9 +23,6 @@ function check(ok, message) {
 function fraction(n, d) {
   const g = gcd(n, d);
   return [n / g, d / g];
-}
-function sum([n, d], [m, e]) {
-  return fraction(n * e + m * d, d * e);
 }
 export function number([x, w]) {
   return binary64({ x, y: 0n, w })[0];

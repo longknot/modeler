@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lathe vase · modeler.js</title>
+<style>/*CSS*/</style>
+<main>
+<header>
+<div><small>MODELER.JS &nbsp; / &nbsp; GEOMETRY LAB</small>
+<h1>Lathe vase</h1></div>
+<a href="index.html">Fork examples ↗</a>
+</header>
+<nav aria-label="View controls">
+<button id="front">Front</button>
+<button id="back">Exterior</button>
+<div class="tools"><label><input id="edges" type="checkbox"> Mesh edges</label>
+<button id="reset">Reset view</button></div>
+</nav>
+<section>
+<div class="panes">
+<figure><figcaption>01 &nbsp; Vertical cut · drag to rotate</figcaption><canvas width="1050" height="960" id="result" tabindex="0" aria-label="Cut vase. Drag or use arrow keys to rotate."></canvas></figure>
+<figure><figcaption>02 &nbsp; Cross-section · front view</figcaption><canvas width="1050" height="960" id="slices" aria-label="Cut surface showing rolled lip and solid base"></canvas></figure>
+</div>
+<div class="stats">
+<span><b>96</b> sweep steps</span><span><b id="segments"></b> seam edges</span><span><b id="triangles"></b> triangles</span><span><b id="volume"></b> volume</span>
+</div>
+</section>
+<footer><span class="legend"><span><i style="background:#27b89e"></i>Vase</span><span><i style="background:#ff9348"></i>Cut surface</span>The cut sits 0.1171875 units in front of the axis.</span>
+<a id="download" download="vase-cut.glb">Download cut ↓ GLB</a></footer>
+</main>
+<script>
+/*SCRIPT*/
+</script>
+</html>

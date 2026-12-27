@@ -5,6 +5,36 @@
 
 ## Handover
 
+### Indexed vase intersection experiment — 2026-12-27
+
+- Open spikes/nonconvex-intersection/vase.html offline for the cutaway,
+  front section, mesh overlay and matching GLB. The README gives commands.
+  No production, spec, dependency, gallery or public API changes.
+- Reuse the path tracer's BVH partition, refit exact bounds and traverse
+  pairs and parity rays. Compare all eight fork cases against exhaustive
+  traversal. The full 96-step gallery lathe uses model-specific ring and
+  pole identities, without the display disc. Cut slightly off axis to
+  avoid poles. The slab leaves one closed shell of volume 0.38196409 with
+  13,018 triangles and a 536-edge loop. Of 22,529,088 potential ray and
+  triangle pairs, the indexed traversal tests 29,373. With sign-only
+  ray tests, --verify matched exact geometry, classifications, provenance
+  and GLB bytes. Intersection took 13.1 s indexed and 178 s exhaustive.
+  Stopped the superseded run with per-hit GCDs after the comparison passed.
+- Retry failed Earcut cases by deferring nearly straight corners. Restore
+  their exact identities and audit area and edge use. Accelerate exact sums
+  by reducing against the incoming denominator. The standalone regression
+  restores two distinct corners lost in binary64.
+- Earlier geometry checks, the fork suite, GLB validation, offline Chromium
+  controls and responsive layout passed. Node 24 npm run check passed
+  with 1,348 tests passed and 21 skipped after formatting the viewer CSS.
+- Next consider representing closed sweep and pole identities in the
+  intermediate mesh so a lathe can be used without model-specific repair.
+  Only static genus-zero shells and transverse cuts are targeted. General
+  coplanar contact and branching seams remain open. Preserve the existing
+  RND-R215 workspace report edit and unrelated untracked spikes. No push.
+
+## Historical handovers
+
 ### Non-convex intersection experiment — 2026-12-27
 
 - Open spikes/nonconvex-intersection/index.html offline. Its README covers
@@ -28,8 +58,6 @@
   Coplanar pairs, branching seams and general contact remain open.
   Preserve the pre-existing RND-R215 workspace report edit and unrelated
   untracked spikes. No push or publication.
-
-## Historical handovers
 
 ### Exact supporting planes for profile meshes — 2026-12-27
 

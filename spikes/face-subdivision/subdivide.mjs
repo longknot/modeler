@@ -156,16 +156,24 @@ function cells(points, edges) {
 // Earcut gets only non-collinear corners. Store each omitted chain as
 // a directed edge, then replace the one incident triangle with a fan.
 // A single triangle can need restoration on more than one side.
-export function triangulate(points, rings) {
+export function triangulate(points, rings, retryWith) {
+  return triangulateRings(points, rings, undefined, retryWith);
+}
+
+function triangulateRings(points, rings, defer, retryWith) {
   const corners = [];
   const holes = [];
   const chains = [];
   for (const ring of rings) {
     if (corners.length) holes.push(corners.length);
     const n = ring.length;
-    const keep = ring.map(
-      (i, j) => turn(points[ring[(j + n - 1) % n]], points[i], points[ring[(j + 1) % n]]) !== 0,
-    );
+    const keep = ring.map((i, j) => {
+      const a = points[ring[(j + n - 1) % n]];
+      const b = points[i];
+      const c = points[ring[(j + 1) % n]];
+      return turn(a, b, c) !== 0 && !defer?.(a, b, c);
+    });
+    if (keep.filter(Boolean).length < 3) throw Error('Insufficient corners for triangulation');
     for (const [j, i] of ring.entries()) {
       if (!keep[j]) continue;
       corners.push(i);
@@ -205,6 +213,7 @@ export function triangulate(points, rings) {
   }
   const direct = attempt(xy);
   const triangles = direct ?? attempt(xy.map((v, i) => (i % 2 ? v + xy[i - 1] : v)));
+  if (!triangles && retryWith) return triangulateRings(points, rings, retryWith);
   if (!triangles) throw Error('Earcut did not preserve the face');
   let restored = 0;
   for (const chain of chains) {
@@ -219,7 +228,7 @@ export function triangulate(points, rings) {
   }
   for (const t of triangles)
     if (turn(...t.map((i) => points[i])) !== 1) throw Error('invalid triangle orientation');
-  return { rings, triangles, restored, retried: !direct };
+  return { rings, triangles, restored, retried: !!defer || !direct };
 }
 
 export function subdivide(source, cuts) {
@@ -231,8 +240,8 @@ export function subdivide(source, cuts) {
 
 // Projected edge hits are already reduced homogeneous triples. Preserve
 // their identity through splitting. Only the broad phase needs doubles.
-export function subdivideExact(source, cuts) {
+export function subdivideExact(source, cuts, defer) {
   const { points, edges } = split(source, cuts);
-  const faces = cells(points, edges).map((rings) => triangulate(points, rings));
+  const faces = cells(points, edges).map((rings) => triangulate(points, rings, defer));
   return { points, edges, faces, triangles: faces.flatMap((f) => f.triangles) };
 }

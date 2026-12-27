@@ -1,4 +1,5 @@
 import { compare, exact, intersection, turn } from '../../src/geometry/clipping/rational.ts';
+import { addFraction } from './sum.mjs';
 const key = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 const insist = (ok, message) => {
   if (!ok) throw Error(message);
@@ -9,13 +10,6 @@ const twice = (a, b, c) => [
   a.x * (b.y * c.w - c.y * b.w) + b.x * (c.y * a.w - a.y * c.w) + c.x * (a.y * b.w - b.y * a.w),
   a.w * b.w * c.w,
 ];
-function gcd(a, b) {
-  let x = a;
-  let y = b;
-  while (y) [x, y] = [y, x % y];
-  return x;
-}
-
 // Separate from triangulation. Use exact coordinates throughout the audit.
 // Recompute the portion of every input line inside the triangle directly
 // against the three half-planes, independent of the subdivision index.
@@ -68,11 +62,7 @@ export function auditExact(corners, cuts, { points, edges, triangles, faces }) {
     const [a, b, c] = t.map((i) => points[i]);
     const [n, d] = twice(a, b, c);
     insist(n > 0n, 'wrong orientation');
-    sum = sum * d + n * den;
-    den *= d;
-    const g = gcd(sum, den);
-    sum /= g;
-    den /= g;
+    [sum, den] = addFraction([sum, den], [n, d]);
     for (const [i, j] of pairs(t)) {
       const k = key(i, j);
       const entry = uses.get(k) ?? { i, j, count: 0, net: 0 };

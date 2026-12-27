@@ -1,9 +1,10 @@
-import { turn } from '../../src/geometry/clipping/rational.ts';
+import { binary64, turn } from '../../src/geometry/clipping/rational.ts';
 import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
 import { expandGeometry } from '../../src/geometry/intermediate.ts';
 import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
 import { auditExact } from '../face-subdivision/audit.mjs';
 import { subdivideExact } from '../face-subdivision/subdivide.mjs';
+import { addFraction as add } from '../face-subdivision/sum.mjs';
 import {
   cartesian,
   cross,
@@ -18,6 +19,7 @@ import {
 } from '../folded-seam/fold.mjs';
 import { expand } from '../mdg-intersection/adapter.mjs';
 import { auditShell, emit, planeOf } from '../tetra-section/section.mjs';
+import { pairs, rayCandidates, tree } from './spatial.mjs';
 
 function check(ok, why) {
   if (!ok) throw Error(why);
@@ -27,12 +29,6 @@ function reduce(p) {
   return p.map((x) => x / d);
 }
 const distance = (n, p) => dot(n, p) - n[3] * p[3];
-function add([x, w], [y, v]) {
-  const a = x * v + y * w;
-  const b = w * v;
-  const d = gcd(a, b);
-  return [a / d, b / d];
-}
 function neighbours(faces) {
   const edges = new Map();
   const adjacent = faces.map(() => []);
@@ -148,11 +144,18 @@ function centroid([a, b, c]) {
 
 // Classify an interior sample of a fragment. A ray hitting a shared edge
 // or vertex is ambiguous. Retry deterministically instead of nudging it.
-export function inside(p, mesh) {
+export function inside(p, mesh, index, stats) {
   direction: for (let k = 0n; k < 64n; k++) {
     const ray = [1n, k, k * k];
     let hits = 0;
-    for (const [i, n] of mesh.planes.entries()) {
+    const ids = index ? rayCandidates(index, p, ray) : mesh.planes.keys();
+    if (stats) {
+      stats.rays++;
+      stats.allRayTriangles += mesh.planes.length;
+    }
+    for (const i of ids) {
+      if (stats) stats.rayTests++;
+      const n = mesh.planes[i];
       const d = distance(n, p);
       const s = dot(n, ray);
       if (!s) {
@@ -160,7 +163,16 @@ export function inside(p, mesh) {
         continue;
       }
       if (d * s > 0n) continue;
-      const q = reduce([p[0] * s - d, p[1] * s - d * k, p[2] * s - d * k * k, p[3] * s]);
+      // A transient ray hit is used only in sign tests. Give it a positive
+      // denominator without computing a common divisor for every plane.
+      const scale = s < 0n ? -s : s;
+      const step = s < 0n ? d : -d;
+      const q = [
+        p[0] * scale + step,
+        p[1] * scale + step * k,
+        p[2] * scale + step * k * k,
+        p[3] * scale,
+      ];
       const signs = cycle(mesh.triangles[i]).map(([a, b]) =>
         dot(n, cross(offset(b, a), offset(q, a))),
       );
@@ -174,12 +186,27 @@ export function inside(p, mesh) {
   throw Error('ray retries exhausted');
 }
 
+// Long intersection loops often contain a near-straight run from the
+// original quad diagonals. Defer these vertices only for ear selection.
+// Restore every ID and audit all resulting triangles in exact arithmetic.
+export function defer(a, b, c) {
+  const [x, y] = binary64(a);
+  const [u, v] = binary64(b);
+  const [s, t] = binary64(c);
+  const dx = s - x;
+  const dy = t - y;
+  return (
+    (u - x) * (u - s) + (v - y) * (v - t) < 0 &&
+    Math.abs(dx * (v - y) - dy * (u - x)) < 1e-10 * (dx * dx + dy * dy)
+  );
+}
+
 function split(tri, cuts) {
   if (!cuts.length) return [tri];
   const { project, lift } = projection(tri);
   const xy = tri.map(project);
   const lines = cuts.map((pair) => pair.map(project));
-  const pieces = subdivideExact(xy, lines);
+  const pieces = subdivideExact(xy, lines, defer);
   auditExact(xy, lines, pieces);
   const lifted = pieces.points.map(lift);
   const flip = turn(...xy) < 0;
@@ -223,9 +250,17 @@ function loops(seams) {
   return count;
 }
 
-export function intersect(a, b) {
+function* exhaustive(a, b) {
+  const boxes = [a, b].map((m) => m.triangles.map(bounds));
+  for (const i of a.triangles.keys())
+    for (const j of b.triangles.keys()) if (overlaps(boxes[0][i], boxes[1][j])) yield [i, j];
+}
+
+export function intersect(a, b, { indexed = true, stats = {} } = {}) {
   const inputs = [a, b];
-  const boxes = inputs.map((m) => m.triangles.map(bounds));
+  const trees = indexed ? inputs.map((m) => tree(m.triangles)) : [];
+  Object.assign(stats, { rays: 0, rayTests: 0, allRayTriangles: 0 });
+  const candidates = indexed ? pairs(trees[0], trees[1], stats) : exhaustive(a, b);
   const cuts = inputs.map((m) => m.faces.map(() => []));
   const vertices = [];
   const faces = [];
@@ -241,20 +276,18 @@ export function intersect(a, b) {
     }
     return ids.get(k);
   }
-  for (const [i, t] of a.triangles.entries())
-    for (const [j, u] of b.triangles.entries()) {
-      if (!overlaps(boxes[0][i], boxes[1][j])) continue;
-      const hit = crossing(t, u, a.planes[i], b.planes[j]);
-      if (!hit) continue;
-      cuts[0][i].push(hit);
-      cuts[1][j].push(hit);
-      seams.push(hit.map(intern));
-    }
+  for (const [i, j] of candidates) {
+    const hit = crossing(a.triangles[i], b.triangles[j], a.planes[i], b.planes[j]);
+    if (!hit) continue;
+    cuts[0][i].push(hit);
+    cuts[1][j].push(hit);
+    seams.push(hit.map(intern));
+  }
   const count = loops(seams);
   for (const [input, m] of inputs.entries())
     for (const [triangle, t] of m.triangles.entries()) {
       for (const piece of split(t, cuts[input][triangle])) {
-        if (inside(centroid(piece), inputs[1 - input])) {
+        if (inside(centroid(piece), inputs[1 - input], trees[1 - input], stats)) {
           faces.push(piece.map(intern));
           origins.push({ input, triangle });
         } else discarded.push({ input, triangle, points: piece });

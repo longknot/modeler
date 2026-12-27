@@ -39,6 +39,34 @@ try {
   await page.click('summary');
   assert((await page.textContent('pre')).includes('y 1.25'));
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1180, height: 850 });
+  await page.goto(new URL('vase.html', import.meta.url).href);
+  await page.waitForSelector('#download[href]');
+  assert.equal(await page.textContent('#triangles'), '13,018');
+  if (process.argv[4]) await page.screenshot({ path: process.argv[4], fullPage: true });
+  const [cut] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  assert.deepEqual(
+    await readFile(await cut.path()),
+    await readFile(new URL('vase-cut.glb', import.meta.url)),
+  );
+  assert.equal(await page.textContent('#segments'), '536');
+  assert.equal(await page.textContent('#volume'), '0.381964');
+  const startView = await snap();
+  await page.click('#front');
+  const front = await snap();
+  assert.notEqual(front, startView);
+  await page.click('#back');
+  assert.notEqual(await snap(), front);
+  await page.click('#reset');
+  assert.equal(await snap(), startView);
+  await canvas.press('ArrowRight');
+  assert.notEqual(await snap(), startView);
+  await page.click('#reset');
+  assert.equal(await snap(), startView);
+  await page.check('#edges');
+  assert.notEqual(await snap(), startView);
+  await page.setViewportSize({ width: 375, height: 812 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   console.log('Offline rendering, controls, responsive layout and GLB download passed');
 } finally {

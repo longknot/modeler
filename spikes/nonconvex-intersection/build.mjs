@@ -3,6 +3,7 @@ import { exportGLB } from '../../src/index.ts';
 import { cartesian } from '../folded-seam/fold.mjs';
 import { number } from '../tetra-section/section.mjs';
 import { examples, fork } from './cases.mjs';
+import { draw } from './draw.mjs';
 import { intersect, operand, output } from './intersect.mjs';
 const here = (file) => new URL(file, import.meta.url);
 const read = (file) => readFile(here(file), 'utf8');
@@ -28,9 +29,15 @@ for (const [id, title, source] of examples) {
     glb: Buffer.from(bytes).toString('base64'),
   };
 }
+async function page(name, template, code, script) {
+  const html = (await read(template)).replace('/*CSS*/', await read('viewer.css'));
+  const viewer = await read(script);
+  await writeFile(
+    here(name),
+    html.replace('/*SCRIPT*/', () => `${code}\n${draw.toString()}\n${viewer}`),
+  );
+}
 const data = JSON.stringify({ fork, cases }).replaceAll('<', '\\u003c');
-const viewer = await read('viewer.mjs');
-await writeFile(
-  here('index.html'),
-  (await read('template.html')).replace('/*SCRIPT*/', () => `const data=${data};\n${viewer}`),
-);
+await page('index.html', 'template.html', `const data=${data};`, 'viewer.mjs');
+const glb = (await readFile(here('vase-cut.glb'))).toString('base64');
+await page('vase.html', 'vase-template.html', `const glb='${glb}';`, 'vase-view.mjs');

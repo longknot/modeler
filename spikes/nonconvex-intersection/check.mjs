@@ -1,12 +1,38 @@
 import assert from 'node:assert/strict';
 import validator from 'gltf-validator';
 import { exportGLB } from '../../src/index.ts';
+import { triangulate } from '../face-subdivision/subdivide.mjs';
+import { addFraction } from '../face-subdivision/sum.mjs';
 import { cartesian, dot, normal, point } from '../folded-seam/fold.mjs';
 import { adapt } from '../mdg-intersection/adapter.mjs';
 import { auditShell, number } from '../tetra-section/section.mjs';
 import { at, examples, fork } from './cases.mjs';
-import { crossing, inside, intersect, operand, output } from './intersect.mjs';
+import { crossing, defer, inside, intersect, operand, output } from './intersect.mjs';
+import { pairs, rayCandidates, tree } from './spatial.mjs';
+// After translation by the first vertex, two exact corners on the upper
+// boundary collapse in binary64. Both must survive the retry in order.
+const w = 1n << 64n;
+const cap = [
+  [-w, 0n],
+  [w, 0n],
+  [w, w],
+  [10n, w + 1n],
+  [0n, w],
+  [-w, w],
+].map(([x, y]) => ({ x, y, w }));
+const rings = [[0, 1, 2, 3, 4, 5]];
+assert.throws(() => triangulate(cap, rings), /Earcut did not preserve/);
+const retry = triangulate(cap, rings, defer);
+assert(retry.retried);
+assert.equal(retry.restored, 2);
+assert.equal(retry.triangles.length, 4);
+for (const i of [2, 3, 4]) {
+  assert(retry.triangles.some((t) => t.includes(i) && t[(t.indexOf(i) + 1) % 3] === i + 1));
+}
 const a = operand(fork);
+assert.deepEqual(addFraction([3n, 14n], [-6n, 28n]), [0n, 1n]);
+assert.deepEqual(addFraction([2n, 15n], [6n, 10n]), [11n, 15n]);
+assert.deepEqual(addFraction([-1n, 6n], [-1n, 3n]), [-1n, 2n]);
 assert.deepEqual(a.volume, [56n, 1n]);
 assert.equal(inside(point([3, 4, 0]), a), false);
 assert.equal(inside(point([1, 4, 0]), a), true);
@@ -31,6 +57,28 @@ assert.deepEqual(crossing(xy, yz), [
   [3n, 1n, 0n, 3n],
   [1n, 3n, 0n, 1n],
 ]);
+// The endpoints coincide in Float32, but the boxes do not. Include an
+// exact tangent ray and a negative direction starting outside the box.
+const tiny = 2 ** -31;
+const patch = (x) =>
+  [
+    [x, 0, 0],
+    [x, 1, 0],
+    [x, 0, 1],
+  ].map(point);
+const treeA = tree([patch(1), patch(1 + tiny)]);
+const treeB = tree([patch(1 + tiny)]);
+assert.deepEqual(pairs(treeA, treeB), [[1, 0]]);
+assert.deepEqual(rayCandidates(treeA, point([1 + tiny, 1, 0]), [0n, 0n, 1n]), [1]);
+assert.deepEqual(rayCandidates(treeA, point([2, 0, 0]), [-1n, 0n, 0n]), [0, 1]);
+assert.deepEqual(rayCandidates(treeA, point([0, 2, 0]), [1n, 0n, 0n]), []);
+const index = tree(a.triangles);
+for (let x = -1; x <= 7; x++)
+  for (let y = -1; y <= 7; y++)
+    for (const z of [-1.25, 0, 0.75]) {
+      const p = point([x + 0.125, y + 0.125, z]);
+      assert.equal(inside(p, a, index), inside(p, a));
+    }
 const scenarios = [
   ...examples.map(([id, , source, expected]) => [id, source, expected]),
   ['one bar', at(0.5).replaceAll('y 2 }', 'y 1 }'), [12]],
@@ -48,7 +96,15 @@ const scenarios = [
 ];
 for (const [name, source, volumes] of scenarios) {
   const b = operand(source);
-  const r = intersect(a, b);
+  const stats = {};
+  const r = intersect(a, b, { stats });
+  const reference = intersect(a, b, { indexed: false });
+  assert.deepEqual(r, reference, name);
+  assert(stats.pairTests <= stats.allPairs && stats.rayTests < stats.allRayTriangles);
+  if (name === 'fork-cut') {
+    assert(stats.pairTests < stats.allPairs);
+    console.log('Fork pruning', stats);
+  }
   assert.deepEqual(
     r.parts.map((p) => p.volume),
     volumes.map((v) => [BigInt(v), 1n]),
