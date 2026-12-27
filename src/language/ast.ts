@@ -10,6 +10,7 @@ export interface Program {
 
 export type TopLevel =
   | Rule
+  | TrackExpression
   | Selector
   | Directive
   | Isosurface
@@ -24,6 +25,18 @@ export interface MaterialDeclaration {
   readonly nameSpan: Span;
   readonly parent?: IdentifierLiteral;
   readonly body: Material;
+  readonly span: Span;
+}
+
+/** A named iterator operand. The source remains a rule or another binding. */
+export interface TrackExpression {
+  readonly kind: 'trackExpression';
+  readonly name: string;
+  readonly track: string;
+  readonly trackSpan: Span;
+  readonly intervals?: NumberLiteral | ParamReference;
+  readonly component?: TrackComponent;
+  readonly inverse?: true;
   readonly span: Span;
 }
 

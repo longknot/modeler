@@ -608,6 +608,47 @@ start when it loops.
   To keep a constraint active between keys, apply it afterward with
   `: resample(DRIVER, 16) : connect(GUIDE, 2)`.
 
+### Named track expressions
+
+Use `rule NAME = expression` to name a track operand. In this example,
+the studs and the moving marker use the same positions. With the default
+count, the studs occupy 16 distinct sites and the marker returns to its
+starting point every four seconds.
+
+```mdg
+startshape DISPLAY
+duration 8
+param int Count = 16 [4, 64]
+
+rule SITES = resample(ROUTE, $Count)
+rule POINTS = position(SITES)
+
+rule DISPLAY { STUDS {} MARKER {} }
+rule STUDS * POINTS { BALL {s .055 R .2 G .7 B 1} }
+rule MARKER : POINTS { BALL {s .13 R 1 G .5 B .1} }
+
+rule ROUTE fps 4 cyclic {
+  FRAME {x -1 y -1}
+  FRAME {x 2}
+  FRAME {y 2}
+  FRAME {x -2}
+  FRAME {y -2}
+}
+```
+
+A binding can name a track directly (`rule PATH = ROUTE`), resample it,
+select one of `position`, `rotation`, `scale`, `color` and `weight`, or
+invert it (`rule UNDO = ~PATH`). Put one declaration on each line. Chain
+names to combine operations in that order, using each step at most once.
+For example, `: POINTS` above means `: position(resample(ROUTE, $Count))`.
+
+Bindings work with `*` and `:` and inherit the source timing. Use a
+procedural rule with `FRAME` to specify a new frame rate. Forward references
+and qualified names such as `Oak.SITES` work. Duplicate names, cycles and
+unsupported uses such as `POINTS {}` produce `LANG-E016`. A connection
+can still follow an operand, as in `: POINTS : connect(GUIDE)`. The guide
+must be a procedural track.
+
 ### Inverse tracks
 
 Prefix a track name with `~` after `*` or `:` to undo its transformation at

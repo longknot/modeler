@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Named track expressions — 2026-12-27
+
+- SPEC-1160 adds one-line `rule NAME = expression` declarations. The language
+  AST exposes TrackExpression. After module qualification and parameter
+  binding, names resolve iteratively to existing * and : operands. No new
+  SceneDef fields or runtime cache. Ordinary rules still collect tracks.
+- Allow aliases, resampling, one component and inversion in inline order.
+  Keep one operation per declaration. Check invalid references and cycles
+  before evaluation. Resolve interval parameters in the declaring module.
+  Keep the original track timing, seam handling and inverse-after-sampling
+  behavior. Use procedural rules for new timing, cameras and guides.
+- Independent specification and conformance reviews passed. Nine tests
+  cover four new requirements, including long alias chains, module-local
+  counts, invalid use, closed loops and retained playback.
+- Node 24 npm run check passed (1,300 tests passed, 21 skipped). The
+  README example matched inline geometry in the ESM and UMD builds
+  at eight and sixteen intervals, including the return to the start.
+- No open Phase 1 questions. Next design step is nested expressions and
+  connect. Decide how to represent operations beyond the existing iterator
+  order before extending it. Geometry queries remain separate.
+- Library changes only. No release, push or version bump. Preserve untracked
+  spikes and the existing RND-R215 workspace report change.
+
+## Historical handovers
+
 ### Optional MDG namespaces — 2026-12-27
 
 - SPEC-1150 introduces `import "small" as Young`. Qualified names apply to
@@ -29,8 +54,6 @@
   Explicit exports and sharing geometry across namespaces remain separate.
 - Local changes only. No version bump, publication or push. Preserve the
   unrelated spikes, pending Yggdrasil work and RND-R215 report changes.
-
-## Historical handovers
 
 ### Scene MDG modules and parameter defaults — 2026-12-26
 

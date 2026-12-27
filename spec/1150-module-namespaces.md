@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1160 — Qualify track bindings, their sources and interval parameters within the declaring module.
+
 An optional import alias isolates model definitions. Qualified names travel
 through binding, evaluation, controls and scene persistence.
 
@@ -146,6 +148,8 @@ Optional syntax extends MDG. The existing flat import path remains compatible.
 Explicit exports and sharing geometry across namespaces remain separate work.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1160 — Qualify track bindings, their sources and interval parameters within the declaring module.
 
 - 2026-12-27 — Verified in both full check suites and Chromium. Independent edits survived save and reopen. Embedded UMD and external ESM results matched.
 

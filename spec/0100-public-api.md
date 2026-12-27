@@ -4,12 +4,14 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+SPEC-1160 — Expose TrackExpression in the language AST and TopLevel union. Runtime APIs are unchanged.
 
 SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
@@ -888,6 +890,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1160 — Expose TrackExpression in the language AST and TopLevel union. Runtime APIs are unchanged.
 
 - 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 

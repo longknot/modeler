@@ -52,6 +52,13 @@ export class ModuleScope {
       case 'selector':
       case 'isosurface':
         return { ...item, name };
+      case 'trackExpression':
+        return {
+          ...item,
+          name,
+          track: this.prefix + item.track,
+          ...(item.intervals && { intervals: this.numeric(item.intervals) }),
+        };
       case 'preset':
         return {
           ...item,

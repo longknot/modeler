@@ -23,6 +23,7 @@ export type {
   Shape,
   ShapeItem,
   TopLevel,
+  TrackExpression,
   Transform,
 } from './ast.js';
 export type { Diagnostic } from './diagnostics.js';

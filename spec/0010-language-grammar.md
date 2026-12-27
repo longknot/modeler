@@ -4,12 +4,14 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # SPEC-0010 — Language Grammar
 
 ## Summary
+
+SPEC-1160 — Add one-line named track expressions.
 
 SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 
@@ -139,7 +141,7 @@ fallback/retained-animation semantics supplement the contracts below.
 - **LANG-R014** (MUST) Built-in drawable names remain case-insensitive and rule
   names are case-sensitive. A rule declaration whose name collides
   case-insensitively with a built-in drawable MUST be rejected with
-  `LANG-E015`, except for shadowable profile commands including BEZIERTO
+  `LANG-E015`, except for procedural rules shadowing profile commands including BEZIERTO
   under SPEC-1010.
 - **LANG-R015** (MUST) The parser MUST accept an unknown rule reference (a name
   with no matching declaration anywhere in the program); resolution is deferred
@@ -241,7 +243,10 @@ preset       = "preset" , ident , "{" ,
 assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
-rule         = spline_rule | ordinary_rule | shared_rule ;
+rule         = spline_rule | ordinary_rule | shared_rule | track_binding ;
+track_binding = "rule", ident, "=", track_rhs, newline ;
+track_rhs = ident | "~", ident | component, "(", ident, ")"
+          | "resample", "(", ident, ",", numeric_value, ")" ;
 shared_rule  = "rule" , ident , ( "shared" , [ "rigid" ] | "rigid" , "shared" ) , shape ;
 spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , [ "cyclic" ] , "spline" , "{", timed_frame, timed_frame, { timed_frame }, "}" ;
 timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
@@ -462,7 +467,7 @@ token stream. `src/language/` has no runtime parser dependency.
   `SPEC-0126`.
 - A rule declaration whose name matches a built-in drawable
   case-insensitively is `LANG-E015` unless the profile command permits
-  exact rule shadowing as in SPEC-1010.
+  exact procedural rule shadowing as in SPEC-1010. Track bindings never shadow built-ins.
 - Unknown rule references are accepted by the parser and fail at evaluation
   with `EVAL-E006`; they are never a parser error.
 
@@ -494,6 +499,7 @@ more diagnostics. Frozen `LANG` range: `LANG-E001`–`LANG-E099`.
 | `LANG-E013` | Invalid directive/property value or arity |
 | `LANG-E014` | Unexpected or missing token |
 | `LANG-E015` | Rule name collides case-insensitively with a built-in drawable |
+| `LANG-E016` | Invalid track expression binding, composition or use (SPEC-1160) |
 
 - Empty input is a valid empty program.
 - Diagnostics carry a `Span`; multiple diagnostics MAY be returned for one parse.
@@ -660,6 +666,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1160 — Add one-line named track expressions.
 
 - 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 

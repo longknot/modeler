@@ -34,6 +34,10 @@ profiles in their respective contexts. Keep RNG consumption and traversal
 order intact. Whole placements may be pruned. Reject nested pruning with
 `EVAL-E012`. Keep sweep ranges private to the evaluation recording.
 
+SPEC-1160. Named tracks are resolved during lowering. Consume ordinary
+iterator fields in SceneDef v1. Avoid recapturing keys through FRAME,
+which can change the closing interval, sampling order or timing.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

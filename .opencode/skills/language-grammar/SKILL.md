@@ -46,6 +46,11 @@ SPEC-1150. Parse lowercase `as` contextually after an import string. Keep
 the optional simple alias in the import AST and span. Preserve dotted
 identifiers and parameter references for semantic binding.
 
+SPEC-1160. Parse a one-line `rule NAME = expression` as TrackExpression.
+Keep binding and track spans. Only one operation per declaration is allowed.
+Chained names lower to existing iterator operands in resample, component,
+inverse order. Preserve existing inline syntax.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

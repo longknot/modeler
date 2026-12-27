@@ -44,7 +44,6 @@ import type {
   NumberLiteral,
   ParamReference,
   Program,
-  TopLevel,
 } from './ast.js';
 import type { ExprNode } from './expression.js';
 import { ModuleScope } from './namespaces.js';
@@ -61,6 +60,7 @@ import {
 } from './params.js';
 import { parse } from './parser.js';
 import type { Span } from './token.js';
+import { type UnitStatement, bindTrackExpressions } from './track-expressions.js';
 import { toRadians, validLiveAngle } from './units.js';
 
 export interface LowerOptions {
@@ -120,11 +120,6 @@ interface LowerContext {
   readonly materials: ReadonlyMap<string, MaterialPatch>;
   readonly sourceId: number;
   readonly bindings: NumericBindings;
-}
-
-interface UnitStatement {
-  readonly statement: TopLevel;
-  readonly sourceId: number;
 }
 
 interface BuildResult {
@@ -251,6 +246,12 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   };
   const materials = collectMaterials(statements, bindings);
 
+  const bound = bindTrackExpressions(
+    statements,
+    (arg, sourceId) => lowerIntervals(arg, { bindings, materials, sourceId }),
+    (message, span, sourceId) => failAt('LANG-E016', message, span, sourceId),
+  );
+
   const rules: IrRule[] = [];
   const selectors: IrSelector[] = [];
   const uniforms: UniformDef[] = [];
@@ -280,7 +281,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   let wrapmode: 'none' | 'repeat' | 'clamp' | null = null;
   const selectorNames = new Set<string>();
 
-  for (const { statement, sourceId } of statements) {
+  for (const { statement, sourceId } of bound) {
     const context: LowerContext = { sourceId, bindings, materials };
     switch (statement.kind) {
       case 'import':

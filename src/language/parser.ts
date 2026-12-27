@@ -27,6 +27,7 @@ import type {
   Shape,
   ShapeItem,
   TopLevel,
+  TrackExpression,
   Transform,
 } from './ast.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -458,14 +459,60 @@ class Parser {
     return token !== undefined && token.kind === 'punctuation' && token.text === '$';
   }
 
-  private parseRule(): Rule {
+  private parseIntervals(): NumberLiteral | ParamReference {
+    this.expectPunctuation(',');
+    const intervals = this.parseNumericArgument();
+    if (intervals.kind === 'number' && !validIntervals(intervals.value))
+      fail(
+        'LANG-E013',
+        'Resampling requires a positive safe integer interval count',
+        intervals.span,
+      );
+    return intervals;
+  }
+
+  private parseTrackExpression(start: Token, name: Token): TrackExpression {
+    this.advance(); // =
+    const inverse = this.isPunctuation('~');
+    if (inverse) this.advance();
+    let track = this.expectIdentifier();
+    let end = track;
+    let component: TrackComponent | undefined;
+    let intervals: TrackExpression['intervals'];
+    if (!inverse && this.isPunctuation('(')) {
+      const op = track;
+      this.advance();
+      track = this.expectIdentifier();
+      if (op.text === 'resample') intervals = this.parseIntervals();
+      else {
+        component = TRACK_COMPONENTS.find((name) => name === op.text);
+        if (!component) fail('LANG-E014', 'Unknown track operation', op.span);
+      }
+      end = this.expectPunctuation(')');
+    }
+    if (end.span.line !== start.span.line)
+      fail('LANG-E014', 'Track expressions must be on one line', end.span);
+    this.assertLineEnd(end.span, 'LANG-E014');
+    return {
+      kind: 'trackExpression',
+      name: name.text,
+      track: track.text,
+      trackSpan: track.span,
+      ...(intervals && { intervals }),
+      ...(component && { component }),
+      ...(inverse && { inverse: true }),
+      span: makeSpan(start.span, end.span),
+    };
+  }
+
+  private parseRule(): Rule | TrackExpression {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
     if (nameToken.text.toUpperCase() === 'MATERIAL')
       fail('MAT-E001', 'MATERIAL is reserved', nameToken.span);
     if (
       V1_COMMANDS.has(nameToken.text.toUpperCase()) &&
-      !PROFILE_COMMANDS.has(nameToken.text.toUpperCase())
+      (this.isPunctuation('=') || !PROFILE_COMMANDS.has(nameToken.text.toUpperCase()))
     ) {
       fail(
         'LANG-E015',
@@ -473,6 +520,7 @@ class Parser {
         nameToken.span,
       );
     }
+    if (this.isPunctuation('=')) return this.parseTrackExpression(start, nameToken);
     const iterators: RuleIterator[] = [];
     while (this.isPunctuation(':') || this.isPunctuation('*')) {
       const modeToken = this.advance();
@@ -491,14 +539,7 @@ class Parser {
       if (iteratorName.text === 'resample' && this.isPunctuation('(')) {
         this.advance();
         iteratorName = this.expectIdentifier();
-        this.expectPunctuation(',');
-        intervals = this.parseNumericArgument();
-        if (intervals.kind === 'number' && !validIntervals(intervals.value))
-          fail(
-            'LANG-E013',
-            'Resampling requires a positive safe integer interval count',
-            intervals.span,
-          );
+        intervals = this.parseIntervals();
         end = this.expectPunctuation(')');
       }
       if (component) end = this.expectPunctuation(')');

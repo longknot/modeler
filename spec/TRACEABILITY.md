@@ -87,6 +87,7 @@
 | ANIM-R080 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
 | ANIM-R081 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
 | ANIM-R082 | 1060-live-pose-parameters.md | Verified | webapp | External ownership; not audited |
+| ANIM-R083 | 1160-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/track-expressions.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |
@@ -373,6 +374,7 @@
 | IR-R040 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | IR-R041 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
 | IR-R042 | 1130-shared-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/shared.test.ts` |
+| IR-R043 | 1160-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/track-expressions.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -416,6 +418,8 @@
 | LANG-R035 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | LANG-R036 | 1130-shared-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/shared.test.ts` |
 | LANG-R037 | 1150-module-namespaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/namespaces.test.ts` |
+| LANG-R038 | 1160-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/track-expressions.test.ts` |
+| LANG-R039 | 1160-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/track-expressions.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |

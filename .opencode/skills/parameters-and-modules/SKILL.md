@@ -25,6 +25,9 @@ scope. Bind references in `src/language/namespaces.ts` using the source ID.
 Keep resource settings local and runtime keys qualified. Preserve the
 one-import-per-key rule even when different keys resolve to one URI.
 
+SPEC-1160. Qualify track bindings, their sources and count parameters
+in the declaring scope. Validate counts there even for unused bindings.
+
 ## Principles
 
 - **No text substitution.** Values are typed data bound during
