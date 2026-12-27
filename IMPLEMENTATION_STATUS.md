@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Contour validation experiment — 2026-12-27
+
+- Compared APC-style bands and the sweep-and-prune algorithm with the
+  compound profile classifier at e6aea16. See spikes/contour-validation
+  for the standalone index.html, README, reproducible checks and timings.
+  This work leaves production code and specifications unchanged.
+- All five alternatives matched on 673 accepted and 556 rejected profiles,
+  1,200 candidate sets, five full meshes and two GEO-E005 diagnostics.
+  The offline report passed Chromium desktop and narrow viewport checks.
+  Node 24 npm run check passed (1,329 tests passed, 21 skipped).
+- Adaptive bands reduced classification time on an 8,192-edge circle
+  by 356–370×. Full compilation of the 2,048-edge lens improved 2.38–2.65×.
+  A sweep was close on full compiles. Diagonal slats still cause heavy
+  overlap. The 8n reference guard bounds storage only.
+- Before any production work, compare reuse across repeated spans,
+  decide the small-input threshold and diagnostic ordering, then review
+  the relevant spec and add tagged tests. The probe depends on the
+  current source layout. Preserve unrelated untracked spikes and the
+  existing RND-R215 workspace report hunk. Local work only.
+
+## Historical handovers
+
 ### Planar Boolean profiles — 2026-12-27
 
 - SPEC-1190 adds union, intersect, difference and xor for at least two
@@ -28,8 +50,6 @@
   operations. Floating-point clipping has ordinary precision limits.
 - Local library work only. No version bump, publication or push. Preserve
   unrelated untracked spikes and the existing RND-R215 report hunk.
-
-## Historical handovers
 
 ### Named sweep profiles — 2026-12-27
 

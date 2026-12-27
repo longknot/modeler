@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contour validation · Modeler</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.5 system-ui,sans-serif;color:#142f3c;background:#f3f5f4;--accent:#086b63;--line:#d6e0df;--ink:#112b39;--muted:#516873}
+body{margin:0 auto;max-width:1150px;padding:32px 28px 48px}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,47px);font-weight:680;line-height:1.2;letter-spacing:-.045em;margin:8px 0}
+h2{font-size:20px;letter-spacing:-.03em}p{color:var(--muted)}
+.kicker{font:700 11px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--accent)}
+.controls,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.controls{margin:23px 0 16px}
+label{font-weight:600;display:flex;gap:8px;align-items:center;font-size:13px}
+select{font:inherit;color:inherit;padding:9px 28px 9px 10px;background:white;border:1px solid #becfce;border-radius:6px;max-width:100%}
+input{accent-color:var(--accent)}
+main{display:grid;grid-template-columns:1fr 1.13fr;gap:18px}
+section,figure{margin:0;border-radius:14px;min-width:0}
+section{padding:21px;background:white;border:1px solid var(--line)}
+figure{background:var(--ink);color:#eaffe9;display:flex;flex-direction:column;justify-content:space-between;padding:18px 20px}
+canvas{display:block;width:100%;height:315px;cursor:crosshair}
+figure .kicker{color:#89ddd2}figure input{width:100%;accent-color:#ffc37b}
+figcaption{font-size:13px;color:#c5d9de}
+.flex{justify-content:space-between}
+output,td{font-variant-numeric:tabular-nums}
+#local{color:#ffca81;font-size:13px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0 4px}
+strong{font-size:clamp(22px,3vw,31px);display:block;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.cols div+div strong{color:var(--accent)}
+.small{font-size:13px;line-height:1.52;color:var(--muted)}
+table{font-size:13px;border-collapse:collapse;width:100%;margin:12px 0}
+th,td{text-align:right;white-space:nowrap;padding:7px 9px;border-bottom:1px solid #e6ebeb}
+th:first-child,td:first-child{text-align:left;padding-left:4px}
+th{font-size:12px;font-weight:600;color:var(--muted)}
+td:last-child{padding-right:7px}
+.scroll{overflow-x:auto}
+tr.selected{background:#e2f5ef;color:#075e56;font-weight:650}
+#benchmark{margin:18px 0 0}
+#benchmark .small{max-width:850px;margin-top:8px}
+#benchmark table{font-size:14px}
+#benchmark td:last-child{color:var(--accent);font-weight:650}
+#benchmark tr:hover{background:#f1f8f6}
+#details{margin-top:8px}
+@media(max-width:850px){main{grid-template-columns:1fr}body{padding:20px 14px}section{padding:16px}figure{padding:15px}canvas{height:275px}.controls label{flex:1 0 100%;justify-content:space-between}select{max-width:68%}}
+</style>
+<header>
+<div class="kicker">Modeler.js &nbsp; / &nbsp; Geometry experiment</div>
+<h1>Contour validation</h1>
+<p>Which edges could intersect? Explore the cost of grouping edges into bands before testing them.</p>
+</header>
+<div class="controls">
+<label>Profile <select id="fixture"></select></label>
+<label>Band direction <select id="direction"><option value="auto">Automatic</option><option value="bandsY">Horizontal</option><option value="bandsX">Vertical</option></select></label>
+<label>Band count <select id="count"><option value="0">Default</option><option>4</option><option>16</option><option>32</option><option>64</option><option>128</option><option>512</option><option>2048</option></select></label>
+</div>
+<main>
+<figure>
+<div class="flex"><span class="kicker" id="band"></span><output id="local"></output></div>
+<canvas id="plot" role="img" aria-label="Profile edges in the selected scanline band are highlighted in orange"></canvas>
+<input type="range" min="0" max="100" value="50" id="position" aria-label="Selected band">
+<figcaption>Move across the drawing or drag the slider to inspect a band. Orange edges touch the highlighted strip.</figcaption>
+</figure>
+<section>
+<h2>Pair counts for the whole profile</h2>
+<div class="cols"><div>All pairs<strong id="total"></strong></div><div>After filtering<strong id="tests"></strong></div></div>
+<p class="small" id="reduction"></p>
+<div class="scroll"><table><thead><tr><th>Method</th><th>Pairs visited</th><th>Edge tests</th><th>Band entries</th></tr></thead><tbody id="live"></tbody></table></div>
+<p class="small">A pair gets one edge test when its padded bounds overlap in both axes. Tests include adjacent edges to catch backtracking.</p>
+<p class="small" id="details"></p>
+</section>
+</main>
+<section id="benchmark">
+<div class="flex"><h2>Chromium benchmark</h2>
+<label>Stage <select id="stage"><option value="compilation">Full compilation</option><option value="classification">Contour classification</option></select></label>
+<label>Run <select id="order"><option value="0">Forward</option><option value="1">Reverse</option></select></label></div>
+<p class="small" id="meta"></p>
+<div class="scroll"><table><thead><tr><th>Profile</th><th>All pairs</th><th>Sweep X</th><th>Sweep Y</th><th>Horiz.</th><th>Vert.</th><th>Auto</th><th>Auto speedup</th></tr></thead><tbody id="times"></tbody></table></div>
+<p class="small">Recorded medians in milliseconds, including index construction. Controls above the drawing change the live counts only. Times use one band per four edges, rounded up. Auto speedup compares all pairs with automatic bands. An asterisk marks a fallback to sweeping.</p>
+</section>
+<script>/*code*/</script>
+</html>

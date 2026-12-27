@@ -1,0 +1,1392 @@
+{
+  "browser": "Chromium 148.0.7778.96",
+  "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+  "rounds": 9,
+  "target": 10,
+  "reverse": true,
+  "methods": ["all", "sweepX", "sweepY", "bandsY", "bandsX", "auto"],
+  "unit": "ms",
+  "classification": [
+    {
+      "name": "Diagonal slats",
+      "n": 384,
+      "bands": 96,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 73536,
+          "tests": 73536,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 36960,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 18720
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 36960,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 18720
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 36960,
+          "fallback": true,
+          "refs": 10688,
+          "cost": 759490,
+          "tests": 18720
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 36960,
+          "fallback": true,
+          "refs": 10688,
+          "cost": 759490,
+          "tests": 18720
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 36960,
+          "fallback": true,
+          "refs": 10688,
+          "cost": 759490,
+          "tests": 18720
+        }
+      },
+      "time": {
+        "all": {
+          "median": 2.1,
+          "q1": 2.1,
+          "q3": 2.4
+        },
+        "sweepX": {
+          "median": 1.5,
+          "q1": 1.5,
+          "q3": 1.5
+        },
+        "sweepY": {
+          "median": 1.5333,
+          "q1": 1.4333,
+          "q3": 1.6
+        },
+        "bandsY": {
+          "median": 1.5,
+          "q1": 1.45,
+          "q3": 1.6
+        },
+        "bandsX": {
+          "median": 1.6,
+          "q1": 1.44,
+          "q3": 1.62
+        },
+        "auto": {
+          "median": 1.55,
+          "q1": 1.5167,
+          "q3": 1.6167
+        }
+      }
+    },
+    {
+      "name": "Vertical slats",
+      "n": 384,
+      "bands": 96,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 73536,
+          "tests": 73536,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 480,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 384
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 64320,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 384
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 64320,
+          "fallback": true,
+          "refs": 18624,
+          "cost": 1806240,
+          "tests": 384
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 576,
+          "fallback": false,
+          "refs": 384,
+          "cost": 576,
+          "tests": 384
+        },
+        "auto": {
+          "axis": "X",
+          "probes": 576,
+          "fallback": false,
+          "refs": 384,
+          "cost": 576,
+          "tests": 384
+        }
+      },
+      "time": {
+        "all": {
+          "median": 2.04,
+          "q1": 1.98,
+          "q3": 2.06
+        },
+        "sweepX": {
+          "median": 0.30312,
+          "q1": 0.29688,
+          "q3": 0.30625
+        },
+        "sweepY": {
+          "median": 0.89091,
+          "q1": 0.88182,
+          "q3": 0.90909
+        },
+        "bandsY": {
+          "median": 0.9,
+          "q1": 0.89091,
+          "q3": 0.9
+        },
+        "bandsX": {
+          "median": 0.27576,
+          "q1": 0.26364,
+          "q3": 0.27879
+        },
+        "auto": {
+          "median": 0.27879,
+          "q1": 0.27879,
+          "q3": 0.28485
+        }
+      }
+    },
+    {
+      "name": "Horizontal slats",
+      "n": 384,
+      "bands": 96,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 73536,
+          "tests": 73536,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 64320,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 384
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 480,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 384
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 576,
+          "fallback": false,
+          "refs": 384,
+          "cost": 576,
+          "tests": 384
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 64320,
+          "fallback": true,
+          "refs": 18624,
+          "cost": 1806240,
+          "tests": 384
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 576,
+          "fallback": false,
+          "refs": 384,
+          "cost": 576,
+          "tests": 384
+        }
+      },
+      "time": {
+        "all": {
+          "median": 2.2,
+          "q1": 2.1,
+          "q3": 2.3
+        },
+        "sweepX": {
+          "median": 0.84545,
+          "q1": 0.82727,
+          "q3": 0.86364
+        },
+        "sweepY": {
+          "median": 0.28378,
+          "q1": 0.27838,
+          "q3": 0.28649
+        },
+        "bandsY": {
+          "median": 0.25,
+          "q1": 0.25,
+          "q3": 0.25278
+        },
+        "bandsX": {
+          "median": 0.86667,
+          "q1": 0.83333,
+          "q3": 0.86667
+        },
+        "auto": {
+          "median": 0.26842,
+          "q1": 0.26053,
+          "q3": 0.27368
+        }
+      }
+    },
+    {
+      "name": "Gear",
+      "n": 512,
+      "bands": 128,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 130816,
+          "tests": 130816,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 8208,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 1136
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 8208,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 1136
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 9072,
+          "fallback": false,
+          "refs": 2184,
+          "cost": 26976,
+          "tests": 1136
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 9072,
+          "fallback": false,
+          "refs": 2184,
+          "cost": 26976,
+          "tests": 1136
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 9072,
+          "fallback": false,
+          "refs": 2184,
+          "cost": 26976,
+          "tests": 1136
+        }
+      },
+      "time": {
+        "all": {
+          "median": 3.5,
+          "q1": 3.2,
+          "q3": 3.7333
+        },
+        "sweepX": {
+          "median": 0.33056,
+          "q1": 0.3,
+          "q3": 0.39444
+        },
+        "sweepY": {
+          "median": 0.33143,
+          "q1": 0.3,
+          "q3": 0.33714
+        },
+        "bandsY": {
+          "median": 0.24146,
+          "q1": 0.20976,
+          "q3": 0.2561
+        },
+        "bandsX": {
+          "median": 0.24151,
+          "q1": 0.22453,
+          "q3": 0.25472
+        },
+        "auto": {
+          "median": 0.25952,
+          "q1": 0.20952,
+          "q3": 0.3381
+        }
+      }
+    },
+    {
+      "name": "Nested rings",
+      "n": 768,
+      "bands": 192,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 294528,
+          "tests": 294528,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 14304,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 800
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 14304,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 800
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 15720,
+          "fallback": false,
+          "refs": 3624,
+          "cost": 41476,
+          "tests": 800
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 15720,
+          "fallback": false,
+          "refs": 3624,
+          "cost": 41476,
+          "tests": 800
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 15720,
+          "fallback": false,
+          "refs": 3624,
+          "cost": 41476,
+          "tests": 800
+        }
+      },
+      "time": {
+        "all": {
+          "median": 6.9,
+          "q1": 6.9,
+          "q3": 7.2
+        },
+        "sweepX": {
+          "median": 0.475,
+          "q1": 0.4625,
+          "q3": 0.49375
+        },
+        "sweepY": {
+          "median": 0.48235,
+          "q1": 0.45882,
+          "q3": 0.53529
+        },
+        "bandsY": {
+          "median": 0.2875,
+          "q1": 0.28333,
+          "q3": 0.32917
+        },
+        "bandsX": {
+          "median": 0.28667,
+          "q1": 0.27333,
+          "q3": 0.28667
+        },
+        "auto": {
+          "median": 0.30435,
+          "q1": 0.28696,
+          "q3": 0.32174
+        }
+      }
+    },
+    {
+      "name": "Perforated plate",
+      "n": 1204,
+      "bands": 301,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 724206,
+          "tests": 724206,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 33805,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 1204
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 33805,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 1204
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 33805,
+          "fallback": false,
+          "refs": 5644,
+          "cost": 78265,
+          "tests": 1204
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 33805,
+          "fallback": false,
+          "refs": 5644,
+          "cost": 78265,
+          "tests": 1204
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 33805,
+          "fallback": false,
+          "refs": 5644,
+          "cost": 78265,
+          "tests": 1204
+        }
+      },
+      "time": {
+        "all": {
+          "median": 17.3,
+          "q1": 16.9,
+          "q3": 17.9
+        },
+        "sweepX": {
+          "median": 1.2111,
+          "q1": 1.2,
+          "q3": 1.2778
+        },
+        "sweepY": {
+          "median": 1.2222,
+          "q1": 1.1667,
+          "q3": 1.2556
+        },
+        "bandsY": {
+          "median": 0.90909,
+          "q1": 0.87273,
+          "q3": 0.92727
+        },
+        "bandsX": {
+          "median": 0.89167,
+          "q1": 0.875,
+          "q3": 0.95
+        },
+        "auto": {
+          "median": 0.95455,
+          "q1": 0.89091,
+          "q3": 0.96364
+        }
+      }
+    },
+    {
+      "name": "Flange",
+      "n": 304,
+      "bands": 76,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 46056,
+          "tests": 46056,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 1824,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 304
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 1848,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 304
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 2384,
+          "fallback": false,
+          "refs": 616,
+          "cost": 3076,
+          "tests": 304
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 2456,
+          "fallback": false,
+          "refs": 612,
+          "cost": 3090,
+          "tests": 304
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 2384,
+          "fallback": false,
+          "refs": 616,
+          "cost": 3076,
+          "tests": 304
+        }
+      },
+      "time": {
+        "all": {
+          "median": 1.1,
+          "q1": 1.0778,
+          "q3": 1.1111
+        },
+        "sweepX": {
+          "median": 0.12821,
+          "q1": 0.12564,
+          "q3": 0.12949
+        },
+        "sweepY": {
+          "median": 0.12558,
+          "q1": 0.12209,
+          "q3": 0.13023
+        },
+        "bandsY": {
+          "median": 0.091228,
+          "q1": 0.088596,
+          "q3": 0.092105
+        },
+        "bandsX": {
+          "median": 0.088785,
+          "q1": 0.086916,
+          "q3": 0.096262
+        },
+        "auto": {
+          "median": 0.094366,
+          "q1": 0.090141,
+          "q3": 0.10704
+        }
+      }
+    },
+    {
+      "name": "Circle 8192",
+      "n": 8192,
+      "bands": 2048,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 33550336,
+          "tests": 33550336,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 20476,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 8192
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 20476,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 8192
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 51404,
+          "fallback": false,
+          "refs": 12288,
+          "cost": 53456,
+          "tests": 8192
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 51404,
+          "fallback": false,
+          "refs": 12288,
+          "cost": 53456,
+          "tests": 8192
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 51404,
+          "fallback": false,
+          "refs": 12288,
+          "cost": 53456,
+          "tests": 8192
+        }
+      },
+      "time": {
+        "all": {
+          "median": 980.7,
+          "q1": 821.2,
+          "q3": 1122.3
+        },
+        "sweepX": {
+          "median": 3.9,
+          "q1": 2.85,
+          "q3": 4.7
+        },
+        "sweepY": {
+          "median": 3.8,
+          "q1": 3.1,
+          "q3": 4.125
+        },
+        "bandsY": {
+          "median": 2.2,
+          "q1": 1.95,
+          "q3": 2.6
+        },
+        "bandsX": {
+          "median": 2.32,
+          "q1": 2.24,
+          "q3": 3.12
+        },
+        "auto": {
+          "median": 2.65,
+          "q1": 2.375,
+          "q3": 3.7
+        }
+      }
+    },
+    {
+      "name": "Circle 4096",
+      "n": 4096,
+      "bands": 1024,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 8386560,
+          "tests": 8386560,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 10236,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 4096
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 10236,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 4096
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 24468,
+          "fallback": false,
+          "refs": 6144,
+          "cost": 25496,
+          "tests": 4096
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 24468,
+          "fallback": false,
+          "refs": 6144,
+          "cost": 25496,
+          "tests": 4096
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 24468,
+          "fallback": false,
+          "refs": 6144,
+          "cost": 25496,
+          "tests": 4096
+        }
+      },
+      "time": {
+        "all": {
+          "median": 219.9,
+          "q1": 217.6,
+          "q3": 221.6
+        },
+        "sweepX": {
+          "median": 1.5429,
+          "q1": 1.5143,
+          "q3": 1.5714
+        },
+        "sweepY": {
+          "median": 1.5,
+          "q1": 1.5,
+          "q3": 1.55
+        },
+        "bandsY": {
+          "median": 1.0444,
+          "q1": 1.0111,
+          "q3": 1.2556
+        },
+        "bandsX": {
+          "median": 0.99,
+          "q1": 0.98,
+          "q3": 1.13
+        },
+        "auto": {
+          "median": 1.1333,
+          "q1": 1.0889,
+          "q3": 1.1556
+        }
+      }
+    },
+    {
+      "name": "Circle 1024",
+      "n": 1024,
+      "bands": 256,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 523776,
+          "tests": 523776,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 2556,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 1024
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 2556,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 1024
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 5524,
+          "fallback": false,
+          "refs": 1536,
+          "cost": 5784,
+          "tests": 1024
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 5524,
+          "fallback": false,
+          "refs": 1536,
+          "cost": 5784,
+          "tests": 1024
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 5524,
+          "fallback": false,
+          "refs": 1536,
+          "cost": 5784,
+          "tests": 1024
+        }
+      },
+      "time": {
+        "all": {
+          "median": 14.4,
+          "q1": 14.3,
+          "q3": 14.8
+        },
+        "sweepX": {
+          "median": 0.38,
+          "q1": 0.37333,
+          "q3": 0.46667
+        },
+        "sweepY": {
+          "median": 0.37241,
+          "q1": 0.36552,
+          "q3": 0.39655
+        },
+        "bandsY": {
+          "median": 0.26316,
+          "q1": 0.26053,
+          "q3": 0.26842
+        },
+        "bandsX": {
+          "median": 0.26757,
+          "q1": 0.26216,
+          "q3": 0.27027
+        },
+        "auto": {
+          "median": 0.28788,
+          "q1": 0.28788,
+          "q3": 0.3
+        }
+      }
+    },
+    {
+      "name": "Circle 512",
+      "n": 512,
+      "bands": 128,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 130816,
+          "tests": 130816,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 1276,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 512
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 1276,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 512
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 2604,
+          "fallback": false,
+          "refs": 768,
+          "cost": 2736,
+          "tests": 512
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 2604,
+          "fallback": false,
+          "refs": 768,
+          "cost": 2736,
+          "tests": 512
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 2604,
+          "fallback": false,
+          "refs": 768,
+          "cost": 2736,
+          "tests": 512
+        }
+      },
+      "time": {
+        "all": {
+          "median": 3.8333,
+          "q1": 3.8,
+          "q3": 4
+        },
+        "sweepX": {
+          "median": 0.19057,
+          "q1": 0.18491,
+          "q3": 0.19434
+        },
+        "sweepY": {
+          "median": 0.18772,
+          "q1": 0.18596,
+          "q3": 0.19649
+        },
+        "bandsY": {
+          "median": 0.13448,
+          "q1": 0.13103,
+          "q3": 0.14828
+        },
+        "bandsX": {
+          "median": 0.14189,
+          "q1": 0.13784,
+          "q3": 0.18243
+        },
+        "auto": {
+          "median": 0.15789,
+          "q1": 0.14737,
+          "q3": 0.23684
+        }
+      }
+    },
+    {
+      "name": "Circle 96",
+      "n": 96,
+      "bands": 24,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 4560,
+          "tests": 4560,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 236,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 96
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 236,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 96
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 428,
+          "fallback": false,
+          "refs": 148,
+          "cost": 466,
+          "tests": 96
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 428,
+          "fallback": false,
+          "refs": 148,
+          "cost": 466,
+          "tests": 96
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 428,
+          "fallback": false,
+          "refs": 148,
+          "cost": 466,
+          "tests": 96
+        }
+      },
+      "time": {
+        "all": {
+          "median": 0.15636,
+          "q1": 0.14909,
+          "q3": 0.16
+        },
+        "sweepX": {
+          "median": 0.036,
+          "q1": 0.035111,
+          "q3": 0.036444
+        },
+        "sweepY": {
+          "median": 0.036667,
+          "q1": 0.035556,
+          "q3": 0.037222
+        },
+        "bandsY": {
+          "median": 0.030515,
+          "q1": 0.029779,
+          "q3": 0.033456
+        },
+        "bandsX": {
+          "median": 0.035714,
+          "q1": 0.028571,
+          "q3": 0.064286
+        },
+        "auto": {
+          "median": 0.033716,
+          "q1": 0.03295,
+          "q3": 0.038697
+        }
+      }
+    },
+    {
+      "name": "Circle 32",
+      "n": 32,
+      "bands": 8,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 496,
+          "tests": 496,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 76,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 32
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 76,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 32
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 116,
+          "fallback": false,
+          "refs": 48,
+          "cost": 128,
+          "tests": 32
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 116,
+          "fallback": false,
+          "refs": 48,
+          "cost": 128,
+          "tests": 32
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 116,
+          "fallback": false,
+          "refs": 48,
+          "cost": 128,
+          "tests": 32
+        }
+      },
+      "time": {
+        "all": {
+          "median": 0.023404,
+          "q1": 0.022872,
+          "q3": 0.025798
+        },
+        "sweepX": {
+          "median": 0.012652,
+          "q1": 0.012043,
+          "q3": 0.013415
+        },
+        "sweepY": {
+          "median": 0.012605,
+          "q1": 0.010924,
+          "q3": 0.013025
+        },
+        "bandsY": {
+          "median": 0.010654,
+          "q1": 0.010232,
+          "q3": 0.011076
+        },
+        "bandsX": {
+          "median": 0.011442,
+          "q1": 0.010727,
+          "q3": 0.011681
+        },
+        "auto": {
+          "median": 0.012038,
+          "q1": 0.011902,
+          "q3": 0.012312
+        }
+      }
+    },
+    {
+      "name": "Circle 8",
+      "n": 8,
+      "bands": 2,
+      "counts": {
+        "all": {
+          "axis": "",
+          "probes": 28,
+          "tests": 28,
+          "refs": 0,
+          "fallback": false
+        },
+        "sweepX": {
+          "axis": "X",
+          "probes": 16,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 8
+        },
+        "sweepY": {
+          "axis": "Y",
+          "probes": 16,
+          "fallback": false,
+          "refs": 0,
+          "cost": 0,
+          "tests": 8
+        },
+        "bandsY": {
+          "axis": "Y",
+          "probes": 24,
+          "fallback": false,
+          "refs": 12,
+          "cost": 30,
+          "tests": 8
+        },
+        "bandsX": {
+          "axis": "X",
+          "probes": 24,
+          "fallback": false,
+          "refs": 12,
+          "cost": 30,
+          "tests": 8
+        },
+        "auto": {
+          "axis": "Y",
+          "probes": 24,
+          "fallback": false,
+          "refs": 12,
+          "cost": 30,
+          "tests": 8
+        }
+      },
+      "time": {
+        "all": {
+          "median": 0.0056194,
+          "q1": 0.004758,
+          "q3": 0.0058655
+        },
+        "sweepX": {
+          "median": 0.0043714,
+          "q1": 0.0042269,
+          "q3": 0.0049494
+        },
+        "sweepY": {
+          "median": 0.0043614,
+          "q1": 0.0039649,
+          "q3": 0.0048995
+        },
+        "bandsY": {
+          "median": 0.0041085,
+          "q1": 0.0039474,
+          "q3": 0.0046992
+        },
+        "bandsX": {
+          "median": 0.0046624,
+          "q1": 0.0040266,
+          "q3": 0.0050863
+        },
+        "auto": {
+          "median": 0.0051682,
+          "q1": 0.004717,
+          "q3": 0.0054143
+        }
+      }
+    }
+  ],
+  "compilation": [
+    {
+      "name": "Tube, 12 spans",
+      "time": {
+        "all": {
+          "median": 97.2,
+          "q1": 86.2,
+          "q3": 98.1
+        },
+        "sweepX": {
+          "median": 44.9,
+          "q1": 40.4,
+          "q3": 47.8
+        },
+        "sweepY": {
+          "median": 44.8,
+          "q1": 40.8,
+          "q3": 48.4
+        },
+        "bandsY": {
+          "median": 43.1,
+          "q1": 38.4,
+          "q3": 45.6
+        },
+        "bandsX": {
+          "median": 44,
+          "q1": 36.2,
+          "q3": 46.1
+        },
+        "auto": {
+          "median": 44.4,
+          "q1": 40.5,
+          "q3": 45.5
+        }
+      }
+    },
+    {
+      "name": "Lens 2048",
+      "time": {
+        "all": {
+          "median": 43,
+          "q1": 42.7,
+          "q3": 44.5
+        },
+        "sweepX": {
+          "median": 16.4,
+          "q1": 16.2,
+          "q3": 17.6
+        },
+        "sweepY": {
+          "median": 16.9,
+          "q1": 16.4,
+          "q3": 17.1
+        },
+        "bandsY": {
+          "median": 16.5,
+          "q1": 15.8,
+          "q3": 17
+        },
+        "bandsX": {
+          "median": 16.5,
+          "q1": 15.9,
+          "q3": 16.6
+        },
+        "auto": {
+          "median": 16.2,
+          "q1": 15.9,
+          "q3": 16.5
+        }
+      }
+    },
+    {
+      "name": "Lens 1024",
+      "time": {
+        "all": {
+          "median": 15.2,
+          "q1": 14.8,
+          "q3": 15.7
+        },
+        "sweepX": {
+          "median": 8.5,
+          "q1": 8.4,
+          "q3": 8.7
+        },
+        "sweepY": {
+          "median": 8.5,
+          "q1": 8.4,
+          "q3": 8.7
+        },
+        "bandsY": {
+          "median": 8.4,
+          "q1": 8.2,
+          "q3": 8.9
+        },
+        "bandsX": {
+          "median": 8.3,
+          "q1": 7.9,
+          "q3": 8.4
+        },
+        "auto": {
+          "median": 8.2,
+          "q1": 8.1,
+          "q3": 8.4
+        }
+      }
+    },
+    {
+      "name": "Lens 192",
+      "time": {
+        "all": {
+          "median": 2.3,
+          "q1": 2.1,
+          "q3": 2.4
+        },
+        "sweepX": {
+          "median": 1.84,
+          "q1": 1.82,
+          "q3": 1.98
+        },
+        "sweepY": {
+          "median": 1.92,
+          "q1": 1.88,
+          "q3": 2.06
+        },
+        "bandsY": {
+          "median": 1.86,
+          "q1": 1.78,
+          "q3": 1.92
+        },
+        "bandsX": {
+          "median": 1.85,
+          "q1": 1.75,
+          "q3": 1.925
+        },
+        "auto": {
+          "median": 2.0667,
+          "q1": 1.9333,
+          "q3": 2.1
+        }
+      }
+    },
+    {
+      "name": "Flange difference",
+      "time": {
+        "all": {
+          "median": 6,
+          "q1": 5.4,
+          "q3": 6
+        },
+        "sweepX": {
+          "median": 4.8,
+          "q1": 4.55,
+          "q3": 4.9
+        },
+        "sweepY": {
+          "median": 4.8,
+          "q1": 4.5,
+          "q3": 5.3
+        },
+        "bandsY": {
+          "median": 4.5,
+          "q1": 4.4,
+          "q3": 4.7
+        },
+        "bandsX": {
+          "median": 5.05,
+          "q1": 4.6,
+          "q3": 5.3
+        },
+        "auto": {
+          "median": 5,
+          "q1": 4.55,
+          "q3": 5.1
+        }
+      }
+    }
+  ]
+}
