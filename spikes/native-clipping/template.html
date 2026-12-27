@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native polygon clipping · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 26px 56px;max-width:1160px;background:#f4f6f1;color:#152f2b;font:15px/1.53 system-ui,sans-serif}
+header,.flex,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:26px;font-size:19px;font-weight:750;letter-spacing:-.4px}
+.tag,th,dt,.caption{font:650 11px/1.45 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.2px;color:#516861}
+h1,h2,p,figure,dl,dd{margin:0}h1{font-size:clamp(31px,4vw,47px);letter-spacing:-1.6px;line-height:1.12}
+h2{font-size:22px;letter-spacing:-.7px}p{color:#455e56;max-width:90ch;margin:6px 0 14px}
+dl,.pair{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+dl{margin:20px 0}dl div,section,details{border:1px solid #d5e0dc;border-radius:14px;background:white;padding:19px 22px;min-width:0}
+dd{color:#00685d;font-size:30px;font-weight:670;letter-spacing:-1px;margin:2px 0}
+small,footer{font-size:13px;color:#53645f}section,details{margin-top:16px}
+.pair{grid-template-columns:1fr 1fr}
+figure{background:#102e2e;border-radius:12px;padding:13px 15px 6px;min-width:0;color:#e4fffa}
+.caption{color:#c6e7dc;letter-spacing:.7px}svg{display:block;width:100%}
+button,select{cursor:pointer;background:#eff4f0;border:1px solid #bed3ca;color:#164b42;padding:7px 12px;border-radius:7px;font:600 14px system-ui}
+button[aria-pressed=true]{background:#006b5d;color:white;border-color:#006b5d}
+.controls{margin:14px 0 9px;justify-content:flex-start}
+input{flex:1;min-width:90px;accent-color:#006b5d}
+output{font:13px monospace}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:8px 10px;text-align:right;border-bottom:1px solid #e4eee8}
+td:first-child,th:first-child{text-align:left}
+tr:hover{background:#f3f8f6}
+.win{color:#006654;font-weight:680}
+.loss{color:#96441f}
+.scroll{overflow:auto;margin:9px 0}
+summary{font-weight:620;cursor:pointer}
+pre{overflow:auto;background:#f3f7f5;padding:12px;border-radius:8px}
+footer{padding-top:16px}label{font-size:13px}
+@media(max-width:740px){body{padding:20px 12px}dl{gap:6px}dl div{padding:11px 8px}dt{font-size:10px;letter-spacing:0}dd{font-size:20px}dl small{font-size:11px}.pair{grid-template-columns:1fr}section,details{padding:15px}figure{padding:10px}output{width:100%}}
+</style>
+<header><span>modeler.js</span><span class="tag">Geometry lab / Clipping</span></header>
+<h1>Native polygon clipping</h1>
+<p>Two private builds replace the clipping library. One uses exact arithmetic throughout the geometric decisions. The other takes a faster path when intersections are unambiguous.</p>
+<dl>
+<div><dt>Area agreement</dt><dd id="passes"></dd><small>Generated comparisons</small></div>
+<div><dt>Identical mesh</dt><dd id="matches"></dd><small>MDG examples</small></div>
+<div><dt>UMD reduction</dt><dd id="bytes"></dd><small id="gzip"></small></div>
+</dl>
+<section>
+<div class="flex"><h2>One more piece in the same area</h2><span class="tag">xor(A, B, C)</span></div>
+<p>Each color follows one connected piece. The upper junction in this three-circle example falls near a floating-point rounding boundary. Zoom in to inspect the returned vertices.</p>
+<div class="pair">
+<figure><div class="flex"><b>Current</b><span class="caption" id="r0"></span></div><svg id="a" viewBox="0 0 460 258" role="img" aria-label="Current XOR boundary"></svg></figure>
+<figure><div class="flex"><b>Native</b><span class="caption" id="r1"></span></div><svg id="b" viewBox="0 0 460 258" role="img" aria-label="Native XOR boundary"></svg></figure>
+</div>
+<div class="controls"><button id="whole">Overview</button><button id="detail">Junction</button><input id="zoom" type="range" min="0" max="156" value="0" aria-label="Magnification"><output for="zoom" id="span"></output></div>
+<small id="note"></small>
+</section>
+<details><summary>View the XOR example in MDG</summary><pre id="mdg"></pre></details>
+<section>
+<div class="flex"><h2>Chromium timings</h2>
+<label>Stage <select id="type"><option value="sample">Evaluate and build</option><option value="clip">Clipping alone</option></select></label>
+<label>Order <select id="order"><option>Forward</option><option>Reverse</option></select></label></div>
+<p id="stage"></p>
+<div class="scroll"><table><thead><tr><th>Case</th><th>Current</th><th>Exact</th><th>Filtered</th><th>Current ÷ filtered</th><th id="last"></th></tr></thead><tbody id="results"></tbody></table></div>
+<small id="machine"></small>
+</section>
+<details><summary>Inspect all three UMD builds</summary>
+<div class="scroll"><table><thead><tr><th>Build</th><th>Bytes</th><th>Gzip</th><th>Bundled packages</th></tr></thead><tbody id="sizes"></tbody></table></div></details>
+<footer>Recorded against local Modeler builds. The diagram shows binary64 output before conversion to mesh buffers. This offline page contains data and display code only.</footer>
+<script>/*script*/</script>
+</html>

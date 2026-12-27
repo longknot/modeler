@@ -1,0 +1,692 @@
+{
+  "paths": {
+    "Two boxes": "filtered",
+    "Lens 1024": "filtered",
+    "Disjoint disks": "filtered",
+    "Identical disks": "exact",
+    "Crossed strips": "exact",
+    "Diagonal slats": "filtered",
+    "Nested rings": "filtered",
+    "32 cutters": "exact"
+  },
+  "mdg": [
+    {
+      "name": "Window",
+      "changes": ["normals"],
+      "vertexDistance": 4.440892098500626e-16,
+      "reference": {
+        "groups": "2",
+        "points": 108,
+        "area": 15.2848664304847,
+        "minEdge": 0.022663872249122776,
+        "triangles": 432
+      },
+      "native": {
+        "groups": "2",
+        "points": 108,
+        "area": 15.284866430484696,
+        "minEdge": 0.022663872249122776,
+        "triangles": 432
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Shared edges",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "1",
+        "points": 8,
+        "area": 20,
+        "minEdge": 2,
+        "triangles": 28
+      },
+      "native": {
+        "groups": "1",
+        "points": 8,
+        "area": 20,
+        "minEdge": 2,
+        "triangles": 28
+      },
+      "profile": true,
+      "mesh": true
+    },
+    {
+      "name": "Point contact",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "1/1",
+        "points": 8,
+        "area": 8,
+        "minEdge": 2,
+        "triangles": 24
+      },
+      "native": {
+        "groups": "1/1",
+        "points": 8,
+        "area": 8,
+        "minEdge": 2,
+        "triangles": 24
+      },
+      "profile": true,
+      "mesh": true
+    },
+    {
+      "name": "Odd parity",
+      "changes": ["positions", "normals"],
+      "vertexDistance": 4.440892098500626e-16,
+      "reference": {
+        "groups": "1/1/1",
+        "points": 155,
+        "area": 13.37129669238277,
+        "minEdge": 3.3306690738754696e-16,
+        "triangles": 608
+      },
+      "native": {
+        "groups": "1/1/1/1",
+        "points": 156,
+        "area": 13.37129669238277,
+        "minEdge": 5.242479761533353e-17,
+        "triangles": 608
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Shared branch",
+      "changes": ["normals"],
+      "vertexDistance": 4.440892098500626e-16,
+      "reference": {
+        "groups": "2",
+        "points": 116,
+        "area": 16.479225729195765,
+        "minEdge": 0.022663872249122776,
+        "triangles": 464
+      },
+      "native": {
+        "groups": "2",
+        "points": 116,
+        "area": 16.47922572919576,
+        "minEdge": 0.022663872249122776,
+        "triangles": 464
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Hole and island",
+      "changes": ["positions", "normals"],
+      "vertexDistance": 2.220446049250313e-16,
+      "reference": {
+        "groups": "1/2",
+        "points": 100,
+        "area": 17.54929115953128,
+        "minEdge": 0.09548856867600833,
+        "triangles": 396
+      },
+      "native": {
+        "groups": "1/2",
+        "points": 100,
+        "area": 17.54929115953128,
+        "minEdge": 0.09548856867600833,
+        "triangles": 396
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Empty cap",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "1",
+        "points": 4,
+        "area": 1.6899999999999997,
+        "minEdge": 1.2999999999999998,
+        "triangles": 8
+      },
+      "native": {
+        "groups": "1",
+        "points": 4,
+        "area": 1.6899999999999997,
+        "minEdge": 1.2999999999999998,
+        "triangles": 8
+      },
+      "profile": true,
+      "mesh": true
+    },
+    {
+      "name": "Identical cuts",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "1",
+        "points": 4,
+        "area": 24,
+        "minEdge": 4,
+        "triangles": 12
+      },
+      "native": {
+        "groups": "1",
+        "points": 4,
+        "area": 24,
+        "minEdge": 4,
+        "triangles": 12
+      },
+      "profile": true,
+      "mesh": true
+    },
+    {
+      "name": "Redundant winding",
+      "changes": [],
+      "vertexDistance": 2.220446049250313e-16,
+      "reference": {
+        "groups": "1",
+        "points": 48,
+        "area": 5.7092156477050535,
+        "minEdge": 0.1765884489213851,
+        "triangles": 188
+      },
+      "native": {
+        "groups": "1",
+        "points": 48,
+        "area": 5.709215647705054,
+        "minEdge": 0.1765884489213851,
+        "triangles": 188
+      },
+      "profile": false,
+      "mesh": true
+    },
+    {
+      "name": "Repeated source",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "",
+        "points": 0,
+        "area": 0,
+        "minEdge": null,
+        "triangles": 0
+      },
+      "native": {
+        "groups": "",
+        "points": 0,
+        "area": 0,
+        "minEdge": null,
+        "triangles": 0
+      },
+      "profile": true,
+      "mesh": true
+    },
+    {
+      "name": "Nested drills",
+      "changes": ["normals"],
+      "vertexDistance": 4.577566798522237e-16,
+      "reference": {
+        "groups": "13",
+        "points": 576,
+        "area": 25.737171250502843,
+        "minEdge": 0.050968912971371,
+        "triangles": 2348
+      },
+      "native": {
+        "groups": "13",
+        "points": 576,
+        "area": 25.737171250502843,
+        "minEdge": 0.05096891297137111,
+        "triangles": 2348
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Variadic drills",
+      "changes": ["normals"],
+      "vertexDistance": 4.577566798522237e-16,
+      "reference": {
+        "groups": "13",
+        "points": 576,
+        "area": 25.737171250502843,
+        "minEdge": 0.050968912971371,
+        "triangles": 2348
+      },
+      "native": {
+        "groups": "13",
+        "points": 576,
+        "area": 25.737171250502843,
+        "minEdge": 0.05096891297137111,
+        "triangles": 2348
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Masked grid",
+      "changes": [],
+      "vertexDistance": 1.1102230246251565e-16,
+      "reference": {
+        "groups": "1/1/1/1/1/1/1/1",
+        "points": 45,
+        "area": 0.2476193843137002,
+        "minEdge": 0.0004912732522981471,
+        "triangles": 148
+      },
+      "native": {
+        "groups": "1/1/1/1/1/1/1/1",
+        "points": 45,
+        "area": 0.2476193843137002,
+        "minEdge": 0.0004912732522981471,
+        "triangles": 148
+      },
+      "profile": false,
+      "mesh": true
+    },
+    {
+      "name": "Dense lens",
+      "changes": ["normals"],
+      "vertexDistance": 2.220446049250313e-16,
+      "reference": {
+        "groups": "1",
+        "points": 418,
+        "area": 6.467313363621309,
+        "minEdge": 0.008707445862567753,
+        "triangles": 1668
+      },
+      "native": {
+        "groups": "1",
+        "points": 418,
+        "area": 6.467313363621309,
+        "minEdge": 0.008707445862567753,
+        "triangles": 1668
+      },
+      "profile": false,
+      "mesh": false
+    },
+    {
+      "name": "Early rejection",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "",
+        "points": 0,
+        "area": 0,
+        "minEdge": null,
+        "triangles": 0
+      },
+      "native": {
+        "groups": "",
+        "points": 0,
+        "area": 0,
+        "minEdge": null,
+        "triangles": 0
+      },
+      "profile": true,
+      "mesh": true
+    },
+    {
+      "name": "Covered circles",
+      "changes": [],
+      "vertexDistance": 0,
+      "reference": {
+        "groups": "1",
+        "points": 4,
+        "area": 36,
+        "minEdge": 6,
+        "triangles": 12
+      },
+      "native": {
+        "groups": "1",
+        "points": 4,
+        "area": 36,
+        "minEdge": 6,
+        "triangles": 12
+      },
+      "profile": true,
+      "mesh": true
+    }
+  ],
+  "differential": {
+    "rectangles": {
+      "cases": 4000,
+      "fast": 1570,
+      "groupDifferences": 0,
+      "referenceErrors": 0,
+      "areaDifferences": 0,
+      "first": null
+    },
+    "radial": {
+      "cases": 1200,
+      "fast": 287,
+      "groupDifferences": 0,
+      "referenceErrors": 0,
+      "areaDifferences": 0,
+      "first": null
+    },
+    "contacts": {
+      "cases": 32,
+      "fast": 12,
+      "groupDifferences": 0,
+      "referenceErrors": 0,
+      "areaDifferences": 0,
+      "first": null
+    }
+  },
+  "special": [
+    {
+      "name": "Partial overlap",
+      "op": "union",
+      "groups": "1",
+      "area": 14
+    },
+    {
+      "name": "Partial overlap",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Partial overlap",
+      "op": "difference",
+      "groups": "1",
+      "area": 6
+    },
+    {
+      "name": "Partial overlap",
+      "op": "xor",
+      "groups": "1",
+      "area": 14
+    },
+    {
+      "name": "Shared side",
+      "op": "union",
+      "groups": "1",
+      "area": 8
+    },
+    {
+      "name": "Shared side",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Shared side",
+      "op": "difference",
+      "groups": "1",
+      "area": 4
+    },
+    {
+      "name": "Shared side",
+      "op": "xor",
+      "groups": "1",
+      "area": 8
+    },
+    {
+      "name": "Single vertex",
+      "op": "union",
+      "groups": "1/1",
+      "area": 8
+    },
+    {
+      "name": "Single vertex",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Single vertex",
+      "op": "difference",
+      "groups": "1",
+      "area": 4
+    },
+    {
+      "name": "Single vertex",
+      "op": "xor",
+      "groups": "1/1",
+      "area": 8
+    },
+    {
+      "name": "Tangent hole",
+      "op": "union",
+      "groups": "1",
+      "area": 16
+    },
+    {
+      "name": "Tangent hole",
+      "op": "intersection",
+      "groups": "1",
+      "area": 3
+    },
+    {
+      "name": "Tangent hole",
+      "op": "difference",
+      "groups": "2",
+      "area": 13
+    },
+    {
+      "name": "Tangent hole",
+      "op": "xor",
+      "groups": "2",
+      "area": 13
+    },
+    {
+      "name": "Donut and island",
+      "op": "union",
+      "groups": "1/2",
+      "area": 80
+    },
+    {
+      "name": "Donut and island",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Donut and island",
+      "op": "difference",
+      "groups": "2",
+      "area": 64
+    },
+    {
+      "name": "Donut and island",
+      "op": "xor",
+      "groups": "1/2",
+      "area": 80
+    },
+    {
+      "name": "Four wedges",
+      "op": "union",
+      "groups": "1/1/1/1",
+      "area": 6
+    },
+    {
+      "name": "Four wedges",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Four wedges",
+      "op": "difference",
+      "groups": "1",
+      "area": 1.5
+    },
+    {
+      "name": "Four wedges",
+      "op": "xor",
+      "groups": "1/1/1/1",
+      "area": 6
+    },
+    {
+      "name": "Empty",
+      "op": "union",
+      "groups": "1",
+      "area": 12
+    },
+    {
+      "name": "Empty",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Empty",
+      "op": "difference",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Empty",
+      "op": "xor",
+      "groups": "1",
+      "area": 12
+    },
+    {
+      "name": "Three concurrent edges",
+      "op": "union",
+      "groups": "1",
+      "area": 39.08888888888889
+    },
+    {
+      "name": "Three concurrent edges",
+      "op": "intersection",
+      "groups": "",
+      "area": 0
+    },
+    {
+      "name": "Three concurrent edges",
+      "op": "difference",
+      "groups": "1/1",
+      "area": 5.044444444444444
+    },
+    {
+      "name": "Three concurrent edges",
+      "op": "xor",
+      "groups": "1/1/1/1/1/1/1",
+      "area": 22.177777777777777
+    }
+  ],
+  "precision": [
+    {
+      "power": -400,
+      "bits": 12,
+      "refGap": 0,
+      "refSlice": 0
+    },
+    {
+      "power": -400,
+      "bits": 35,
+      "refGap": 0,
+      "refSlice": 0
+    },
+    {
+      "power": -400,
+      "bits": 48,
+      "refGap": 0,
+      "refSlice": 0
+    },
+    {
+      "power": -400,
+      "bits": 52,
+      "refGap": 0,
+      "refSlice": 0
+    },
+    {
+      "power": -20,
+      "bits": 12,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": -20,
+      "bits": 35,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": -20,
+      "bits": 48,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": -20,
+      "bits": 52,
+      "refGap": 1,
+      "refSlice": 1
+    },
+    {
+      "power": 0,
+      "bits": 12,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 0,
+      "bits": 35,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 0,
+      "bits": 48,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 0,
+      "bits": 52,
+      "refGap": 1,
+      "refSlice": 1
+    },
+    {
+      "power": 18,
+      "bits": 12,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 18,
+      "bits": 35,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 18,
+      "bits": 48,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 18,
+      "bits": 52,
+      "refGap": 1,
+      "refSlice": 1
+    },
+    {
+      "power": 360,
+      "bits": 12,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 360,
+      "bits": 35,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 360,
+      "bits": 48,
+      "refGap": 2,
+      "refSlice": 1
+    },
+    {
+      "power": 360,
+      "bits": 52,
+      "refGap": 1,
+      "refSlice": 1
+    }
+  ]
+}

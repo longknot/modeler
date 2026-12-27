@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Native clipping experiment — 2026-12-27
+
+- Investigated replacing polygon-clipping per Boolean operation. See
+  spikes/native-clipping/README.md and the offline index.html. Private
+  UMD builds with rational and filtered algorithms both excluded all
+  three clipping packages. Production, specs and dependencies unchanged.
+- Both native paths passed all 156 existing geometry tests, agreed on
+  5,232 comparisons and compiled all 16 MDG examples in Chromium 148.
+  The current engine matched area and ring counts per piece on the
+  generated corpus. Nine MDG meshes matched exactly. At the near-coincident
+  XOR junction the native version returns four pieces vs three today.
+  Node 24 npm run check passed (1,332 passed, 21 skipped).
+- The filtered build saved 17,446 bytes (4,673 gzip) and evaluated ten
+  MDG examples faster in both orders. Identical disks and dense cuts
+  trigger costly exact retries. No recommendation to switch yet.
+- Next options include component-local retries, identical operand
+  shortcuts, a near-contact policy and validation after rounding. Keep
+  the two prototypes in spikes. Preserve unrelated untracked spikes and
+  the existing RND-R215 workspace report hunk. No push or publication.
+
+## Historical handovers
+
 ### Boolean expression sweep experiment — 2026-12-27
 
 - Compare per-node clipping, APC-style band subdivision and one Martínez
@@ -24,8 +46,6 @@
   of independent cuts while preserving shared branches, intermediate
   limits and CAP. Preserve unrelated untracked spikes and the existing
   RND-R215 workspace report hunk. Local work only.
-
-## Historical handovers
 
 ### Indexed compound contour validation — 2026-12-27
 
