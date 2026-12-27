@@ -500,3 +500,57 @@ it('[GEO-R103] interpolates fractional cuts on integer source corners', () => {
   }
   expect(cuts).toBeGreaterThan(0);
 });
+
+it('[GEO-R113] contracts a chain in non-geometric index order', () => {
+  // Vertex 9 is indexed before 8 but only 8 initially shares an edge with 0.
+  const part = ok(
+    prepareSolid(
+      mesh(
+        [...cube, [-1 + 2 ** -30, -1, 0], [-1 + 2 ** -29, -1, 0]],
+        [
+          [0, 2, 3],
+          [9, 1, 2],
+          [0, 8, 2],
+          [8, 9, 2],
+          [0, 8, 5],
+          [8, 9, 5],
+          [9, 1, 5],
+          ...closed.slice(3),
+        ],
+      ),
+    ),
+  );
+  expect(part.faces).toHaveLength(16);
+  const out = ok(solidBuffers(part));
+  expect(out.positions.length / 12).toBe(12);
+  expect(ok(solidBuffers(part))).toEqual(out);
+  expect(part.faces).toHaveLength(16);
+});
+
+for (const [op, reverse, count] of [
+  ['intersect', false, 580],
+  ['union', false, 1716],
+  ['difference', false, 1148],
+  ['difference', true, 1148],
+] as const) {
+  it(`[GEO-R113] contracts blocked BALL edges for ${op} (reverse=${reverse})`, () => {
+    const a = from('startshape MAIN\nrule MAIN { BALL {} }');
+    const b = from('startshape MAIN\nrule MAIN { BALL {x 1} }');
+    const cut = reverse ? apply(op, b, a) : apply(op, a, b);
+    const faces = cut.faces.map((t) => [...t]);
+    const out = ok(solidBuffers(cut));
+    expect(out.positions.length / 12).toBe(count);
+    expect(cut.faces).toEqual(faces);
+  }, 30000);
+}
+
+it('[GEO-R113] keeps topology and orientation gates', () => {
+  const gap = apply('union', from(box()), from(box(2 + 2 ** -30)));
+  expect(solidBuffers(gap)).toMatchObject({ ok: false, diagnostics: [{ code: 'GEO-E011' }] });
+  const ball = from('startshape MAIN\nrule MAIN { BALL {} }');
+  const cut = apply('union', ball, from(box(0, -1, -1, 2, 2, 2)));
+  expect(solidBuffers(cut)).toMatchObject({
+    ok: false,
+    diagnostics: [{ code: 'GEO-E011', message: 'Collapsed or reversed Float32 triangle' }],
+  });
+}, 30000);

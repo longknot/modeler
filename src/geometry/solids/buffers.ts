@@ -9,6 +9,7 @@ import type { Triangle, Tuple } from '../convex.js';
 import { type IntermediateGeometry, packGeometry } from '../intermediate.js';
 import type { GeometryBuffers } from '../types.js';
 import { type Solid, boundary } from './boundary.js';
+import { contracted } from './contraction.js';
 import { repairDiagonals } from './diagonals.js';
 import {
   type Points,
@@ -23,44 +24,6 @@ import {
   normal,
   requireSolid,
 } from './exact.js';
-
-// Only a topologically redundant edge can disappear. Equal Float32
-// positions on disconnected sheets must never become a shared vertex.
-function contract(faces: Map<number, Triangle>, a: number, b: number) {
-  const left = new Set<number>();
-  const right = new Set<number>();
-  const remove: number[] = [];
-  const opposite = new Set<number>();
-  for (const [i, t] of faces) {
-    const l = t.includes(a);
-    const r = t.includes(b);
-    for (const id of t) {
-      if (l) left.add(id);
-      if (r) right.add(id);
-      if (l && r && id !== a && id !== b) opposite.add(id);
-    }
-    if (l && r) remove.push(i);
-  }
-  requireSolid(remove.length === 2 && opposite.size === 2, 'Unsafe Float32 vertex collapse');
-  for (const id of left)
-    if (id !== a && id !== b && right.has(id))
-      requireSolid(opposite.has(id), 'Float32 edge link changed');
-  for (const i of remove) faces.delete(i);
-  for (const [i, [x, y, z]] of faces)
-    if (x === b || y === b || z === b)
-      faces.set(i, [x === b ? a : x, y === b ? a : y, z === b ? a : z]);
-}
-
-function contracted(input: readonly Triangle[], points: Tuple[]) {
-  const ids = new Map<string, number>();
-  const faces = new Map(input.entries());
-  for (const [i, p] of points.entries()) {
-    const id = ids.get(p.join());
-    if (id === undefined) ids.set(p.join(), i);
-    else contract(faces, id, i);
-  }
-  return faces;
-}
 
 function audit(
   s: Solid,

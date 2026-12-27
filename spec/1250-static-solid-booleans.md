@@ -53,6 +53,7 @@ source operands on the result.
 - **GEO-R110** (MUST) Solid triangle interval comparisons MUST use exact positive-weight coordinates without GCD reduction of temporary crossings, canonicalizing retained endpoints before identity or subdivision.
 - **GEO-R111** (MUST) If a rounded boundary fails validation after valid contractions, conversion MUST attempt the bounded source-local diagonal repair below and accept only a fully revalidated result.
 - **GEO-R112** (MUST) Diagonal repair MUST preserve source ownership, exact geometry, surviving face slots, vertex positions and corner interpolation, leaving the triangulation of successful first attempts unchanged.
+- **GEO-R113** (MUST) Conversion MUST defer blocked equal-position pairs and contract eligible edges in the deterministic order below, rejecting unresolved duplicates with GEO-E011.
 
 ## Grammar and Interface
 
@@ -177,10 +178,28 @@ or genus per shell, or nonpositive volume for nonempty output. Preserve
 each surviving corner's source attributes. No tolerance welding.
 Conversion can fail independently of an exact operation.
 
+For every contraction pass, use the following order. Visit vertices in
+index order. For each duplicate rounded XYZ, try to contract its vertex
+into the first vertex with that XYZ. Apply a legal contraction immediately.
+If the pair is not an edge or fails the link test, defer it without
+changing the mesh. Continue the index scan.
+
+While duplicate positions remain, scan surviving face slots in increasing
+order. For each current triangle (i,j,k) examine (i,j), (j,k), (k,i)
+in order. Consider only edges (a,b) with a < b and equal rounded XYZ.
+Contract the first legal edge of the triangle, replacing b by a, then
+continue at the next surviving slot. Use current incidence for every
+test. A scan that makes no progress with duplicates remaining ends
+conversion with GEO-E011. Each contraction eliminates one duplicate.
+Do not backtrack, move points or change source slots. Keep the original
+exact corner IDs for attribute interpolation. Apply this same ordering
+when checking a revised triangulation after diagonal repair.
+
 If contractions pass but the rounded orientation or boundary audit
 fails, allow a single deterministic retry on a private copy of the exact
-triangle list. Never retry a failed contraction or attribute conversion.
-Visit surviving face slots once in slot order. Let N and R be the
+triangle list. Never attempt diagonal repair on unresolved duplicates
+or a failed attribute conversion. Visit surviving face slots once in
+slot order. Let N and R be the
 oriented area vectors (edge cross products in Cartesian coordinates)
 of a triangle before and after rounding. A triangle is stable for the
 repair heuristic when dot(N,N)/2 < dot(N,R) < 2 dot(N,N), evaluated
@@ -266,6 +285,14 @@ A failure yields no value. Do not silently drop small triangles.
   revised indices and the exact solid remains unchanged. Given a sliver
   across different source faces, then the diagonal cannot change and
   unsafe conversion still returns GEO-E011.
+- Given vertices along a cube edge that round to its endpoint in
+  non-geometric index order, then adjacent legal contractions restore
+  the twelve faces. Disconnected sheets with identical rounded corners
+  must still fail with GEO-E011.
+- Given two native BALL meshes with B translated by x 1, then their
+  intersection, union, A−B and B−A convert to 580, 1,716, 1,148 and
+  1,148 triangles. Given a ball and a box spanning [−1,1] translated
+  by x 1, their union must still fail the final orientation audit.
 
 ## Test Plan
 
@@ -294,6 +321,9 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R111 | [GEO-R111] repairs translated and rotated BALL intersections |
 | GEO-R112 | [GEO-R112] preserves exact cut vertices and attributes on repaired faces |
 | GEO-R112 | [GEO-R112] refuses to flip across distinct source triangles |
+| GEO-R113 | [GEO-R113] contracts a chain in non-geometric index order |
+| GEO-R113 | [GEO-R113] contracts blocked BALL edges |
+| GEO-R113 | [GEO-R113] keeps topology and orientation gates |
 
 ## Parity Notes
 
@@ -397,3 +427,18 @@ Public syntax, further acceleration and larger budgets require future decisions.
   Of 400 operations, 379 built, 337 converted and 61 conversions used
   successful diagonal repair. All 280 available volume identities passed.
   No changes to the contract or production behavior.
+- 2026-12-27 — Proposed GEO-R113 after 25 placement sweep rejections
+  during contraction. Three greedy trial orders recovered the same
+  13 cases. Preserve the successful index order and defer only blocked
+  pairs. All contraction and boundary checks remain mandatory.
+- 2026-12-27 — Approved GEO-R113 under ADR-0009 after checklist
+  self-review and independent contraction_spec review. Each successful
+  step reduces the duplicate count. A stalled scan fails before repair.
+- 2026-12-27 — Implemented GEO-R113 with current face incidence and
+  deterministic edge scans. All six regressions failed before the
+  change and passed afterwards, including the final rejection checks.
+- 2026-12-27 — Verified GEO-R113 with independent conformance review,
+  npm run check (1,386 passed, 21 skipped), 245 box placements and
+  an unchanged counterbore GLB. The 400-operation sweep preserved
+  all 337 successful buffers and recovered 13 more. See
+  spikes/solid-placements/contractions.md for the remaining limits.

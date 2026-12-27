@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Deterministic Float32 edge contractions — 2026-12-27
+
+- SPEC-1250 GEO-R113 defers blocked pairs and visits equal-position
+  edges in surviving face order. Keep the link test, exact attributes,
+  diagonal retry and complete boundary audit. No public API change.
+- Independent reviews and npm run check passed (1,386 passed, 21
+  skipped). All 245 box placements and the unchanged counterbore GLB
+  passed. The full placement sweep preserved all 337 successful buffers
+  from 3bb8717 and recovered 13 more. All 13 passed GLB validation.
+  All 280 available volume checks passed. See the replay instructions
+  and results in spikes/solid-placements/contractions.md.
+- Nine operations still stall during contraction. The blocked.mjs
+  diagnostic found four faces per rounded edge in all nine, ruling out
+  reordering alone. Twenty other operations fail later in conversion.
+  Next investigate orientation failures such as ball-box/unit union
+  with fixed positions and source boundaries. Solid syntax remains open.
+- Local commit only. Leave unrelated workspace traceability edits
+  and untracked spikes alone.
+
+## Historical handovers
+
 ### Static solid placement sweep — 2026-12-27
 
 - Measured the unmodified library at 72812a9 with 100 deterministic
@@ -23,8 +44,6 @@
   rejection should succeed. Retain the link tests and full boundary audit.
 - This remains a spike. No public solid DSL decision yet. Local commit
   only. Leave unrelated workspace traceability edits and spikes alone.
-
-## Historical handovers
 
 ### Float32 conversion of solid cuts — 2026-12-27
 

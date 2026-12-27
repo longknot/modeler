@@ -2,6 +2,9 @@
 
 [Results and replay IDs](results.md) · [MDG fixtures](cases.mjs) · [SPEC-1250](../../spec/1250-static-solid-booleans.md)
 
+See [the follow-up on contraction order](contractions.md) for the
+GEO-R113 results. The original matrix below remains the baseline.
+
 ## Findings at `72812a9`
 
 All 100 pairs prepared. Of 400 operations, 379 produced an exact solid
@@ -24,8 +27,8 @@ all on `ball-ball/unit` or `ball-box/{half,unit,offset}`.
 **Investigate contraction order first.** For `ball-ball/unit`, grouping
 the exact vertex IDs by their rounded XYZ gives 18 groups with more than
 one member in each operation. Each group is connected by edges inside
-the group, with up to eight vertices rounding together. The current
-conversion merges into the first vertex encountered in index order.
+the group, with up to eight vertices rounding together. At this revision,
+conversion merged into the first vertex encountered in index order.
 Try alternate sequences of individually legal edge contractions in a
 spike, then rerun the full boundary audit. Connectivity alone does not
 prove that any sequence is safe. Keep `fork-box/gap` as a negative control.
