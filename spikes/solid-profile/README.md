@@ -7,6 +7,9 @@ cheaper exact overlap test for coplanar faces.
 
 [Detailed measurements](results.md) · [MDG fixture](../../test/fixtures/models/solid-flange.mdg) · [Boundary validator](../../src/geometry/solids/boundary.ts)
 
+See the [follow-up experiment](validation.md) for measured savings when
+individual validation passes are omitted on the same flange.
+
 ## Where the time goes
 
 The three plain compiles took 14.92–15.89 seconds (median 15.51).

@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Flange validation cost experiment — 2026-12-27
+
+- Measured the counterbored flange at d280551 with four interleaved
+  trials per configuration. See spikes/solid-profile/validation.md
+  and validation.mjs. The loader only changes in-memory modules in
+  the spike process. SPEC-1250 and SPEC-1260 and all production
+  validators remain unchanged.
+- Median compile times were 14.68 s full, 7.69 s skipping coplanar
+  overlap checks, 5.51 s scanning only the rounded boundary for pair
+  contacts, 3.85 s without pair scans and 3.62 s with minimal checks.
+  All 20 measured exports matched the validated 2,978-triangle GLB.
+  npm run check passed (1,397 passed, 21 skipped).
+- The separate minimal-mode V8 capture attributed about 62% of
+  sampled time to subdivision and fragment classification combined.
+  Skipping all six pair scans accounted for 98% of the observed savings.
+- Next prioritize faster exact pair validation, including a projected
+  coplanar predicate, with the full placement sweep as a regression
+  check. Savings on other models remain unknown. Do not infer safety
+  from identical exports on this one fixture.
+- Local measurement only. Leave unrelated workspace traceability
+  edits and untracked spikes alone.
+
+## Historical handovers
+
 ### Counterbored flange CPU profile — 2026-12-27
 
 - Profiled compileGeometry on solid-flange.mdg at 6ebd102. See
@@ -24,8 +48,6 @@
   models with fewer coplanar faces remains open.
 - Local changes only. Leave unrelated workspace traceability edits
   and the other untracked spikes alone.
-
-## Historical handovers
 
 ### Static solid rule expressions — 2026-12-27
 
