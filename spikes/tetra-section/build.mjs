@@ -1,19 +1,7 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
-const here = (file) => new URL(file, import.meta.url);
-const result = await build({
-  entryPoints: [fileURLToPath(here('viewer.mjs'))],
-  bundle: true,
-  format: 'iife',
-  target: 'es2022',
-  write: false,
-  minify: true,
+import { bundle } from './bundle.mjs';
+await bundle(import.meta.url, {
+  title: 'A solid in two',
+  solid: 'tetrahedron',
+  intro:
+    'Move a plane through a tetrahedron. Follow the open edges to form a loop, then seal both halves with the same triangles facing opposite ways.',
 });
-const license = await readFile(here('../../node_modules/earcut/LICENSE'), 'utf8');
-const template = await readFile(here('template.html'), 'utf8');
-const script = `/* Earcut\n${license}*/\n${result.outputFiles[0].text}`;
-await writeFile(
-  here('index.html'),
-  template.replace('/*BUNDLE*/', () => script),
-);

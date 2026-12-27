@@ -1,4 +1,4 @@
-import { binary64, sign } from '../../src/geometry/clipping/rational.ts';
+import { binary64, sign, turn } from '../../src/geometry/clipping/rational.ts';
 import { triangulate } from '../face-subdivision/subdivide.mjs';
 import {
   bits,
@@ -71,7 +71,7 @@ function boundary(skin) {
       check(!next.has(b), 'branched boundary');
       next.set(b, a);
     }
-  check(next.size === 3 || next.size === 4, 'unexpected boundary length');
+  check(next.size >= 3, 'unexpected boundary length');
   let id = Math.min(...next.keys());
   const ring = [];
   while (next.has(id)) {
@@ -93,17 +93,33 @@ function capParts(vertices, parts, sides, coeff) {
     'inconsistent section loops',
   );
   const corners = ring.map((i) => vertices[i]);
-  const { project } = projection(corners.slice(0, 3));
+  // A diagonal of a triangulated face can put several consecutive
+  // rim vertices on the same line. Find a supporting plane first.
+  const [a, b] = corners;
+  const c = corners.find((p) => normal(a, b, p).some(Boolean));
+  check(c, 'collinear section');
+  const { project } = projection([a, b, c]);
   const local = corners.map(project);
-  const { triangles } = triangulate(local, [ring.map((_, i) => i)]);
+  const order = ring.map((_, i) => i);
+  const restored = ring.filter(
+    (_, i) => turn(local.at(i - 1), local[i], local[(i + 1) % ring.length]) === 0,
+  );
+  // Chain restoration in the planar helper follows CCW boundary edges.
+  if (turn(project(a), project(b), project(c)) < 0) order.reverse();
+  const cap = triangulate(local, [order]);
+  check(
+    cap.restored === restored.length && cap.triangles.length === ring.length - 2,
+    'lost section vertices',
+  );
+  const { triangles } = cap;
   // The negative half needs the positive plane normal. Reverse exactly
-  // the same triangles on the other side, including the quad diagonal.
+  // the same triangles on the other side, including all restored edges.
   parts[0].cap = triangles.map((t) => {
     const ids = t.map((i) => ring[i]);
     return dot(normal(...ids.map((i) => vertices[i])), coeff) > 0n ? ids : opposite(ids);
   });
   parts[1].cap = parts[0].cap.map(opposite);
-  return ring;
+  return { loop: ring, restored };
 }
 
 function all(part) {
@@ -145,6 +161,11 @@ export function auditBuffers({ vertices, parts, volume }) {
     new Set(rounded.map((p) => p.join('/'))).size === vertices.length,
     'Float32 vertex collapse',
   );
+  const relative = (actual, expected) => {
+    const [delta, d] = sum(actual, [-expected[0], expected[1]]);
+    return Math.abs(number([delta * expected[1], d * expected[0]]));
+  };
+  let maxPartError = 0;
   const decoded = [];
   let total = [0n, 1n];
   for (const part of parts) {
@@ -164,12 +185,13 @@ export function auditBuffers({ vertices, parts, volume }) {
     }
     const shell = auditShell(decoded, triangles, false);
     total = sum(total, shell.volume);
+    maxPartError = Math.max(maxPartError, relative(shell.volume, part.volume));
   }
-  const [delta, d] = sum(total, [-volume[0], volume[1]]);
   return {
     ok: true,
     volume: total,
-    relativeError: Math.abs(number([delta * volume[1], d * volume[0]])),
+    relativeError: relative(total, volume),
+    maxPartError,
   };
 }
 
@@ -197,7 +219,7 @@ export function auditLocal({ vertices, parts, volume }) {
   const local = vertices.map((p) => [...offset(p, origin), p[3] * origin[3]]);
   return emit(
     local,
-    parts.map(({ skin, cap }) => ({ skin, cap })),
+    parts.map((p) => ({ ...p })),
     volume,
   );
 }
@@ -206,13 +228,19 @@ export function section({ points, plane }) {
   check(points.length === 4, 'expected four vertices');
   const vertices = points.map(point);
   const volume = tetraVolume(vertices);
-  const faces = outward(vertices);
+  return sectionConvex(vertices, outward(vertices), plane, volume);
+}
+
+// The two spikes supply outward triangles and independently measured
+// input volumes. Copy the registry before appending the new crossings.
+export function sectionConvex(input, faces, plane, volume) {
+  const vertices = input.slice();
   const { endpoints, sides: distances, coeff } = intersections(vertices, faces, plane);
   const sides = vertices.map((_, i) => sign(distances[i] ?? 0n));
   const parts = [-1, 1]
     .filter((s) => sides.includes(s))
     .map((side) => ({ side, skin: [], cap: [] }));
-  let loop = [];
+  let rim = { loop: [], restored: [] };
   if (parts.length === 1) parts[0].skin = faces;
   else {
     for (const f of faces) {
@@ -223,7 +251,7 @@ export function section({ points, plane }) {
         parts[labels.has(-1) ? 0 : 1].skin.push(t);
       }
     }
-    loop = capParts(vertices, parts, sides, coeff);
+    rim = capParts(vertices, parts, sides, coeff);
   }
   let total = [0n, 1n];
   for (const p of parts) {
@@ -232,5 +260,5 @@ export function section({ points, plane }) {
     total = sum(total, p.volume);
   }
   check(total[0] === volume[0] && total[1] === volume[1], 'volume conservation');
-  return { vertices, loop, parts, volume, float: emit(vertices, parts, volume) };
+  return { vertices, ...rim, parts, volume, float: emit(vertices, parts, volume) };
 }

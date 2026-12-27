@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Triangulated box section experiment — 2026-12-27
+
+- Open spikes/box-section/index.html offline. Flip the source diagonals
+  in the hexagon example to change the rim from twelve vertices to six.
+  The tetrahedron spike shares the convex section code and the viewer.
+  No production code, spec or dependency edits.
+- Select a noncollinear triple for projection and give the planar helper
+  a counterclockwise ring to restore each collinear boundary chain.
+  A corners-only cap in the centre cut preserved volume but left twelve
+  unpaired edges on one half. Both restored caps closed correctly.
+- All 320 diagonal trials, 1,552 slider positions and 250 paired seeded
+  boxes passed independent volume and diagonal checks. Six translated
+  Float32 outputs collapsed vertices. Local coordinates recovered both
+  volumes. All 500 seeded outputs preserved total volume after rounding,
+  though 471 changed individual volumes. Maximum relative piece error
+  was about 3.73e-8.
+- Tetrahedron regressions and both desktop/mobile Chromium checks
+  passed. Node 24 npm run check passed with 1,339 tests and 21 skipped.
+- Next consider successive convex half-space clips. Carry only active
+  IDs and exact positions forward, then compare plane orders. General
+  mesh intersection and multiple loops remain open. Preserve unrelated
+  untracked spikes and the existing RND-R215 workspace report edit.
+  No push or publication.
+
+## Historical handovers
+
 ### Closed tetrahedron section experiment — 2026-12-27
 
 - Open spikes/tetra-section/index.html offline. The README documents
@@ -27,8 +53,6 @@
   general mesh Booleans remain open. Preserve unrelated untracked
   spikes and the existing RND-R215 workspace report change. No push
   or publication.
-
-## Historical handovers
 
 ### Folded triangle seam experiment — 2026-12-27
 

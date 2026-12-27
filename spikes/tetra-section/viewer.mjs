@@ -1,6 +1,5 @@
 import { cartesian } from '../folded-seam/fold.mjs';
-import { cases, moved } from './cases.mjs';
-import { auditLocal, number, section } from './section.mjs';
+import { auditLocal, number } from './section.mjs';
 const $ = (id) => document.getElementById(id);
 const sample = $('sample');
 const slider = $('slider');
@@ -18,8 +17,8 @@ const mean = (ps) =>
 const centre = (values) => (Math.min(...values) + Math.max(...values)) / 2;
 const polygon = (points, fill, stroke, width, opacity = 1) =>
   `<polygon points="${points.join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" opacity="${opacity}" stroke-linejoin="round"/>`;
-const marker = ([x, y], r, fill, stroke) =>
-  `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${r * 0.38}"/>`;
+const marker = ([x, y], r, fill, stroke, restored = false) =>
+  `<circle class="${restored ? 'restored' : ''}" cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${r * 0.38}"/>`;
 function fit(points, width, height, pad) {
   const x = points.map((p) => p[0]);
   const y = points.map((p) => p[1]);
@@ -87,6 +86,9 @@ function render() {
         mesh.checked ? 1.6 : 0.6,
       );
     }
+    if (mesh.checked && part.side * dot(axis, eye) < 0) {
+      for (const i of model.restored) svg += marker(map(xy[i]), 5.5, 'white', '#073e40', true);
+    }
   }
   drawing.innerHTML = svg;
 }
@@ -108,7 +110,13 @@ function capView() {
   const coord = (i) => map(xy[i]);
   $('section').innerHTML =
     parts[0].cap.map((t) => polygon(t.map(coord), '#ffd7af', '#ad5318', 1.8)).join('') +
-    loop.map((i) => marker(coord(i), 4.8, '#fff', '#903b0a')).join('');
+    loop.map((i) => marker(coord(i), 4.8, '#fff', '#903b0a', model.restored.includes(i))).join('');
+  if ($('flip')) {
+    const count = model.restored.length;
+    $('caption').innerHTML =
+      `${loop.length - count} corners · <b>${count} restored</b> · ${parts[0].cap.length} triangles per cap. ${count ? 'Teal dots mark crossings with face diagonals.' : 'Every rim vertex is a corner.'}`;
+    return;
+  }
   $('caption').textContent =
     loop.length === 3
       ? 'Three edges form one triangle per cap.'
@@ -143,6 +151,9 @@ function report() {
           : `Rounding changes the total volume by ${float.relativeError.toExponential(3)} relative to the original.`
       }`
     : `Rejected for ${float.issue}. The exact solid above closes, but a rounded half loses its shape.`;
+  if (float.ok && float.maxPartError > 0)
+    $('precision').textContent +=
+      ` The largest relative change in an individual volume is ${float.maxPartError.toExponential(3)}.`;
   if (!float.ok || float.relativeError > 1e-5) {
     const local = auditLocal(model);
     if (local.ok && local.relativeError === 0)
@@ -151,59 +162,68 @@ function report() {
   }
   capView();
 }
-function update() {
-  const item = cases[sample.selectedIndex];
-  const spec = moved(item, Number(slider.value));
-  model = section(spec);
-  const origin = mean(item.points);
-  points = model.vertices.map((v) => minus(cartesian(v), origin));
-  axis = unit(spec.plane.slice(0, 3));
-  depth = unit(cross(axis, Math.abs(axis[1]) < 0.92 ? [0, 1, 0] : [0, 0, 1]));
-  up = cross(depth, axis);
-  $('value').textContent = Number(slider.value).toFixed(2);
-  $('note').textContent =
-    slider.value === '0'
-      ? item.note
-      : 'The plane has moved. Return the offset to zero to inspect the original example.';
-  $('counter').textContent = `Case ${sample.selectedIndex + 1} / ${cases.length}`;
-  report();
-  render();
-}
-function choose(delta) {
-  sample.selectedIndex = (sample.selectedIndex + delta + cases.length) % cases.length;
-  slider.value = '0';
+export function show({ cases, moved, section }) {
+  const flip = $('flip');
+  if (flip) flip.onchange = update;
+  function update() {
+    const item = cases[sample.selectedIndex];
+    const spec = moved(item, Number(slider.value));
+    if (flip?.checked) spec.mask = (spec.mask ?? 0) ^ 63;
+    model = section(spec);
+    const origin = mean(item.points ?? item.bounds);
+    points = model.vertices.map((v) => minus(cartesian(v), origin));
+    axis = unit(spec.plane.slice(0, 3));
+    depth = unit(cross(axis, Math.abs(axis[1]) < 0.92 ? [0, 1, 0] : [0, 0, 1]));
+    up = cross(depth, axis);
+    $('value').textContent = Number(slider.value).toFixed(2);
+    $('note').textContent =
+      slider.value === '0'
+        ? item.note
+        : 'The plane has moved. Return the offset to zero to inspect the original example.';
+    $('counter').textContent = `Case ${sample.selectedIndex + 1} / ${cases.length}`;
+    report();
+    render();
+  }
+  function choose(delta) {
+    sample.selectedIndex = (sample.selectedIndex + delta + cases.length) % cases.length;
+    slider.value = '0';
+    if (flip && delta) flip.checked = false;
+    update();
+  }
+  for (const { name } of cases) sample.add(new Option(name, name));
+  sample.onchange = () => {
+    if (flip) flip.checked = false;
+    choose(0);
+  };
+  $('prev').onclick = () => choose(-1);
+  $('next').onclick = () => choose(1);
+  $('origin').onclick = () => choose(0);
+  slider.oninput = update;
+  mesh.onchange = render;
+  gap.oninput = render;
+  $('reset').onclick = () => {
+    gap.value = '65';
+    yaw = 32;
+    pitch = 18;
+    render();
+  };
+  function rotate(x, y) {
+    yaw = yaw + x;
+    pitch = Math.min(89, Math.max(-89, pitch + y));
+    render();
+  }
+  drawing.onpointerdown = (e) => drawing.setPointerCapture(e.pointerId);
+  drawing.onpointermove = (e) => {
+    if (drawing.hasPointerCapture(e.pointerId)) rotate(e.movementX * 0.4, e.movementY * 0.4);
+  };
+  drawing.onkeydown = (e) => {
+    const move = { ArrowUp: [0, -4], ArrowDown: [0, 4], ArrowLeft: [-4, 0], ArrowRight: [4, 0] }[
+      e.key
+    ];
+    if (move) {
+      e.preventDefault();
+      rotate(...move);
+    }
+  };
   update();
 }
-for (const { name } of cases) sample.add(new Option(name, name));
-sample.onchange = () => choose(0);
-$('prev').onclick = () => choose(-1);
-$('next').onclick = () => choose(1);
-$('origin').onclick = () => choose(0);
-slider.oninput = update;
-mesh.onchange = render;
-gap.oninput = render;
-$('reset').onclick = () => {
-  gap.value = '65';
-  yaw = 32;
-  pitch = 18;
-  render();
-};
-function rotate(x, y) {
-  yaw = yaw + x;
-  pitch = Math.min(89, Math.max(-89, pitch + y));
-  render();
-}
-drawing.onpointerdown = (e) => drawing.setPointerCapture(e.pointerId);
-drawing.onpointermove = (e) => {
-  if (drawing.hasPointerCapture(e.pointerId)) rotate(e.movementX * 0.4, e.movementY * 0.4);
-};
-drawing.onkeydown = (e) => {
-  const move = { ArrowUp: [0, -4], ArrowDown: [0, 4], ArrowLeft: [-4, 0], ArrowRight: [4, 0] }[
-    e.key
-  ];
-  if (move) {
-    e.preventDefault();
-    rotate(...move);
-  }
-};
-update();
