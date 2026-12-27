@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Counterbored flange CPU profile — 2026-12-27
+
+- Profiled compileGeometry on solid-flange.mdg at 6ebd102. See
+  spikes/solid-profile/README.md and results.md for the replay and data.
+  This is a measurement spike under SPEC-1250 and SPEC-1260. No production,
+  API, dependency, validation or specification changes.
+- Three plain compiles had a 15.51 s median. Six instrumented runs
+  including one slow outlier and two V8 profiles produced identical
+  GLBs across all 11 runs. All three modes also matched on solid-shadows.
+  npm run check passed (1,397 passed, 21 skipped).
+- The second subtraction used 61.6% of compilation. Across all stages
+  checkPair took 70.8% by median timing and 68.9% in V8 samples. Horizontal
+  coplanar pairs alone consumed 48.4%. GCD took 1.83% sampled self time.
+- Next investigate an exact projected orientation test for coplanar
+  pairs in a spike. Keep both boundary audits. Compare output bytes
+  and rejection diagnostics on the placement sweep. Applicability to
+  models with fewer coplanar faces remains open.
+- Local changes only. Leave unrelated workspace traceability edits
+  and the other untracked spikes alone.
+
+## Historical handovers
+
 ### Static solid rule expressions — 2026-12-27
 
 - SPEC-1260 exposes static solid(RULE), binary union, intersect and
@@ -24,8 +46,6 @@
   diagnostics. Time-dependent operands and persistent caches are open.
 - Local library change only. No package release or playground changes.
   Leave unrelated workspace traceability edits and untracked spikes alone.
-
-## Historical handovers
 
 ### Deterministic Float32 edge contractions — 2026-12-27
 
