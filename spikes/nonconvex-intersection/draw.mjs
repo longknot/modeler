@@ -71,4 +71,5 @@ export function draw(canvas, triangles, yaw, pitch, wire, focus = triangles) {
       }
   }
   ctx.putImageData(pixels, 0, 0);
+  return screen;
 }

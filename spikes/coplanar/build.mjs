@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { exportGLB } from '../../src/index.ts';
 import { cartesian } from '../folded-seam/fold.mjs';
+import { fork } from '../nonconvex-intersection/cases.mjs';
 import { decode } from '../nonconvex-intersection/decode.mjs';
 import { draw } from '../nonconvex-intersection/draw.mjs';
 import { operand, output } from '../nonconvex-intersection/intersect.mjs';
+import { block } from '../nonconvex-intersection/nested.mjs';
 import { number } from '../tetra-section/section.mjs';
 import { partition } from './boolean.mjs';
-import { examples, plate } from './cases.mjs';
+import { examples, plate, wedgeSource } from './cases.mjs';
 
 function diagram(fragments, axis) {
   const faces = [];
@@ -35,11 +37,32 @@ function diagram(fragments, axis) {
 
 const data = {};
 const a = operand(plate);
-for (const [id, title, source] of examples) {
-  const plan = partition(a, operand(source));
-  const top = diagram(plan.fragments, id === 'adjacent' ? 0 : 2);
+const extra = [
+  ['point', 'Point contact', block(2, 2, 2, 2, 2, 2)],
+  ['edge', 'Edge contact', block(2, 2, 0, 2, 2, 2)],
+  ['mixed', 'Cut and edge contact', wedgeSource],
+];
+for (const [id, title, source] of [...examples, ...extra]) {
+  const inputs = [id === 'mixed' ? operand(fork) : a, operand(source)];
+  const plan = partition(...inputs);
+  const contacts = [
+    ...plan.contacts.point.map((p) => [cartesian(p)]),
+    ...plan.contacts.edge.map((line) => line.map(cartesian)),
+  ];
+  const top = contacts.length
+    ? {
+        faces: inputs.flatMap((m, input) => m.triangles.map((t) => [input, ...t.map(cartesian)])),
+        contacts,
+      }
+    : diagram(plan.fragments, id === 'adjacent' ? 0 : 2);
   const results = {};
   for (const op of ['intersect', 'union', 'difference']) {
+    if (contacts.length && op === 'union') {
+      const kind = id === 'point' ? 'point' : 'edge';
+      assert.throws(() => plan.select(op), new RegExp(`non-manifold ${kind} contact`));
+      results[op] = { issue: `Non-manifold ${kind} contact` };
+      continue;
+    }
     const r = plan.select(op);
     const volume = number(r.volume);
     const glb = r.faces.length ? Buffer.from(exportGLB(output(r))).toString('base64') : null;

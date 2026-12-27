@@ -26,3 +26,15 @@ export const examples = [
   ['blind', 'Blind bore', cylinder(1.25)],
   ['through', 'Through bore', cylinder(2)],
 ];
+
+export const wedgeSource = `startshape WEDGE
+rule WEDGE {
+  MOVETO {z -2}
+  LINETO(T) {z 4}
+}
+rule T {
+  VERTEX {x 1 y 3}
+  VERTEX {x 1 y 5}
+  VERTEX {x 4 y 4}
+  CLOSE CAP
+}`;

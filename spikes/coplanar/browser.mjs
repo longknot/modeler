@@ -20,15 +20,24 @@ try {
   await page.check('#edges');
   assert.notEqual(await snap(), first);
   const ids = await page.locator('option').evaluateAll((options) => options.map((o) => o.value));
-  assert.equal(ids.length, 7);
+  assert.equal(ids.length, 10);
   for (const id of ids) {
     await page.selectOption('#examples', id);
-    assert(Number(await page.textContent('#area')) > 0);
+    const contact = ['mixed', 'point', 'edge'].includes(id);
+    assert.equal(await page.isVisible('#marker'), contact);
+    if (!contact) assert(Number(await page.textContent('#area')) > 0);
     for (const op of ['intersect', 'union', 'difference']) {
       await page.click(`#${op}`);
       const empty =
         (op === 'difference' && ['same', 'flipped'].includes(id)) ||
-        (op === 'intersect' && ['adjacent', 'attached'].includes(id));
+        (op === 'intersect' && ['adjacent', 'attached', 'point', 'edge'].includes(id));
+      if (contact && op === 'union') {
+        assert.match(await page.textContent('#empty'), /Non-manifold/);
+        assert(await page.isVisible('#empty'));
+        assert.equal(await page.textContent('#volume'), '—');
+        assert.equal(await page.isVisible('#download'), false);
+        continue;
+      }
       assert.equal(await page.isVisible('#empty'), empty);
       assert.equal(await page.isVisible('#download'), !empty);
       assert.equal(Number(await page.textContent('#volume')) > 0, !empty);
@@ -49,10 +58,14 @@ try {
       assert.equal(bytes.readUInt32LE(8), bytes.length);
     }
   }
+  await page.goto(new URL('index.html?view#mixed', import.meta.url).href);
+  assert.equal(await page.inputValue('#examples'), 'mixed');
+  assert.equal(await page.textContent('#volume'), '52.6667');
+  if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Offline rendering, rotation, 21 selections, 17 downloads and mobile layout passed');
+  console.log('Offline rendering, rotation, 30 selections, 21 downloads and mobile layout passed');
 } finally {
   await browser.close();
 }

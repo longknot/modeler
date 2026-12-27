@@ -132,19 +132,26 @@ function compare(p, q, axis) {
 // Section each triangle by the other's plane. Their common interval
 // is ordered along any nonconstant coordinate of the intersection line.
 export function crossing(a, b, na = planeOf(...a), nb = planeOf(...b)) {
+  const hit = contactInterval(a, b, na, nb);
+  return hit?.length === 2 ? hit : null;
+}
+
+// Keep singleton intersections for the contact experiment only.
+export function contactInterval(a, b, na, nb) {
   const p = section(a, nb);
   check(p.length !== 3, 'coplanar candidate');
-  if (p.length < 2) return null;
+  if (!p.length) return null;
   const q = section(b, na);
-  if (q.length < 2) return null;
+  if (!q.length) return null;
   const axis = cross(na, nb).findIndex(Boolean);
   check(axis >= 0, 'parallel planes');
   const cmp = (i, j) => compare(i, j, axis);
   p.sort(cmp);
   q.sort(cmp);
   const first = cmp(p[0], q[0]) > 0 ? p[0] : q[0];
-  const last = cmp(p[1], q[1]) < 0 ? p[1] : q[1];
-  return cmp(first, last) < 0 ? [first, last] : null;
+  const last = cmp(p.at(-1), q.at(-1)) < 0 ? p.at(-1) : q.at(-1);
+  const order = cmp(first, last);
+  return order < 0 ? [first, last] : order === 0 ? [first] : null;
 }
 
 export function centroid([a, b, c]) {

@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Point and edge contacts in the Boolean experiment — 2026-12-27
+
+- Open spikes/coplanar/index.html#mixed offline. The wedge cuts one fork
+  arm and touches the other. The intersection has volume 10/3. Subtraction
+  leaves 158/3. Union would create four faces along the highlighted edge.
+  The viewer also has point and edge examples with no volume overlap.
+- The contact spike classifies exact triangle intervals and separates
+  positive-area patches, crossing segments, tangencies and isolated points.
+  Check the selected boundary per operation. Reject four transitions
+  around an edge or two surviving surfaces at an isolated touch. Use an
+  exact alternative interior sample when contact obstructs a centroid.
+  Keep the original transverse experiment's segment-only contract.
+  No production, grammar or public API changes.
+- Verified 52 edge and eight corner placements in both orders, re-entrant
+  corners, internal contacts, both sides of a cavity wall, centroid hits,
+  mixed cuts and GLB validation. Prior subdivision, fork, sweep, nesting
+  and coplanar checks passed. Offline Chromium exercised 30 selections
+  and 21 GLB downloads. Full library check passed with 1,357 tests
+  passing and 21 skipped.
+- Next assess junctions of multiple cuts and shared patches where seam
+  loops may branch on a valid solid. Keep Float32 work deferred, including
+  the known counterbore case. Preserve unrelated RND-R215 workspace report
+  edit and untracked spikes. Local commit only.
+
+## Historical handovers
+
 ### Coplanar faces in the Boolean experiment — 2026-12-27
 
 - Open spikes/coplanar/index.html offline. Seven examples show the input
@@ -25,8 +51,6 @@
   exposes nearly coincident vertices and fails triangulation. Keep Float32
   work deferred. Preserve the unrelated RND-R215 workspace report edit
   and untracked spikes. Local commit only.
-
-## Historical handovers
 
 ### Nested shells in the Boolean experiment — 2026-12-27
 
