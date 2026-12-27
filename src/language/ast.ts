@@ -12,6 +12,7 @@ export type TopLevel =
   | Rule
   | TrackExpression
   | ProfileExpression
+  | SolidExpression
   | BooleanExpression
   | Selector
   | Directive
@@ -50,7 +51,7 @@ export interface TrackOperand extends TrackModifiers {
 export type BooleanOperand =
   | BooleanCall
   | {
-      readonly kind: 'profileReference' | 'profileSource';
+      readonly kind: 'profileReference' | 'profileSource' | 'solidSource';
       readonly name: string;
       readonly span: Span;
     };
@@ -64,6 +65,14 @@ export interface BooleanExpression {
   readonly kind: 'booleanExpression';
   readonly name: string;
   readonly value: BooleanCall;
+  readonly span: Span;
+}
+
+export interface SolidExpression {
+  readonly kind: 'solidExpression';
+  readonly name: string;
+  readonly solid: string;
+  readonly solidSpan: Span;
   readonly span: Span;
 }
 

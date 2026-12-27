@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Static solid rule expressions — 2026-12-27
+
+- SPEC-1260 exposes static solid(RULE), binary union, intersect and
+  difference in MDG. Accept named and nested results, imports, parameters,
+  startshape and placement frames. Preserve exact intermediate boundaries.
+  Evaluate each demanded source once per evaluation and combine once per
+  build. SPEC-1250 budgets and Float32 checks still apply.
+- Independent specification and conformance reviews passed. npm run
+  check passed (1,397 passed, 21 skipped). LANG-R046, IR-R047, EVAL-R032
+  and GEO-R114 are traced. The UMD file grew from 414,419 to 440,443 bytes.
+- The solid-flange, solid-manifold and solid-shadows fixtures under
+  test/fixtures/models produced 2,978, 1,008 and 186 triangles. All GLBs
+  passed Khronos validation without warnings. Checked through-holes and
+  counterbore depths and both silhouettes in the exported meshes.
+- Next assess compile time for multiple cuts before using the flange
+  interactively. Keep the prior sweep's remaining Float32 failures as
+  diagnostics. Time-dependent operands and persistent caches are open.
+- Local library change only. No package release or playground changes.
+  Leave unrelated workspace traceability edits and untracked spikes alone.
+
+## Historical handovers
+
 ### Deterministic Float32 edge contractions — 2026-12-27
 
 - SPEC-1250 GEO-R113 defers blocked pairs and visits equal-position
@@ -23,8 +45,6 @@
   with fixed positions and source boundaries. Solid syntax remains open.
 - Local commit only. Leave unrelated workspace traceability edits
   and untracked spikes alone.
-
-## Historical handovers
 
 ### Static solid placement sweep — 2026-12-27
 

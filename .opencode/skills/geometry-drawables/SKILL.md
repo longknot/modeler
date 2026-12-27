@@ -59,6 +59,10 @@ conversion. Keep ordinary builds independent of the Boolean path.
 - Output is plain typed arrays / vertex buffers (`positions`, `normals`,
   `colors`, `weights`, `bones`), never GL objects.
 
+SPEC-1250 and SPEC-1260. Reuse prepared solids within a build. Keep
+intermediate results exact, transform the final boundary at placement
+and audit it before emitting triangles. Preserve source materials.
+
 ## Conventions
 
 - SPEC-0570 normalizes command-frame orientations once on ingestion, rejecting

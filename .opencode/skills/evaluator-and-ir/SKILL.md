@@ -51,6 +51,10 @@ SPEC-1190. Keep profileOperations in dependency order in SceneDef v1.
 Evaluate named dependencies once per sample. Propagate varying profile
 and shared checks. Validate polygonStarts in generated compound profiles.
 
+SPEC-1260. Validate solidOperations in dependency order. Isolate each
+demanded static source in its own command stream once per evaluation.
+Emit placements in traversal order. Keep exact arithmetic in geometry.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

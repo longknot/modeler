@@ -47,7 +47,14 @@ function dot(a: Vector | Tuple, b: Vector | Tuple) {
 }
 
 function place(p: ProfilePlacement): Tuple {
-  const { vector: v, w: lw } = lift(p.local);
+  const { vector, w } = lift(p.local);
+  return placeExact([...vector, w], p);
+}
+
+// The same exact similarity transform places both dyadic profile
+// corners and arbitrary rational vertices from chained solid cuts.
+export function placeExact([x, y, z, lw]: Tuple, p: Omit<ProfilePlacement, 'local'>): Tuple {
+  const v: Vector = [x, y, z];
   const { vector: t, w: tw } = lift(p.translation);
   const [scale, shift] = dyadic(p.scale);
   // The denominator of q cancels against the squared norm in q v q^-1.

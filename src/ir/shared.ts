@@ -19,8 +19,10 @@ interface Proof {
 export function validateShared(
   scene: SceneDef,
   reject: (index: number, message: string) => never,
+  solidSources?: ReadonlySet<string>,
 ): void {
-  if (!scene.rules.some((rule) => rule.shared)) return;
+  if (!solidSources && !scene.rules.some((rule) => rule.shared)) return;
+  const solids = new Set(scene.solidOperations?.map((s) => s.name));
   const operations = new Map(scene.profileOperations?.map((op) => [op.name, op.operands]));
   const rules = new Map<string, Rule>();
   const ambiguous = new Set(scene.selectors.map((selector) => selector.name));
@@ -37,9 +39,12 @@ export function validateShared(
   const profiles = new Map<string, Proof>();
 
   scene.rules.forEach((root, index) => {
-    if (!root.shared) return;
+    if (solidSources ? !solidSources.has(root.name) : !root.shared) return;
     function invalid(name: string, reason: string): never {
-      return reject(index, `Shared rule "${root.name}" cannot use "${name}": ${reason}`);
+      return reject(
+        index,
+        `${solidSources ? 'Solid source' : 'Shared rule'} "${root.name}" cannot use "${name}": ${reason}`,
+      );
     }
 
     function inspect({ name, profile }: Dependency): Proof {
@@ -78,6 +83,7 @@ export function validateShared(
             shapes.push(item.body);
             continue;
           }
+          if (solids.has(item.name)) invalid(name, 'solid invocation');
           if (item.sample) invalid(name, 'sampled call');
           for (const arg of item.body?.items ?? []) {
             if (
@@ -153,7 +159,7 @@ export function validateShared(
         continue;
       }
       if (!dependency.complete) invalid(child.name, 'recursive dependency');
-      if (dependency.capped && child.isolated === false)
+      if (!solidSources && dependency.capped && child.isolated === false)
         invalid(child.name, 'capped profile requires an isolated path');
       if (edge.profile && dependency.capped) proof.capped = true;
       proof.edges.pop();

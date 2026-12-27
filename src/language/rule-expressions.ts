@@ -1,4 +1,4 @@
-import { MAX_PROFILE_DEPTH, type ProfileOperation } from '../ir/types.js';
+import { MAX_PROFILE_DEPTH, type ProfileOperation, type SolidOperation } from '../ir/types.js';
 import type {
   BooleanCall,
   BooleanExpression,
@@ -7,6 +7,7 @@ import type {
   ProfileExpression,
   RuleIterator,
   Shape,
+  SolidExpression,
   TopLevel,
   TrackExpression,
   TrackOperand,
@@ -19,7 +20,7 @@ export interface UnitStatement {
 }
 
 interface Binding {
-  readonly expr: TrackExpression | ProfileExpression | BooleanExpression;
+  readonly expr: TrackExpression | ProfileExpression | SolidExpression | BooleanExpression;
   readonly sourceId: number;
 }
 
@@ -45,7 +46,7 @@ interface Reference {
 // Only operand syntax is recursive and is bounded by the parser. Named
 // dependencies may be arbitrarily deep, so visit those on an explicit stack.
 function* references(
-  value: TrackOperand | ProfileExpression | BooleanExpression | BooleanCall,
+  value: TrackOperand | ProfileExpression | SolidExpression | BooleanExpression | BooleanCall,
 ): Generator<Reference> {
   if ('value' in value) {
     yield* references(value.value);
@@ -56,6 +57,10 @@ function* references(
       if (child.kind === 'booleanCall') yield* references(child);
       else yield child;
     }
+    return;
+  }
+  if ('solid' in value) {
+    yield { name: value.solid, span: value.solidSpan };
     return;
   }
   if ('profile' in value) {
@@ -100,6 +105,7 @@ function* orderedBindings(definitions: Map<string, Binding>, rules: Set<string>,
 
 function isBinding(item: TopLevel): item is Binding['expr'] {
   return (
+    item.kind === 'solidExpression' ||
     item.kind === 'booleanExpression' ||
     item.kind === 'trackExpression' ||
     item.kind === 'profileExpression'
@@ -115,11 +121,14 @@ export function bindRuleExpressions(
   units: readonly UnitStatement[];
   profiles: ReadonlyMap<string, string>;
   profileOperations: ProfileOperation[];
+  solidOperations: SolidOperation[];
 } {
+  const solids = new Set<string>();
+  const solidOperations: SolidOperation[] = [];
   const profileOperations: ProfileOperation[] = [];
   const profiles = new Map<string, string>();
   if (!units.some(({ statement }) => isBinding(statement)))
-    return { units, profiles, profileOperations };
+    return { units, profiles, profileOperations, solidOperations };
 
   const rules = new Set<string>();
   const definitions = new Map<string, Binding>();
@@ -184,11 +193,13 @@ export function bindRuleExpressions(
   }
 
   function track(name: string, span: Span, id: number) {
+    if (solids.has(name)) fail(`Expected a track, found solid "${name}"`, span, id);
     if (profiles.has(name)) fail(`Expected a track, found profile "${name}"`, span, id);
     return resolved.get(name);
   }
 
   function requireProfile(name: string, span: Span, id: number) {
+    if (solids.has(name)) fail(`Expected a profile, found solid "${name}"`, span, id);
     if (resolved.has(name)) fail(`Expected a profile, found track "${name}"`, span, id);
   }
 
@@ -254,12 +265,28 @@ export function bindRuleExpressions(
 
   const depths = new Map<string, number>();
   let nextOperation = 0;
-  function bindCall(value: BooleanCall, id: number, name = `@profile.${nextOperation++}`): string {
+  function solidAlias(name: string, target: string, span: Span, id: number) {
+    if (resolved.has(target) || profiles.has(target))
+      fail(`Expected a solid source "${target}"`, span, id);
+    solids.add(name);
+    depths.set(name, depths.get(target) ?? 0);
+    solidOperations.push({ name, op: 'solid', operands: [target] });
+  }
+  function bindCall(value: BooleanCall, id: number, binding?: string): string {
+    const index = binding === undefined ? nextOperation++ : 0;
+    let domain: boolean | undefined;
     let depth = 1;
     const operands = value.operands.map((operand) => {
       let target: string;
       if (operand.kind === 'booleanCall') target = bindCall(operand, id);
-      else {
+      else if (
+        operand.kind === 'solidSource' ||
+        (operand.kind === 'profileReference' && solids.has(operand.name))
+      ) {
+        if (resolved.has(operand.name) || profiles.has(operand.name))
+          fail('Expected a solid source', operand.span, id);
+        target = operand.name;
+      } else {
         requireProfile(operand.name, operand.span, id);
         if (operand.kind === 'profileReference' && !profiles.has(operand.name))
           fail(
@@ -269,18 +296,33 @@ export function bindRuleExpressions(
           );
         target = profiles.get(operand.name) ?? operand.name;
       }
+      const solid = operand.kind === 'solidSource' || solids.has(target);
+      if (domain !== undefined && domain !== solid)
+        fail('Cannot mix solids and profiles', operand.span, id);
+      domain = solid;
       depth = Math.max(depth, 1 + (depths.get(target) ?? 0));
       return target;
     });
-    if (depth > MAX_PROFILE_DEPTH) fail('Boolean profile depth limit exceeded', value.span, id);
+    if (depth > MAX_PROFILE_DEPTH) fail('Boolean depth limit exceeded', value.span, id);
+    const name = binding ?? `@${domain ? 'solid' : 'profile'}.${index}`;
     depths.set(name, depth);
-    profileOperations.push({ name, op: value.op, operands });
+    if (domain) {
+      if (value.op === 'xor' || operands.length !== 2)
+        fail('Solid operations require binary union, intersect or difference', value.span, id);
+      solids.add(name);
+      solidOperations.push({ name, op: value.op, operands });
+    } else profileOperations.push({ name, op: value.op, operands });
     return name;
   }
 
   for (const { expr, sourceId } of orderedBindings(definitions, rules, fail)) {
     if (expr.kind === 'booleanExpression') {
-      profiles.set(expr.name, bindCall(expr.value, sourceId, expr.name));
+      bindCall(expr.value, sourceId, expr.name);
+      if (!solids.has(expr.name)) profiles.set(expr.name, expr.name);
+      continue;
+    }
+    if (expr.kind === 'solidExpression') {
+      solidAlias(expr.name, expr.solid, expr.solidSpan, sourceId);
       continue;
     }
     if (expr.kind === 'profileExpression') {
@@ -291,7 +333,15 @@ export function bindRuleExpressions(
     // A bare alias inherits a binding's kind. A bare procedural rule
     // remains a track, regardless of which commands appear in its body.
     const profile = profiles.get(expr.track);
-    if (profile && !expr.intervals && !expr.component && !expr.inverse && !expr.links)
+    if (
+      solids.has(expr.track) &&
+      !expr.intervals &&
+      !expr.component &&
+      !expr.inverse &&
+      !expr.links
+    )
+      solidAlias(expr.name, expr.track, expr.trackSpan, sourceId);
+    else if (profile && !expr.intervals && !expr.component && !expr.inverse && !expr.links)
       profiles.set(expr.name, profile);
     else resolved.set(expr.name, resolve(expr, sourceId));
   }
@@ -304,7 +354,7 @@ export function bindRuleExpressions(
   function checkShape(shape: Shape, id: number) {
     for (const part of shape.items) {
       if (part.kind === 'command') {
-        requireRule(part.name, part.span, id);
+        if (part.sample || !solids.has(part.name)) requireRule(part.name, part.span, id);
         if (part.profile) requireProfile(part.profile, part.span, id);
         requireRule(part.rails?.lower, part.span, id);
         requireRule(part.rails?.upper, part.span, id);
@@ -322,7 +372,8 @@ export function bindRuleExpressions(
       const value = statement.values[0];
       if (value?.kind === 'identifier') {
         if (statement.name === 'linerule') requireProfile(value.value, value.span, sourceId);
-        else requireRule(value.value, value.span, sourceId);
+        else if (statement.name !== 'startshape' || !solids.has(value.value))
+          requireRule(value.value, value.span, sourceId);
       }
     }
     if (
@@ -356,5 +407,5 @@ export function bindRuleExpressions(
     });
     result.push({ sourceId, statement: { ...statement, iterators } });
   }
-  return { units: result.concat(helpers), profiles, profileOperations };
+  return { units: result.concat(helpers), profiles, profileOperations, solidOperations };
 }

@@ -195,6 +195,35 @@ up to 250,000 interior edge splits, counting a crossing of two edges
 twice. Exceeding either limit or collapsing an edge during rounding
 reports `GEO-E005`.
 
+### Cut a solid in 3D
+
+A cutting tool can stop partway through a part. This example cuts a
+shallow recess into the top of a disk. Change the tool's starting
+`z` to `-.4` and its length to `.8` to drill all the way through.
+
+```mdg
+startshape PART
+rule PART = difference(solid(BLANK), solid(TOOL))
+rule BLANK { MOVETO {z -.22} LINETO(DISK) {z .44} }
+rule TOOL { MOVETO {z .09} LINETO(RIM) {z .32} }
+rule DISK {24*{rz 15} VERTEX {x 1} CLOSE CAP}
+rule RIM {16*{rz 22.5} VERTEX {x .5} CLOSE CAP}
+```
+
+Wrap a static, closed 3D rule in `solid(...)`. Use `union`, `intersect`
+or `difference` with two solid operands. Reuse a result by name in
+another cut or place it directly with a transform such as `PART {ry 45}`.
+The engine keeps intermediate cuts exact until a result is drawn.
+
+Each source and result can have up to 4,096 triangles. Open or unsupported
+boundaries report `GEO-E010`. A result that cannot safely be drawn with
+Float32 coordinates reports `GEO-E011`. For a constant cross-section,
+combining profiles before sweeping is usually faster.
+
+Try the [counterbored flange](test/fixtures/models/solid-flange.mdg),
+[hollow pipe manifold](test/fixtures/models/solid-manifold.mdg) or
+[heart and spade shadow sculpture](test/fixtures/models/solid-shadows.mdg).
+
 ## One design, many variations
 
 Typed parameters expose numbers, switches, and choices to your application.

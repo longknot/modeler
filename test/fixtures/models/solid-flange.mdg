@@ -1,0 +1,25 @@
+startshape FLANGE
+rule FLANGE = difference(DRILLED, solid(RECESSES))
+rule DRILLED = difference(solid(BLANK), solid(TOOLS))
+
+rule BLANK {
+  MATERIAL {basecolor .13 .43 .53 metallicity .72 glossiness .68}
+  MOVETO {z -.22}
+  LINETO(DISK) {z .44}
+}
+rule TOOLS {
+  MATERIAL {basecolor .035 .11 .16 metallicity .6}
+  CENTER_BORE {}
+  6*{rz 60} DRILL {x 1.18}
+}
+rule CENTER_BORE { MOVETO {z -.4} LINETO(BORE) {z .8} }
+rule DRILL { MOVETO {z -.4} LINETO(HOLE) {z .8} }
+rule RECESSES {
+  MATERIAL {basecolor .83 .49 .17 metallicity .65}
+  6*{rz 60} POCKET {x 1.18}
+}
+rule POCKET { MOVETO {z .09} LINETO(RIM) {z .32} }
+rule DISK {48*{rz 7.5} VERTEX {x 1.62} CLOSE CAP}
+rule BORE {24*{rz 15} VERTEX {x .68} CLOSE CAP}
+rule HOLE {12*{rz 30} VERTEX {x .135} CLOSE CAP}
+rule RIM {16*{rz 22.5} VERTEX {x .235} CLOSE CAP}

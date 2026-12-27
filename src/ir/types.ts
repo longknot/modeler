@@ -34,7 +34,13 @@ export interface ProfileOperation {
   readonly op: ProfileOperator;
   readonly operands: readonly string[];
 }
+export interface SolidOperation {
+  readonly name: string;
+  readonly op: 'solid' | Exclude<ProfileOperator, 'xor'>;
+  readonly operands: readonly string[];
+}
 export interface SceneDef {
+  readonly solidOperations?: readonly SolidOperation[];
   readonly profileOperations?: readonly ProfileOperation[];
   readonly rules: readonly Rule[];
   readonly selectors: readonly Selector[];
@@ -251,6 +257,8 @@ export interface Frame {
 }
 
 export interface CommandStream {
+  readonly solidOperations?: readonly SolidOperation[];
+  readonly solidSources?: readonly { readonly name: string; readonly stream: CommandStream }[];
   readonly irVersion: 1;
   readonly commands: readonly Command[];
   readonly lights?: readonly Light[];
@@ -302,6 +310,7 @@ export interface LineProfile {
 }
 
 export type Command =
+  | { readonly kind: 'solid'; readonly name: string; readonly frame: Frame }
   | { readonly kind: 'mesh'; readonly name: string; readonly frame: Frame }
   | { readonly kind: 'ball'; readonly frame: Frame }
   | { readonly kind: 'vertex'; readonly frame: Frame }

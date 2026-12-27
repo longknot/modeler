@@ -1,0 +1,31 @@
+startshape MANIFOLD
+rule MANIFOLD = difference(OUTER, INNER)
+rule OUTER = union(solid(TRUNK), solid(BRANCH))
+rule INNER = union(solid(BORE), solid(PORT))
+
+rule TRUNK {
+  MATERIAL {basecolor .2 .43 .57 metallicity .72 glossiness .6}
+  MOVETO {z -1.65}
+  LINETO(PIPE) {z 3.3}
+}
+rule BRANCH {
+  MATERIAL {basecolor .88 .42 .16 metallicity .63}
+  ry 78
+  MOVETO {}
+  LINETO(NECK) {z 1.58}
+}
+rule BORE {
+  MATERIAL {basecolor .07 .15 .22}
+  MOVETO {z -1.8}
+  LINETO(HOLLOW) {z 3.6}
+}
+rule PORT {
+  MATERIAL {basecolor .36 .15 .04}
+  ry 78
+  MOVETO {}
+  LINETO(OPENING) {z 1.8}
+}
+rule PIPE {24*{rz 15} VERTEX {x .72} CLOSE CAP}
+rule NECK {20*{rz 18} VERTEX {x .48} CLOSE CAP}
+rule HOLLOW {24*{rz 15} VERTEX {x .59} CLOSE CAP}
+rule OPENING {20*{rz 18} VERTEX {x .37} CLOSE CAP}

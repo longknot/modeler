@@ -1,0 +1,44 @@
+startshape SCULPTURE
+rule SCULPTURE = intersect(solid(FRONT),solid(SIDE))
+rule FRONT {
+  MATERIAL {basecolor .25 .54 .6 metallicity .38}
+  MOVETO {z -2}
+  LINETO(HEART) {z 4}
+}
+rule SIDE {
+  MATERIAL {basecolor .85 .43 .21 metallicity .42}
+  ry 90
+  MOVETO {z -2}
+  LINETO(SPADE) {z 4}
+}
+rule HEART {
+  VERTEX {y -1}
+  VERTEX {x -.93 y .04}
+  VERTEX {x -1 y .48}
+  VERTEX {x -.8 y .88}
+  VERTEX {x -.4 y 1}
+  VERTEX {y .66}
+  VERTEX {x .4 y 1}
+  VERTEX {x .8 y .88}
+  VERTEX {x 1 y .48}
+  VERTEX {x .93 y .04}
+  CLOSE CAP
+}
+rule SPADE {
+  VERTEX {y 1}
+  VERTEX {x -.91 y .12}
+  VERTEX {x -.93 y -.24}
+  VERTEX {x -.69 y -.5}
+  VERTEX {x -.36 y -.53}
+  VERTEX {x -.14 y -.34}
+  VERTEX {x -.18 y -.7}
+  VERTEX {x -.41 y -1}
+  VERTEX {x .41 y -1}
+  VERTEX {x .18 y -.7}
+  VERTEX {x .14 y -.34}
+  VERTEX {x .36 y -.53}
+  VERTEX {x .69 y -.5}
+  VERTEX {x .93 y -.24}
+  VERTEX {x .91 y .12}
+  CLOSE CAP
+}

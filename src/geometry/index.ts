@@ -49,6 +49,7 @@ import { smoothstep } from './math.js';
 import type { AnalyticPrimitive } from './primitives.js';
 import { quantizedCapTriangles } from './quantized-cap.js';
 import { type SweepTemplate, createSweepTemplate } from './shared.js';
+import { type Solid, combineSolids, prepareSolid, solidBuffers } from './solids/index.js';
 import type { GeometryDiagnostic, GeometryOptions, GeometryResult } from './types.js';
 
 export type {
@@ -104,6 +105,15 @@ interface BuildFrame {
   readonly bone: number;
 }
 
+function solidDiagnostic(diagnostics: readonly GeometryDiagnostic[]): GeometryDiagnostic {
+  return diagnostics[0] ?? { code: 'GEO-E010', message: 'Invalid solid' };
+}
+function triple(values: Float32Array, i: number): Vec3 {
+  return [values[i] ?? 0, values[i + 1] ?? 0, values[i + 2] ?? 0];
+}
+function quad(values: Float32Array, i: number): Vec4 {
+  return [values[i] ?? 0, values[i + 1] ?? 0, values[i + 2] ?? 0, values[i + 3] ?? 0];
+}
 class Builder {
   readonly materialTable: SurfaceMaterial[] = [];
   readonly materialIds: number[] = [];
@@ -152,6 +162,33 @@ class Builder {
     this.colors.push(color[0], color[1], color[2], color[3]);
     this.weights.push(weight[0], weight[1], weight[2], weight[3]);
     this.bones.push(bone);
+  }
+
+  solid(frame: BuildFrame, s: Solid, index: number, remaining: number): number {
+    if (this.positions.length % 12 !== 0)
+      fail('GEO-E001', 'Solid requires complete preceding triangles', index);
+    if (frame.scale === 0) return 0;
+    const result = solidBuffers(s, frame);
+    if (!result.ok)
+      throw new GeometryFailure({ ...solidDiagnostic(result.diagnostics), commandIndex: index });
+    const { positions, normals, colors, weights, materials, materialIds } = result.value;
+    const count = positions.length / 12;
+    if (count > remaining) fail('GEO-E010', 'Expanded solid triangle budget exceeded', index);
+    const patches = materials?.map(({ model: _model, ...patch }) => patch);
+    for (let i = 0; i < positions.length; i += 4) {
+      const j = (i * 3) / 4;
+      const id = materialIds?.[Math.floor(i / 12)] ?? LEGACY_MATERIAL_ID;
+      this.emit(
+        triple(positions, i),
+        triple(normals, j),
+        addVec4(frame.color, quad(colors, i)),
+        addVec4(frame.weight, quad(weights, i)),
+        frame.bone,
+        index,
+        id === LEGACY_MATERIAL_ID ? frame.material : patches?.[id],
+      );
+    }
+    return count;
   }
 
   mesh(frame: BuildFrame, mesh: MeshData, index: number): void {
@@ -341,6 +378,41 @@ function geometryDiagnostic(error: unknown): GeometryDiagnostic {
   };
 }
 
+// The stream contains only demanded dependencies in topological order.
+// Keep exact intermediate results even if they could not be drawn alone.
+function buildSolids(stream: CommandStream, options?: GeometryOptions) {
+  const values = new Map<string, Solid>();
+  function get(name: string | undefined) {
+    const value = name && values.get(name);
+    if (!value) fail('GEO-E010', `Missing solid "${name}"`);
+    return value;
+  }
+  for (const entry of stream.solidSources ?? []) {
+    if (
+      entry.stream.solidOperations ||
+      entry.stream.solidSources ||
+      entry.stream.commands.some((c) => c.kind === 'solid')
+    )
+      fail('GEO-E010', 'Nested solid source');
+    const built = buildIntermediateGeometry(entry.stream, options);
+    if (!built.ok) throw new GeometryFailure(solidDiagnostic(built.diagnostics));
+    const prepared = prepareSolid(built.mesh);
+    if (!prepared.ok) throw new GeometryFailure(solidDiagnostic(prepared.diagnostics));
+    values.set(entry.name, prepared.value);
+  }
+  for (const { name, op, operands } of stream.solidOperations ?? []) {
+    const a = get(operands[0]);
+    if (op === 'solid') {
+      values.set(name, a);
+      continue;
+    }
+    const result = combineSolids(op, a, get(operands[1]));
+    if (!result.ok) throw new GeometryFailure(solidDiagnostic(result.diagnostics));
+    values.set(name, result.value);
+  }
+  return get;
+}
+
 function build(
   builder: Builder,
   input: unknown,
@@ -354,6 +426,8 @@ function build(
   const commands = stream.commands as readonly unknown[];
   const meshes = options?.meshes === undefined ? undefined : snapshotMeshResources(options.meshes);
   let meshTriangles = 0;
+  let solidTriangles = 0;
+  let solids: ReturnType<typeof buildSolids> | undefined;
   const defaultProfile = readLineProfile(stream.lineProfile);
   const profiles = readLineProfiles(stream.lineProfiles);
   const paths =
@@ -366,6 +440,17 @@ function build(
   commands.forEach((command, index) => {
     const record = asRecord(command, `commands[${index}]`);
     const kind = record.kind;
+    if (kind === 'solid') {
+      if (typeof record.name !== 'string') fail('GEO-E010', 'Invalid solid name', index);
+      solids ??= buildSolids(input as CommandStream, options);
+      solidTriangles += builder.solid(
+        readFrame(record.frame, index),
+        solids(record.name),
+        index,
+        200000 - solidTriangles,
+      );
+      return;
+    }
     if (kind === 'mesh') {
       const name = record.name;
       if (typeof name !== 'string' || !meshes || !Object.hasOwn(meshes, name))

@@ -251,6 +251,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     units: bound,
     profiles,
     profileOperations,
+    solidOperations,
   } = bindRuleExpressions(
     statements,
     (arg, sourceId) => lowerIntervals(arg, { bindings, sourceId }),
@@ -499,6 +500,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   };
 
   const scene: SceneDef = {
+    ...(solidOperations.length && { solidOperations }),
     ...(profileOperations.length && { profileOperations }),
     rules,
     selectors,

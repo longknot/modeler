@@ -1,11 +1,12 @@
-import type { Vec3 } from '../../ir/index.js';
+import type { Frame, Vec3 } from '../../ir/index.js';
 import {
   LEGACY_MATERIAL_ID,
   type SurfaceMaterial,
   snapshotMaterial,
 } from '../../materials/index.js';
+import { rotateVector } from '../../math/quaternions.js';
 import { binary64 } from '../clipping/rational.js';
-import type { Triangle, Tuple } from '../convex.js';
+import { type Triangle, type Tuple, placeExact } from '../convex.js';
 import { type IntermediateGeometry, packGeometry } from '../intermediate.js';
 import type { GeometryBuffers } from '../types.js';
 import { type Solid, boundary } from './boundary.js';
@@ -25,8 +26,10 @@ import {
   requireSolid,
 } from './exact.js';
 
+type Surface = Omit<Solid, 'volume'>;
+
 function audit(
-  s: Solid,
+  s: Surface,
   input: readonly Triangle[],
   points: Tuple[],
   faces: Map<number, Triangle>,
@@ -66,7 +69,7 @@ function audit(
   }
 }
 
-function rounded(s: Solid) {
+function rounded(s: Surface) {
   const xyz = s.vertices.map((v): Vec3 => {
     const [x, y, z] = cartesian(v);
     return [Math.fround(x), Math.fround(y), Math.fround(z)];
@@ -116,9 +119,33 @@ function barycentric(t: Points, p: Tuple) {
   return [...binary64({ x, y, w }), binary64({ x: z, y: 0n, w })[0]];
 }
 
-export function solidBuffers(s: Solid): Result<GeometryBuffers> {
+// Source corners and interpolation stay local. Only the boundary used
+// for orientation, diagonal selection and Float32 checks is placed.
+function placed(s: Solid, frame?: Frame): Surface {
+  if (
+    !frame ||
+    (frame.scale === 1 &&
+      frame.orientation[3] === 1 &&
+      frame.orientation.slice(0, 3).every((v) => v === 0) &&
+      frame.position.every((v) => v === 0))
+  )
+    return s;
+  const transform = {
+    translation: frame.position,
+    orientation: frame.orientation,
+    scale: frame.scale,
+  };
+  return {
+    vertices: s.vertices.map((p) => placeExact(p, transform)),
+    faces: frame.scale < 0 ? s.faces.map(([a, b, c]): Triangle => [a, c, b]) : s.faces,
+    sources: s.sources,
+    shells: s.shells,
+  };
+}
+
+export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
   return checked('GEO-E011', () => {
-    const { xyz, sourceIds, points, input } = rounded(s);
+    const { xyz, sourceIds, points, input } = rounded(placed(s, frame));
     const positions: number[] = [];
     const normals: number[] = [];
     const weights: number[] = [];
@@ -150,7 +177,15 @@ export function solidBuffers(s: Solid): Result<GeometryBuffers> {
           weights.push(interpolate(mesh.weights, 4, k));
         }
         const val = (k: number) => interpolate(mesh.normals, 3, k) * (src.reversed ? -1 : 1);
-        const n = unit([val(0), val(1), val(2)]);
+        const local = unit([val(0), val(1), val(2)]);
+        const n = frame
+          ? unit(
+              rotateVector(
+                frame.orientation,
+                frame.scale < 0 ? [-local[0], -local[1], -local[2]] : local,
+              ),
+            )
+          : local;
         normals.push(
           ...(n[0] * outward[0] + n[1] * outward[1] + n[2] * outward[2] > 0 ? n : outward),
         );

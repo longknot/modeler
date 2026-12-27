@@ -64,6 +64,10 @@ SPEC-1190. Parse union, intersect, difference and xor as contextual
 calls in one-line profile bindings. Require two or more operands and
 at most 64 nested operations. Bare operands reference profile bindings.
 
+SPEC-1260. Bind solid(RULE) and bare solid names in the same expression
+grammar. Infer each Boolean domain from its operands. Solid union,
+intersect and difference are binary. Reject mixed domains and solid xor.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

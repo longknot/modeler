@@ -10,7 +10,12 @@ function weight([a, b, c]: Points) {
 // Even a forward sliver can fold through the other side of a cut.
 // Require projected area to stay within a factor of two during repair.
 // The full boundary audit decides whether the result is usable.
-function stable(s: Solid, points: Tuple[], t: Triangle, reference?: V) {
+function stable(
+  s: Pick<Solid, 'vertices' | 'faces' | 'sources'>,
+  points: Tuple[],
+  t: Triangle,
+  reference?: V,
+) {
   const before = corners(s.vertices, t);
   const n = normal(before);
   if (reference && dot(reference, n) <= 0n) return false;
@@ -22,7 +27,11 @@ function stable(s: Solid, points: Tuple[], t: Triangle, reference?: V) {
 
 // Change only the diagonal inside a strictly convex patch of one source
 // triangle. Keep exact vertex IDs for attributes even after contraction.
-export function repairDiagonals(s: Solid, points: Tuple[], surviving: readonly number[]) {
+export function repairDiagonals(
+  s: Pick<Solid, 'vertices' | 'faces' | 'sources'>,
+  points: Tuple[],
+  surviving: readonly number[],
+) {
   const faces = s.faces.slice();
   const directed = new Map<string, number>();
   function assign(i: number, t: Triangle) {

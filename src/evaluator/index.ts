@@ -18,6 +18,7 @@ import type {
   CameraPose,
   Command,
   CommandInvocation,
+  CommandStream,
   Frame,
   Light,
   LineProfile,
@@ -190,6 +191,7 @@ function evaluateScene(
       ok: true,
       stream: {
         ...geometry,
+        ...solidInputs(scene, geometry.commands, options),
         lights,
         ...(resolved === null ? {} : { camera: resolved }),
         ...(lineProfile === null ? {} : { lineProfile }),
@@ -212,6 +214,45 @@ function evaluateScene(
       ],
     };
   }
+}
+
+// Only materialize reachable leaves. A separate evaluation gives each
+// source its own turtle, paths, seeded selectors and profile scope.
+function solidInputs(scene: SceneDef, commands: readonly Command[], options: EvalOptions) {
+  if (!scene.solidOperations?.length) return {};
+  const needed = new Set<string>();
+  for (const c of commands) if (c.kind === 'solid') needed.add(c.name);
+  if (!needed.size) return {};
+  const operations = [];
+  for (let i = scene.solidOperations.length - 1; i >= 0; i--) {
+    const op = scene.solidOperations[i];
+    if (!op || !needed.delete(op.name)) continue;
+    operations.push(op);
+    for (const child of op.operands) needed.add(child);
+  }
+  const sources: { name: string; stream: CommandStream }[] = [];
+  for (const name of needed) {
+    const result = evaluateScene(
+      {
+        ...scene,
+        solidOperations: [],
+        settings: {
+          ...scene.settings,
+          startshape: name,
+          lightRule: null,
+          camerarule: null,
+          cameraTarget: null,
+        },
+      },
+      options,
+    );
+    if (!result.ok)
+      throw new EvalFailure(
+        result.diagnostics[0] ?? { code: 'EVAL-E006', message: 'Invalid solid source' },
+      );
+    sources.push({ name, stream: result.stream });
+  }
+  return { solidOperations: operations.reverse(), solidSources: sources };
 }
 
 function profileResolver(profiles: ProfileContext, source: (name: string) => LineProfile) {
@@ -245,7 +286,10 @@ function profileResolver(profiles: ProfileContext, source: (name: string) => Lin
 
 class ProfileContext {
   readonly operations: ReadonlyMap<string, ProfileOperation> | undefined;
+  readonly solids?: ReadonlySet<string>;
   constructor(scene: SceneDef) {
+    if (scene.solidOperations?.length)
+      this.solids = new Set(scene.solidOperations.map((op) => op.name));
     if (scene.profileOperations?.length)
       this.operations = new Map(scene.profileOperations.map((op) => [op.name, op]));
   }
@@ -478,6 +522,10 @@ class EvalState {
       if (lightMode) return { irVersion: 1 as const, commands: [], lights: [] };
       fail('EVAL-E001', 'Missing startshape');
     }
+    if (this.profiles.solids?.has(startshape)) {
+      this.emitSolid(startshape, rootFrame());
+      return { irVersion: 1 as const, commands: this.commands, lights: this.lights };
+    }
     if (!this.groups.has(startshape)) {
       if (lightMode) fail('EVAL-E009', `Unknown lightrule "${startshape}"`, startshape);
       fail('EVAL-E001', `Unknown startshape "${startshape}"`, startshape);
@@ -620,6 +668,13 @@ class EvalState {
     }
     if (item.name === 'MATERIAL') {
       applyMaterial(task.frame, item.material);
+      this.remember(task.frame);
+      task.index++;
+      tasks.push(task);
+      return;
+    }
+    if (this.profiles.solids?.has(item.name)) {
+      this.emitSolid(item.name, applyBody(item.body, task.frame));
       this.remember(task.frame);
       task.index++;
       tasks.push(task);
@@ -1142,6 +1197,12 @@ class EvalState {
     return binding;
   }
 
+  private emitSolid(name: string, frame: MutableFrame) {
+    if (this.mode !== 'geometry' || this.warpMode !== null)
+      fail('EVAL-E006', 'Solid expressions require geometry context', name);
+    this.commands.push({ kind: 'solid', name, frame: this.freeze(frame) });
+  }
+
   private executeCommand(command: CommandInvocation, frame: MutableFrame, depth: number): void {
     const name = command.name.toUpperCase();
     if (command.sample || this.groups.has(command.name)) {
@@ -1152,6 +1213,10 @@ class EvalState {
     }
     if (name === 'MATERIAL') {
       applyMaterial(frame, command.material);
+      return;
+    }
+    if (this.profiles.solids?.has(command.name)) {
+      this.emitSolid(command.name, applyBody(command.body, frame));
       return;
     }
     if (this.isosurfaces.has(command.name)) {

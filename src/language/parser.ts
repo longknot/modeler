@@ -36,6 +36,7 @@ import type {
   Selector,
   Shape,
   ShapeItem,
+  SolidExpression,
   TopLevel,
   TrackExpression,
   TrackOperand,
@@ -492,12 +493,12 @@ class Parser {
     return radius;
   }
 
-  private isProfileCall(): boolean {
-    return this.peek().text === 'profile' && this.peekAhead(1)?.text === '(';
+  private isSourceCall(kind: 'profile' | 'solid'): boolean {
+    return this.peek().text === kind && this.peekAhead(1)?.text === '(';
   }
 
-  private parseProfileCall(): { source: Token; end: Token } {
-    this.advance(); // profile
+  private parseSourceCall(): { source: Token; end: Token } {
+    this.advance(); // profile or solid
     this.expectPunctuation('(');
     const source = this.expectIdentifier();
     return { source, end: this.expectPunctuation(')') };
@@ -518,10 +519,11 @@ class Parser {
       const nested = this.booleanOperator();
       if (nested) operands.push(this.parseBooleanCall(nested, depth + 1).value);
       else {
-        const inline = this.isProfileCall();
-        const token = inline ? this.parseProfileCall().source : this.expectIdentifier();
+        const solid = this.isSourceCall('solid');
+        const inline = solid || this.isSourceCall('profile');
+        const token = inline ? this.parseSourceCall().source : this.expectIdentifier();
         operands.push({
-          kind: inline ? 'profileSource' : 'profileReference',
+          kind: solid ? 'solidSource' : inline ? 'profileSource' : 'profileReference',
           name: token.text,
           span: token.span,
         });
@@ -530,7 +532,7 @@ class Parser {
       this.advance();
     }
     const end = this.expectPunctuation(')');
-    if (operands.length < 2) fail('LANG-E014', 'Expected at least two profiles', end.span);
+    if (operands.length < 2) fail('LANG-E014', 'Expected at least two operands', end.span);
     return {
       value: { kind: 'booleanCall', op, operands, span: makeSpan(start.span, end.span) },
       end,
@@ -540,7 +542,7 @@ class Parser {
   private parseRuleExpression(
     start: Token,
     name: Token,
-  ): TrackExpression | ProfileExpression | BooleanExpression {
+  ): TrackExpression | ProfileExpression | SolidExpression | BooleanExpression {
     this.advance(); // =
     const op = this.booleanOperator();
     if (op) {
@@ -555,11 +557,20 @@ class Parser {
         span: makeSpan(start.span, end.span),
       };
     }
-    if (this.isProfileCall()) {
-      const { source, end } = this.parseProfileCall();
+    const solid = this.isSourceCall('solid');
+    if (solid || this.isSourceCall('profile')) {
+      const { source, end } = this.parseSourceCall();
       if (end.span.line !== start.span.line)
-        fail('LANG-E014', 'Profile expressions must be on one line', end.span);
+        fail('LANG-E014', 'Source expressions must be on one line', end.span);
       this.assertLineEnd(end.span, 'LANG-E014');
+      if (solid)
+        return {
+          kind: 'solidExpression',
+          name: name.text,
+          solid: source.text,
+          solidSpan: source.span,
+          span: makeSpan(start.span, end.span),
+        };
       return {
         kind: 'profileExpression',
         name: name.text,
@@ -635,7 +646,12 @@ class Parser {
     return { operand: { ...driver, links: [...(driver.links ?? []), link] }, end };
   }
 
-  private parseRule(): Rule | TrackExpression | ProfileExpression | BooleanExpression {
+  private parseRule():
+    | Rule
+    | TrackExpression
+    | ProfileExpression
+    | SolidExpression
+    | BooleanExpression {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
     if (nameToken.text.toUpperCase() === 'MATERIAL')
@@ -1400,8 +1416,8 @@ class Parser {
       if (this.isPunctuation(')')) {
         fail('LANG-E014', 'Line profile selector requires a rule name', this.peek().span);
       }
-      const profileToken = this.isProfileCall()
-        ? this.parseProfileCall().source
+      const profileToken = this.isSourceCall('profile')
+        ? this.parseSourceCall().source
         : this.expectIdentifier();
       const close = this.expectPunctuation(')');
       profile = profileToken.text;

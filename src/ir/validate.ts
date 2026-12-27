@@ -74,8 +74,30 @@ export function validateCommandStream(value: unknown): IrResult<CommandStream> {
       validateLineProfile(document.lineProfile, 'lineProfile');
     }
     const profileNames = validateLineProfiles(document.lineProfiles, 'lineProfiles');
+    const sources = new Set<string>();
+    for (const entry of asArray(
+      document.solidSources === undefined ? [] : document.solidSources,
+      'solidSources',
+    )) {
+      const r = asRecord(entry, 'solidSources');
+      const name = asString(r.name, 'solidSources.name');
+      const stream = asRecord(r.stream, 'solidSources.stream');
+      if (
+        !name ||
+        sources.has(name) ||
+        stream.solidSources !== undefined ||
+        stream.solidOperations !== undefined ||
+        !validateCommandStream(stream).ok
+      )
+        fail('IR-E002', 'solidSources', 'Invalid solid source stream');
+      sources.add(name);
+    }
+    const graph = solidGraph(document.solidOperations, sources, 'solidOperations');
     asArray(document.commands, 'commands').forEach((command, index) => {
       validateCommand(command, `commands[${index}]`, profileNames);
+      const item = asRecord(command, 'commands');
+      if (item.kind === 'solid' && !graph.names.has(asString(item.name, 'commands.name')))
+        fail('IR-E002', `commands[${index}]`, 'Unknown solid binding');
     });
     if (document.lights !== undefined) {
       asArray(document.lights, 'lights').forEach((light, index) => {
@@ -140,6 +162,34 @@ function validateVersion(record: Record<string, unknown>): void {
   }
 }
 
+function solidGraph(value: unknown, rules: Set<string>, path: string) {
+  const names = new Set<string>();
+  const sources = new Set<string>();
+  const depths = new Map<string, number>();
+  if (value !== undefined)
+    for (const [i, item] of asArray(value, path).entries()) {
+      const at = `${path}[${i}]`;
+      const r = asRecord(item, at);
+      const name = asString(r.name, at);
+      validateEnum(r.op, ['solid', 'union', 'intersect', 'difference'], at);
+      const args = asArray(r.operands, at);
+      if (!name || rules.has(name) || names.has(name) || args.length !== (r.op === 'solid' ? 1 : 2))
+        fail('IR-E002', at, 'Invalid solid binding');
+      let depth = 0;
+      for (const arg of args) {
+        const child = asString(arg, at);
+        if (rules.has(child)) sources.add(child);
+        else if (!names.has(child)) fail('IR-E002', at, 'Unresolved solid dependency');
+        depth = Math.max(depth, depths.get(child) ?? 0);
+      }
+      if (r.op !== 'solid') depth++;
+      if (depth > MAX_PROFILE_DEPTH) fail('IR-E002', at, 'Boolean solid depth limit exceeded');
+      depths.set(name, depth);
+      names.add(name);
+    }
+  return { names, sources };
+}
+
 function validateScene(value: unknown, path: string): void {
   const scene = asRecord(value, path);
   const sources = validateSourceTable(scene.sources, `${path}.sources`);
@@ -173,7 +223,38 @@ function validateScene(value: unknown, path: string): void {
       depths.set(name, depth);
     }
   }
-  validateProfileEligibility(scene, `${path}.rules`);
+  let solidNames: ReadonlySet<string> | undefined;
+  if (scene.solidOperations !== undefined) {
+    const definition = scene as unknown as SceneDef;
+    const graph = solidGraph(
+      scene.solidOperations,
+      new Set(definition.rules.map((r) => r.name)),
+      `${path}.solidOperations`,
+    );
+    for (const r of [
+      ...(definition.profileOperations ?? []),
+      ...definition.settings.isosurfaces,
+      ...definition.selectors,
+    ])
+      if (graph.names.has(r.name)) fail('IR-E002', path, 'Conflicting solid name');
+    solidNames = graph.names;
+    const { linerule, lightRule, camerarule, cameraTarget } = definition.settings;
+    for (const name of [linerule, lightRule, camerarule, cameraTarget])
+      if (name && solidNames.has(name)) fail('IR-E002', path, 'Solid used outside geometry');
+    for (const rule of definition.rules)
+      for (const iterator of rule.iterators)
+        if (
+          solidNames.has(iterator.name) ||
+          iterator.connections?.some((link) => graph.names.has(link.name))
+        )
+          fail('IR-E002', path, 'Solid used as a track');
+    validateShared(
+      definition,
+      (_, message) => fail('IR-E002', `${path}.solidOperations`, message),
+      graph.sources,
+    );
+  }
+  validateProfileEligibility(scene, `${path}.rules`, solidNames);
   validateShared(scene as unknown as SceneDef, (index, message) =>
     fail('IR-E006', `${path}.rules[${index}].shared`, message),
   );
@@ -444,7 +525,11 @@ function validateExpression(value: unknown, path: string): void {
   }
 }
 
-function validateProfileEligibility(scene: Record<string, unknown>, path: string): void {
+function validateProfileEligibility(
+  scene: Record<string, unknown>,
+  path: string,
+  solidNames?: ReadonlySet<string>,
+): void {
   const ruleNames = new Set<string>();
   for (const rule of asArray(scene.rules, path)) {
     const record = asRecord(rule, path);
@@ -463,6 +548,15 @@ function validateProfileEligibility(scene: Record<string, unknown>, path: string
       const record = asRecord(item, itemPath);
       if (record.kind === 'command') {
         const name = asString(record.name, `${itemPath}.name`);
+        if (solidNames) {
+          const rails = record.rails as { lower: string; upper: string } | undefined;
+          if (
+            (record.sample !== undefined && solidNames.has(name)) ||
+            (typeof record.profile === 'string' && solidNames.has(record.profile)) ||
+            (rails && (solidNames.has(rails.lower) || solidNames.has(rails.upper)))
+          )
+            fail('IR-E002', itemPath, 'Solid used as a profile or sampled rule');
+        }
         if (record.sample !== undefined) {
           if (record.body !== null) walk(record.body, `${itemPath}.body`);
           return;
@@ -727,7 +821,11 @@ function validateCommand(value: unknown, path: string, profileNames: Set<string>
   if ('source' in command) {
     fail('IR-E002', `${path}.source`, 'CommandStream commands must not carry source spans in v1');
   }
-  const kind = requireKind(command, ['vertex', 'segment', 'isosurface', 'ball', 'mesh'], path);
+  const kind = requireKind(
+    command,
+    ['vertex', 'segment', 'isosurface', 'ball', 'mesh', 'solid'],
+    path,
+  );
   if (kind === 'vertex' || kind === 'ball') {
     validateFrame(command.frame, `${path}.frame`);
     return;

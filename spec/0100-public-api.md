@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1260 adds SolidExpression and the solidSource Boolean operand to language. Runtime method signatures stay unchanged.
+
 SPEC-1190 exports BooleanExpression, BooleanCall and BooleanOperand from language and extends TopLevel. Runtime signatures are unchanged.
 
 SPEC-1180 — Expose ProfileExpression in the language TopLevel union. Keep the existing line command and runtime interfaces.
@@ -1431,3 +1433,4 @@ remain unchanged. See0760 for bounds, diagnostics and precise import semantics.
 
 - 2026-12-13 — Owner-approved SPEC0820 supersession recorded before implementation: strict retained/default geometry, explicit dynamic partitions and optional backend part submission replace contrary fallback allowances. Stable existing requirement IDs and reference-output evidence remain; new behavior/tests are traced in0820.
 - 2026-12-25 — SPEC-1050 adds optional shadows to root and raster options, ShadowOptions to root and render exports and render.shadows to SceneRender. This dedicated raster setting is an exception to the omitted features rule of SPEC-0130. The generic features array and disabled feature lists retain their previous contract.
+- 2026-12-27 — Documented the SPEC-1260 language type additions.

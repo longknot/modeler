@@ -56,6 +56,8 @@ export class ModuleScope {
         return { ...item, name };
       case 'booleanExpression':
         return { ...item, name, value: this.booleanCall(item.value) };
+      case 'solidExpression':
+        return { ...item, name, solid: this.prefix + item.solid };
       case 'profileExpression':
         return { ...item, name, profile: this.prefix + item.profile };
       case 'trackExpression':

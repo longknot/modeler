@@ -21,6 +21,7 @@ export type {
   ParamType,
   Preset,
   ProfileExpression,
+  SolidExpression,
   Program,
   Rule,
   Selector,
