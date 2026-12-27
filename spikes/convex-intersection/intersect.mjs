@@ -3,7 +3,7 @@ import { triangulate } from '../face-subdivision/subdivide.mjs';
 import { dot, gcd, normal, projection } from '../folded-seam/fold.mjs';
 import { auditLocal, auditShell, boundary, emit, sectionExact } from '../tetra-section/section.mjs';
 
-export const order = [0, 1, 2, 3, 4, 5];
+import { meshSolid } from './mesh.mjs';
 function check(ok, message) {
   if (!ok) throw Error(message);
 }
@@ -11,7 +11,9 @@ function check(ok, message) {
 // Local axes are the columns of the rotation matrix times |q|².
 // Small integer fixtures give integer plane equations and rational
 // vertices even when neither box is aligned with a world axis.
-export function solid({ centre, half, q }) {
+export function solid(spec) {
+  if ('vertices' in spec || 'faces' in spec) return meshSolid(spec);
+  const { centre, half, q } = spec;
   check([...centre, ...half, ...q].every(Number.isSafeInteger), 'expected integer fixture');
   check(
     half.every((h) => h > 0),
@@ -142,12 +144,17 @@ export function advance(current, plane, merge = true) {
   );
   return { ...mesh, volume, planes, change: 'cut', before: pieces.length };
 }
-export function intersect({ a, b }, { swap = false, order: sequence = order, merge = true } = {}) {
-  check(sequence.length === 6 && order.every((i) => sequence.includes(i)), 'invalid plane order');
+export function intersect({ a, b }, { swap = false, order, merge = true, reverse = false } = {}) {
   const left = solid(swap ? b : a);
   const right = solid(swap ? a : b);
-  // Even an untouched inner box needs the same triangulation as the
-  // result of clipping the outer box down to its six planes.
+  const indices = right.planes.map((_, i) => i);
+  const sequence = order ?? (reverse ? indices.slice().reverse() : indices);
+  check(
+    sequence.length === indices.length && indices.every((i) => sequence.includes(i)),
+    'invalid plane order',
+  );
+  // Even a contained solid needs the same triangulation as the
+  // result of clipping the enclosing solid to its supporting planes.
   const steps = [
     merge
       ? {

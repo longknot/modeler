@@ -126,6 +126,16 @@ function all(part) {
   return [...part.skin, ...part.cap];
 }
 
+// Primitive coefficients retain the outward sign. Coplanar triangles
+// with opposite winding must never share a convexity check.
+export function planeOf(a, b, c) {
+  const n = normal(a, b, c);
+  check(n.some(Boolean), 'zero area');
+  const values = [...n.map((x) => x * a[3]), dot(n, a)];
+  const factor = values.reduce(gcd, 0n);
+  return values.map((x) => x / factor);
+}
+
 export function auditShell(vertices, triangles, convex = true) {
   const edges = incidence(triangles);
   check(
@@ -134,14 +144,21 @@ export function auditShell(vertices, triangles, convex = true) {
   );
   const ids = new Set(triangles.flat());
   check(ids.size - edges.size + triangles.length === 2, 'Euler characteristic');
+  const checked = new Set();
   let volume = [0n, 1n];
   for (const t of triangles) {
     const [a, b, c] = t.map((i) => vertices[i]);
-    const n = normal(a, b, c);
-    check(n.some(Boolean), 'zero area');
-    if (convex)
-      for (const id of ids)
-        check(dot(n, offset(vertices[id], a)) <= 0n, 'incorrect outward orientation');
+    if (convex) {
+      const plane = planeOf(a, b, c);
+      const key = plane.join();
+      if (!checked.has(key)) {
+        for (const id of ids) {
+          const p = vertices[id];
+          check(dot(plane, p) <= plane[3] * p[3], 'incorrect outward orientation');
+        }
+        checked.add(key);
+      }
+    } else check(normal(a, b, c).some(Boolean), 'zero area');
     volume = sum(volume, fraction(dot(a, cross(b, c)), 6n * a[3] * b[3] * c[3]));
   }
   check(volume[0] > 0n, 'nonpositive volume');
@@ -252,6 +269,13 @@ export function sectionExact(input, faces, plane, volume) {
   if (parts.length === 1) parts[0].skin = faces;
   else {
     for (const f of faces) {
+      // A triangle wholly on one side already has its final edges.
+      const positive = f.some((i) => sides[i] > 0);
+      const negative = f.some((i) => sides[i] < 0);
+      if (positive !== negative) {
+        parts[positive ? 1 : 0].skin.push(f);
+        continue;
+      }
       const { triangles } = splitFace(vertices, f, endpoints(f));
       for (const t of triangles) {
         const labels = new Set(t.map((i) => sides[i]).filter(Boolean));

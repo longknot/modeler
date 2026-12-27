@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Indexed convex polyhedron intersection — 2026-12-27
+
+- Open spikes/convex-intersection/index.html offline. The README shows
+  indexed mesh input and the original box adapter. No production, spec
+  or dependency edits.
+- Derive exact outward supporting planes from convex polygon loops,
+  combine coplanar constraints and validate closed shells. Each cut
+  passes through untouched triangles. Convexity checks run once per
+  oriented plane. Swapping the prism and pyramid changes five cuts
+  to eight and preserves the same ordered 36-triangle result.
+- All 120 pyramid orders, 24 generated sheared pairs, reindexing and
+  invalid mesh checks passed. The 34-plane prism returned 64 corners
+  and 124 triangles. The viewer's 16-sided prism went from 554 triangles
+  to 60 with merging. The earlier 720 box orders and section regressions
+  passed. All four offline Chromium viewers passed desktop/mobile checks.
+  The first full run was terminated. Node 24 npm run check passed on
+  rerun with 1,339 tests passed and 21 skipped.
+- Next consider testing real Modeler geometry as input. The experiment
+  requires shared indices and exact planarity. Unindexed meshes, nearly
+  planar faces, attribute seams and nonconvex solids remain open.
+  Preserve unrelated untracked spikes and the existing RND-R215
+  workspace report change. No push or publication.
+
+## Historical handovers
+
 ### Convex intersection of oriented boxes — 2026-12-27
 
 - Open spikes/convex-intersection/index.html offline. The README covers
@@ -28,8 +53,6 @@
   meshes and attribute seams remain open. Preserve unrelated untracked
   spikes and the existing RND-R215 workspace report edit. No push or
   publication.
-
-## Historical handovers
 
 ### Triangulated box section experiment — 2026-12-27
 

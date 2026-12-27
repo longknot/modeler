@@ -1,11 +1,65 @@
-# Where boxes overlap
+# Convex polyhedron intersection
 
-Open [index.html](index.html) offline. Select **Start** and step through
-the six planes of **Two tilted cubes**. The orange face is the current
-cut when it faces the camera. Drag to orbit. Try **Reverse order** and
-**Swap boxes** at step six, then turn off **Merge flat faces**.
+Open [index.html](index.html) offline. In **Prism and pyramid**, choose
+**Start** and step through the five clipping planes. Drag to orbit. Orange
+marks a new cut when it faces the camera. **Swap solids** uses the eight
+planes of the prism and reaches the same result. Try **Reverse order** or
+disable **Merge flat faces** to compare triangulations.
 
-The final volume is exactly `99144/575`, about 79.83% of either cube.
+| Default sequence | Clipping planes | Result corners | Triangles with retained edges | Triangles after merging |
+| --- | ---: | ---: | ---: | ---: |
+| Prism and pyramid | 5 | 20 | 90 | 36 |
+| Opposing tetrahedra | 4 | 6 | 20 | 8 |
+| Pyramid frustum | 6 | 8 | 12 | 12 |
+| Clipped octahedron | 6 | 24 | 68 | 44 |
+| Sixteen-sided prism | 18 | 32 | 554 | 60 |
+
+Both triangle counts represent complete runs. With merging enabled, every
+subsequent cut starts from the simplified solid. The percentages use the
+volume of the starting solid, which can change on swap. The viewer computes
+the unmerged comparison on demand for cutters with more than eight planes.
+Keeping every cut edge can make this comparison slow.
+
+## Indexed mesh input
+
+The spike accepts an array of XYZ triples and zero-based polygon loops
+in perimeter order. For example, from this directory using Node with
+`--import tsx`, a square pyramid can be clipped by an existing box fixture.
+
+```js
+import { intersect } from './intersect.mjs';
+import { box } from './cases.mjs';
+
+const a = {
+  vertices: [[-4,-4,0], [4,-4,0], [4,4,0], [-4,4,0], [0,0,8]],
+  faces: [[0,1,2,3], [0,1,4], [1,2,4], [2,3,4], [3,0,4]],
+};
+const b = box([0,0,2], [4,4,2]);
+const result = intersect({ a, b }).steps.at(-1);
+console.log(result.volume); // [448n, 3n]
+```
+
+Each result vertex is a homogeneous BigInt tuple `[x, y, z, w]`. Divide
+the first three components by `w` to recover Cartesian coordinates.
+`faces` contains outward triangle indices. `volume` is a reduced fraction.
+
+[Mesh ingestion](mesh.mjs) derives the exact supporting plane of each
+face from three noncollinear corners. It checks planarity, verifies that
+the face is convex and orients its normal away from the remaining
+vertices. Reversing a loop is allowed. All vertices must be used, positions
+must be unique and adjacent faces must share vertex IDs along the whole
+boundary. The shell checks reject open edges and inconsistent subdivisions.
+
+Triangles on the same plane give one clipping constraint. For instance,
+a triangulated cube supplies six planes. The viewer labels distinct mesh
+planes F1, F2 and so on in order of first occurrence. Equations use
+reduced BigInt coefficients, including for noninteger input. A coordinate
+such as `0.1` means its exact binary64 value. Nearly coplanar vertices
+may therefore fail an exact planarity test. There is no tolerance weld.
+
+## Box inputs
+
+In **Two tilted cubes**, the final volume is exactly `99144/575`, about 79.83% of either cube.
 Every one of the 720 plane orders produces the same merged mesh of 12
 vertices and 20 triangles, including their order. The intermediate
 shapes and the highlighted plane can change.
@@ -16,25 +70,23 @@ shapes and the highlighted plane can change.
 | Reverse sequence | 84 | 20 |
 | Swap operands | 84 | 20 |
 
-The two columns represent complete runs. With merging enabled, every
-subsequent cut starts from the simplified solid. The percentages in the
-viewer use the volume of the starting box, which can change on swap.
-
-## Construction
-
-Each fixture supplies an integer centre, positive integer half extents
+The original box format supplies an integer centre, positive integer half extents
 and an integer quaternion `[x,y,z,w]`. Scaling the rotation matrix by
 the squared quaternion norm gives integer axes. This represents two
 independent rotations with rational corners and integer plane equations.
-The existing plane input takes JavaScript numbers, so coefficients outside
-the safe integer range are rejected.
+That adapter uses JavaScript numbers for its plane equations and rejects
+coefficients outside the safe integer range.
 
-1. Start with the twelve outward triangles of one box. For each outward
-   plane of the second box retain the half-space `n · p ≤ h`. The
+## Construction
+
+1. Start with the outward triangles of one solid. For each outward
+   plane of the second solid retain the half-space `n · p ≤ h`. The
    [section experiment](../tetra-section/) computes an exact crossing
    once per edge, splits affected triangles and seals the shared loop.
    It checks opposite edge use, outward orientation, convexity, Euler
    characteristic and signed volume conservation on both halves.
+   Triangles entirely on one side pass through without subdivision.
+   Each shell checks convexity once per distinct oriented plane.
 2. Keep the negative side. A redundant constraint changes nothing.
    An empty result stays empty. This experiment returns only positive
    volume solids, so contact at a face, an edge or a point is empty.
@@ -64,8 +116,8 @@ while the exact volume and set of corners agreed.
 For each merged patch, start the boundary at the smallest exact XYZ
 coordinate in lexicographic order. Sort the surviving vertices, cyclically
 rotate each outward triangle to start at its smallest ID and sort the
-triangles. Apply the same rule to the source box so an untouched contained
-box matches a box obtained by clipping the larger operand.
+triangles. Apply the same rule to the input so an untouched contained solid
+matches the result of clipping the larger operand.
 
 ## Checks and limitations
 
@@ -73,10 +125,20 @@ box matches a box obtained by clipping the larger operand.
   solves each nonsingular system by Cramer's rule, and keeps only points
   inside all active half-spaces. Its exact corner set must match the merged
   mesh. It also checks intermediate steps in the default sequence.
-- For the first pair, the tests walk all 720 permutations, sharing common
+- All 120 orders for the five pyramid planes give identical ordered vertices,
+  triangles and volume. Reindexing vertices, reversing selected face loops
+  and reversing the input face list preserve the merged result for the five
+  mesh examples. All 24 seeded pairs of sheared prisms and pyramids passed,
+  including three empty intersections.
+- A 32-sided prism with 34 planes returns 64 vertices and
+  124 triangles. Its volume matches the original contained prism.
+- The opposing tetrahedra form an octahedron of volume 36. Removing the
+  top half of the pyramid by height leaves volume 448/3. Trimming all
+  six tips from the octahedron leaves volume 404/3.
+- For the tilted cubes, the tests walk all 720 permutations, sharing common
   prefixes. They compare exact vertices, triangle indices, signed volumes
   and Float32 audit results. Two further checks reverse plane order and
-  swap operands across the nine examples and 50 seeded pairs. Eleven of
+  swap operands across the nine box examples and 50 seeded pairs. Eleven of
   the seeded pairs were empty.
 - Known volumes include an octagonal prism of volume 180, an offset
   overlap of 120, a nested box of 16 and identical tilted cubes of 216.
@@ -88,12 +150,10 @@ box matches a box obtained by clipping the larger operand.
   original failure and draws the exact construction at screen resolution.
   These checks exercise CPU buffers and SVG display, with no GPU upload.
 
-This spike covers intersection of two oriented boxes. It assumes convex
-geometry and known supporting planes. It does not handle arbitrary
-triangle soups, nonconvex solids, material seams, union or subtraction.
-The next useful test is clipping other convex polyhedra with different
-face counts and verifying less symmetric cases against the same
-plane-triple calculation.
+The inputs must be closed convex polyhedra with planar convex faces.
+The spike does not handle unindexed triangle soups, nonconvex solids,
+material seams, union or subtraction. The independent corner calculation
+enumerates plane triples and is intended for tests on small meshes.
 
 ## Reproduce
 
@@ -102,6 +162,7 @@ Chromium installed, run
 
 ```sh
 node --import tsx spikes/convex-intersection/check.mjs
+node --import tsx spikes/convex-intersection/polyhedra-check.mjs
 node spikes/convex-intersection/build.mjs
 node spikes/convex-intersection/browser.mjs
 ```

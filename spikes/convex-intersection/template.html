@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Where boxes overlap · modeler.js</title>
+<title>Convex intersection · modeler.js</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;--text:#142f37;--muted:#4b6469;--green:#00695d;--line:#cbd6d3;--mono:ui-monospace,Consolas,monospace}
@@ -45,7 +45,7 @@ label{font-weight:550;display:flex;align-items:center;gap:7px;font-size:14px;cur
 input{width:16px;height:16px;margin:0}
 .board input{accent-color:#70d5be}
 .options{display:flex;gap:8px 16px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line)}
-#steps{display:grid;gap:4px}
+#steps{position:relative;max-height:280px;overflow:hidden auto;display:grid;gap:4px}
 #steps button{display:grid;grid-template-columns:52px 1fr 72px;gap:10px;align-items:center;font:13px var(--mono);text-align:left;padding:9px 8px;border-color:transparent}
 #steps button[aria-current=true]{border-color:#64b5a6;background:#e6f4f0;color:#005e53}
 #steps button:hover{border-color:#94b6ae}
@@ -66,17 +66,17 @@ footer{font-size:13px;margin:15px 0}
 <main>
 <header>
 <div><div class="brand"><svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 20 13 2l11 18Z M7 12l12 0-6 8Z"/></svg>modeler.js &nbsp;/&nbsp; Geometry</div>
-<h1>Where boxes overlap</h1></div>
-<p>Start with one box. Cut it along each face of the other box, keeping the inside each time. After six steps, only the intersection remains.</p>
+<h1>Convex intersection</h1></div>
+<p>Cut one solid along each face of the other. Keep the inside at every step to reveal the volume they share.</p>
 </header>
 <article>
 <div class="board">
 <div class="toolbar">
 <div id="status" role="status"></div>
-<div class="row"><label><input id="wire" type="checkbox" checked>Boxes</label><label><input id="mesh" type="checkbox" checked>Mesh</label><button id="reset">Reset view</button></div>
+<div class="row"><label><input id="wire" type="checkbox" checked>Inputs</label><label><input id="mesh" type="checkbox" checked>Mesh</label><button id="reset">Reset view</button></div>
 </div>
-<svg id="drawing" viewBox="0 0 720 452" tabindex="0" role="img" aria-label="Intersection of oriented boxes. Drag or use arrow keys to rotate."></svg>
-<div class="legend"><span><i></i>Box A</span><span><i></i>Box B</span><span><i></i>Newest cut</span></div>
+<svg id="drawing" viewBox="0 0 720 452" tabindex="0" role="img" aria-label="Intersection of two convex solids. Drag or use arrow keys to rotate."></svg>
+<div class="legend"><span><i></i>Solid A</span><span><i></i>Solid B</span><span><i></i>Newest cut</span></div>
 <div class="stats"><div class="row"><button id="prev" aria-label="Previous step">←</button><span id="step"></span><button id="next" aria-label="Next step">→</button></div><span id="change"></span></div>
 </div>
 <aside>
@@ -84,7 +84,7 @@ footer{font-size:13px;margin:15px 0}
 <select id="sample" aria-label="Example"></select>
 <p id="note"></p>
 <div class="options">
-<label><input id="swap" type="checkbox">Swap boxes</label>
+<label><input id="swap" type="checkbox">Swap solids</label>
 <label><input id="reverse" type="checkbox">Reverse order</label>
 <label><input id="merge" type="checkbox" checked>Merge flat faces</label>
 </div>
@@ -97,7 +97,7 @@ footer{font-size:13px;margin:15px 0}
 <div><h2>Mesh</h2><strong id="count"></strong><p id="comparison"></p></div>
 <div><h2>Float32 buffers</h2><p id="precision"></p></div>
 </div>
-<footer>Drag to rotate. Choose a row to inspect a step. Each plane is named in the cutting box’s local coordinates. The drawing shows the exact construction at screen resolution.</footer>
+<footer>Drag to rotate. Choose a row to inspect a step. F numbers identify the cutting solid’s faces. Boxes use local axes. The drawing shows the exact construction at screen resolution.</footer>
 </main>
 <script>/*BUNDLE*/</script>
 </body></html>

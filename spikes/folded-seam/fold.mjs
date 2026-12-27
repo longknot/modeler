@@ -26,6 +26,11 @@ export function cartesian([x, y, z, w]) {
   return [...binary64({ x, y, w }), binary64({ x: z, y: 0n, w })[0]];
 }
 function coefficients([a, b, c, h]) {
+  // Supporting planes from indexed polyhedra are already exact.
+  if (typeof a === 'bigint') {
+    requireThat(a || b || c, 'zero plane normal');
+    return [a, b, c, h];
+  }
   const p = exact([a, b]);
   const q = exact([c, h]);
   const n = [p.x * q.w, p.y * q.w, q.x * p.w];

@@ -1,8 +1,8 @@
-import { quads } from '../box-section/section.mjs';
 import { cartesian, cross, cycle, dot } from '../folded-seam/fold.mjs';
-import { number } from '../tetra-section/section.mjs';
-import { cases } from './cases.mjs';
-import { intersect, measure, order } from './intersect.mjs';
+import { number, planeOf } from '../tetra-section/section.mjs';
+import { cases as boxCases } from './cases.mjs';
+import { intersect, measure } from './intersect.mjs';
+import { polyhedra } from './polyhedra.mjs';
 
 const $ = (id) => document.getElementById(id);
 const drawing = $('drawing');
@@ -14,15 +14,34 @@ const wire = $('wire');
 const mesh = $('mesh');
 let run;
 let raw;
-let step = 6;
+const cases = [...polyhedra, ...boxCases];
+let step;
+let wires;
 const initialYaw = -6;
 let yaw = initialYaw;
 let pitch = 21;
-const planeName = (i) => ['−X', '+X', '−Y', '+Y', '−Z', '+Z'][i];
+const planeName = (i) =>
+  cases[sample.selectedIndex][swap.checked ? 'a' : 'b'].vertices
+    ? `F${i + 1}`
+    : ['−X', '+X', '−Y', '+Y', '−Z', '+Z'][i];
 const fraction = ([n, d]) => (d === 1n ? String(n) : `${n}/${d}`);
 const axis = () => (swap.checked ? 'A' : 'B');
 const current = () => (merge.checked ? run : raw).steps[step];
 
+// Edges between coplanar input triangles are internal diagonals.
+function wireframe({ vertices, faces }) {
+  const seen = new Map();
+  const lines = [];
+  for (const face of faces) {
+    const plane = planeOf(...face.map((i) => vertices[i])).join();
+    for (const [a, b] of cycle(face)) {
+      const id = a < b ? `${a}/${b}` : `${b}/${a}`;
+      if (!seen.has(id)) seen.set(id, plane);
+      else if (seen.get(id) !== plane) lines.push([a, b]);
+    }
+  }
+  return { points: vertices.map(cartesian), lines };
+}
 function render() {
   const s = current();
   const a = (yaw * Math.PI) / 180;
@@ -30,9 +49,8 @@ function render() {
   const eye = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
   const right = [Math.cos(a), 0, -Math.sin(a)];
   const up = cross(eye, right);
-  const boxes = [run.a, run.b].map((box) => box.vertices.map(cartesian));
-  if (swap.checked) boxes.reverse();
-  const target = wire.checked || !s.faces.length ? boxes.flat() : s.vertices.map(cartesian);
+  const target =
+    wire.checked || !s.faces.length ? wires.flatMap((w) => w.points) : s.vertices.map(cartesian);
   const centre = [0, 1, 2].map((i) => {
     const v = target.map((p) => p[i]);
     return (Math.min(...v) + Math.max(...v)) / 2;
@@ -51,13 +69,9 @@ function render() {
     return;
   }
   if (wire.checked) {
-    for (const [i, points] of boxes.entries()) {
+    for (const [i, { points, lines: segments }] of wires.entries()) {
       const coords = points.map(xy);
-      const lines = quads
-        .flatMap(cycle)
-        .filter(([u, v]) => u < v)
-        .map(([u, v]) => `M${coords[u]}L${coords[v]}`)
-        .join('');
+      const lines = segments.map(([u, v]) => `M${coords[u]}L${coords[v]}`).join('');
       svg += `<path d="${lines}" stroke="${i ? '#86bded' : '#48c9b0'}" fill="none" stroke-width="1.7" opacity=".8" stroke-dasharray="${i ? '6 4' : 'none'}"/>`;
     }
   }
@@ -68,9 +82,9 @@ function render() {
   for (const t of s.faces) {
     const vertices = t.map((i) => s.vertices[i]);
     const face = ns.findIndex((n) => vertices.every((v) => dot(n, v) === n[3] * v[3]));
-    const n = s.planes[face].slice(0, 3);
+    const n = s.planes[face].slice(0, 3).map(Number);
     if (dot(n, eye) <= 0) continue;
-    const fromA = face < 6 !== swap.checked;
+    const fromA = face < run.a.planes.length !== swap.checked;
     const latest = s.change === 'cut' && face === ns.length - 1;
     const light = Math.round(
       41 + (15 * dot(n, up) + 6 * dot(n, eye) - 7 * dot(n, right)) / Math.hypot(...n),
@@ -103,20 +117,21 @@ function update() {
       ? '✕ Float32 rejected'
       : '✓ Closed solid';
   status.classList.toggle('warn', !empty && !buffer.ok);
-  $('step').textContent = `${step} / 6`;
+  $('step').textContent = `${step} / ${run.sequence.length}`;
   $('prev').disabled = step === 0;
-  $('next').disabled = step === 6;
+  $('next').disabled = step === run.sequence.length;
   const plane = step ? `${axis()} ${planeName(run.sequence[step - 1])}` : '';
   $('change').textContent =
     step === 0
-      ? `Start with box ${swap.checked ? 'B' : 'A'}`
+      ? `Start with solid ${swap.checked ? 'B' : 'A'}`
       : `${plane} · ${{ cut: 'trimmed', kept: 'unchanged', empty: 'empty' }[s.change]}`;
   $('volume').textContent = fraction(s.volume);
   $('fraction').textContent =
     `${((100 * number(s.volume)) / sampleVolume).toFixed(2)}% of starting volume`;
   $('count').textContent = `${s.faces.length} triangles`;
+  const comparison = merge.checked ? raw : run;
   $('comparison').textContent =
-    `${s.vertices.length} vertices · ${(merge.checked ? raw : run).steps[step].faces.length} triangles ${merge.checked ? 'without merging' : 'with merging'}`;
+    `${s.vertices.length} vertices · ${comparison ? `${comparison.steps[step].faces.length} triangles ${merge.checked ? 'without merging' : 'with merging'}` : `${run.b.planes.length} clipping planes`}`;
   if (empty)
     $('precision').textContent =
       'No triangles to emit. Contact at only a face, an edge or a point counts as empty.';
@@ -129,13 +144,25 @@ function update() {
       `Shared vertices match bit for bit. ${buffer.relativeError === 0 ? 'The rounded mesh preserves the exact volume.' : `Relative volume change after rounding is ${buffer.relativeError.toExponential(3)}.`}`;
   for (const [i, button] of [...$('steps').children].entries())
     button.setAttribute('aria-current', String(i === step));
+  const list = $('steps');
+  const top = list.children[step].offsetTop;
+  const bottom = top + list.children[step].offsetHeight;
+  if (top < list.scrollTop) list.scrollTop = top;
+  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
   render();
+}
+function options() {
+  return { swap: swap.checked, reverse: reverse.checked };
 }
 function compute() {
   const c = cases[sample.selectedIndex];
-  const options = { swap: swap.checked, order: reverse.checked ? [...order].reverse() : order };
-  run = intersect(c, options);
-  raw = intersect(c, { ...options, merge: false });
+  run = intersect(c, options());
+  step = run.sequence.length;
+  wires = [run.a, run.b].map(wireframe);
+  if (swap.checked) wires.reverse();
+  // Avoid constructing the much larger unmerged comparison eagerly
+  // on high-facet inputs. Build it on demand and cache it for this run.
+  raw = merge.checked && step > 8 ? null : intersect(c, { ...options(), merge: false });
   $('note').textContent = c.note;
   $('steps').replaceChildren();
   for (const [i, s] of run.steps.entries()) {
@@ -152,12 +179,12 @@ function compute() {
   update();
 }
 for (const c of cases) sample.add(new Option(c.name, c.name));
-sample.onchange = () => {
-  step = 6;
-  compute();
-};
+sample.onchange = compute;
 swap.onchange = reverse.onchange = compute;
-merge.onchange = update;
+merge.onchange = () => {
+  if (!raw) raw = intersect(cases[sample.selectedIndex], { ...options(), merge: false });
+  update();
+};
 wire.onchange = mesh.onchange = render;
 $('next').onclick = () => {
   step++;
