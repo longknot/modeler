@@ -19,8 +19,15 @@ function gcd(a, b) {
 // Separate from triangulation. Use exact coordinates throughout the audit.
 // Recompute the portion of every input line inside the triangle directly
 // against the three half-planes, independent of the subdivision index.
-export function audit(source, cuts, { points, edges, triangles, faces }) {
-  const corners = source.map(exact);
+export function audit(source, cuts, mesh) {
+  return auditExact(
+    source.map(exact),
+    cuts.map((edge) => edge.map(exact)),
+    mesh,
+  );
+}
+
+export function auditExact(corners, cuts, { points, edges, triangles, faces }) {
   const orientation = turn(...corners);
   const sides = pairs(corners);
   const inside = (p) => sides.every(([a, b]) => orientation * turn(a, b, p) >= 0);
@@ -51,7 +58,7 @@ export function audit(source, cuts, { points, edges, triangles, faces }) {
     }
   }
   for (const [u, v] of sides) chain(u, v, 'boundary');
-  for (const [u, v] of cuts) chain(exact(u), exact(v), 'cut');
+  for (const [u, v] of cuts) chain(u, v, 'cut');
   insist(covered.size === edges.length, 'extraneous constraints');
 
   const uses = new Map();

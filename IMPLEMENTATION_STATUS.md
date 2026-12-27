@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Folded triangle seam experiment — 2026-12-27
+
+- Open spikes/folded-seam/index.html offline. The README documents
+  cutting two adjacent non-coplanar triangles with one plane. The planar
+  spike now accepts rational inputs for local subdivision and auditing.
+  No production, spec or dependency edits.
+- Compute each crossing once per source edge in 3D. Check exact lifts,
+  opposite edge chains and bit identity in non-indexed Float32 streams.
+  Across 500 seeded folds, rounding each projection before lifting gave
+  217 disagreements at k/31 and zero at k/32. Shared positions agreed
+  throughout. Both windings passed.
+- All 679 slider cases passed exact checks. Float32 checks rejected
+  12 vertex collisions and 10 zero-area or reversed triangles at large
+  coordinates. Planar regression checks and both offline Chromium viewers
+  passed. Node 24 npm run check passed with 1,339 tests and 21 skipped.
+- Next experiment could section a tetrahedron, cap both halves and
+  check closed edge incidence and volume conservation. This open fold
+  leaves solid classification and coplanar overlap unresolved. Keep
+  unrelated untracked spikes and the existing RND-R215 workspace report
+  change untouched. No push or publication.
+
+## Historical handovers
+
 ### Planar face subdivision experiment — 2026-12-27
 
 - Investigated preserving arbitrary separating cuts in one triangle.
@@ -24,8 +47,6 @@
   walks remain unsupported. No solid classification or watertight 3D
   claim. Preserve unrelated untracked spikes and the existing RND-R215
   workspace report change. No push or publication.
-
-## Historical handovers
 
 ### Native planar clipping — 2026-12-27
 

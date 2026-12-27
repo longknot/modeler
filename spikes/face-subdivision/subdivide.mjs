@@ -16,12 +16,11 @@ const edgeKey = (a, b) => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
 // The input is a triangle and independent segments, rather than filled rings.
 // Intersect all segments, including the rim, before discarding exterior pieces.
-function split(source, cuts) {
-  if (source.length !== 3) throw Error('expected triangle');
-  const corners = source.map(exact);
+function split(corners, cuts) {
+  if (corners.length !== 3) throw Error('expected triangle');
   const orientation = turn(...corners);
   if (!orientation) throw Error('degenerate triangle');
-  const sides = source.map((a, i) => [a, source[(i + 1) % 3]]);
+  const sides = corners.map((a, i) => [a, corners[(i + 1) % 3]]);
   const inside = (p) =>
     corners.every((a, i) => orientation * turn(a, corners[(i + 1) % 3], p) >= 0);
   const registry = new Map();
@@ -31,10 +30,10 @@ function split(source, cuts) {
     return registry.get(key);
   }
   const segments = [...sides, ...cuts].map(([a, b], i) => {
-    const u = intern(exact(a));
-    const v = intern(exact(b));
+    const u = intern(a);
+    const v = intern(b);
     if (u === v) throw Error('zero length cut');
-    return { a, b, u, v, boundary: i < 3, nodes: new Set([u, v]) };
+    return { a: binary64(u), b: binary64(v), u, v, boundary: i < 3, nodes: new Set([u, v]) };
   });
   function insert(e, p) {
     if (compare(e.u, p) * compare(e.v, p) <= 0) e.nodes.add(p);
@@ -224,6 +223,15 @@ function triangulate(points, rings) {
 }
 
 export function subdivide(source, cuts) {
+  return subdivideExact(
+    source.map(exact),
+    cuts.map((edge) => edge.map(exact)),
+  );
+}
+
+// Projected edge hits are already reduced homogeneous triples. Preserve
+// their identity through splitting. Only the broad phase needs doubles.
+export function subdivideExact(source, cuts) {
   const { points, edges } = split(source, cuts);
   const faces = cells(points, edges).map((rings) => triangulate(points, rings));
   return { points, edges, faces, triangles: faces.flatMap((f) => f.triangles) };
