@@ -5,6 +5,35 @@
 
 ## Handover
 
+### Static solid Booleans in the library — 2026-12-27
+
+- SPEC-1250 adds private prepareSolid, combineSolids and solidBuffers in
+  src/geometry/solids. Chain exact indexed intersection, union and ordered
+  difference on closed static operands. No parser, public package or
+  playground changes. See spikes/coplanar/library.mjs for usage.
+- The four-way roof seam yields valid intersection and union surfaces.
+  Subtraction leaves a pinch. Check vertex links and edge incidence on
+  the selected surface. The library uses exact constrained subdivision
+  with original corners and source-face provenance. A owns shared patches.
+- Float32 conversion contracts only coincident edge endpoints with
+  checked neighbours, then revalidates the rounded boundary. Open
+  spikes/coplanar/index.html#counterbore. The stepped bore retains its
+  through-hole and all three materials, going from 380 exact to 376
+  emitted triangles. Regeneration reproduced the checked GLB byte for byte.
+- Independent spec and conformance reviews passed after correcting
+  smooth normal reversal on repaired faces. Nine tagged tests cover
+  GEO-R098 through GEO-R105. Spike regressions, 245 library box
+  placements, fork and contact examples, GLB validation and offline
+  Chromium passed (33 selections, 24 downloads). Full library check
+  passed with 1,366 tests passing and 21 skipped.
+- Next profile the quadratic face tests and local cubic triangulation
+  before raising limits (4,096 triangles, 128 local points). Public
+  exposure and MDG syntax remain open. No XOR outside the experiment.
+  Keep unrelated RND-R215 workspace report edit and untracked spikes.
+  Local commit only.
+
+## Historical handovers
+
 ### Point and edge contacts in the Boolean experiment — 2026-12-27
 
 - Open spikes/coplanar/index.html#mixed offline. The wedge cuts one fork
@@ -28,8 +57,6 @@
   loops may branch on a valid solid. Keep Float32 work deferred, including
   the known counterbore case. Preserve unrelated RND-R215 workspace report
   edit and untracked spikes. Local commit only.
-
-## Historical handovers
 
 ### Coplanar faces in the Boolean experiment — 2026-12-27
 

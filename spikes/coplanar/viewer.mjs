@@ -27,9 +27,17 @@ function drawContacts({ faces, contacts }) {
     }
   }
 }
+function modelFaces(glb) {
+  return decode(glb).faces.map(([color, ...points]) => [
+    color,
+    ...points.map(([x, y, z]) => [x, z, -y]),
+  ]);
+}
+const drilled = modelFaces(data.through.results.difference.glb);
 function drawModel() {
   const { top } = data[examples.value];
   if (top.contacts) drawContacts(top);
+  if (top.previous) draw(el('plane'), drilled, yaw, pitch, el('edges').checked);
   if (faces.length) draw(canvas, faces, yaw, pitch, el('edges').checked);
   else canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
 }
@@ -38,18 +46,13 @@ function select() {
   const { top, results, opposed } = data[id];
   const { glb, volume, loops, issue } = results[op];
   // The vase viewer rotates Y up. Restore the plate's MDG axes.
-  faces = glb
-    ? decode(glb).faces.map(([color, ...points]) => [
-        color,
-        ...points.map(([x, y, z]) => [x, z, -y]),
-      ])
-    : [];
+  faces = glb ? modelFaces(glb) : [];
   for (const key of operations) el(key).setAttribute('aria-pressed', String(op === key));
   el('volume').textContent = issue ? '—' : format(volume);
   el('count').textContent = issue ? '—' : faces.length;
   el('loops').textContent = issue ? '—' : loops;
   el('loops').nextSibling.textContent = loops === 1 ? ' seam loop' : ' seam loops';
-  el('areaStat').hidden = el('shared').hidden = !!top.contacts;
+  el('areaStat').hidden = el('shared').hidden = !!top.contacts || !!top.previous;
   el('marker').hidden = !top.contacts;
   el('subject').textContent = id === 'mixed' ? 'Fork' : 'Plate';
   el('caption').textContent = top.contacts
@@ -63,7 +66,17 @@ function select() {
     download.href = `data:model/gltf-binary;base64,${glb}`;
     download.download = `${id}-${op}.glb`;
   } else download.removeAttribute('href');
-  if (top.contacts) {
+  if (top.previous) {
+    el('caption').textContent = 'First cut · through bore';
+    el('loops').textContent = results[op].exactCount;
+    el('loops').nextSibling.textContent = ' triangles before rounding';
+    el('note').textContent = {
+      intersect: 'The second cutter overlaps the plate in a ring around the existing hole.',
+      difference:
+        'The second cutter widens the top of the bore. The lower opening keeps its original radius.',
+      union: 'The second cylinder fills the upper part of the bore, leaving a recess underneath.',
+    }[op];
+  } else if (top.contacts) {
     el('note').textContent = {
       intersect:
         id === 'mixed'

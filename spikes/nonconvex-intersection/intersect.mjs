@@ -246,7 +246,7 @@ function overlaps([lo, hi], [min, max]) {
   return lo.every((x, k) => x <= max[k] && min[k] <= hi[k]);
 }
 
-function loops(seams) {
+function loops(seams, allowJunctions) {
   const map = new Map();
   for (const [u, v] of seams)
     for (const [a, b] of [
@@ -264,12 +264,17 @@ function loops(seams) {
     const ids = new Set([start]);
     for (const id of ids) {
       const next = map.get(id);
-      check(next.length === 2, 'open or branching seam');
+      check(
+        next.length === 2 || (allowJunctions && next.length % 2 === 0),
+        'open or branching seam',
+      );
       for (const j of next) ids.add(j);
       seen.add(id);
     }
   }
-  return count;
+  // Independent cycles in the seam graph. The vertex links of the full
+  // surface, audited separately, determine whether the solid is valid.
+  return seams.length - map.size + count;
 }
 
 export function* exhaustive(a, b) {
@@ -414,7 +419,7 @@ export function assembleFragments(inputs, fragments, select, { segments, validat
     boundary.size === seams.length && seams.every(([u, v]) => boundary.has(key(u, v))),
     'cut and output seams disagree',
   );
-  const count = loops(seams);
+  const count = loops(seams, !segments);
   const parts = auditComponents(vertices, faces);
   const volume = parts.reduce((s, p) => add(s, p.volume), [0n, 1n]);
   const rounded = faces.length ? emit(vertices, parts, volume) : null;

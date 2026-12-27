@@ -183,7 +183,37 @@ export function cells(points, edges) {
 // a directed edge, then replace the one incident triangle with a fan.
 // A single triangle can need restoration on more than one side.
 export function triangulate(points, rings, retryWith) {
-  return triangulateRings(points, rings, undefined, retryWith);
+  try {
+    return triangulateRings(points, rings, undefined, retryWith);
+  } catch (error) {
+    if (
+      !retryWith ||
+      rings.length !== 1 ||
+      rings[0].length > 128 ||
+      error.message !== 'Earcut did not preserve the face'
+    )
+      throw error;
+    // Bounded exact fallback for a simple cell with nearly coincident corners.
+    const ring = rings[0].slice();
+    const triangles = [];
+    while (ring.length > 2) {
+      const n = ring.length;
+      const i = ring.findIndex((v, j) => {
+        const ids = [ring[(j + n - 1) % n], v, ring[(j + 1) % n]];
+        const xy = ids.map((k) => points[k]);
+        return (
+          turn(...xy) > 0 &&
+          !ring.some(
+            (k) => !ids.includes(k) && xy.every((a, h) => turn(a, xy[(h + 1) % 3], points[k]) >= 0),
+          )
+        );
+      });
+      if (i < 0) throw error;
+      triangles.push([ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]]);
+      ring.splice(i, 1);
+    }
+    return { rings, triangles, restored: 0, retried: true };
+  }
 }
 
 function triangulateRings(points, rings, defer, retryWith) {

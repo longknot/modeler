@@ -61,7 +61,7 @@ function place(p: ProfilePlacement): Tuple {
   return reduce(coordinate(0), coordinate(1), coordinate(2), tw * w);
 }
 
-function recover(mesh: IntermediateGeometry) {
+export function recoverProfileVertices(mesh: IntermediateGeometry) {
   const vertices: Tuple[] = [];
   const used = new Set<string>();
   for (const [i, id] of mesh.indices.entries()) {
@@ -137,7 +137,7 @@ export function prepareConvexProfile(mesh: IntermediateGeometry): ConvexResult {
       count * mesh.positions.length <= 4_000_000,
       'Profile plane test budget exceeded',
     );
-    const vertices = recover(mesh);
+    const vertices = recoverProfileVertices(mesh);
     const planes = new Map<string, Tuple>();
     const faces: Triangle[] = [];
     const reversed: boolean[] = [];

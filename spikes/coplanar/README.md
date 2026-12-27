@@ -19,9 +19,75 @@ The second tool ends flush with the bottom and leaves an open passage.
 Then try **Shared face** with union. The shared patch disappears even
 though the rest of each box remains.
 
-This is an isolated experiment. The [transverse spike](../nonconvex-intersection/README.md)
-still rejects coplanar candidates. The library, public API and MDG grammar
-are unchanged.
+[Stepped counterbore](index.html#counterbore) starts with the through
+bore on the right. A second 24-sided tool widens only the upper part of
+the hole. Compare the floor of the recess with the smaller lower opening.
+The [GLB](counterbore.glb) is the subtraction result.
+
+The result pane and downloads use the private
+[SPEC-1250 implementation](../../src/geometry/solids/index.ts).
+The planar diagrams and contact markers come from the independent
+experiment described below. The builder checks their agreement on
+volumes and rejected contacts. XOR remains experimental. The public
+API, ordinary builds and MDG grammar are unchanged.
+
+## Research results
+
+### Branching seams
+
+[Two roofs](precision.mjs) share the same base. One has a flat top at
+height 2. The other alternates between heights 1 and 3 around a central
+vertex at height 2. Four seam edges meet at the center. The union and
+intersection are closed surfaces of genus zero with volumes 26/3 and
+22/3. Subtraction leaves two lobes pinched together at the center.
+
+The decisive check is whether the incident triangles form a single fan
+around each vertex, with two opposite uses of each edge. Counting two
+seam edges at every vertex rejected both valid roofs. The experimental
+viewer counts independent cycles using E − V + C on the seam graph.
+The library validates the selected surface directly.
+
+### Rounding after the final cut
+
+Some projected points in the counterbore differ by about 3 × 10⁻¹⁷.
+A bounded exact ear selection retry in the experiment resolves the
+binary64 triangulation failure. The original strict buffer check then
+reports coincident Float32 positions. Simply dropping small triangles
+can open holes or join shells across a gap.
+
+The library keeps exact coordinates through the chain. For Float32
+conversion it can contract an edge whose endpoints become identical
+if its two incident triangles supply exactly the common neighbours.
+It then checks the surviving orientations, contacts, shell depths and
+genus. Equal coordinates on unrelated shells are rejected. The original
+corner attributes stay attached to each surviving triangle.
+
+| Second operation | Exact library triangles | Emitted triangles | Genus |
+| --- | ---: | ---: | ---: |
+| Difference | 380 | 376 | 1 |
+| Intersection | 416 | 408 | 1 |
+| Union | 432 | 424 | 0 |
+
+### Library integration
+
+Use `prepareSolid` on an unmodified static `IntermediateGeometry`.
+Pass the two successful values to `combineSolids(op, a, b)`. Feed a
+successful exact result into another operation or call `solidBuffers`
+once for rendering or export. [library.mjs](library.mjs) demonstrates
+this sequence. GEO-E010 describes an unsupported input or operation.
+GEO-E011 describes an unsafe conversion and leaves the exact solid intact.
+
+The library uses the nonparallel walls adjacent to a shared patch to
+locate its boundary. Inside each triangle it completes the graph of
+required segments with visible diagonals. It preserves isolated hits
+and avoids overlaying every internal diagonal from the other mesh.
+The original experiment below builds a full overlay for comparison.
+
+Keep inputs and results within 4,096 triangles and subdivisions within
+128 points per source triangle. Pair testing can take quadratic time and
+completing a face can take cubic time in the local point count. This
+path targets modest meshes. The next performance investigation should
+measure spatial indexing against these same fixtures.
 
 ## One selection rule
 
@@ -110,7 +176,7 @@ The operation decides whether a contact is acceptable.
    parity test against the other solid. Cache the two occupancy masks.
 5. Select fragments per operation. Check every seam between surviving A
    and B triangles against a registered transverse segment or the rim of
-   a shared cell. Require closed seam loops and audit the resulting shells.
+   a shared cell. Require even seam degree and audit the resulting shells.
    The original transverse path still checks its complete set of cuts.
 
 ## Evidence
@@ -141,6 +207,8 @@ Reapplying the original drill leaves the bored plate unchanged in volume.
 ```sh
 node --import tsx spikes/coplanar/check.mjs
 node --import tsx spikes/coplanar/contact-check.mjs
+node --import tsx spikes/coplanar/precision.mjs
+node --import tsx spikes/coplanar/library-check.mjs spikes/coplanar/counterbore.glb
 node --import tsx spikes/coplanar/build.mjs
 node spikes/coplanar/browser.mjs
 ```
@@ -152,25 +220,21 @@ along an existing edge, a small gap and a slight overlap. Two mixed
 fork cuts exercise a separate tangent point or edge. The wedge results
 also pass GLB validation.
 
-## Limits and next step
+`library-check.mjs` verifies eight fork examples, a separate cut with a
+tangent edge, the seven shared-plane examples, the counterbore and 245
+box placements. It runs Khronos GLB validation on the nonempty fork,
+wedge, shared-plane and counterbore exports.
+
+## Limits of the original experiment
 
 - The viewer offers three operations. XOR passes six of the original
   seven examples. Overlapping boxes leave pieces meeting along edges.
   The spike rejects these before mesh assembly. General junctions where
   multiple cut loops meet a shared patch still rely on the planar graph
   and shell audits. A touching loop can still fail during subdivision.
-- Exactly coincident planes are grouped. A real gap remains a gap.
-  A known failure uses the **Through bore** result as A via `asOperand`,
-  then B from `cylinder(1.25, '24*{rz 15} VERTEX {x 1.125}')`. Some
-  projected positions differ by about 3 × 10⁻¹⁷. Triangulation rejects a
-  cell. An exploratory exact triangulation got past that check and then
-  hit Float32 vertex collapse. No workaround or vertex merging is enabled.
 - The planar graph accepts up to 8,192 input segments. Event and ownership
   checks scan source triangles on each plane. Dense tessellations may
   require a planar index.
 - Contact checks assume valid, oriented triangle meshes. Testing isolated
   points against surviving triangles can cost the product of those counts.
   The viewer highlights contact geometry even when it is hidden by a face.
-- Next investigate junctions between multiple cuts and shared patches,
-  especially where the true boundary is manifold but the seam graph
-  branches. Keep Float32 robustness as a separate investigation.

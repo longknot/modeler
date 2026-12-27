@@ -1,0 +1,170 @@
+import type { Vec3 } from '../../ir/index.js';
+import { binary64, dyadic, gcd, sign } from '../clipping/rational.js';
+import type { Triangle, Tuple } from '../convex.js';
+import type { GeometryDiagnostic } from '../types.js';
+
+export type Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; diagnostics: readonly GeometryDiagnostic[] };
+export function checked<T>(code: string, run: () => T): Result<T> {
+  try {
+    return { ok: true, value: run() };
+  } catch (error) {
+    return {
+      ok: false,
+      diagnostics: [{ code, message: error instanceof Error ? error.message : 'Invalid solid' }],
+    };
+  }
+}
+export function requireSolid(value: unknown, reason: string): asserts value {
+  if (!value) throw Error(reason);
+}
+export type V = readonly [bigint, bigint, bigint];
+export type Points = readonly [Tuple, Tuple, Tuple];
+export type Fraction = readonly [bigint, bigint];
+export function add([a, b]: Fraction, [c, d]: Fraction): Fraction {
+  const h = gcd(b, d);
+  const n = a * (d / h) + c * (b / h);
+  const w = b * (d / h);
+  const k = gcd(n, w);
+  return [n / k, w / k];
+}
+function reduce(x: bigint, y: bigint, z: bigint, w: bigint): Tuple {
+  const k = gcd(gcd(x, y), gcd(z, w)) * (w < 0n ? -1n : 1n);
+  return [x / k, y / k, z / k, w / k];
+}
+export function exactPoint(p: Vec3): Tuple {
+  requireSolid(p.every(Number.isFinite), 'Nonfinite position');
+  const [[x, i], [y, j], [z, k]] = [dyadic(p[0]), dyadic(p[1]), dyadic(p[2])] as const;
+  const m = Math.max(i, j, k);
+  return reduce(x << BigInt(m - i), y << BigInt(m - j), z << BigInt(m - k), 1n << BigInt(m));
+}
+export function cartesian([x, y, z, w]: Tuple): Vec3 {
+  const [a, b] = binary64({ x, y, w });
+  return [a, b, binary64({ x: z, y: 0n, w })[0]];
+}
+export function at<T>(values: readonly T[], i: number): T {
+  const item = values[i];
+  requireSolid(item !== undefined, 'Invalid solid index');
+  return item;
+}
+export function corners(v: readonly Tuple[], [a, b, c]: Triangle): Points {
+  return [at(v, a), at(v, b), at(v, c)];
+}
+export function edges<T>([a, b, c]: readonly [T, T, T]): [T, T][] {
+  return [
+    [a, b],
+    [b, c],
+    [c, a],
+  ];
+}
+export function offset(a: Tuple, b: Tuple): V {
+  return [a[0] * b[3] - b[0] * a[3], a[1] * b[3] - b[1] * a[3], a[2] * b[3] - b[2] * a[3]];
+}
+export function dot(a: V | Tuple, b: V | Tuple) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+export function cross(a: V | Tuple, b: V | Tuple): V {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+export function normal([a, b, c]: Points) {
+  return cross(offset(b, a), offset(c, a));
+}
+export function side(n: V, a: Tuple, b: Tuple, p: Tuple) {
+  return dot(n, cross(offset(b, a), offset(p, a)));
+}
+export function triangle(t: Points) {
+  const n = normal(t);
+  requireSolid(n.some(Boolean), 'Degenerate solid triangle');
+  const xyz = t.map(cartesian);
+  const bounds = ([0, 1, 2] as const).map((k) => {
+    const values = xyz.map((p) => p[k]);
+    return [Math.min(...values), Math.max(...values)] as const;
+  });
+  return { t, n, bounds };
+}
+export type Face = ReturnType<typeof triangle>;
+export function separated(a: Face, b: Face) {
+  return a.bounds.some(([lo, hi], i) => {
+    const [l, h] = at(b.bounds, i);
+    return lo > h || hi < l;
+  });
+}
+export function distance(f: Face, p: Tuple) {
+  return dot(f.n, offset(p, f.t[0]));
+}
+export function covers(f: Face, p: Tuple) {
+  return edges(f.t).every(([a, b]) => side(f.n, a, b, p) >= 0n);
+}
+function section(t: Points, f: Face) {
+  const hit: Tuple[] = [];
+  for (const [a, b] of edges(t)) {
+    const s = distance(f, a);
+    const d = distance(f, b);
+    if (!s) hit.push(a);
+    else if (s * d < 0n) {
+      const x = (i: number) => s * at(b, i) - d * at(a, i);
+      hit.push(reduce(x(0), x(1), x(2), x(3)));
+    }
+  }
+  return hit;
+}
+export function compare(a: Tuple, b: Tuple) {
+  const [x, y, z] = offset(a, b);
+  return sign(x) || sign(y) || sign(z);
+}
+// A nonparallel pair meets in a closed interval, possibly a point.
+// A null result denotes a common plane. Never round interval endpoints.
+export function meet(a: Face, b: Face): Tuple[] | null {
+  if (separated(a, b)) return [];
+  const u = section(a.t, b);
+  if (u.length === 3) return null;
+  if (!u.length) return [];
+  const v = section(b.t, a);
+  if (!v.length) return [];
+  u.sort(compare);
+  v.sort(compare);
+  const start = at(u, 0);
+  const end = at(u, u.length - 1);
+  const first = compare(start, at(v, 0)) > 0 ? start : at(v, 0);
+  const last = compare(end, at(v, v.length - 1)) < 0 ? end : at(v, v.length - 1);
+  const order = compare(first, last);
+  return order === 0 ? [first] : order < 0 ? [first, last] : [];
+}
+
+// Exact ray parity. Retry when a ray hits a triangle boundary or
+// lies entirely in a supporting plane.
+export function inside(p: Tuple, faces: readonly Face[]) {
+  const xyz = cartesian(p);
+  direction: for (let k = 0n; k < 64n; k++) {
+    const ray: V = [1n, k, k * k];
+    let odd = false;
+    for (const f of faces) {
+      // All trial rays have nonnegative components. Strictly disjoint
+      // rounded intervals imply disjoint exact intervals by monotonicity.
+      if (f.bounds.some(([lo, hi], i) => at(xyz, i) > hi || (!at(ray, i) && at(xyz, i) < lo)))
+        continue;
+      const d = distance(f, p);
+      const s = dot(f.n, ray);
+      if (!s) {
+        if (!d) continue direction;
+        continue;
+      }
+      if (!d || d * s > 0n) continue;
+      const scale = s * f.t[0][3];
+      const flip = scale < 0n ? -1n : 1n;
+      const q: Tuple = [
+        (p[0] * scale - d) * flip,
+        (p[1] * scale - d * k) * flip,
+        (p[2] * scale - d * k * k) * flip,
+        p[3] * scale * flip,
+      ];
+      const turns = edges(f.t).map(([a, b]) => side(f.n, a, b, q));
+      if (turns.some((t) => t < 0n)) continue;
+      if (turns.includes(0n)) continue direction;
+      odd = !odd;
+    }
+    return odd;
+  }
+  throw Error('Ambiguous solid classification');
+}

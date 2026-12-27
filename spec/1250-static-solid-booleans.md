@@ -1,0 +1,184 @@
+---
+id: SPEC-1250
+title: Static indexed solid Booleans and checked buffer conversion
+status: Verified
+owners: [core]
+created: 2026-12-27
+updated: 2026-12-27
+---
+
+# SPEC-1250 — Static indexed solid Booleans and checked buffer conversion
+
+## Summary
+
+Compute regularized intersection, union and ordered difference of two
+bounded static solids. Keep exact positions and source corners through a
+chain of operations. Validate a separate Float32 expansion.
+
+## Motivation
+
+Nonconvex sweeps, flush bores and enclosed cavities need more than convex
+half-spaces. Four changes of surface ownership can meet on an ordinary
+roof. A real pinch violates the link of the vertex itself. A separate
+counterbore experiment found distinct exact positions rounding together.
+
+## Goals and Non-goals
+
+Private geometry library only. No MDG syntax, public API, package entry,
+animation, XOR, GPU changes or implicit processing of ordinary builds.
+Target modest, embedded closed meshes with planar triangle faces.
+Exclude repair of self-intersecting inputs and arbitrary triangle soups.
+
+## Terminology
+
+A shell is a connected oriented triangular boundary. Its depth counts
+enclosing shells. A vertex link is the cycle of neighbouring vertices
+induced by its incident oriented triangles. A seam separates different
+source operands on the result.
+
+## Requirements
+
+- **GEO-R098** (MUST) Preparation MUST produce exact indexed positions and consistently oriented shells with material on the negative side of every face.
+- **GEO-R099** (MUST) Applying a solid operation MUST return the regularized boundary and exact signed volume of the operation on the input interiors, including disconnected results and cavities.
+- **GEO-R100** (MUST) Shared surface patches MUST obey the two-sided occupancy and attribute ownership rule below.
+- **GEO-R101** (MUST) Contact and seam junctions MUST be accepted or rejected by the manifold criteria of the selected boundary.
+- **GEO-R102** (MUST) Exact results MUST be reusable as either operand without expansion or loss of original source-face provenance.
+- **GEO-R103** (MUST) Expansion MUST produce the static attribute streams and triangle materials specified below.
+- **GEO-R104** (MUST) Conversion to Float32 MUST enforce the contraction and validation rules below before returning buffers.
+- **GEO-R105** (MUST) Invalid or unsupported calls MUST return the specified diagnostic without partial output or input mutation.
+
+## Grammar and Interface
+
+Internal exports from `src/geometry/solids/index.ts`. Tuple and Triangle
+follow SPEC-1220. SolidOperation follows SPEC-1240. A Solid is read-only
+and retains immutable references to unmodified SPEC-1210 mesh sources.
+
+```ts
+type Solid = {
+  vertices: readonly Tuple[]
+  faces: readonly Triangle[]
+  volume: readonly [bigint,bigint]
+  shells: readonly {depth:number,genus:number}[]
+  // internal face provenance
+}
+type Result<T> = {ok:true,value:T} |
+  {ok:false,diagnostics:readonly GeometryDiagnostic[]}
+prepareSolid(mesh: IntermediateGeometry): Result<Solid>
+combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<Solid>
+solidBuffers(solid: Solid): Result<GeometryBuffers>
+```
+
+## Semantics
+
+Use a successful, unmodified static SPEC-1210 mesh. If every corner has
+a profile placement, recover exact positions as in SPEC-1220. Otherwise
+use exact values of finite binary64 positions. Reconcile winding across
+edges, orient even depth outwards and odd depth inwards. Make all
+geometric sign, incidence and occupancy decisions using rational values.
+Return reduced positions with positive denominators and reduced volume
+in cubic model units. Volume is the sum of oriented tetrahedra with
+the origin. An empty input mesh is valid. Empty results have no vertices, triangles or shells, volume
+0/1 and expand to empty streams. Empty operands obey ordinary set identities.
+
+Split faces at boundary intersections, conform shared edges, retain
+outward triangles with material on exactly one side and orient toward
+empty space. Use the SPEC-1240 selection for ordinary pieces. On shared
+patches with aligned outward normals keep A once for union and intersection
+and discard for difference. With opposite normals keep A for difference
+only. A minus B reverses retained cutter walls. Retain the original
+source mesh, face and orientation for each piece even across repeated cuts.
+Order must be deterministic for identical calls.
+
+Check closed opposite edge incidence, one cyclic link per vertex, no
+degenerate faces and no triangle intersections outside shared indexed
+vertices or edges. Allow any seam degree consistent with these checks.
+Point and edge contact alone contributes no intersection volume. Reject
+a union joined only at such contact or a cavity tangent to the exterior.
+Do not perturb surfaces or collapse short features during selection.
+
+Evaluate barycentric weights against each original face at the exact
+output corner. Linearly interpolate RGBA and four weight components and
+normalize interpolated normals, reversing for reversed source winding.
+Use the outward geometric unit normal if interpolation is zero or faces
+away. Preserve legacy material IDs and remap nonlegacy materials by
+source mesh and ID in first-use order. Write non-indexed Float32 XYZ1,
+normals, colors and weights, Uint16 bone slot zero and no primitive ranges.
+
+Convert Cartesian rational coordinates to nearest binary64 then Float32.
+Only when endpoints round to identical XYZ may an edge contract. Require
+two incident faces and precisely their two opposite vertices as common
+neighbours. Remove only those two triangles per contraction. Reject any
+remaining duplicate positions, zero-area or reversed surviving faces,
+non-manifold or newly intersecting boundaries, changed shell count, depth
+or genus per shell, or nonpositive volume for nonempty output. Preserve
+each surviving corner's source attributes. No tolerance welding.
+Conversion can fail independently of an exact operation.
+
+## IR Mapping
+
+This opt-in path consumes indexed intermediate geometry and returns a
+private exact mesh or ordinary geometry buffers. No serialized IR changes.
+
+## Errors and Edge Cases
+
+Use one GEO-E010 for unsupported preparation or operation, including
+nonzero bones, invalid indices, open or invalid boundaries, exhausted
+classification directions and exceeded budgets. Use one GEO-E011 on
+unsafe expansion, including nonfinite streams. Accept only results of
+these functions as Solid inputs. Limit each prepared or resulting
+boundary to 4096 triangles, each face subdivision to 128 distinct points,
+and parity classification to 64 deterministic ray directions per sample.
+A failure yields no value. Do not silently drop small triangles.
+
+## Acceptance Criteria
+
+- Given a static fork and a bar crossing both arms, when intersected,
+  then the two shells enclose the sum of both rectangular intersections.
+- Given adjacent boxes, when joined, then the interior wall disappears.
+  Given edge-only contact, when joined, then GEO-E010 is returned.
+- Given two roofs exchanging ownership four times at their common apex,
+  when unioned, then the apex has a single cyclic link.
+- Given a bored plate, when cut again, then its surviving materials and
+  hole persist. Given an unsafe Float32 collapse, when expanded, then
+  the exact result remains available and no damaged buffers are returned.
+- Given a cube with one extra edge subdivision rounding onto a corner,
+  when expanded, then twelve triangles survive. Given two
+  unrelated shells rounding into contact, then return GEO-E011.
+
+## Test Plan
+
+Library-owned `test/conformance/geometry/solid-booleans.test.ts`.
+
+| Requirement | Test title |
+| --- | --- |
+| GEO-R098 | [GEO-R098] prepares inward and outward static shells |
+| GEO-R099 | [GEO-R099] selects exact nonconvex and nested volumes |
+| GEO-R100 | [GEO-R100] resolves shared patches and keeps the first material |
+| GEO-R101 | [GEO-R101] separates contact from branching seams |
+| GEO-R102 | [GEO-R102] chains a flush counterbore without rounding |
+| GEO-R103 | [GEO-R103] expands source attributes and reversed walls |
+| GEO-R104 | [GEO-R104] checks rounded contractions and rejects lost topology |
+| GEO-R105 | [GEO-R105] rejects invalid and oversized inputs without mutation |
+
+## Parity Notes
+
+New internal path. Existing grammar and legacy geometry behavior are unchanged.
+
+## Open Questions
+
+Public syntax, acceleration and larger budgets require future decisions.
+
+## Changelog
+
+- 2026-12-27 — Drafted after the roof and Float32 experiments.
+- 2026-12-27 — Approved under ADR-0009 after independent boolean_spec_review
+  approval and checklist self-review. Clarified empty meshes and positive
+  and negative contraction controls. The internal boundary retains exact
+  state while conversion can independently reject unsafe rounding.
+- 2026-12-27 — Implemented the private exact operations and checked
+  expansion. Independent boolean_conformance_review found a missed
+  winding repair in source normals. Fixed and rechecked with a smooth
+  normal regression. All eight requirements passed review.
+- 2026-12-27 — Verified by npm run check (1,366 passing, 21 skipped),
+  nine tagged tests, the library fixture sweep, independent GLB validation
+  and offline viewer checks. The stepped bore retains genus one.

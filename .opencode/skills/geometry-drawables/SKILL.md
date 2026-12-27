@@ -43,6 +43,12 @@ Share exact seam points by indexed edge before subdividing either
 incident face. Select fragments after classification. Reverse the
 retained cutter surfaces and normals for subtraction.
 
+SPEC-1250. Use prepareSolid, combineSolids and solidBuffers internally
+for bounded static solids. Keep exact positions and original corner
+sources between cuts. Audit the selected manifold including vertex links
+even at branching seams. Only allow checked edge contractions at Float32
+conversion. Keep ordinary builds independent of the Boolean path.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

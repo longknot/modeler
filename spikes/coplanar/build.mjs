@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { exportGLB } from '../../src/index.ts';
+import { combineSolids } from '../../src/geometry/solids/index.ts';
 import { cartesian } from '../folded-seam/fold.mjs';
 import { fork } from '../nonconvex-intersection/cases.mjs';
 import { decode } from '../nonconvex-intersection/decode.mjs';
 import { draw } from '../nonconvex-intersection/draw.mjs';
-import { operand, output } from '../nonconvex-intersection/intersect.mjs';
+import { operand } from '../nonconvex-intersection/intersect.mjs';
 import { block } from '../nonconvex-intersection/nested.mjs';
 import { number } from '../tetra-section/section.mjs';
 import { partition } from './boolean.mjs';
 import { examples, plate, wedgeSource } from './cases.mjs';
+import { combine, counterbore, glbFor, solid, value } from './library.mjs';
 
 function diagram(fragments, axis) {
   const faces = [];
@@ -45,6 +46,7 @@ const extra = [
 for (const [id, title, source] of [...examples, ...extra]) {
   const inputs = [id === 'mixed' ? operand(fork) : a, operand(source)];
   const plan = partition(...inputs);
+  const pair = [solid(id === 'mixed' ? fork : plate), solid(source)];
   const contacts = [
     ...plan.contacts.point.map((p) => [cartesian(p)]),
     ...plan.contacts.edge.map((line) => line.map(cartesian)),
@@ -57,18 +59,22 @@ for (const [id, title, source] of [...examples, ...extra]) {
     : diagram(plan.fragments, id === 'adjacent' ? 0 : 2);
   const results = {};
   for (const op of ['intersect', 'union', 'difference']) {
+    const actual = combineSolids(op, ...pair);
     if (contacts.length && op === 'union') {
+      assert(!actual.ok);
       const kind = id === 'point' ? 'point' : 'edge';
       assert.throws(() => plan.select(op), new RegExp(`non-manifold ${kind} contact`));
       results[op] = { issue: `Non-manifold ${kind} contact` };
       continue;
     }
     const r = plan.select(op);
-    const volume = number(r.volume);
-    const glb = r.faces.length ? Buffer.from(exportGLB(output(r))).toString('base64') : null;
+    const result = value(actual);
+    const volume = number(result.volume);
+    assert(Math.abs(volume - number(r.volume)) < 1e-10);
+    const glb = result.faces.length ? Buffer.from(glbFor(result)).toString('base64') : null;
     if (glb) {
       const decoded = decode(glb);
-      assert.equal(decoded.faces.length, r.faces.length);
+      assert.equal(decoded.faces.length, result.faces.length);
       assert(Math.abs(decoded.volume - volume) < 1e-5);
       assert.equal(decoded.loops, r.loops);
     }
@@ -76,6 +82,16 @@ for (const [id, title, source] of [...examples, ...extra]) {
   }
   data[id] = { title, top, results, opposed: plan.stats.opposedCells > 0 };
 }
+const step = counterbore();
+const results = {};
+for (const op of ['intersect', 'union', 'difference']) {
+  const result = combine(op, ...step);
+  const glb = Buffer.from(glbFor(result)).toString('base64');
+  const volume = number(result.volume);
+  assert(Math.abs(decode(glb).volume - volume) < 1e-5);
+  results[op] = { glb, volume, exactCount: result.faces.length };
+}
+data.counterbore = { title: 'Stepped counterbore', top: { previous: true }, results };
 const here = (file) => new URL(file, import.meta.url);
 const read = (file) => readFile(here(file), 'utf8');
 const template = await read('template.html');

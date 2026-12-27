@@ -345,6 +345,14 @@
 | GEO-R095 | 1240-solid-fragments.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-fragments.test.ts` |
 | GEO-R096 | 1240-solid-fragments.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-fragments.test.ts` |
 | GEO-R097 | 1240-solid-fragments.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-fragments.test.ts` |
+| GEO-R098 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R099 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R100 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R101 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R102 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R103 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R104 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R105 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

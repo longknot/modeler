@@ -20,12 +20,12 @@ try {
   await page.check('#edges');
   assert.notEqual(await snap(), first);
   const ids = await page.locator('option').evaluateAll((options) => options.map((o) => o.value));
-  assert.equal(ids.length, 10);
+  assert.equal(ids.length, 11);
   for (const id of ids) {
     await page.selectOption('#examples', id);
     const contact = ['mixed', 'point', 'edge'].includes(id);
     assert.equal(await page.isVisible('#marker'), contact);
-    if (!contact) assert(Number(await page.textContent('#area')) > 0);
+    if (!contact && id !== 'counterbore') assert(Number(await page.textContent('#area')) > 0);
     for (const op of ['intersect', 'union', 'difference']) {
       await page.click(`#${op}`);
       const empty =
@@ -62,10 +62,14 @@ try {
   assert.equal(await page.inputValue('#examples'), 'mixed');
   assert.equal(await page.textContent('#volume'), '52.6667');
   if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: true });
+  await page.selectOption('#examples', 'counterbore');
+  assert.equal(await page.textContent('#count'), '376');
+  assert.equal(await page.textContent('#loops'), '380');
+  if (process.argv[4]) await page.screenshot({ path: process.argv[4], fullPage: true });
   await page.setViewportSize({ width: 360, height: 800 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
-  console.log('Offline rendering, rotation, 30 selections, 21 downloads and mobile layout passed');
+  console.log('Offline rendering, rotation, 33 selections, 24 downloads and mobile layout passed');
 } finally {
   await browser.close();
 }

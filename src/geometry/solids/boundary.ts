@@ -1,0 +1,159 @@
+import type { Triangle, Tuple } from '../convex.js';
+import type { IntermediateGeometry } from '../intermediate.js';
+import {
+  type Face,
+  type Fraction,
+  type Points,
+  add,
+  at,
+  compare,
+  corners,
+  covers,
+  cross,
+  dot,
+  edges,
+  inside,
+  meet,
+  requireSolid,
+  side,
+  triangle,
+} from './exact.js';
+
+export interface Source {
+  readonly mesh: IntermediateGeometry;
+  readonly face: number;
+  readonly corners: Points;
+  readonly reversed: boolean;
+}
+export interface Solid {
+  readonly vertices: readonly Tuple[];
+  readonly faces: readonly Triangle[];
+  readonly sources: readonly Source[];
+  readonly shells: readonly { depth: number; genus: number; indices: readonly number[] }[];
+  readonly volume: Fraction;
+}
+
+export const edgeKey = (a: number, b: number) => (a < b ? `${a}/${b}` : `${b}/${a}`);
+const reverse = ([a, b, c]: Triangle): Triangle => [a, c, b];
+
+// Every pair may meet only on its common indexed simplex. This also
+// detects accidental contacts between separate shells after rounding.
+function checkPair(a: Face, b: Face) {
+  const hit = meet(a, b);
+  if (hit) {
+    for (const p of hit)
+      requireSolid(
+        (a.t.includes(p) && b.t.includes(p)) ||
+          [a, b].every((f) => f.t.some((x) => !compare(p, x))),
+        'Surface self-intersection',
+      );
+    return;
+  }
+  for (const p of a.t) requireSolid(b.t.includes(p) || !covers(b, p), 'Coplanar overlap');
+  for (const p of b.t) requireSolid(a.t.includes(p) || !covers(a, p), 'Coplanar overlap');
+  for (const [p, q] of edges(a.t))
+    for (const [r, s] of edges(b.t)) {
+      if (
+        side(a.n, p, q, r) * side(a.n, p, q, s) < 0n &&
+        side(a.n, r, s, p) * side(a.n, r, s, q) < 0n
+      )
+        throw Error('Crossing coplanar faces');
+    }
+}
+
+function connected(faces: Triangle[], repair: boolean, flipFace: (i: number) => void) {
+  const uses = new Map<string, { id: number; start: number }[]>();
+  const stars = new Map<number, number[]>();
+  const graph = faces.map(() => new Map<number, boolean>());
+  for (const [i, t] of faces.entries())
+    for (const [a, b] of edges(t)) {
+      const id = edgeKey(a, b);
+      const list = uses.get(id) ?? [];
+      list.push({ id: i, start: a });
+      uses.set(id, list);
+      const star = stars.get(a) ?? [];
+      star.push(i);
+      stars.set(a, star);
+    }
+  for (const pair of uses.values()) {
+    requireSolid(pair.length === 2, 'Open or non-manifold solid edge');
+    const a = at(pair, 0);
+    const b = at(pair, 1);
+    const flip = a.start === b.start;
+    requireSolid(repair || !flip, 'Reversed solid edge');
+    at(graph, a.id).set(b.id, flip);
+    at(graph, b.id).set(a.id, flip);
+  }
+  // At a vertex the incident triangles must form exactly one fan.
+  for (const star of stars.values()) {
+    const ids = new Set(star);
+    const seen = new Set([at(star, 0)]);
+    for (const i of seen) for (const j of at(graph, i).keys()) if (ids.has(j)) seen.add(j);
+    requireSolid(seen.size === ids.size, 'Non-manifold solid vertex');
+  }
+  const flips = new Map<number, boolean>();
+  const groups: number[][] = [];
+  for (const start of faces.keys()) {
+    if (flips.has(start)) continue;
+    const indices = new Set([start]);
+    flips.set(start, false);
+    for (const i of indices)
+      for (const [j, flip] of at(graph, i)) {
+        const flag = flips.get(i) !== flip;
+        if (flips.has(j)) requireSolid(flips.get(j) === flag, 'Nonorientable solid');
+        else {
+          flips.set(j, flag);
+          indices.add(j);
+        }
+      }
+    groups.push([...indices]);
+  }
+  for (const [i, flip] of flips) if (flip) flipFace(i);
+  return groups;
+}
+
+export function boundary(
+  vertices: Tuple[],
+  faces: Triangle[],
+  sources: Source[],
+  repair = false,
+): Solid {
+  requireSolid(faces.length <= 4096, 'Solid triangle limit');
+  requireSolid(
+    new Set(vertices.map((v) => v.join())).size === vertices.length,
+    'Coincident solid positions',
+  );
+  requireSolid(new Set(faces.flat()).size === vertices.length, 'Unused solid position');
+  const shapes = faces.map((t) => triangle(corners(vertices, t)));
+  function flipFace(i: number) {
+    faces[i] = reverse(at(faces, i));
+    const src = at(sources, i);
+    sources[i] = { ...src, reversed: !src.reversed };
+  }
+  const groups = connected(faces, repair, flipFace);
+  for (const [i, f] of shapes.entries()) for (let j = 0; j < i; j++) checkPair(f, at(shapes, j));
+  const skins = groups.map((ids) => ids.map((i) => at(shapes, i)));
+  let volume: Fraction = [0n, 1n];
+  const shells = groups.map((indices, s) => {
+    const sample = at(at(skins, s), 0).t[0];
+    const depth = skins.filter((skin, j) => j !== s && inside(sample, skin)).length;
+    const count = new Set(indices.flatMap((i) => at(faces, i))).size;
+    const genus = 1 - (count - indices.length / 2) / 2;
+    requireSolid(Number.isInteger(genus) && genus >= 0, 'Invalid solid genus');
+    let sum: Fraction = [0n, 1n];
+    for (const i of indices) {
+      const [a, b, c] = corners(vertices, at(faces, i));
+      sum = add(sum, [dot(a, cross(b, c)), 6n * a[3] * b[3] * c[3]]);
+    }
+    requireSolid(sum[0] !== 0n, 'Zero volume shell');
+    if (sum[0] < 0n !== (depth % 2 === 1)) {
+      requireSolid(repair, 'Incorrect shell orientation');
+      for (const i of indices) flipFace(i);
+      sum = [-sum[0], sum[1]];
+    }
+    volume = add(volume, sum);
+    return { indices, depth, genus };
+  });
+  requireSolid(!faces.length || volume[0] > 0n, 'Nonpositive solid volume');
+  return { vertices, faces, sources, volume, shells };
+}

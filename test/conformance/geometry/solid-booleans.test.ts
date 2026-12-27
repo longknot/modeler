@@ -1,0 +1,253 @@
+import { expect, it } from 'vitest';
+import { prepareConvexProfile } from '../../../src/geometry/convex.js';
+import { buildIntermediateGeometry } from '../../../src/geometry/index.js';
+import { indexGeometry } from '../../../src/geometry/intermediate.js';
+import {
+  type Result,
+  type Solid,
+  type SolidOperation,
+  combineSolids,
+  prepareSolid,
+  solidBuffers,
+} from '../../../src/geometry/solids/index.js';
+import { stream } from './linerule-helpers.js';
+
+function ok<T>(r: Result<T>) {
+  if (!r.ok) throw Error(JSON.stringify(r.diagnostics));
+  return r.value;
+}
+function capture(source: string) {
+  const r = buildIntermediateGeometry(stream(source));
+  if (!r.ok) throw Error(JSON.stringify(r.diagnostics));
+  return r.mesh;
+}
+const from = (s: string) => ok(prepareSolid(capture(s)));
+const apply = (op: SolidOperation, a: Solid, b: Solid) => ok(combineSolids(op, a, b));
+const box = (x = -2, y = -2, z = 0, w = 4, h = 4, d = 2, color = '.05 .6 .45') => `startshape BOX
+rule BOX {
+ MATERIAL {basecolor ${color}}
+ MOVETO {x ${x} y ${y} z ${z}}
+ LINETO(SECTION) {z ${d}}
+}
+rule SECTION {
+ VERTEX {}
+ VERTEX {y ${h}}
+ VERTEX {x ${w} y ${h}}
+ VERTEX {x ${w}}
+ CLOSE CAP
+}`;
+const drill = (r: number, depth: number) => `startshape TOOL
+rule TOOL {
+ MATERIAL {basecolor 1 .3 .05}
+ MOVETO {x .25 y .125 z 2}
+ LINETO(RIM) {z -${depth}}
+}
+rule RIM {
+ 24*{rz 15} VERTEX {x ${r}}
+ CLOSE CAP
+}`;
+function mesh(vertices: number[][], faces: number[][]) {
+  const positions = faces.flat().flatMap((i) => [...(vertices[i] as number[]), 1]);
+  const count = positions.length / 4;
+  return indexGeometry(
+    {
+      positions,
+      normals: Array(3 * count).fill(0),
+      colors: Array(4 * count).fill(1),
+      weights: Array(4 * count).fill(0),
+      bones: Array(count).fill(0),
+      materialTable: [],
+      materialIds: [],
+      primitives: [],
+    },
+    Array.from({ length: count }, () => ({ commandIndex: 0 })),
+  );
+}
+const corners = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+];
+const cube = [0, 2].flatMap((z) => corners.map((p) => [...p, z]));
+const base = [
+  [0, 1, 2],
+  [0, 2, 3],
+  ...[0, 1, 2, 3].flatMap((i) => {
+    const j = (i + 1) % 4;
+    return [
+      [i, j, j + 4],
+      [i, j + 4, i + 4],
+    ];
+  }),
+];
+const closed = [...base, [4, 5, 6], [4, 6, 7]];
+function roof(high: number[]) {
+  const vertices = cube.map(([x, y, z], i) => [x, y, high[i - 4] ?? z] as number[]);
+  return ok(
+    prepareSolid(
+      mesh([...vertices, [0, 0, 2]], [...base, [4, 5, 8], [5, 6, 8], [6, 7, 8], [7, 4, 8]]),
+    ),
+  );
+}
+it('[GEO-R098] prepares inward and outward static shells', () => {
+  const s = ok(prepareSolid(mesh(cube, closed)));
+  expect(s.volume).toEqual([8n, 1n]);
+  expect(s.shells).toMatchObject([{ depth: 0, genus: 0 }]);
+  const placed = capture(
+    box().replace('startshape BOX', 'startshape MAIN\nrule MAIN { BOX {rx 27 ry 31} }'),
+  );
+  const tilted = ok(prepareSolid(placed));
+  const reference = prepareConvexProfile(placed);
+  if (!reference.ok) throw Error('Missing reference profile');
+  expect(tilted.vertices).toEqual(reference.vertices);
+  // Translations at the two ends of the sweep already have binary64 rounding.
+  const [n, d] = tilted.volume;
+  expect(Number(n) / Number(d)).toBeCloseTo(32, 12);
+  const shell = ok(
+    prepareSolid(
+      mesh(
+        [...cube, ...cube.map(([x, y, z]) => [Number(x) / 2, Number(y) / 2, Number(z) / 2 + 0.5])],
+        [...closed, ...closed.map((t) => t.map((i) => i + 8))],
+      ),
+    ),
+  );
+  expect(shell.volume).toEqual([7n, 1n]);
+  expect(shell.shells.map((p) => p.depth)).toEqual([0, 1]);
+});
+it('[GEO-R099] selects exact nonconvex and nested volumes', () => {
+  const fork = from(`startshape F
+rule F { MOVETO {z -1} LINETO(U) {z 2} }
+rule U {
+ VERTEX {} VERTEX {y 6} VERTEX {x 2 y 6} VERTEX {x 2 y 2}
+ VERTEX {x 4 y 2} VERTEX {x 4 y 6} VERTEX {x 6 y 6} VERTEX {x 6} CLOSE CAP
+}`);
+  const bar = from(box(-2, 3, -2, 9, 2, 5));
+  const cut = apply('intersect', fork, bar);
+  expect(cut.volume).toEqual([16n, 1n]);
+  expect(cut.shells).toHaveLength(2);
+  expect(apply('union', fork, bar).volume).toEqual([130n, 1n]);
+  expect(apply('difference', fork, bar).volume).toEqual([40n, 1n]);
+  const a = from(box());
+  const b = from(box(-1, -1, 0.5, 2, 2, 1));
+  const hollow = apply('difference', a, b);
+  expect(hollow.shells.map((p) => p.depth)).toEqual([0, 1]);
+  expect(hollow.volume).toEqual([28n, 1n]);
+  const empty = apply('intersect', hollow, b);
+  expect(empty.volume).toEqual([0n, 1n]);
+  expect(ok(solidBuffers(empty)).positions).toHaveLength(0);
+  expect(apply('union', empty, b).volume).toEqual(b.volume);
+});
+it('[GEO-R100] resolves shared patches and keeps the first material', () => {
+  const a = from(box());
+  const b = from(box(-2, -2, 0, 4, 4, 2, '1 0 0'));
+  for (const op of ['intersect', 'union'] as const) {
+    const r = apply(op, a, b);
+    expect(r.volume).toEqual(a.volume);
+    expect(ok(solidBuffers(r)).materials).toEqual(capture(box()).materialTable);
+  }
+  expect(apply('difference', a, b).faces).toHaveLength(0);
+  const c = from(box(2, -1, 0, 2, 2, 2));
+  expect(apply('union', a, c).volume).toEqual([40n, 1n]);
+  expect(apply('intersect', a, c).faces).toHaveLength(0);
+  expect(apply('difference', a, c).volume).toEqual(a.volume);
+  const d = from(box(-0.5, -1));
+  expect(apply('intersect', a, d).volume).toEqual([15n, 1n]);
+});
+it('[GEO-R101] separates contact from branching seams', () => {
+  const a = from(box());
+  for (const z of [0, 2]) {
+    const b = from(box(2, 2, z));
+    expect(apply('intersect', a, b).faces).toHaveLength(0);
+    expect(apply('difference', a, b).volume).toEqual(a.volume);
+    expect(combineSolids('union', a, b)).toMatchObject({
+      ok: false,
+      diagnostics: [{ code: 'GEO-E010' }],
+    });
+  }
+  const flat = roof([2, 2, 2, 2]);
+  const pitched = roof([1, 3, 1, 3]);
+  expect(apply('union', flat, pitched).volume).toEqual([26n, 3n]);
+  expect(apply('intersect', flat, pitched).volume).toEqual([22n, 3n]);
+  expect(combineSolids('difference', flat, pitched).ok).toBe(false);
+});
+it('[GEO-R102] chains a flush counterbore without rounding', () => {
+  const a = from(box());
+  const hole = apply('difference', a, from(drill(0.875, 2)));
+  const stepped = apply('difference', hole, from(drill(1.125, 1.25)));
+  expect(stepped.shells).toMatchObject([{ genus: 1 }]);
+  const [n, d] = stepped.volume;
+  expect(Number(n) / Number(d)).toBeCloseTo(
+    32 - 12 * Math.sin(Math.PI / 12) * (0.875 ** 2 * 0.75 + 1.125 ** 2 * 1.25),
+    9,
+  );
+  const out = ok(solidBuffers(stepped));
+  expect(out.materials).toHaveLength(3);
+  expect(out.positions.length).toBeGreaterThan(0);
+  expect(out.positions.length / 12).toBeLessThan(stepped.faces.length);
+  expect(ok(solidBuffers(stepped))).toEqual(out);
+});
+it('[GEO-R103] expands source attributes and reversed walls', () => {
+  const a = capture(box());
+  const b = from(box(-1, -1, 1, 2, 2, 2, '1 .3 0'));
+  const weights = a.indices.flatMap((i) => [...(a.positions[i] as readonly number[]), 1]);
+  const r = apply('difference', ok(prepareSolid({ ...a, weights })), b);
+  const out = ok(solidBuffers(r));
+  expect(out.materials).toHaveLength(2);
+  expect(out.bones.every((x) => x === 0)).toBe(true);
+  let wall = false;
+  for (let i = 0; i < out.bones.length; i++) {
+    const [x, y, z] = out.positions.slice(i * 4, i * 4 + 3);
+    if (out.materialIds?.[Math.floor(i / 3)] === 0)
+      expect(out.weights.slice(i * 4, i * 4 + 4)).toEqual(out.positions.slice(i * 4, i * 4 + 4));
+    else if (
+      x === 1 &&
+      Math.abs(Number(y)) <= 1 &&
+      Number(z) >= 1 &&
+      Number(out.normals[i * 3]) < 0
+    )
+      wall = true;
+  }
+  expect(wall).toBe(true);
+});
+it('[GEO-R103] preserves a smooth corner normal when repairing source winding', () => {
+  const t = mesh(cube, closed);
+  const normals = t.indices.flatMap(() => [0.36, 0.48, 0.8]);
+  const s = ok(prepareSolid({ ...t, normals }));
+  // First triangle lies on the bottom and originally points up.
+  expect(s.sources[0]?.reversed).toBe(true);
+  expect(ok(solidBuffers(s)).normals.slice(0, 3)).toEqual(Float32Array.of(-0.36, -0.48, -0.8));
+});
+it('[GEO-R104] checks rounded contractions and rejects lost topology', () => {
+  const split = mesh(
+    [...cube, [-1 + 2 ** -30, -1, 0]],
+    closed.flatMap((t) =>
+      t.includes(0) && t.includes(1)
+        ? [
+            [0, 8, ...t.filter((i) => i !== 0 && i !== 1)],
+            [8, 1, ...t.filter((i) => i !== 0 && i !== 1)],
+          ]
+        : [t],
+    ),
+  );
+  const s = ok(prepareSolid(split));
+  expect(s.faces).toHaveLength(14);
+  expect(ok(solidBuffers(s)).positions).toHaveLength(144);
+  expect(s.faces).toHaveLength(14);
+  const pair = apply('union', from(box()), from(box(2 + 2 ** -30)));
+  expect(solidBuffers(pair)).toMatchObject({ ok: false, diagnostics: [{ code: 'GEO-E011' }] });
+});
+it('[GEO-R105] rejects invalid and oversized inputs without mutation', () => {
+  const source = capture(box());
+  const before = structuredClone(source);
+  for (const m of [
+    { ...source, indices: source.indices.slice(3) },
+    { ...source, indices: [-1, ...source.indices.slice(1)] },
+    { ...source, indices: Array(4097 * 3).fill(0) },
+    { ...source, bones: [1, ...source.bones.slice(1)] },
+  ]) {
+    expect(prepareSolid(m)).toMatchObject({ ok: false, diagnostics: [{ code: 'GEO-E010' }] });
+  }
+  expect(prepareSolid(source)).toEqual(prepareSolid(source));
+  expect(source).toEqual(before);
+});
