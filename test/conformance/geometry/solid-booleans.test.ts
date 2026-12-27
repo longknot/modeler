@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import * as rational from '../../../src/geometry/clipping/rational.js';
 import { prepareConvexProfile } from '../../../src/geometry/convex.js';
 import { buildIntermediateGeometry } from '../../../src/geometry/index.js';
 import { indexGeometry } from '../../../src/geometry/intermediate.js';
@@ -322,6 +323,47 @@ it('[GEO-R107] defers and caches exact volume across preparation, cuts and expan
     expect(sums).not.toHaveBeenCalled();
     expect(far.volume).toEqual([8n, 1n]);
     expect(sums).toHaveBeenCalled();
+  } finally {
+    sums.mockRestore();
+  }
+});
+
+it('[GEO-R108] reduces raw terms and shortcuts only certified pairs', () => {
+  expect(exact.add([0n, 5n], [2n, 6n])).toEqual([1n, 3n]);
+  expect(exact.add([2n, 6n], [1n, 5n])).toEqual([8n, 15n]);
+  expect(exact.add([2n, 6n], [-1n, 3n])).toEqual([0n, 1n]);
+  expect(exact.add([2n, 6n], [2n, 6n])).toEqual([2n, 3n]);
+  expect(exact.add([-1n, 7n], [1n, 7n], 'reduced')).toEqual([0n, 1n]);
+  const gcd = vi.spyOn(rational, 'gcd');
+  try {
+    expect(exact.add([1n, 6n], [1n, 10n], 'reduced')).toEqual([4n, 15n]);
+    expect(gcd.mock.calls).toEqual([
+      [6n, 10n],
+      [8n, 2n],
+    ]);
+    gcd.mockClear();
+    expect(exact.add([1n, 3n], [-2n, 5n], 'reduced')).toEqual([-1n, 15n]);
+    expect(gcd).toHaveBeenCalledTimes(1);
+    gcd.mockClear();
+    expect(exact.add([0n, 1n], [-1n, 5n], 'reduced')).toEqual([-1n, 5n]);
+    expect(gcd).not.toHaveBeenCalled();
+  } finally {
+    gcd.mockRestore();
+  }
+});
+
+it('[GEO-R108] guards uneven face trees and combines reduced shells', () => {
+  const pair = apply('union', from(box()), from(box(4)));
+  expect(pair.shells.map((shell) => shell.indices.length)).toEqual([12, 12]);
+  const sums = vi.spyOn(exact, 'add');
+  try {
+    expect(pair.volume).toEqual([64n, 1n]);
+    // 12 splits into four triples. Each triple merges a raw leaf
+    // with an already reduced pair. Only higher merges are certified.
+    const kinds = sums.mock.calls.map(([, , kind]) => kind);
+    const six = ['raw', 'raw', 'raw', 'raw', 'reduced'];
+    const shell = [...six, ...six, 'reduced'];
+    expect(kinds).toEqual([...shell, ...shell, 'reduced']);
   } finally {
     sums.mockRestore();
   }

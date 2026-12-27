@@ -22,12 +22,21 @@ export function requireSolid(value: unknown, reason: string): asserts value {
 export type V = readonly [bigint, bigint, bigint];
 export type Points = readonly [Tuple, Tuple, Tuple];
 export type Fraction = readonly [bigint, bigint];
-export function add([a, b]: Fraction, [c, d]: Fraction): Fraction {
-  const h = gcd(b, d);
-  const n = a * (d / h) + c * (b / h);
-  const w = b * (d / h);
-  const k = gcd(n, w);
-  return [n / k, w / k];
+export type FractionInputs = 'raw' | 'reduced';
+export function add([a, b]: Fraction, [c, d]: Fraction, inputs: FractionInputs = 'raw'): Fraction {
+  const reduced = inputs === 'reduced';
+  if (reduced && !a) return [c, d];
+  if (reduced && !c) return [a, b];
+  const h = b === d ? b : gcd(b, d);
+  if (reduced && h === 1n) return [a * d + c * b, b * d];
+  const p = b / h;
+  const n = b === d ? a + c : a * (d / h) + c * p;
+  if (!n) return [0n, 1n];
+  // For reduced inputs n is coprime to p and d/h. Raw determinants
+  // can still share factors with either, even when h is one.
+  const w = p * d;
+  const k = gcd(n, reduced ? h : w);
+  return k === 1n ? [n, w] : [n / k, w / k];
 }
 function reduce(x: bigint, y: bigint, z: bigint, w: bigint): Tuple {
   const k = gcd(gcd(x, y), gcd(z, w)) * (w < 0n ? -1n : 1n);

@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Hybrid GCD for solid volume and cost profile — 2026-12-27
+
+- SPEC-1250 GEO-R108 lets one adder reduce partial sums against the
+  shared denominator factor. Raw face terms still need full reduction,
+  including when one leaf meets a reduced pair. No change to FP64 sign
+  certification, exact coordinates, public API or MDG.
+- Full npm run check passed (1,370 passed, 21 skipped). Independent
+  spec and conformance reviews passed. All thirteen focused
+  tests passed. Rechecked 245 box placements, the byte-identical GLB
+  and independent global-origin sums for both ball cuts and the bore.
+- Run node --import tsx spikes/coplanar/volume-check.mjs from here.
+  See spikes/coplanar/README.md for timings and the separate CPU profile.
+  Median first exact reads fell from 119 to 54 ms and 416 to 119 ms on
+  BALL differences. Building the solids still takes about 0.9 seconds.
+- Next address unsafe Float32 expansion (GEO-E011) on the ball cuts.
+  For speed, compare deterministic spatial pair enumeration against
+  the existing contact and cross-operand loops. Preserve touching pairs.
+  Exact intersection coordinate reduction is still significant on the
+  overlapping candidates. No decision yet on adaptive predicates.
+  Local commit only. Keep the unrelated workspace report and spikes.
+
+## Historical handovers
+
 ### Certified solid volume signs and lazy exact measurement — 2026-12-27
 
 - SPEC-1250 GEO-R106 and GEO-R107 remove eager rational summation.
@@ -27,8 +50,6 @@
   Preserve the checked Float32 contract. Spatial acceleration remains
   open. Keep the unrelated workspace report edit and untracked spikes.
   Local commit only.
-
-## Historical handovers
 
 ### Static solid Booleans in the library — 2026-12-27
 

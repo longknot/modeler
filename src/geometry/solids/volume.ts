@@ -1,14 +1,26 @@
 import { rounded, sign } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
-import { type Fraction, add, at, corners, cross, dot, offset } from './exact.js';
+import {
+  type Fraction,
+  type FractionInputs,
+  add,
+  at,
+  corners,
+  cross,
+  dot,
+  offset,
+} from './exact.js';
 
 // Pair neighbours so that only the last few GCDs see large partial sums.
 // A closed shell has multiple faces. A singleton shell total is already reduced.
-function balanced(count: number, term: (i: number) => Fraction): Fraction {
+function balanced(count: number, leaves: FractionInputs, term: (i: number) => Fraction): Fraction {
   function sum(start: number, end: number): Fraction {
     if (end === start + 1) return term(start);
     const mid = (start + end) >>> 1;
-    return add(sum(start, mid), sum(mid, end));
+    // Only subtrees containing an addition are guaranteed to reduce
+    // raw terms. With three leaves the left child is still a single term.
+    const inputs = mid - start >= 2 && end - mid >= 2 ? 'reduced' : leaves;
+    return add(sum(start, mid), sum(mid, end), inputs);
   }
   return count ? sum(0, count) : [0n, 1n];
 }
@@ -65,7 +77,7 @@ export class Volume {
         weight * a[3] * b[3] * c[3],
       ];
     }
-    const result = new Volume(() => balanced(faces.length, term));
+    const result = new Volume(() => balanced(faces.length, 'raw', term));
     for (const i of faces.keys()) {
       const [n, d] = term(i);
       result.append(rounded(n, d));
@@ -75,7 +87,7 @@ export class Volume {
 
   static total(shells: Volume[]) {
     if (shells.length === 1) return at(shells, 0);
-    const total = new Volume(() => balanced(shells.length, (i) => at(shells, i).exact));
+    const total = new Volume(() => balanced(shells.length, 'reduced', (i) => at(shells, i).exact));
     for (const shell of shells) total.append(shell.sum + shell.correction, shell.bound);
     return total;
   }

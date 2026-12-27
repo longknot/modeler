@@ -232,6 +232,47 @@ separately. Each reduced result must match a sequential global-origin
 sum using the earlier spike accumulator. The two ball cuts still trip the
 Float32 triangle orientation check. Timing excludes that conversion.
 
+### Hybrid fraction addition and CPU profile
+
+Local Node 24.24.0 medians in milliseconds for the three runs above,
+comparing `a5b1109` with GEO-R108. The counterbore includes preparation
+and both cuts. The ball cases time subtraction on prepared operands.
+Construction excludes the first volume read. Repeated reads use the cache.
+
+| Case | Build before | Build after | Exact read before | Exact read after |
+| --- | ---: | ---: | ---: | ---: |
+| Counterbore | 403 | 416 | 25 | 15 |
+| BALL against BALL {x .5} | 869 | 876 | 119 | 54 |
+| BALL against BALL {x .47 y .11 rz 17} | 934 | 941 | 416 | 119 |
+
+A separate V8 CPU profile used a 500 µs sampling interval, one warm-up,
+then three operations followed by three first reads on the fresh results.
+The table groups construction samples by the outermost named stage,
+including its callees. It omits setup and other smaller costs. Inlining
+can move samples to the caller, so use the percentages as estimates.
+
+| Construction stage | Translated balls | Rotated balls |
+| --- | ---: | ---: |
+| Validate output face pairs (`checkPair`) | 29.7% | 35.0% |
+| Classify fragments (`winding`) | 29.6% | 23.8% |
+| Intersect input faces (`meet` outside validation) | 21.1% | 20.0% |
+| Subdivide faces | 6.1% | 8.6% |
+| Estimate shell volume | 0.4% | 0.5% |
+
+GCD itself accounted for 25.0% and 27.7% of construction samples,
+mostly reducing intersection coordinates inside the first and third
+rows. These percentages overlap the stage totals. GCD took 84.9% and
+91.8% of the separate first-read profiles. On the counterbore, face-pair
+validation was the largest measured construction stage at 44.3%.
+
+Both ball cases scan 921,600 input triangle pairs. Only 2,986 and 2,063
+pairs respectively survive the existing inclusive bounding-box test.
+Output validation likewise visits 813,450 and 857,395 pairs, with
+11,198 and 11,527 overlapping bounds. A spatial index could avoid
+enumerating disjoint pairs. Measure its effect separately from the cost
+of exact constructions on overlapping bounds. Keep grazing contacts and
+deterministic pair ordering in any comparison.
+
 ## Limits of the original experiment
 
 - The viewer offers three operations. XOR passes six of the original

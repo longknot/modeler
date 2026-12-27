@@ -48,6 +48,7 @@ source operands on the result.
 - **GEO-R105** (MUST) Invalid or unsupported calls MUST return the specified diagnostic without partial output or input mutation.
 - **GEO-R106** (MUST) Boundary validation MUST certify each shell and total volume sign before returning success, falling back to exact arithmetic for any uncertain sign.
 - **GEO-R107** (MUST) A solid MUST defer reduced rational volume summation until a sign requires it or the volume is read, and cache the exact volume per solid.
+- **GEO-R108** (MUST) Exact volume addition MUST return a reduced fraction with positive denominator, using the common-factor shortcut only for two known reduced inputs.
 
 ## Grammar and Interface
 
@@ -99,6 +100,17 @@ read, including after repair or exact fallback. A read may trigger
 balanced summation but never deferred validation. Combining or expanding
 an existing solid must not require reading its volume. Keep caches local
 to each immutable result. No new public entry point.
+
+Treat raw tetrahedron terms as possibly unreduced, including zeros.
+Each completed addition returns a reduced fraction. In the balanced
+tree, a face range with at least two terms yields a reduced partial sum.
+Shell totals are reduced from the outset. When adding a/b and c/d
+with positive denominators, set h = gcd(b,d), p = b/h, q = d/h.
+The numerator is a*q + c*p and the denominator is p*d. If both inputs
+are known reduced, the numerator is coprime to p and q. Reduce against
+h alone, skipping the second GCD for h = 1. Otherwise use the full
+denominator for reduction. Equal denominators may be combined directly.
+Zero results always use 0/1.
 
 Split faces at boundary intersections, conform shared edges, retain
 outward triangles with material on exactly one side and orient toward
@@ -170,6 +182,10 @@ A failure yields no value. Do not silently drop small triangles.
 - Given an underflowing or overflowing tetrahedron or nearly cancelling
   nested shells, when validated, then the correct exact signs and reduced
   volume survive, including repaired winding.
+- Given reduced inputs with coprime or shared denominators and raw
+  inputs including zero, when added, then results match full reduction.
+  Given an uneven face tree, when evaluated, then a raw leaf paired
+  with a partial sum still uses general reduction.
 
 ## Test Plan
 
@@ -187,6 +203,8 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts`.
 | GEO-R105 | [GEO-R105] rejects invalid and oversized inputs without mutation |
 | GEO-R106 | [GEO-R106] certifies volume signs or resolves uncertain shells and totals exactly |
 | GEO-R107 | [GEO-R107] defers and caches exact volume across preparation, cuts and expansion |
+| GEO-R108 | [GEO-R108] reduces raw terms and shortcuts only certified pairs |
+| GEO-R108 | [GEO-R108] guards uneven face trees and combines reduced shells |
 
 ## Parity Notes
 
@@ -223,3 +241,16 @@ Public syntax, acceleration and larger budgets require future decisions.
   the 245-placement sweep, byte-identical counterbore GLB and three
   volume comparisons against an independent global-origin sum. Both
   ball cuts still reject unsafe Float32 conversion with GEO-E011.
+- 2026-12-27 — Proposed smaller GCD operands for reduced partial sums.
+  Raw determinants can contain common factors even for canonical points.
+- 2026-12-27 — Approved GEO-R108 under ADR-0009 after checklist
+  self-review and independent fraction_spec_review approval. The
+  reduction invariant covers unequal subtree sizes and preserves the
+  exact volume contract without changing ordinary sign certification.
+- 2026-12-27 — Implemented guarded reduction using a single fraction
+  adder and explicit input provenance. Independent fraction_conformance
+  review passed all eleven requirements and thirteen focused tests.
+- 2026-12-27 — Verified GEO-R108 by npm run check (1,370 passed,
+  21 skipped), 245 box placements, unchanged counterbore GLB and
+  independent exact volume comparisons. See spikes/coplanar/README.md
+  for separate construction and first-read profiles.
