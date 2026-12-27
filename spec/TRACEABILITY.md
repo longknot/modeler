@@ -326,6 +326,9 @@
 | GEO-R076 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | GEO-R077 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | GEO-R078 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
+| GEO-R079 | 1200-contour-validation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/contour-validation.test.ts` |
+| GEO-R080 | 1200-contour-validation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/contour-validation.test.ts` |
+| GEO-R081 | 1200-contour-validation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/contour-validation.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

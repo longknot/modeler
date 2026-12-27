@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Indexed compound contour validation — 2026-12-27
+
+- SPEC-1200 verified. Geometry uses direct validation below 32 edges,
+  adaptive XY bands otherwise and sweep and prune above 8n references.
+  Diagonal slats can still take quadratic time. Multiple faults may
+  change the first diagnostic message. Error codes remain unchanged.
+- Geometry reuses prepared caps per normalized profile within a build.
+  Reordered and reversed inputs can require one extra preparation.
+  Generated Boolean groups retain their explicit polygon boundaries.
+- Independent spec and conformance reviews passed. Node 24 npm run check
+  passed (1,332 tests passed, 21 skipped). The spike compares production
+  with the pre-index geometry files from local Git revision 43602e2.
+  All 1,229 profiles, 1,200 candidate checks, five complete meshes and
+  two GEO-E005 codes agreed. Keep that revision available for reruns.
+- Chromium 148 comparison against 43602e2, medians of nine alternating
+  samples after warm-up. Lens 2048 compiled in 18.5 ms vs 41.9 ms,
+  12-span tube in 27.1 ms vs 67.8 ms. Circle 8192 classification took
+  3.3 ms vs 657 ms. Timings are illustrative.
+- No outstanding blockers. If further profiling is warranted, measure
+  containment and grouping for many disconnected components. No public
+  API, version or release change. Preserve unrelated untracked spikes
+  and the RND-R215 workspace report hunk.
+
+## Historical handovers
+
 ### Contour validation experiment — 2026-12-27
 
 - Compared APC-style bands and the sweep-and-prune algorithm with the
@@ -24,8 +49,6 @@
   the relevant spec and add tagged tests. The probe depends on the
   current source layout. Preserve unrelated untracked spikes and the
   existing RND-R215 workspace report hunk. Local work only.
-
-## Historical handovers
 
 ### Planar Boolean profiles — 2026-12-27
 

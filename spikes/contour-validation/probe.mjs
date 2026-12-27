@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 // Generate a private bundle in memory. Keep the actual engine predicates
 // and reference loop, and fail loudly if the source layout changes.
@@ -34,6 +35,7 @@ function instrument(code) {
 
 export async function bundle(name = 'Probe') {
   const target = fileURLToPath(new URL('../../src/geometry/compound-profile.ts', import.meta.url));
+  const builder = fileURLToPath(new URL('../../src/geometry/index.ts', import.meta.url));
   const entry = fileURLToPath(new URL('./probe-entry.mjs', import.meta.url));
   const output = await build({
     configFile: false,
@@ -46,9 +48,23 @@ export async function bundle(name = 'Probe') {
           if (id === entry) return entry;
         },
         load(id) {
-          if (id === entry && name === 'Reference')
+          // Keep the all-pairs baseline and the experimental variants comparable
+          // after SPEC-1200 replaced the original loop and added cap reuse.
+          if (name !== 'Current' && (id === target || id === builder)) {
+            const file = id === target ? 'compound-profile.ts' : 'index.ts';
+            return execFileSync(
+              'git',
+              ['show', `43602e24ea6cd97f94da8dac79f6a0f719e80609:src/geometry/${file}`],
+              {
+                cwd: new URL('../../', import.meta.url),
+                encoding: 'utf8',
+              },
+            );
+          }
+          if (id === entry && name !== 'Probe')
             return `export {compileGeometry} from '../../src/index.ts';
        export {classifiedPolygons} from '../../src/geometry/compound-profile.ts';
+       ${name === 'Current' ? "export {visitContourPairs} from '../../src/geometry/contour-index.ts';" : ''}
        export function select(){}`;
           if (id === entry)
             return `export {compileGeometry} from '../../src/index.ts';

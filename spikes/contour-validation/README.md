@@ -5,25 +5,27 @@ profile, change the band count or axis, then drag the slider or move over
 the drawing. The edge counts update live. The timing tables show recorded
 Chromium runs with the default band count.
 
-**Recommendation.** Keep adaptive bands with a sweep fallback as a candidate
-for large profiles. A single sweep is simpler and came close on full MDG
-compiles. Before choosing between them, measure real workloads with repeated
-profiles and test reusing classification across identical spans. Keep the
-current loop for very small inputs until the crossover is better understood.
+**Production update.** [SPEC-1200](../../spec/1200-contour-validation.md)
+adopted adaptive bands with a sweep fallback for 32 or more edges.
+Smaller profiles keep the direct loop. The engine now also reuses prepared
+caps within a build. The tables here isolate the original indexing
+experiment and exclude that additional optimization.
 
 ## What changes in the experiment
 
-[The production classifier](../../src/geometry/compound-profile.ts) tests every
+Before SPEC-1200, the compound classifier tested every
 pair of edges before determining ring nesting and nonzero winding. At the
 8,192-point limit that means 33,550,336 pairs, even for one circle.
 
-[The probe](./probe.mjs) builds two private Vite bundles in memory. One
-runs the unmodified library. In the other, we replace the nested pair loop
+[The probe](./probe.mjs) builds the two benchmark variants in memory with
+Vite. It reads the pre-optimization classifier and geometry builder from
+Git commit `43602e2`, which must be present locally. The reference keeps
+the all-pairs loop. In the other variant, we replace the nested pair loop
 and run the original repeated-vertex check before enumerating pairs.
 Both retain the original adjacency, contact and crossing tests, ring
-classification, clipping and mesh generation. The splice checks the source
-layout and needs review if the original loop changes. No runtime dependency,
-public API or production source changes are required to run the experiment.
+classification, clipping and mesh generation. The correctness check also
+compares [the current engine](../../src/geometry/compound-profile.ts)
+against the reference. The standalone HTML needs no Git history.
 
 [The index](./spatial.mjs) expands each edge's XY bounds by 1e-10 on each
 side, matching the coordinate tolerance in the on-segment test. Inclusive
@@ -121,5 +123,5 @@ across two warm-up and nine measured batches per case. Index construction
 is included. [Forward](./results.json) and [reverse](./reverse.json) fixture
 orders ran in separate browser processes. Both files include quartiles.
 These synthetic cases and one browser provide evidence for a design
-decision. A production change would need its own spec review and regression
-tests, including decisions on diagnostic ordering and tolerance boundaries.
+decision. See the [production tests](../../test/conformance/geometry/contour-validation.test.ts)
+for the final threshold, tolerance boundaries and cap reuse checks.

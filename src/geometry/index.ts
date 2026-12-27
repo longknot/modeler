@@ -578,7 +578,12 @@ function emitVertex(builder: Builder, frame: BuildFrame, index: number): void {
 
 type SegmentMode = 'straight' | 'blend';
 
-function readLineProfile(value: unknown, label = 'lineProfile'): LineProfile | null {
+// Private to one build. The input command stream is never mutated.
+interface BuildProfile extends LineProfile {
+  preparedCaps?: ReturnType<typeof polygonCaps>;
+}
+
+function readLineProfile(value: unknown, label = 'lineProfile'): BuildProfile | null {
   if (value === undefined) return null;
   const profile = asRecord(value, label);
   const points = asArray(profile.points, `${label}.points`).map((point, index) =>
@@ -642,11 +647,20 @@ function readLineProfile(value: unknown, label = 'lineProfile'): LineProfile | n
       fail('GEO-E005', 'Compound CAP requires closed contours');
     if (contours.some((c) => c.closed)) {
       try {
+        const prepared = compoundProfile(contours);
+        // Reversing or reordering rings can change the normalized cap order.
+        // In that case prepare from the normalized input once at first use.
+        const reusable =
+          cap &&
+          !bevel &&
+          prepared.contours.length === contours.length &&
+          prepared.contours.every((c, i) => c.points === contours[i]?.points);
         return {
           points,
           closed,
           cap,
-          contours: compoundProfile(contours).contours,
+          contours: prepared.contours,
+          ...(reusable ? { preparedCaps: prepared } : {}),
           ...(bevel ? { bevel } : {}),
         };
       } catch (error) {
@@ -659,8 +673,8 @@ function readLineProfile(value: unknown, label = 'lineProfile'): LineProfile | n
   return { points, closed, cap };
 }
 
-function readLineProfiles(value: unknown): Map<string, LineProfile> {
-  const profiles = new Map<string, LineProfile>();
+function readLineProfiles(value: unknown): Map<string, BuildProfile> {
+  const profiles = new Map<string, BuildProfile>();
   if (value === undefined) return profiles;
   const record = asRecord(value, 'lineProfiles');
   for (const [name, entry] of Object.entries(record)) {
@@ -742,8 +756,8 @@ function readSegmentName(record: Record<string, unknown>, index: number): string
 
 function collectPathInfo(
   commands: readonly unknown[],
-  defaultProfile: LineProfile | null,
-  profiles: Map<string, LineProfile>,
+  defaultProfile: BuildProfile | null,
+  profiles: Map<string, BuildProfile>,
 ): PathMap {
   const paths: PathMap = new Map();
   let last = -1;
@@ -813,8 +827,8 @@ function emitSegment(
   commandName: string | undefined,
   path: number | undefined,
   profileName: string | undefined,
-  defaultProfile: LineProfile | null,
-  profiles: Map<string, LineProfile>,
+  defaultProfile: BuildProfile | null,
+  profiles: Map<string, BuildProfile>,
   paths: PathMap | null,
   index: number,
   placement?: SweepPlacement,
@@ -905,7 +919,7 @@ function emitProfileSegment(
   builder: Builder,
   from: BuildFrame,
   to: BuildFrame,
-  profile: LineProfile,
+  profile: BuildProfile,
   paths: PathMap | null,
   path: number | undefined,
   index: number,
@@ -1074,9 +1088,10 @@ function emitProfileSegment(
     if (!direction) return;
     let prepared: ReturnType<typeof polygonCaps>;
     try {
-      prepared = profile.polygonStarts
+      profile.preparedCaps ??= profile.polygonStarts
         ? polygonCaps(profile.contours, profile.polygonStarts)
         : compoundProfile(profile.contours);
+      prepared = profile.preparedCaps;
     } catch (error) {
       fail('GEO-E005', error instanceof Error ? error.message : 'Invalid compound caps');
     }

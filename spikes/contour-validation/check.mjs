@@ -5,6 +5,8 @@ import { edgesOf, enumerate, inspect, methods } from './spatial.mjs';
 
 const probe = await loadProbe('Probe');
 const original = await loadProbe('Reference');
+const current = await loadProbe('Current');
+const engineFor = (name) => (name === 'current' ? current : name === 'all' ? original : probe);
 const variants = methods.filter((name) => name !== 'all');
 let seed = 0x11900300;
 const random = () => {
@@ -15,7 +17,7 @@ const int = (n) => Math.floor(random() * n);
 let accepted = 0;
 let rejected = 0;
 function classify(method, input) {
-  const engine = method === 'all' ? original : probe;
+  const engine = engineFor(method);
   engine.select(method);
   try {
     return engine
@@ -36,7 +38,7 @@ function compare(input, expected) {
   if (expected !== undefined) assert.equal(reference !== null, expected);
   if (reference) accepted++;
   else rejected++;
-  for (const name of variants)
+  for (const name of [...variants, 'current'])
     assert.deepEqual(classify(name, input), reference, `${name} sample ${accepted + rejected}`);
 }
 
@@ -138,6 +140,20 @@ function candidateCheck(rings, bands) {
         expected.push(i * edges.length + j);
     }
   }
+  const actual = [];
+  current.visitContourPairs(edges, (i, j) => actual.push(i * edges.length + j));
+  if (edges.length < 32) {
+    // Production directly visits every pair below the index threshold.
+    const all = [];
+    for (let i = 0; i < edges.length; i++)
+      for (let j = i + 1; j < edges.length; j++) all.push(i * edges.length + j);
+    assert.deepEqual(actual, all);
+  } else {
+    assert.deepEqual(
+      actual.sort((a, b) => a - b),
+      expected,
+    );
+  }
   for (const m of variants) {
     const pairs = [];
     enumerate(m, edges, (i, j) => pairs.push(i * edges.length + j), bands);
@@ -162,17 +178,18 @@ for (const { name, source } of models) {
   const expected = original.compileGeometry(source);
   assert.ok(expected.ok, JSON.stringify(expected.diagnostics));
   assert.ok(expected.geometry.positions.length > 0);
-  for (const m of variants) {
-    probe.select(m);
-    assert.deepEqual(probe.compileGeometry(source), expected, `${m} / ${name}`);
+  for (const m of [...variants, 'current']) {
+    const engine = engineFor(m);
+    engine.select(m);
+    assert.deepEqual(engine.compileGeometry(source), expected, `${m} / ${name}`);
   }
 }
 for (const body of [
   'VERTEX {} VERTEX {x 3 y 2} VERTEX {y 2} VERTEX {x 2}',
   'VERTEX {} VERTEX {x 1} VERTEX {} VERTEX {y 1}',
 ]) {
-  for (const m of methods) {
-    const engine = m === 'all' ? original : probe;
+  for (const m of [...methods, 'current']) {
+    const engine = engineFor(m);
     engine.select(m);
     const result = engine.compileGeometry(`startshape S
 rule S { MOVETO {} LINETO(P) {z 1} }
@@ -181,5 +198,5 @@ rule P { CONTOUR {${body} CLOSE} CAP }`);
   }
 }
 console.log(
-  `${accepted} accepted, ${rejected} rejected, 1,200 candidate sets, ${models.length} complete meshes and two GEO-E005 diagnostics agree for ${methods.join(', ')}.`,
+  `${accepted} accepted, ${rejected} rejected, 1,200 candidate sets, ${models.length} complete meshes and two GEO-E005 diagnostics agree for ${methods.join(', ')} and current production.`,
 );

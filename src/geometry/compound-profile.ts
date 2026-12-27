@@ -1,5 +1,7 @@
 import earcut from 'earcut';
 import type { LineProfileContour, LineProfilePoint } from '../ir/index.js';
+import { CONTOUR_EPSILON, visitContourPairs } from './contour-index.js';
+
 function at<T>(values: readonly T[], index: number): T {
   const value = values[index];
   if (value === undefined) throw Error('Invalid contour index');
@@ -50,42 +52,41 @@ function classifyContours(contours: readonly LineProfileContour[]) {
     r.xy.map((a, i) => ({ a, b: at(r.xy, (i + 1) % r.xy.length), k, i, n: r.xy.length })),
   );
   const on = (a: Point, b: Point, p: Point) =>
-    Math.abs(orient(a, b, p)) < 1e-10 &&
-    p[0] >= Math.min(a[0], b[0]) - 1e-10 &&
-    p[0] <= Math.max(a[0], b[0]) + 1e-10 &&
-    p[1] >= Math.min(a[1], b[1]) - 1e-10 &&
-    p[1] <= Math.max(a[1], b[1]) + 1e-10;
-  for (let i = 0; i < edges.length; i++) {
-    const a = at(edges, i);
+    Math.abs(orient(a, b, p)) < CONTOUR_EPSILON &&
+    p[0] >= Math.min(a[0], b[0]) - CONTOUR_EPSILON &&
+    p[0] <= Math.max(a[0], b[0]) + CONTOUR_EPSILON &&
+    p[1] >= Math.min(a[1], b[1]) - CONTOUR_EPSILON &&
+    p[1] <= Math.max(a[1], b[1]) + CONTOUR_EPSILON;
+  for (const a of edges) {
     if (Math.hypot(a.a[0] - a.b[0], a.a[1] - a.b[1]) < 1e-10)
       throw Error('Repeated contour vertex');
-    for (let j = i + 1; j < edges.length; j++) {
-      const b = at(edges, j);
-      const adjacent =
-        a.k === b.k && (Math.abs(a.i - b.i) === 1 || Math.abs(a.i - b.i) === a.n - 1);
-      if (adjacent) {
-        // Adjacent collinear reversal overlaps; straight continuation is valid.
-        const joint = a.b === b.a ? a.b : a.a;
-        const u = a.a === joint ? a.b : a.a;
-        const v = b.a === joint ? b.b : b.a;
-        if (
-          Math.abs(orient(u, joint, v)) < 1e-10 &&
-          (u[0] - joint[0]) * (v[0] - joint[0]) + (u[1] - joint[1]) * (v[1] - joint[1]) > 0
-        )
-          throw Error('Overlapping adjacent edges');
-        continue;
-      }
-      if (
-        on(a.a, a.b, b.a) ||
-        on(a.a, a.b, b.b) ||
-        on(b.a, b.b, a.a) ||
-        on(b.a, b.b, a.b) ||
-        (orient(a.a, a.b, b.a) * orient(a.a, a.b, b.b) < 0 &&
-          orient(b.a, b.b, a.a) * orient(b.a, b.b, a.b) < 0)
-      )
-        throw Error('Intersecting contours');
-    }
   }
+  visitContourPairs(edges, (i, j) => {
+    const a = at(edges, i);
+    const b = at(edges, j);
+    const adjacent = a.k === b.k && (Math.abs(a.i - b.i) === 1 || Math.abs(a.i - b.i) === a.n - 1);
+    if (adjacent) {
+      // Adjacent collinear reversal overlaps; straight continuation is valid.
+      const joint = a.b === b.a ? a.b : a.a;
+      const u = a.a === joint ? a.b : a.a;
+      const v = b.a === joint ? b.b : b.a;
+      if (
+        Math.abs(orient(u, joint, v)) < 1e-10 &&
+        (u[0] - joint[0]) * (v[0] - joint[0]) + (u[1] - joint[1]) * (v[1] - joint[1]) > 0
+      )
+        throw Error('Overlapping adjacent edges');
+      return;
+    }
+    if (
+      on(a.a, a.b, b.a) ||
+      on(a.a, a.b, b.b) ||
+      on(b.a, b.b, a.a) ||
+      on(b.a, b.b, a.b) ||
+      (orient(a.a, a.b, b.a) * orient(a.a, a.b, b.b) < 0 &&
+        orient(b.a, b.b, a.a) * orient(b.a, b.b, a.b) < 0)
+    )
+      throw Error('Intersecting contours');
+  });
   rings.sort((a, b) => Math.abs(b.area) - Math.abs(a.area));
   for (let i = 0; i < rings.length; i++) {
     const r = at(rings, i);

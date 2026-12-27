@@ -27,6 +27,11 @@ SPEC-1190. Classify each Boolean source with nonzero winding before
 clipping. Triangulate generated polygon groups separately so point
 contacts between regions do not weaken authored contour validation.
 
+SPEC-1200. Use direct validation below 32 edges, otherwise adaptive
+bands with a bounded sweep fallback. Preserve inclusive tolerance and
+adjacent reversal checks. Reuse prepared compound caps per normalized
+profile only within one geometry build.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,
