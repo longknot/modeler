@@ -170,6 +170,17 @@ function validateParamValues(value: unknown, path: string): void {
   }
 }
 
+function validateTrackInput(record: Record<string, unknown>, path: string): void {
+  const name = asString(record.name, `${path}.name`);
+  if (record.intervals !== undefined && (!name || !validIntervals(record.intervals)))
+    fail('IR-E002', path, 'Expected a named track and positive safe integer interval count');
+  if (record.component !== undefined) {
+    validateEnum(record.component, TRACK_COMPONENTS, `${path}.component`);
+    if (!name) fail('IR-E002', `${path}.name`, 'Expected a track name');
+  }
+  if (record.inverse !== undefined) asBoolean(record.inverse, `${path}.inverse`);
+}
+
 function validateRule(value: unknown, path: string, sources: Map<number, number>): void {
   const rule = asRecord(value, path);
   if (
@@ -188,18 +199,7 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
   asArray(rule.iterators, `${path}.iterators`).forEach((iterator, index) => {
     const iteratorPath = `${path}.iterators[${index}]`;
     const record = asRecord(iterator, iteratorPath);
-    const name = asString(record.name, `${iteratorPath}.name`);
-    if (record.intervals !== undefined && (!name || !validIntervals(record.intervals)))
-      fail(
-        'IR-E002',
-        iteratorPath,
-        'Expected a named track and positive safe integer interval count',
-      );
-    if (record.component !== undefined) {
-      validateEnum(record.component, TRACK_COMPONENTS, `${iteratorPath}.component`);
-      if (!name) fail('IR-E002', `${iteratorPath}.name`, 'Expected a track name');
-    }
-    if (record.inverse !== undefined) asBoolean(record.inverse, `${iteratorPath}.inverse`);
+    validateTrackInput(record, iteratorPath);
     if (record.connections !== undefined) {
       const links = asArray(record.connections, `${iteratorPath}.connections`);
       if (!links.length)
@@ -207,8 +207,8 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
       for (const [index, entry] of links.entries()) {
         const path = `${iteratorPath}.connections[${index}]`;
         const link = asRecord(entry, path);
-        if (!asString(link.name, `${path}.name`))
-          fail('IR-E002', `${path}.name`, 'Expected a guide name');
+        validateTrackInput(link, path);
+        if (!link.name) fail('IR-E002', `${path}.name`, 'Expected a guide name');
         if (link.radius !== undefined && asFiniteNumber(link.radius, `${path}.radius`) < 0)
           fail('IR-E002', `${path}.radius`, 'Expected a nonnegative radius');
       }

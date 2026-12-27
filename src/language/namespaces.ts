@@ -6,6 +6,7 @@ import type {
   Shape,
   ShapeItem,
   TopLevel,
+  TrackOperand,
   Transform,
 } from './ast.js';
 import { V1_COMMANDS } from './parser.js';
@@ -53,12 +54,7 @@ export class ModuleScope {
       case 'isosurface':
         return { ...item, name };
       case 'trackExpression':
-        return {
-          ...item,
-          name,
-          track: this.prefix + item.track,
-          ...(item.intervals && { intervals: this.numeric(item.intervals) }),
-        };
+        return { ...item, name, ...this.operand(item) };
       case 'preset':
         return {
           ...item,
@@ -84,6 +80,24 @@ export class ModuleScope {
             );
         });
     }
+  }
+
+  private operand(value: TrackOperand): TrackOperand {
+    return {
+      track: this.prefix + value.track,
+      trackSpan: value.trackSpan,
+      ...(value.component && { component: value.component }),
+      ...(value.inverse && { inverse: value.inverse }),
+      ...(value.intervals && { intervals: this.numeric(value.intervals) }),
+      ...(value.links && {
+        links: value.links.map((link) => ({
+          ...link,
+          guide: this.operand(link.guide),
+          ...(link.radius && { radius: this.numeric(link.radius) }),
+          ...(link.intervals && { intervals: this.numeric(link.intervals) }),
+        })),
+      }),
+    };
   }
 
   private numeric = (value: NumberLiteral | ParamReference): NumberLiteral | ParamReference =>

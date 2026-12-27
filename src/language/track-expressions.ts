@@ -5,6 +5,7 @@ import type {
   Shape,
   TopLevel,
   TrackExpression,
+  TrackOperand,
 } from './ast.js';
 import type { Span } from './token.js';
 
@@ -18,7 +19,10 @@ interface Binding {
   readonly sourceId: number;
 }
 
-type Operand = Pick<RuleIterator, 'name' | 'intervals' | 'component' | 'inverse'>;
+export const MAX_TRACK_LINKS = 64;
+type Modifiers = Pick<TrackOperand, 'intervals' | 'component' | 'inverse'>;
+type Operand = Modifiers & { readonly name: string };
+type Resolved = { operand: Operand; depth: number };
 type Failure = (message: string, span: Span, sourceId: number) => never;
 
 const ruleDirectives = new Set([
@@ -28,6 +32,45 @@ const ruleDirectives = new Set([
   'camerarule',
   'cameratarget',
 ]);
+
+// Only operand syntax is recursive and is bounded by the parser. Named
+// dependencies may be arbitrarily deep, so visit those on an explicit stack.
+function* references(value: TrackOperand): Generator<TrackOperand> {
+  yield value;
+  for (const link of value.links ?? []) yield* references(link.guide);
+}
+
+function* orderedBindings(definitions: Map<string, Binding>, rules: Set<string>, fail: Failure) {
+  const active = new Set<string>();
+  const done = new Set<string>();
+  const stack: { binding: Binding; refs: Generator<TrackOperand> }[] = [];
+  function enter(binding: Binding) {
+    active.add(binding.expr.name);
+    stack.push({ binding, refs: references(binding.expr) });
+  }
+
+  for (const binding of definitions.values()) {
+    if (done.has(binding.expr.name)) continue;
+    enter(binding);
+    for (let frame = stack.at(-1); frame; frame = stack.at(-1)) {
+      const { expr, sourceId } = frame.binding;
+      const next = frame.refs.next();
+      if (next.done) {
+        stack.pop();
+        active.delete(expr.name);
+        done.add(expr.name);
+        yield frame.binding;
+        continue;
+      }
+      const { track, trackSpan } = next.value;
+      if (done.has(track)) continue;
+      if (active.has(track)) fail(`Cyclic track binding "${track}"`, trackSpan, sourceId);
+      const child = definitions.get(track);
+      if (child) enter(child);
+      else if (!rules.has(track)) fail(`Unknown source track "${track}"`, trackSpan, sourceId);
+    }
+  }
+}
 
 /** Eliminate names before lowering, preserving the original iterator's clock and links. */
 export function bindTrackExpressions(
@@ -39,7 +82,9 @@ export function bindTrackExpressions(
 
   const rules = new Set<string>();
   const definitions = new Map<string, Binding>();
-  const resolved = new Map<string, Operand>();
+  const resolved = new Map<string, Resolved>();
+  const helpers: UnitStatement[] = [];
+  let nextHelper = 0;
   for (const { statement, sourceId } of units) {
     if (statement.kind === 'rule') rules.add(statement.name);
     if (statement.kind !== 'trackExpression') continue;
@@ -50,7 +95,12 @@ export function bindTrackExpressions(
 
   // Preserve exactly the order expressible inline. In particular, selecting
   // position after inversion differs from inverting just the position.
-  function combine(source: Operand, outer: Operand, span: Span, id: number): Operand {
+  function combine(
+    source: Operand,
+    outer: Pick<RuleIterator, 'name' | 'intervals' | 'component' | 'inverse'>,
+    span: Span,
+    id: number,
+  ): Operand {
     if (
       (outer.intervals && (source.intervals || source.component || source.inverse)) ||
       (outer.component && (source.component || source.inverse)) ||
@@ -69,44 +119,91 @@ export function bindTrackExpressions(
     };
   }
 
-  // Each expression has one dependency. Walk to a concrete rule or a
-  // resolved prefix and unwind iteratively, so long chains stay linear.
-  for (const name of definitions.keys()) {
-    if (resolved.has(name)) continue;
-    const pending: Binding[] = [];
-    const visiting = new Set<string>();
-    let current = name;
-    while (!resolved.has(current)) {
-      const binding = definitions.get(current);
-      if (!binding) break;
-      const { expr, sourceId } = binding;
-      visiting.add(current);
-      pending.push(binding);
-      if (visiting.has(expr.track))
-        fail(`Cyclic track binding "${expr.track}"`, expr.trackSpan, sourceId);
-      if (!rules.has(expr.track) && !definitions.has(expr.track))
-        fail(`Unknown source track "${expr.track}"`, expr.trackSpan, sourceId);
-      current = expr.track;
-    }
-    let operand: Operand = resolved.get(current) ?? { name: current };
-    for (const { expr, sourceId } of pending.reverse()) {
-      const { intervals, component, inverse } = expr;
-      operand = combine(
-        operand,
-        {
-          name: expr.track,
-          ...(component && { component }),
-          ...(inverse && { inverse }),
-          ...(intervals && {
-            intervals: { kind: 'number', value: count(intervals, sourceId), span: intervals.span },
-          }),
-        },
-        expr.span,
-        sourceId,
-      );
-      resolved.set(expr.name, operand);
-    }
+  function applyStage(
+    source: Operand,
+    stage: Modifiers,
+    span: Span,
+    id: number,
+    name: string,
+  ): Operand {
+    const { intervals, component, inverse } = stage;
+    return combine(
+      source,
+      {
+        name,
+        ...(component && { component }),
+        ...(inverse && { inverse }),
+        ...(intervals && {
+          intervals: { kind: 'number', value: count(intervals, id), span: intervals.span },
+        }),
+      },
+      span,
+      id,
+    );
   }
+
+  function resolve(value: TrackOperand, id: number): Resolved {
+    const base = resolved.get(value.track);
+    let depth = base?.depth ?? 0;
+    let operand = applyStage(
+      base?.operand ?? { name: value.track },
+      value,
+      value.trackSpan,
+      id,
+      value.track,
+    );
+    for (const link of value.links ?? []) {
+      const guide = resolve(link.guide, id);
+      const { span, radius } = link;
+      depth = 1 + Math.max(depth, guide.depth);
+      if (depth > MAX_TRACK_LINKS)
+        fail(`Connection depth exceeds ${MAX_TRACK_LINKS} at "${value.track}"`, span, id);
+
+      // Forward live constraints through an ordinary single-rule group.
+      // Sequential selection keeps the model's random sequence unchanged.
+      const name = `@connect.${nextHelper++}`;
+      const connection = {
+        ...guide.operand,
+        span,
+        ...(radius && { radius: radius.kind === 'number' ? radius.value : radius.name }),
+      };
+      const frame: Shape = {
+        kind: 'shape',
+        span,
+        items: [
+          {
+            kind: 'command',
+            name: 'FRAME',
+            span,
+            body: { kind: 'shape', items: [], span },
+          },
+        ],
+      };
+      helpers.push(
+        {
+          sourceId: id,
+          statement: {
+            kind: 'rule',
+            name,
+            span,
+            weight: 1,
+            fps: null,
+            body: frame,
+            iterators: [{ ...operand, mode: 'iterate', span, connections: [connection] }],
+          },
+        },
+        {
+          sourceId: id,
+          statement: { kind: 'selector', name, strategy: 'sequential', arg: null, span },
+        },
+      );
+      operand = applyStage({ name }, link, span, id, value.track);
+    }
+    return { operand, depth };
+  }
+
+  for (const { expr, sourceId } of orderedBindings(definitions, rules, fail))
+    resolved.set(expr.name, resolve(expr, sourceId));
 
   function requireRule(name: string | undefined, span: Span, id: number) {
     if (name && definitions.has(name))
@@ -152,11 +249,18 @@ export function bindTrackExpressions(
       continue;
     }
     const iterators = statement.iterators.map((item) => {
-      for (const link of item.connections ?? []) requireRule(link.name, link.span, sourceId);
-      const operand = resolved.get(item.name);
-      return operand ? { ...item, ...combine(operand, item, item.span, sourceId) } : item;
+      const source = resolved.get(item.name);
+      const connections = item.connections?.map((link) => {
+        const guide = resolved.get(link.name);
+        return guide ? { ...link, ...guide.operand } : link;
+      });
+      return {
+        ...item,
+        ...(source && combine(source.operand, item, item.span, sourceId)),
+        ...(connections && { connections }),
+      };
     });
     result.push({ sourceId, statement: { ...statement, iterators } });
   }
-  return result;
+  return result.concat(helpers);
 }

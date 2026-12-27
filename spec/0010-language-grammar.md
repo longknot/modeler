@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1170 — Extend track_rhs with nested stages and connect calls.
+
 SPEC-1160 — Add one-line named track expressions.
 
 SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
@@ -245,8 +247,9 @@ literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
 rule         = spline_rule | ordinary_rule | shared_rule | track_binding ;
 track_binding = "rule", ident, "=", track_rhs, newline ;
-track_rhs = ident | "~", ident | component, "(", ident, ")"
-          | "resample", "(", ident, ",", numeric_value, ")" ;
+track_rhs = [ "~" ], ( stage_path | component, "(", stage_path, ")" ) ;
+stage_path = base | "resample", "(", base, ",", numeric_value, ")" ;
+base = ident | "connect", "(", track_rhs, ",", track_rhs, [ ",", numeric_value ], ")" ;
 shared_rule  = "rule" , ident , ( "shared" , [ "rigid" ] | "rigid" , "shared" ) , shape ;
 spline_rule  = "rule" , ident , [ "fps" , numeric_value ] , [ "cyclic" ] , "spline" , "{", timed_frame, timed_frame, { timed_frame }, "}" ;
 timed_frame  = "FRAME", "(", signed, ")", "{", { transform }, "}" ;
@@ -666,6 +669,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1170 — Extend track_rhs with nested stages and connect calls.
 
 - 2026-12-27 — SPEC-1160 — Add one-line named track expressions.
 

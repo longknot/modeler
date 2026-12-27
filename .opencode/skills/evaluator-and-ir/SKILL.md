@@ -38,6 +38,11 @@ SPEC-1160. Named tracks are resolved during lowering. Consume ordinary
 iterator fields in SceneDef v1. Avoid recapturing keys through FRAME,
 which can change the closing interval, sampling order or timing.
 
+SPEC-1170. A connected expression generates one live forwarding rule
+with a sequential selector per connect. Preserve the RNG sequence and
+driver timing. Resolve all indexed guide keys including the return key
+after any guide resampling, selection and inversion.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

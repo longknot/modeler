@@ -737,8 +737,14 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
       ...(iterator.connections
         ? {
             connections: iterator.connections.map((link) => {
+              const guide = {
+                name: link.name,
+                ...(link.intervals && { intervals: lowerIntervals(link.intervals, context) }),
+                ...(link.component && { component: link.component }),
+                ...(link.inverse && { inverse: true }),
+              };
               let radius = link.radius;
-              if (radius === undefined) return { name: link.name };
+              if (radius === undefined) return guide;
               if (typeof radius === 'string') {
                 const resolved = constantParam(radius, context.bindings, link.span);
                 if (!resolved.ok) failParam(resolved.diagnostic, context.sourceId);
@@ -751,7 +757,7 @@ function lowerRule(rule: AstRule, context: LowerContext): IrRule {
                   link.span,
                   context.sourceId,
                 );
-              return { name: link.name, radius };
+              return { ...guide, radius };
             }),
           }
         : {}),

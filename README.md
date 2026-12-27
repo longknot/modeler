@@ -638,16 +638,36 @@ rule ROUTE fps 4 cyclic {
 
 A binding can name a track directly (`rule PATH = ROUTE`), resample it,
 select one of `position`, `rotation`, `scale`, `color` and `weight`, or
-invert it (`rule UNDO = ~PATH`). Put one declaration on each line. Chain
-names to combine operations in that order, using each step at most once.
-For example, `: POINTS` above means `: position(resample(ROUTE, $Count))`.
+invert it (`rule UNDO = ~PATH`). Put one declaration on each line. You can
+combine steps through names or nest calls directly. For example, the two
+bindings above can be replaced by one.
+
+```mdg
+rule POINTS = position(resample(ROUTE, $Count))
+```
+
+Within each stage, resample first, then select a component, then invert.
+Each operation is optional and can appear once. For example,
+`rule BACK = ~position(ROUTE)` negates just the translation.
 
 Bindings work with `*` and `:` and inherit the source timing. Use a
 procedural rule with `FRAME` to specify a new frame rate. Forward references
 and qualified names such as `Oak.SITES` work. Duplicate names, cycles and
-unsupported uses such as `POINTS {}` produce `LANG-E016`. A connection
-can still follow an operand, as in `: POINTS : connect(GUIDE)`. The guide
-must be a procedural track.
+unsupported uses such as `POINTS {}` produce `LANG-E016`.
+
+A connection starts a fresh stage. Its driver and guide can both be
+expressions. A named expression can also supply the guide in the existing
+`: POINTS : connect(GUIDE)` syntax.
+
+```mdg
+rule SLIDE = connect(position(DRIVER), resample(GUIDE, 32))
+rule SWING = rotation(connect(DRIVER, GUIDE))
+```
+
+The position in the first declaration comes from the driver before the
+projection. The rotation in the second comes from the guide after the
+projection. A guide uses all its sampled keys, including the return key of
+a closed loop. Nest at most 64 connections along a dependency path.
 
 ### Inverse tracks
 
@@ -732,7 +752,7 @@ rule GUIDE fps 1 spline {
   FRAME(0) {y 1.5}
   FRAME(1) {y 3}
 }
-rule PISTON * CRANK : connect(GUIDE, $Reach) { FRAME {} }
+rule PISTON = connect(CRANK, GUIDE, $Reach)
 
 rule SCENE { PIN {} HEAD {} }
 rule PIN : CRANK { BALL {s .1 R .1 G .8 B .9} }
@@ -746,11 +766,15 @@ interpolated orientation, scale, color and weight. Orienting a rod toward that
 point is a separate operation. You can chain links by appending another
 `: connect(OTHER, length)`.
 
-A single linked star with only `FRAME {}` forwards the driver clock.
-`: PISTON` samples the driver first and solves the constraint at playback time.
-Use `* PISTON` for one pose per driver key. An explicit `fps` on PISTON
-retimes those keys. You can also write `rule HEAD : CRANK : connect(GUIDE, 2.18)`
-directly. A more complex track body bakes ordinary keyframes.
+`: PISTON` samples the driver first and solves the constraint at playback
+time. Use `* PISTON` for one pose per driver key. The equivalent procedural
+form is `rule PISTON * CRANK : connect(GUIDE, $Reach) { FRAME {} }`. Use
+that form to specify a new `fps` before the body. A more complex track body
+bakes ordinary keyframes.
+
+Order matters. `connect(resample(CRANK, 48), GUIDE, $Reach)` keeps solving
+at playback time. `resample(PISTON, 48)` follows the polyline through the
+solved poses and can depart from the constraint between keys.
 
 The link holds relative to the sampled path. For example, the crank pin
 travels along short chords between keys. Increase the crank sampling rate
@@ -781,7 +805,7 @@ rule LIGHTS { LIGHT {x -2 y 2 z -3 R 1 G 1 B 1} }
 rule POSE { FRAME {} }
 rule DRIVER fps 16 { 32*[rz -11.25] POSE {y 1} }
 rule GUIDE { POSE {x -1 rz -15} POSE {x 1 rz 15} }
-rule SWING * DRIVER : connect(GUIDE) { FRAME {} }
+rule SWING = connect(DRIVER, GUIDE)
 
 rule SCENE { BALL {s .1 R 1 G .6 B .2} PENDULUM {} }
 rule PENDULUM : rotation(SWING) {

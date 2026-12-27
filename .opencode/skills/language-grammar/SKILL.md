@@ -47,9 +47,14 @@ the optional simple alias in the import AST and span. Preserve dotted
 identifiers and parameter references for semantic binding.
 
 SPEC-1160. Parse a one-line `rule NAME = expression` as TrackExpression.
-Keep binding and track spans. Only one operation per declaration is allowed.
+Keep binding and track spans.
 Chained names lower to existing iterator operands in resample, component,
 inverse order. Preserve existing inline syntax.
+
+SPEC-1170. Parse nested operations in one-line track declarations.
+Each connect has a driver, guide and optional radius. Preserve the spans
+of driver and guide names, numeric operands and links. Keep inline
+iterator grammar separate. Use MAX_TRACK_LINKS for nesting.
 
 ## Approach
 

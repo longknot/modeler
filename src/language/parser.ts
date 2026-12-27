@@ -28,6 +28,7 @@ import type {
   ShapeItem,
   TopLevel,
   TrackExpression,
+  TrackOperand,
   Transform,
 } from './ast.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -35,6 +36,7 @@ import { ParseFailure, fail } from './diagnostics.js';
 import { parseExpressionTokens } from './expression.js';
 import { lex } from './lexer.js';
 import { type Span, type Token, makeSpan } from './token.js';
+import { MAX_TRACK_LINKS } from './track-expressions.js';
 import { ANGLE_UNITS, DEFAULT_ANGLE_MODE, isAngleUnit, toRadians } from './units.js';
 
 export type ParseResult =
@@ -471,38 +473,82 @@ class Parser {
     return intervals;
   }
 
+  private parseRadius(): NumberLiteral | ParamReference | undefined {
+    if (!this.isPunctuation(',')) return undefined;
+    this.advance();
+    const radius = this.parseNumericArgument();
+    if (radius.kind === 'number' && (!Number.isFinite(radius.value) || radius.value < 0))
+      fail('LANG-E013', 'Connection radius must be finite and nonnegative', radius.span);
+    return radius;
+  }
+
   private parseTrackExpression(start: Token, name: Token): TrackExpression {
     this.advance(); // =
-    const inverse = this.isPunctuation('~');
-    if (inverse) this.advance();
-    let track = this.expectIdentifier();
-    let end = track;
-    let component: TrackComponent | undefined;
-    let intervals: TrackExpression['intervals'];
-    if (!inverse && this.isPunctuation('(')) {
-      const op = track;
-      this.advance();
-      track = this.expectIdentifier();
-      if (op.text === 'resample') intervals = this.parseIntervals();
-      else {
-        component = TRACK_COMPONENTS.find((name) => name === op.text);
-        if (!component) fail('LANG-E014', 'Unknown track operation', op.span);
-      }
-      end = this.expectPunctuation(')');
-    }
+    const { operand, end } = this.parseTrackOperand(0);
     if (end.span.line !== start.span.line)
       fail('LANG-E014', 'Track expressions must be on one line', end.span);
     this.assertLineEnd(end.span, 'LANG-E014');
     return {
       kind: 'trackExpression',
       name: name.text,
-      track: track.text,
-      trackSpan: track.span,
-      ...(intervals && { intervals }),
-      ...(component && { component }),
-      ...(inverse && { inverse: true }),
+      ...operand,
       span: makeSpan(start.span, end.span),
     };
+  }
+
+  private parseTrackOperand(depth: number): { operand: TrackOperand; end: Token } {
+    const inverse = this.isPunctuation('~');
+    if (inverse) this.advance();
+    let token = this.expectIdentifier();
+    const component = this.isPunctuation('(')
+      ? TRACK_COMPONENTS.find((name) => name === token.text)
+      : undefined;
+    if (component) {
+      this.advance();
+      token = this.expectIdentifier();
+    }
+    const resample = token.text === 'resample' && this.isPunctuation('(');
+    if (resample) {
+      this.advance();
+      token = this.expectIdentifier();
+    }
+
+    let end = token;
+    let connection:
+      | {
+          driver: TrackOperand;
+          guide: TrackOperand;
+          radius: NumberLiteral | ParamReference | undefined;
+          span: Span;
+        }
+      | undefined;
+    if (this.isPunctuation('(')) {
+      if (token.text !== 'connect')
+        fail('LANG-E014', 'Expected a track name or connect', token.span);
+      if (depth >= MAX_TRACK_LINKS)
+        fail('LANG-E005', 'Track connection depth exceeded', token.span);
+      this.advance();
+      const driver = this.parseTrackOperand(depth + 1).operand;
+      this.expectPunctuation(',');
+      const guide = this.parseTrackOperand(depth + 1).operand;
+      const radius = this.parseRadius();
+      end = this.expectPunctuation(')');
+      connection = { driver, guide, radius, span: makeSpan(token.span, end.span) };
+    }
+    const intervals = resample ? this.parseIntervals() : undefined;
+    if (resample) end = this.expectPunctuation(')');
+    if (component) end = this.expectPunctuation(')');
+    const modifiers = {
+      ...(intervals && { intervals }),
+      ...(component && { component }),
+      ...(inverse && { inverse: true as const }),
+    };
+    if (!connection)
+      return { operand: { track: token.text, trackSpan: token.span, ...modifiers }, end };
+
+    const { driver, guide, radius, span } = connection;
+    const link = { guide, ...(radius && { radius }), span, ...modifiers };
+    return { operand: { ...driver, links: [...(driver.links ?? []), link] }, end };
   }
 
   private parseRule(): Rule | TrackExpression {
@@ -553,14 +599,8 @@ class Parser {
         this.advance();
         this.expectPunctuation('(');
         const guide = this.expectIdentifier();
-        let radius: number | string | undefined;
-        if (this.isPunctuation(',')) {
-          this.advance();
-          const value = this.parseNumericValue();
-          if (value.kind === 'number' && (!Number.isFinite(value.value) || value.value < 0))
-            fail('LANG-E013', 'Connection radius must be finite and nonnegative', value.span);
-          radius = value.kind === 'number' ? value.value : value.name;
-        }
+        const value = this.parseRadius();
+        const radius = value?.kind === 'number' ? value.value : value?.name;
         end = this.expectPunctuation(')');
         connections.push({
           name: guide.text,

@@ -691,7 +691,7 @@ class EvalState {
     return frame;
   }
 
-  private iteratorSource(clause: RuleIterator): Track {
+  private iteratorSource(clause: Pick<RuleIterator, 'name' | 'intervals'>): Track {
     const source = this.collectTrack(clause.name);
     const count = clause.intervals;
     if (count === undefined) return source;
@@ -720,7 +720,18 @@ class EvalState {
     }
     const connections = [...(source.connections ?? [])];
     for (const [index, link] of clause.connections.entries()) {
-      const frames = resolvedKeys(this.collectTrack(link.name));
+      // Guides use their complete indexed polyline, including a resampled
+      // return key. Inversion is per key, never a timed attachment.
+      const guide = this.iteratorSource(link);
+      const frames = resolvedKeys(
+        link.component || link.inverse
+          ? {
+              ...guide,
+              ...(link.component && { component: link.component }),
+              ...(link.inverse && { inverse: true }),
+            }
+          : guide,
+      );
       connections.push({
         name: link.name,
         radius: link.radius,

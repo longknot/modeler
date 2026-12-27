@@ -28,6 +28,9 @@ one-import-per-key rule even when different keys resolve to one URI.
 SPEC-1160. Qualify track bindings, their sources and count parameters
 in the declaring scope. Validate counts there even for unused bindings.
 
+SPEC-1170. Qualify both sides of connected expressions and every radius
+and count. Traverse named dependencies iteratively, including guide edges.
+
 ## Principles
 
 - **No text substitution.** Values are typed data bound during

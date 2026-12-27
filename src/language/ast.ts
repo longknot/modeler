@@ -28,15 +28,26 @@ export interface MaterialDeclaration {
   readonly span: Span;
 }
 
-/** A named iterator operand. The source remains a rule or another binding. */
-export interface TrackExpression {
-  readonly kind: 'trackExpression';
-  readonly name: string;
-  readonly track: string;
-  readonly trackSpan: Span;
+interface TrackModifiers {
   readonly intervals?: NumberLiteral | ParamReference;
   readonly component?: TrackComponent;
   readonly inverse?: true;
+}
+
+/** Modifiers on each link apply after solving that link. */
+export interface TrackOperand extends TrackModifiers {
+  readonly track: string;
+  readonly trackSpan: Span;
+  readonly links?: readonly (TrackModifiers & {
+    readonly guide: TrackOperand;
+    readonly radius?: NumberLiteral | ParamReference;
+    readonly span: Span;
+  })[];
+}
+
+export interface TrackExpression extends TrackOperand {
+  readonly kind: 'trackExpression';
+  readonly name: string;
   readonly span: Span;
 }
 
@@ -62,11 +73,11 @@ export interface Rule {
 export interface RuleIterator {
   readonly intervals?: NumberLiteral | ParamReference;
   readonly component?: TrackComponent;
-  readonly connections?: readonly {
+  readonly connections?: readonly (TrackModifiers & {
     readonly name: string;
     readonly radius?: number | string;
     readonly span: Span;
-  }[];
+  })[];
   readonly inverse?: boolean;
   readonly name: string;
   readonly mode: 'attach' | 'iterate';

@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Nested and connected track expressions — 2026-12-27
+
+- SPEC-1170 extends named track expressions with nested calls and
+  connect(driver, guide[, radius]). Projection omits the radius. Preserve
+  explicit zero and solve between keys. Each connection starts a fresh
+  resample, component and inverse stage. Limit connected paths to 64.
+  Named bindings can also supply guides in procedural suffixes.
+- A generated forwarding rule and sequential selector per connection
+  preserve live timing and random choices. Keep all indexed guide keys,
+  including the closing edge. Guide modifiers are optional in SceneDef v1.
+  Use an explicit stack for named dependencies on either input.
+- Independent specification and conformance reviews passed. All five
+  requirements have library coverage. Node 24 npm run check passed
+  (1,311 tests passed, 21 skipped). ESM and UMD comparisons matched
+  three README examples and the original versus rewritten projected
+  pendulum, robotic arm and Infinite Clockwork at five seeks each.
+- No open Phase 2 questions. The next design step is profile-valued
+  expressions for LINETO. Specify open versus filled profile behavior
+  before considering Boolean operations.
+- Local library work only. Gallery sources are unchanged. No version
+  bump, publication or push. Preserve unrelated untracked spikes and
+  the pre-existing RND-R215 workspace report hunk.
+
+## Historical handovers
+
 ### Named track expressions — 2026-12-27
 
 - SPEC-1160 adds one-line `rule NAME = expression` declarations. The language
@@ -27,8 +52,6 @@
   order before extending it. Geometry queries remain separate.
 - Library changes only. No release, push or version bump. Preserve untracked
   spikes and the existing RND-R215 workspace report change.
-
-## Historical handovers
 
 ### Optional MDG namespaces — 2026-12-27
 

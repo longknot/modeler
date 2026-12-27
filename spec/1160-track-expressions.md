@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1170 — Allow nested calls and derived guides. Connections begin new stages and lower to live forwarding rules. This supersedes the original one-operation and procedural-guide restrictions.
+
 Bind an existing iterator operand to a name with `rule PATH = resample(ROUTE, 48)`.
 Consumers can share that definition without building a fresh FRAME track.
 
@@ -21,9 +23,10 @@ recapturing its keys can lose its closing interval or change its playback rate.
 
 ## Goals and Non-goals
 
-Phase one names track operands usable with * and :. Keep the existing
-animation model. Defer nested calls in the expression, general operators,
-connect expressions, geometry queries and new runtime value kinds.
+Phase one names track operands usable with * and :. SPEC-1170 extends
+these bindings with nested calls and connections. Keep the existing
+animation model. Defer general operators, geometry queries and new runtime
+value kinds.
 
 ## Terminology
 
@@ -41,8 +44,9 @@ A binding names an immutable operand. The source is the ordinary rule group
 
 ```ebnf
 track_binding = "rule", ident, "=", track_rhs, newline ;
-track_rhs = ident | "~", ident | component, "(", ident, ")"
-          | "resample", "(", ident, ",", numeric_value, ")" ;
+track_rhs = [ "~" ], ( stage_path | component, "(", stage_path, ")" ) ;
+stage_path = base | "resample", "(", base, ",", numeric_value, ")" ;
+base = ident | "connect", "(", track_rhs, ",", track_rhs, [ ",", numeric_value ], ")" ;
 component = "position" | "rotation" | "scale" | "color" | "weight" ;
 ```
 
@@ -51,9 +55,10 @@ Also reserve the remaining built-in commands (including profile commands)
 for procedural use. Operation names are contextual, exact lowercase.
 Expose TrackExpression in the language entry point and TopLevel union.
 It has kind trackExpression, name, track (source identifier string), span
-from rule through the last token, trackSpan for the source identifier, and
-at most one of inverse (true), component (TrackComponent) or intervals
-(NumberLiteral or ParamReference). No procedural body or header modifiers.
+from rule through the last token and trackSpan for the source identifier.
+Optional fields include inverse (true), component (TrackComponent), intervals
+(NumberLiteral or ParamReference) and links under SPEC-1170.
+No procedural body or header modifiers.
 
 ## Semantics
 
@@ -74,8 +79,9 @@ at the source and ending at the use. Allow aliases at any point. Allow
 at most one resample, then at most one component, then at most one inversion,
 each optional, matching the inline operand grammar. Reject any other ordering
 or duplication rather than commuting operations or baking keys. Keep any
-existing connection suffix on the consumer. Its guide must be an ordinary
-rule. No new inline syntax. A binding cannot be invoked as a command,
+existing connection suffix on the consumer. SPEC-1170 also accepts a
+binding as its guide and restarts the operation order after each link.
+A binding cannot be invoked as a command,
 sample target, line profile, rail, startshape, linerule, lightrule, camerarule
 or cameratarget. Check these references even in unused rules, including
 nested shapes. Scene directives discarded by SPEC-1150 have no effect.
@@ -84,8 +90,9 @@ nested shapes. Scene directives discarded by SPEC-1150 have no effect.
 
 Preserve the AST and source table. Elide bindings from SceneDef v1. Replace
 each use with the resolved name, intervals, component and inverse on the
-existing RuleIterator, retaining its mode and connections. No synthetic rule,
-new runtime cache, additional RNG draw or new scene version. Existing
+existing RuleIterator, retaining its mode and connections. Only SPEC-1170
+connections generate helper rules. No new runtime cache, additional RNG
+draw or new scene version. Existing
 SPEC-0880, 0910 and 1030 govern clocks, indexed and timed reads,
 interpolation before inversion, bounds, resource budgets and caching.
 
@@ -131,6 +138,8 @@ An opt-in MDG extension. No legacy text expansion or runtime change.
 General expression composition and other consumers are deferred.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1170 — Allow nested calls and derived guides. Connections begin new stages and lower to live forwarding rules. This supersedes the original one-operation and procedural-guide restrictions.
 
 - 2026-12-27 — Verified with npm run check and the README example.
   Named and inline operands produced matching geometry in ESM and UMD

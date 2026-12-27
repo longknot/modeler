@@ -52,12 +52,15 @@ export interface Rule {
 export const TRACK_COMPONENTS = ['rotation', 'position', 'scale', 'color', 'weight'] as const;
 export type TrackComponent = (typeof TRACK_COMPONENTS)[number];
 
-export interface RuleIterator {
+interface TrackInput {
   readonly intervals?: number;
   readonly component?: TrackComponent;
-  readonly connections?: readonly { readonly name: string; readonly radius?: number }[];
   readonly inverse?: boolean;
   readonly name: string;
+}
+
+export interface RuleIterator extends TrackInput {
+  readonly connections?: readonly (TrackInput & { readonly radius?: number })[];
   readonly mode: 'attach' | 'iterate';
 }
 
