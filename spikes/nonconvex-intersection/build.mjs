@@ -7,11 +7,12 @@ import { examples, fork } from './cases.mjs';
 import { decode } from './decode.mjs';
 import { draw } from './draw.mjs';
 import { auditComponents, intersect, operand, output } from './intersect.mjs';
+import { nestedCases } from './nested.mjs';
 const here = (file) => new URL(file, import.meta.url);
 const read = (file) => readFile(here(file), 'utf8');
 // Read positions back from the actual GLB. Attribute seams may have
 // different indices even when the Float32 coordinates are identical.
-function topology(glb) {
+function decodedShells(glb) {
   const vertices = [];
   const ids = new Map();
   const triangles = decode(glb).faces.map((t) =>
@@ -24,7 +25,10 @@ function topology(glb) {
       return ids.get(key);
     }),
   );
-  return auditComponents(vertices, triangles).map((p) => p.genus);
+  return auditComponents(vertices, triangles);
+}
+function topology(glb) {
+  return decodedShells(glb).map((p) => p.genus);
 }
 const a = operand(fork);
 const cases = {};
@@ -85,4 +89,37 @@ await page(
   'vase-template.html',
   `const cuts=${JSON.stringify(cuts)};\n${decode.toString()}`,
   'vase-view.mjs',
+);
+
+const stages = {};
+for (const { id, title, full, half } of nestedCases()) {
+  const files = [];
+  for (const result of [full, half]) {
+    const glb = Buffer.from(exportGLB(output(result))).toString('base64');
+    const signature = (p) => [p.depth, p.parent, p.genus, p.volume];
+    assert.deepEqual(decodedShells(glb).map(signature), result.parts.map(signature));
+    files.push(glb);
+  }
+  // The symmetry cut opens every cavity, leaving one skin per solid.
+  const owner = new Map();
+  half.parts.forEach(({ skin }, i) => {
+    for (const t of skin) owner.set(t, i);
+  });
+  const faces = half.faces.map((t) => [owner.get(t), ...t.map((j) => cartesian(half.vertices[j]))]);
+  const section = faces.filter((_, i) => half.origins[i].input === 1);
+  stages[id] = {
+    title,
+    faces,
+    section,
+    files,
+    volumes: full.parts.map((p) => number(p.volume)),
+    total: number(full.volume),
+    solids: full.solids.length,
+  };
+}
+await page(
+  'nested.html',
+  'nested-template.html',
+  `const stages=${JSON.stringify(stages)};`,
+  'nested-view.mjs',
 );

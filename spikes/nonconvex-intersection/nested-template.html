@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nested shells · modeler.js</title>
+<style>/*CSS*/
+#slice {cursor:default}
+#formula {font:600 16px monospace; color:#145e57}
+nav button[aria-pressed=true] {background:#145e57}
+@media(max-width:720px){nav {grid-template-columns:1fr} .tools {grid-column:1} .stats{flex-wrap:wrap}}
+</style>
+<main>
+<header>
+<div><small>MODELER.JS &nbsp; / &nbsp; GEOMETRY LAB</small>
+<h1>Nested shells</h1></div>
+<a href="index.html">Fork examples ↗</a>
+</header>
+<nav aria-label="Construction stage">
+<button id="hollow">1 &nbsp; Subtract cavity</button>
+<button id="island">2 &nbsp; Add inner solid</button>
+<button id="nested">3 &nbsp; Hollow the core</button>
+<div class="tools"><label><input id="edges" type="checkbox"> Mesh edges</label>
+<button id="reset">Reset view</button></div>
+</nav>
+<section>
+<div class="panes">
+<figure><figcaption>01 &nbsp; Cutaway · drag to rotate</figcaption><canvas width="920" height="800" id="result" tabindex="0" aria-label="Half solid, drag or use arrow keys to rotate"></canvas></figure>
+<figure><figcaption>02 &nbsp; Central section · dark areas are empty</figcaption><canvas width="920" height="800" id="slice" aria-label="Cross section through the centre"></canvas></figure>
+</div>
+<div class="stats" aria-live="polite">
+<span><b id="solids"></b> solids</span>
+<span><b id="shells"></b> shells</span>
+<span><b id="cavities"></b> cavities</span>
+<span><b id="volume"></b> full volume</span>
+</div>
+</section>
+<footer>
+<div><div id="formula"></div><span id="note"></span></div>
+<div class="legend"><a id="full" download>Full GLB ↓</a><a id="half" download>Cutaway GLB ↓</a></div>
+</footer>
+</main>
+<script>
+/*SCRIPT*/
+</script>
+</html>

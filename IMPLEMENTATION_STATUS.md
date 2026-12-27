@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Nested shells in the Boolean experiment — 2026-12-27
+
+- Open spikes/nonconvex-intersection/nested.html offline. Three stages
+  show an enclosed cavity, an island and a hollow island. The four
+  boundaries contribute 216 − 64 + 8 − 1 = 159. The two solids have
+  volumes 152 and 7. Both full and half GLBs can be downloaded.
+- The spike establishes shell separation with exact triangle axes,
+  determines parent and depth by parity, audits winding against depth,
+  and groups cavity volumes with their immediate outer boundary.
+  asOperand retains exact indexed positions when chaining selections.
+  The shared tetra-section audit checks cavity orientation separately.
+  Production geometry, MDG syntax and the public API are unchanged.
+- Verified all fork cases including subtraction of the enclosed box.
+  Nested tests cover two successive transverse section cuts, siblings
+  in overlapping bounds, a genus-two cavity, rejected contacts, empty
+  results and exact volumes. Sweep and tetra-section checks, Khronos
+  validation, offline Chromium and full library checks passed (1,357 passed, 21 skipped).
+- Next address coplanar surface cases separately. Point and edge contacts
+  between operands, self-intersections within one shell and general
+  input validation remain open. Keep Float32 research deferred.
+  Preserve unrelated RND-R215 workspace report edit and untracked spikes.
+  No push.
+
+## Historical handovers
+
 ### Shared solid edges and Boolean selection — 2026-12-27
 
 - SPEC-1240 adds private src/geometry/solids helpers for exact indexed
@@ -25,8 +50,6 @@
   detection and general contact remain separate. Defer Float32 research.
   Preserve unrelated RND-R215 workspace report edit and untracked spikes.
   No push.
-
-## Historical handovers
 
 ### Compound cap boundaries — 2026-12-27
 

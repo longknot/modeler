@@ -122,6 +122,41 @@ try {
   }
   await page.setViewportSize({ width: 375, height: 812 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.goto(new URL('nested.html', import.meta.url).href);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1180, height: 850 });
+  for (const [id, volume, solids, shells, center] of [
+    ['hollow', '152', '1', '2', 0],
+    ['island', '160', '2', '3', 255],
+    ['nested', '159', '2', '4', 0],
+  ]) {
+    await page.click(`#${id}`);
+    assert.equal(await page.textContent('#volume'), volume);
+    assert.equal(await page.textContent('#solids'), solids);
+    assert.equal(await page.textContent('#shells'), shells);
+    assert.equal(
+      await page
+        .locator('#slice')
+        .evaluate((c) => c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[3]),
+      center,
+    );
+    if (process.argv[5])
+      await page.screenshot({ path: `${process.argv[5]}${id}.png`, fullPage: true });
+    for (const name of ['full', 'half']) {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click(`#${name}`)]);
+      assert.equal(download.suggestedFilename(), `${id}-${name}.glb`);
+      const bytes = await readFile(await download.path());
+      assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
+      assert.equal(bytes.readUInt32LE(8), bytes.length);
+    }
+  }
+  const sectionStart = await snap();
+  await canvas.press('ArrowLeft');
+  assert.notEqual(await snap(), sectionStart);
+  await page.click('#reset');
+  assert.equal(await snap(), sectionStart);
+  await page.check('#edges');
+  assert.notEqual(await snap(), sectionStart);
   assert.deepEqual(errors, []);
   console.log('Offline rendering, controls, responsive layout and GLB download passed');
 } finally {

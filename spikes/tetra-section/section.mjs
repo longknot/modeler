@@ -206,6 +206,16 @@ export function auditSurface(vertices, triangles, convex = false) {
   return { volume, edges: edges.size, euler, genus };
 }
 
+// A cavity must satisfy the same strict shell checks with the opposite
+// orientation. Keep its negative contribution to the material volume.
+export function auditBoundary(vertices, triangles, depth = 0) {
+  if (depth % 2 === 0) return auditSurface(vertices, triangles);
+  const reversed = triangles.map(([a, b, c]) => [a, c, b]);
+  const shell = auditSurface(vertices, reversed);
+  const [n, d] = shell.volume;
+  return { ...shell, volume: [-n, d] };
+}
+
 // Decode the actual expanded streams. Only accept bit-identical copies
 // of each registered position. Recheck orientation and measure drift
 // exactly on the rounded coordinates, which may no longer be coplanar.
@@ -241,7 +251,8 @@ export function auditBuffers({ vertices, parts, volume }) {
         'Float32 zero area or reversed face',
       );
     }
-    const shell = auditShell(decoded, triangles, false, part.genus);
+    const shell = auditBoundary(decoded, triangles, part.depth);
+    check(shell.genus === (part.genus ?? 0), 'Euler characteristic');
     total = sum(total, shell.volume);
     maxPartError = Math.max(maxPartError, relative(shell.volume, part.volume));
   }

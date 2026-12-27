@@ -19,8 +19,9 @@ import {
   projection,
 } from '../folded-seam/fold.mjs';
 import { expand } from '../mdg-intersection/adapter.mjs';
-import { auditSurface, emit, planeOf } from '../tetra-section/section.mjs';
+import { auditBoundary, emit, planeOf } from '../tetra-section/section.mjs';
 import { stabilize } from './diagonals.mjs';
+import { groupSolids, nesting } from './shells.mjs';
 import { pairs, rayCandidates, tree } from './spatial.mjs';
 
 function check(ok, why) {
@@ -71,7 +72,7 @@ function groups(faces) {
 }
 
 // Winding cannot be inferred by testing a concave shell against its own
-// planes. Propagate it across edges, then choose positive signed volume.
+// planes. Propagate it across edges, then orient by nesting depth.
 export function operand(source) {
   const r = buildIntermediateGeometry(stream(source));
   check(r.ok, JSON.stringify(r.diagnostics));
@@ -87,20 +88,31 @@ export function operand(source) {
   return { ...orient(vertices, original), original, buffers: expandGeometry(m) };
 }
 
-export function orient(vertices, original) {
-  const { parts, reverse } = groups(original);
-  check(parts.length === 1, 'expected one connected shell');
-  const faces = original.map((t, i) => (reverse.get(i) ? t.slice().reverse() : t.slice()));
-  let sum = [0n, 1n];
-  for (const t of faces) {
-    const [a, b, c] = t.map((i) => vertices[i]);
-    sum = add(sum, [dot(a, cross(b, c)), a[3] * b[3] * c[3]]);
-  }
-  if (sum[0] < 0n) for (const t of faces) t.reverse();
-  const { volume, genus, euler } = auditSurface(vertices, faces);
+function prepared(vertices, faces, parts) {
   const triangles = faces.map((t) => t.map((i) => vertices[i]));
   const planes = triangles.map((t) => planeOf(...t));
-  return { vertices, faces, volume, triangles, planes, genus, euler };
+  const volume = parts.reduce((s, p) => add(s, p.volume), [0n, 1n]);
+  const solids = groupSolids(parts);
+  const topology = parts.length === 1 ? { genus: parts[0].genus, euler: parts[0].euler } : {};
+  return { vertices, faces, triangles, planes, volume, parts, solids, ...topology };
+}
+
+export function orient(vertices, original) {
+  check(original.length > 0, 'empty operand');
+  const { parts, reverse } = groups(original);
+  const faces = original.map((t, i) => (reverse.get(i) ? t.slice().reverse() : t.slice()));
+  return prepared(vertices, faces, components(vertices, faces, parts, true));
+}
+
+// Keep exact coordinates through a chain. Expanded attributes follow the
+// selected face and corner order, even after a cut reversed the winding.
+export function asOperand(result) {
+  const { vertices, faces, parts } = result;
+  return {
+    ...prepared(vertices, faces, parts),
+    original: faces,
+    buffers: faces.length ? output(result) : null,
+  };
 }
 
 function section(tri, plane) {
@@ -260,22 +272,42 @@ function* exhaustive(a, b) {
 }
 
 export function auditComponents(vertices, faces) {
-  // A vertex shared only at a point would have separate fans that
-  // each pass an isolated component audit.
+  return components(vertices, faces, groups(faces).parts, false);
+}
+
+function components(vertices, faces, groupsByEdge, normalize) {
   const claimed = new Set();
-  return groups(faces)
-    .parts.map((indices) => {
+  const ordered = groupsByEdge
+    .map((indices) => {
       const skin = indices.map((i) => faces[i]);
-      const { volume, genus, euler } = auditSurface(vertices, skin);
       const ids = [...new Set(skin.flat())];
       for (const i of ids) {
         check(!claimed.has(i), 'components share a vertex');
         claimed.add(i);
       }
-      const box = bounds(ids.map((i) => vertices[i]));
-      return { skin, cap: [], volume, bounds: box, genus, euler };
+      return { skin, bounds: bounds(ids.map((i) => vertices[i])) };
     })
     .sort((l, r) => l.bounds[0][0] - r.bounds[0][0]);
+  const hierarchy = nesting(
+    vertices,
+    ordered.map((p) => p.skin),
+    inside,
+  );
+  return ordered.map(({ skin, bounds }, i) => {
+    const { depth, parent } = hierarchy[i];
+    // Repair arbitrary input winding only. A computed Boolean boundary
+    // must already have the correct sign or selection has failed.
+    if (normalize) {
+      let sum = [0n, 1n];
+      for (const t of skin) {
+        const [a, b, c] = t.map((id) => vertices[id]);
+        sum = add(sum, [dot(a, cross(b, c)), a[3] * b[3] * c[3]]);
+      }
+      if (sum[0] < 0n !== (depth % 2 === 1)) for (const t of skin) t.reverse();
+    }
+    const { volume, genus, euler } = auditBoundary(vertices, skin, depth);
+    return { skin, cap: [], bounds, volume, genus, euler, depth, parent };
+  });
 }
 
 export function intersect(a, b, options) {
@@ -285,9 +317,10 @@ export function intersect(a, b, options) {
 // Split and classify once, retaining source triangle IDs for every operation.
 export function partition(a, b, { indexed = true, stats = {}, indexAudit = indexed } = {}) {
   const inputs = [a, b];
-  const trees = indexed ? inputs.map((m) => tree(m.triangles)) : [];
+  const useIndex = indexed && a.faces.length && b.faces.length;
+  const trees = useIndex ? inputs.map((m) => tree(m.triangles)) : [];
   Object.assign(stats, { flips: 0, rays: 0, rayTests: 0, allRayTriangles: 0 });
-  const candidates = indexed ? pairs(trees[0], trees[1], stats) : exhaustive(a, b);
+  const candidates = useIndex ? pairs(trees[0], trees[1], stats) : exhaustive(a, b);
   const cuts = inputs.map((m) => m.faces.map(() => []));
   const segments = [];
   for (const [i, j] of candidates) {
@@ -367,6 +400,7 @@ function assemble(op, inputs, segments, fragments) {
     origins,
     inputs,
     discarded,
+    solids: groupSolids(parts),
     parts,
     volume,
     rounded,

@@ -1,5 +1,55 @@
 # Non-convex solid Booleans
 
+## Nested shells and successive cuts
+
+Open [Nested shells](nested.html) offline. Each stage shows a cutaway
+and the central cross section. Switch on mesh edges to inspect how the
+cut faces follow the cavities. The two GLB downloads at each stage
+contain the intact result and its positive-Y half.
+
+| Operation | Shells | Solids | Signed volumes | Total |
+| --- | ---: | ---: | --- | ---: |
+| [Subtract a sealed cavity](nested.html#hollow) | 2 | 1 | 216 − 64 | 152 |
+| [Add an island](nested.html#island) | 3 | 2 | 216 − 64 + 8 | 160 |
+| [Hollow the island](nested.html#nested) | 4 | 2 | 216 − 64 + 8 − 1 | 159 |
+
+```js
+const hollow = partition(outer, cutter).select('difference');
+const island = partition(asOperand(hollow), core).select('union');
+const final = partition(asOperand(island), bore).select('difference');
+```
+
+`asOperand` reuses the exact indexed positions and oriented faces of a
+selection. It expands the attributes in that face order. Empty selections
+also work as operands. In the last example the symmetry cut leaves two
+separate solids with no enclosed cavities. A second perpendicular cut
+through the half yields volume 159/4 on either side, retaining exact
+coordinates from the first subdivision.
+
+Each `parts` entry describes one connected boundary. `parent` is the
+immediately enclosing shell index or `null`. `depth` counts enclosing
+shells. Even depths enclose material and odd depths enclose voids.
+Each `solids` entry groups an even-depth outer shell with its immediate
+cavities and sums their signed volumes. A sealed cavity adds a boundary
+without adding a through-hole to the exterior.
+
+[Shell classification](shells.mjs) first excludes disjoint bounding boxes.
+For overlapping boxes, a triangle BVH and exact separating axes reject
+touching or crossing shells. A parity ray from one vertex on each
+connected shell then determines containment in the other. For instance,
+a box inside the empty notch of the fork lies inside the fork's bounds
+but outside the material. The experiment checks shell pairs, so the cost
+of the bounding-box pass grows quadratically with shell count.
+
+The [nested tests](nested-check.mjs) also subtract a double frame inside
+a closed block, then place another cavity in a through-hole of the first.
+Despite the nested bounding boxes, both cavities share the same parent.
+The volume is 308 − 80 − 1/8 = 1823/8. Reversing all the faces of a
+computed result must fail the audit. Input preparation can orient an
+unordered collection of shells before performing an operation.
+
+## Vase operations
+
 Open the [drilled vase](vase.html#difference) offline. Compare the
 [intersection](vase.html#cylinder) and [union](vase.html#union) from the
 same cylinder through both walls. The detail pane shows the near bore,
@@ -56,9 +106,9 @@ MDG syntax and the public API are unchanged.
 
 ## Automatic genus detection
 
-The caller supplies two solids to `intersect(a, b)`. The spike reports
-`genus` and `euler` on each operand and each result in `parts`. An empty
-intersection returns no parts. The number of seam loops alone cannot
+The caller supplies two operands to `intersect(a, b)`. The spike reports
+`genus` and `euler` per shell in `parts` and directly on single-shell
+operands. An empty intersection returns no parts. The number of seam loops alone cannot
 determine genus.
 
 1. Group triangles through shared edges. A vertex shared only at a point
@@ -69,7 +119,8 @@ determine genus.
 3. Count only the vertices V, undirected edges E and triangles F used by
    this component. Compute χ = V − E + F and g = (2 − χ) / 2. Reject a
    negative or fractional genus. Continue to require nonzero face areas
-   and positive signed volume.
+   and the sign required by nesting depth. Only source preparation can
+   reorient faces. A wrong sign in an operation result fails the audit.
 4. Recompute the genus after Float32 conversion and check it against the
    exact result. The viewer build also reads the exported GLBs, reunites
    coincident position records split by attributes, then recomputes
@@ -164,7 +215,8 @@ overlap area by depth 2 gives the expected volume 36.
 1. Evaluate each source into a static [SPEC-1210 mesh](../../spec/1210-intermediate-geometry.md).
    Interpret the pre-Float32 positions as exact rational numbers. The fixtures
    use dyadic coordinates. Orient the input by following adjacent faces and
-   choosing positive signed volume. A concave shell can straddle its own planes.
+   selecting the correct sign for each nesting depth. A concave shell
+   can straddle its own planes.
 2. Check triangle bounding boxes. For each candidate, section both triangles
    against each other's planes. Intersect the two intervals on their common
    line and give both faces the same exact segment. Require closed seam loops.
@@ -180,7 +232,7 @@ overlap area by depth 2 gives the expected volume 36.
    preserve source materials and corner provenance.
 5. Check every transition between operands against the registered cuts.
    Find components through shared edges. Audit each separately for opposite
-   edge use, vertex links, nonzero areas and positive signed volume. Infer genus.
+   edge use, vertex links, nonzero areas and signed volume. Infer genus.
    Recheck after rounding, then interpolate attributes on the source
    triangles using the [earlier adapter](../mdg-intersection/adapter.mjs).
 
@@ -191,8 +243,9 @@ every nonempty result.
 
 ## Limits
 
-Each operand must be a single static, closed, orientable shell without
-self-intersections. The checks do not prove absence of self-intersections.
+Source operands must consist of static, closed, orientable shells.
+Different shells in one operand may nest and must have disjoint boundaries.
+The checks do not prove absence of self-intersections within one shell.
 There is no preset genus limit. The fixtures exercise genera 0, 1 and 2.
 
 The two openings in `windows.mdg` retain the original ±1/8 Y offsets.
@@ -211,10 +264,8 @@ union gives 120 and subtraction leaves five solids totalling 40.
 
 This experiment targets transverse cuts. It rejects coplanar triangle
 candidates with overlapping bounding boxes, even if the triangles are
-disjoint. Point contacts, overlapping edges, branching seams and nested
-cavity shells have no general policy. Subtracting a fully enclosed
-cutter currently fails the positive volume check on the inner shell.
-The reverse subtraction gives an empty result. A ray has at most 64 candidate
+disjoint. Point contacts, overlapping edges and branching seams between
+operands have no general policy. A ray has at most 64 candidate
 directions. The planar triangulator and Float32 conversion can still
 reject thin fragments. There is no tolerance-based repair.
 
@@ -329,6 +380,7 @@ From the library root with dependencies and Playwright Chromium installed,
 node --import tsx spikes/face-subdivision/check.mjs
 node --import tsx spikes/nonconvex-intersection/check.mjs
 node --import tsx spikes/nonconvex-intersection/sweep-check.mjs
+node --import tsx spikes/nonconvex-intersection/nested-check.mjs
 node --import tsx spikes/nonconvex-intersection/build.mjs
 node spikes/nonconvex-intersection/browser.mjs
 ```

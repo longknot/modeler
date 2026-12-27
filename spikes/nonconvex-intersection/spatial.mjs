@@ -4,13 +4,13 @@ import { cartesian } from '../folded-seam/fold.mjs';
 // Each bound stores a reference to the homogeneous point attaining it.
 const axes = [0, 1, 2];
 const less = (a, b, k) => a[k] * b[3] < b[k] * a[3];
-function enclose(points) {
+export function enclose(points) {
   return {
     lo: axes.map((k) => points.reduce((a, b) => (less(a, b, k) ? a : b))),
     hi: axes.map((k) => points.reduce((a, b) => (less(a, b, k) ? b : a))),
   };
 }
-function overlaps(a, b) {
+export function overlaps(a, b) {
   return axes.every((k) => !less(a.hi[k], b.lo[k], k) && !less(b.hi[k], a.lo[k], k));
 }
 
