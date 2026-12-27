@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Internal indexed geometry — 2026-12-27
+
+- SPEC-1210 adds buildIntermediateGeometry for evaluated command streams
+  and expandGeometry for buffer comparison. See src/geometry/README.md.
+  Ordinary builds skip the index, incidence and placement capture. No
+  public API, package version, MDG grammar or renderer changes.
+- Use exact numeric XYZ and bone slot for position identity. Keep corner
+  sources, local profile points, normalized frames, material associations
+  and signed-zero information. Reject incomplete triangle streams on the
+  opt-in path only, preserving earlier diagnostics.
+- The standalone spikes/mdg-intersection/check.mjs comparison gives
+  4.31e-16 versus 4.27e-7 model units of maximum deviation on the tilted
+  block before and after rounding. Four of twelve triangle planes still
+  straddle positions. Viewer and GLB regeneration matched byte for byte.
+- Node 24 npm run check passed with 1,345 tests passed and 21 skipped.
+  GEO-R083 through GEO-R087 have six tagged tests and passed independent
+  conformance review.
+- Next investigate deriving supporting planes from local profile points
+  and their placements. Keep the existing strict shell checks. Solid
+  intersection and MDG solid expressions remain outside SPEC-1210.
+- Preserve the existing RND-R215 workspace report edit and unrelated
+  untracked spikes. No push or publication.
+
+## Historical handovers
+
 ### Compiled MDG intersection experiment — 2026-12-27
 
 - Open spikes/mdg-intersection/index.html offline. The README covers
@@ -25,8 +50,6 @@
   Concave solids and attribute-aware simplification remain open.
 - Preserve the existing RND-R215 workspace report edit and unrelated
   untracked spikes. No push or publication.
-
-## Historical handovers
 
 ### Indexed convex polyhedron intersection — 2026-12-27
 

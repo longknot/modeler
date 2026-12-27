@@ -59,7 +59,10 @@ export function adapt(g) {
 // Worst distance by which the other points straddle a triangle plane.
 // Descriptive only. No tolerance is used to change the mesh.
 export function diagnose(g) {
-  const { vertices, faces } = adapt(g);
+  return diagnoseMesh(adapt(g));
+}
+
+export function diagnoseMesh({ vertices, faces }) {
   const points = vertices.map(point);
   let maxOutside = 0;
   let straddled = 0;
@@ -77,7 +80,7 @@ export function diagnose(g) {
     maxOutside = Math.max(maxOutside, Math.min(-lo, hi));
   }
   return {
-    corners: g.bones.length,
+    corners: faces.length * 3,
     vertices: vertices.length,
     triangles: faces.length,
     straddled,

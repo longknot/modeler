@@ -38,16 +38,18 @@ import { bevelRings } from './bevel.js';
 import { compoundBevelRings } from './compound-bevel.js';
 import { compoundProfile, polygonCaps } from './compound-profile.js';
 import { edgeCollapseBevel } from './edge-collapse-bevel.js';
+import {
+  type CornerSource,
+  type IntermediateResult,
+  type ProfilePlacement,
+  indexGeometry,
+  packGeometry,
+} from './intermediate.js';
 import { smoothstep } from './math.js';
 import type { AnalyticPrimitive } from './primitives.js';
 import { quantizedCapTriangles } from './quantized-cap.js';
 import { type SweepTemplate, createSweepTemplate } from './shared.js';
-import type {
-  GeometryBuffers,
-  GeometryDiagnostic,
-  GeometryOptions,
-  GeometryResult,
-} from './types.js';
+import type { GeometryDiagnostic, GeometryOptions, GeometryResult } from './types.js';
 
 export type {
   GeometryBuffers,
@@ -103,17 +105,17 @@ interface BuildFrame {
 }
 
 class Builder {
-  private readonly materialTable: SurfaceMaterial[] = [];
-  private readonly materialIds: number[] = [];
+  readonly materialTable: SurfaceMaterial[] = [];
+  readonly materialIds: number[] = [];
   private readonly materialKeys = new Map<string, number>();
   private materialSeen = false;
 
-  private readonly positions: number[] = [];
-  private readonly normals: number[] = [];
-  private readonly colors: number[] = [];
-  private readonly weights: number[] = [];
-  private readonly bones: number[] = [];
-  private readonly primitives: AnalyticPrimitive[] = [];
+  readonly positions: number[] = [];
+  readonly normals: number[] = [];
+  readonly colors: number[] = [];
+  readonly weights: number[] = [];
+  readonly bones: number[] = [];
+  readonly primitives: AnalyticPrimitive[] = [];
 
   emit(
     position: Vec3,
@@ -253,20 +255,38 @@ class Builder {
     }
   }
 
-  finish(): GeometryBuffers {
+  profileVertex(frame: BuildFrame, point: LineProfilePoint, index: number): ProfileVertex {
+    return profileVertex(frame, point, index);
+  }
+
+  validate(): void {
     if (this.materialSeen && this.positions.length % 12 !== 0)
       fail('MAT-E003', 'Material geometry requires complete triangle triples');
-    return {
-      ...(this.materialTable.length
-        ? { materials: this.materialTable, materialIds: Uint32Array.from(this.materialIds) }
-        : {}),
-      positions: Float32Array.from(this.positions),
-      normals: Float32Array.from(this.normals),
-      colors: Float32Array.from(this.colors),
-      weights: Float32Array.from(this.weights),
-      bones: Uint16Array.from(this.bones),
-      ...(this.primitives.length ? { primitives: this.primitives } : {}),
-    };
+  }
+}
+
+// Track placement by the identity of the position tuple, before winding
+// changes and cap emission. Coincident corners may have different sources.
+class IndexedBuilder extends Builder {
+  readonly sources: CornerSource[] = [];
+  private readonly placements = new WeakMap<Vec3, ProfilePlacement>();
+
+  override profileVertex(frame: BuildFrame, point: LineProfilePoint, index: number): ProfileVertex {
+    const vertex = profileVertex(frame, point, index);
+    this.placements.set(vertex.position, {
+      local: point.position,
+      translation: frame.position,
+      orientation: frame.orientation,
+      scale: frame.scale,
+    });
+    return vertex;
+  }
+
+  override emit(...args: Parameters<Builder['emit']>): void {
+    super.emit(...args);
+    const profile = this.placements.get(args[0]);
+    const commandIndex = args[5];
+    this.sources.push(profile ? { commandIndex, profile } : { commandIndex });
   }
 }
 
@@ -284,41 +304,54 @@ export function buildGeometry(
   sweeps?: ReadonlyMap<number, Rule>,
 ): GeometryResult {
   try {
-    return { ok: true, buffers: build(stream as unknown, options, sweeps), diagnostics: [] };
-  } catch (error) {
-    if (error instanceof MeshError)
-      return {
-        ok: false,
-        buffers: null,
-        diagnostics: [{ code: error.code, message: error.message }],
-      };
-    if (error instanceof GeometryFailure) {
-      return { ok: false, buffers: null, diagnostics: [error.diagnostic] };
-    }
+    const builder = new Builder();
+    build(builder, stream, options, sweeps);
     return {
-      ok: false,
-      buffers: null,
-      diagnostics: [
-        {
-          code: 'GEO-E001',
-          message: error instanceof Error ? error.message : 'Invalid geometry input',
-        },
-      ],
+      ok: true,
+      buffers: packGeometry(builder, Float32Array.from(builder.positions)),
+      diagnostics: [],
     };
+  } catch (error) {
+    return { ok: false, buffers: null, diagnostics: [geometryDiagnostic(error)] };
   }
 }
 
+export function buildIntermediateGeometry(
+  stream: CommandStream,
+  options?: GeometryOptions,
+  sweeps?: ReadonlyMap<number, Rule>,
+): IntermediateResult {
+  try {
+    const builder = new IndexedBuilder();
+    build(builder, stream, options, sweeps);
+    if (builder.sources.length % 3 !== 0)
+      fail('GEO-E007', 'Intermediate geometry requires complete triangle triples');
+    return { ok: true, mesh: indexGeometry(builder, builder.sources), diagnostics: [] };
+  } catch (error) {
+    return { ok: false, mesh: null, diagnostics: [geometryDiagnostic(error)] };
+  }
+}
+
+function geometryDiagnostic(error: unknown): GeometryDiagnostic {
+  if (error instanceof MeshError) return { code: error.code, message: error.message };
+  if (error instanceof GeometryFailure) return error.diagnostic;
+  return {
+    code: 'GEO-E001',
+    message: error instanceof Error ? error.message : 'Invalid geometry input',
+  };
+}
+
 function build(
+  builder: Builder,
   input: unknown,
   options: GeometryOptions | undefined,
   sweeps?: ReadonlyMap<number, Rule>,
-): GeometryBuffers {
+): void {
   const stream = asRecord(input, 'CommandStream');
   if (!Array.isArray(stream.commands)) {
     fail('GEO-E001', 'CommandStream.commands must be an array');
   }
   const commands = stream.commands as readonly unknown[];
-  const builder = new Builder();
   const meshes = options?.meshes === undefined ? undefined : snapshotMeshResources(options.meshes);
   let meshTriangles = 0;
   const defaultProfile = readLineProfile(stream.lineProfile);
@@ -405,7 +438,7 @@ function build(
     }
     fail('GEO-E001', `Unknown command kind "${String(kind)}"`, index);
   });
-  return builder.finish();
+  builder.validate();
 }
 
 interface IsosurfaceCache {
@@ -961,7 +994,7 @@ function emitProfileSegment(
         for (let i = 0; i < lower.length; i++) {
           const j = (i + 1) % lower.length;
           const vertex = (p: LineProfilePoint) =>
-            profileVertex(
+            builder.profileVertex(
               from,
               !eventPatch && k === profile.bevel?.segments
                 ? { ...p, normal: normalize([p.normal[0], p.normal[1], 0]) ?? [1, 0, 0] }
@@ -1023,7 +1056,7 @@ function emitProfileSegment(
           return {
             ...cap,
             triangles: quantizedCapTriangles(
-              points.map((p) => profileVertex(from, p, index).position),
+              points.map((p) => builder.profileVertex(from, p, index).position),
               cap.triangles,
             ),
           };
@@ -1109,8 +1142,8 @@ function emitProfileSegment(
   const fromPoints =
     prev && prev.index === index - 1 && sameRing(prev.frame, from)
       ? prev.vertices
-      : points.map((point) => profileVertex(from, point, index));
-  const toPoints = points.map((point) => profileVertex(to, point, index));
+      : points.map((point) => builder.profileVertex(from, point, index));
+  const toPoints = points.map((point) => builder.profileVertex(to, point, index));
   if (sweep) sweep.previous = { index, frame: to, vertices: toPoints };
   const strips = sweep?.template.strips;
   const edges = strips?.length ?? (profile.closed ? points.length : points.length - 1);
@@ -1220,7 +1253,7 @@ function emitProfileCap(
   }
   const directionSign = dot(worldNormal, pathDirection) < 0 ? -1 : 1;
   const normal: Vec3 = scaleVec3(worldNormal, start ? -directionSign : directionSign);
-  const vertices = points.map((point) => profileVertex(frame, point, index));
+  const vertices = points.map((point) => builder.profileVertex(frame, point, index));
 
   for (const triangle of cap.triangles) {
     const a = vertices[triangle[0]];

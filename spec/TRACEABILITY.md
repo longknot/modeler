@@ -330,6 +330,11 @@
 | GEO-R080 | 1200-contour-validation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/contour-validation.test.ts` |
 | GEO-R081 | 1200-contour-validation.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/contour-validation.test.ts` |
 | GEO-R082 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/native-clipping.test.ts` |
+| GEO-R083 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
+| GEO-R084 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
+| GEO-R085 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
+| GEO-R086 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
+| GEO-R087 | 1210-intermediate-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/intermediate.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

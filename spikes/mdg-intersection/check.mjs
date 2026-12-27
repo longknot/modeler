@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import validator from 'gltf-validator';
+import { buildIntermediateGeometry } from '../../src/geometry/index.ts';
+import { expandGeometry } from '../../src/geometry/intermediate.ts';
 import { compileGeometry, exportGLB } from '../../src/index.ts';
+import { stream } from '../../test/conformance/geometry/linerule-helpers.ts';
 import { solid } from '../convex-intersection/intersect.mjs';
 import { checkPair } from '../convex-intersection/verify.mjs';
 import { point } from '../folded-seam/fold.mjs';
 import { auditShell } from '../tetra-section/section.mjs';
-import { adapt, cut, diagnose } from './adapter.mjs';
+import { adapt, cut, diagnose, diagnoseMesh } from './adapter.mjs';
 const read = (name) => readFile(new URL(name, import.meta.url), 'utf8');
 const [bands, diamond, block] = await Promise.all(
   ['banded.mdg', 'cutter.mdg', 'block.mdg'].map(read),
@@ -123,7 +126,8 @@ assert.throws(() => solid(adapt(duplicate)));
 assert.throws(() => adapt({ ...plain, positions: plain.positions.slice(1) }));
 assert.throws(() => adapt({ ...a, materialIds: a.materialIds.map(() => 99) }));
 assert.throws(() => adapt({ ...a, bones: a.bones.map(() => 1) }));
-const rotated = compile(block.replace('BLOCK {}', 'BLOCK {rx 27 ry 31}'));
+const tilted = block.replace('BLOCK {}', 'BLOCK {rx 27 ry 31}');
+const rotated = compile(tilted);
 assert.equal(adapt(rotated).vertices.length, 8);
 assert.throws(() => solid(adapt(rotated)), /nonconvex/);
 const row = diagnose(rotated);
@@ -149,4 +153,15 @@ console.log(
   'GLB bytes',
   glb.length,
 );
-console.log('Tilted block', row);
+console.log('Tilted block after Float32 conversion', row);
+
+// Use the same exact plane-side predicates on the pre-conversion mesh.
+const captured = buildIntermediateGeometry(stream(tilted));
+assert(captured.ok);
+const { positions: vertices, indices } = captured.mesh;
+const faces = Array.from({ length: indices.length / 3 }, (_, i) => indices.slice(i * 3, i * 3 + 3));
+const before = diagnoseMesh({ vertices, faces });
+assert.equal(before.vertices, 8);
+assert(before.maxOutside < 1e-13 && before.maxOutside < row.maxOutside);
+assert.deepEqual(expandGeometry(captured.mesh), rotated);
+console.log('Tilted block before Float32 conversion', before);

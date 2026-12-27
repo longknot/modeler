@@ -79,9 +79,14 @@ planarity. The spike rejects these cases and leaves the input unchanged.
 The plane diagnostic and edge synchronization use exhaustive scans intended
 for small fixtures. Concave, hollow and open inputs remain unsupported.
 
-The next experiment should intersect local convex geometry using its
-transform before rounding individual world-space corners. Compare the
-result with the tilted block above, check closure after final conversion and
+The standalone check also runs the tilted block through the internal
+[SPEC-1210 mesh](../../spec/1210-intermediate-geometry.md) and applies the
+same plane predicates to its unrounded positions. The maximum drops from
+4.27 × 10⁻⁷ to 4.31 × 10⁻¹⁶ model units. Four triangle planes still have
+points on both sides. Expanding that mesh reproduces the compiled buffers.
+
+The next experiment should derive supporting planes from the saved local
+profile and placement frames. Check closure after final conversion and
 measure displacement. Keep the triangulated sphere as a separate test of
 source tessellation. A global weld tolerance risks erasing thin features.
 
