@@ -8,6 +8,7 @@ import type {
   Vec3,
   Vec4,
 } from '../ir/index.js';
+import { validPolygonStarts } from '../ir/polygons.js';
 import { definitionField, marchingCubes } from '../isosurfaces/index.js';
 import type { IsosurfaceMesh } from '../isosurfaces/index.js';
 import {
@@ -35,7 +36,7 @@ import { BALL_TRIANGLES, ballMesh } from './ball-mesh.js';
 import { validateBevelShell } from './bevel-shell.js';
 import { bevelRings } from './bevel.js';
 import { compoundBevelRings } from './compound-bevel.js';
-import { compoundProfile } from './compound-profile.js';
+import { compoundProfile, polygonCaps } from './compound-profile.js';
 import { edgeCollapseBevel } from './edge-collapse-bevel.js';
 import { smoothstep } from './math.js';
 import type { AnalyticPrimitive } from './primitives.js';
@@ -585,6 +586,11 @@ function readLineProfile(value: unknown, label = 'lineProfile'): LineProfile | n
   );
   const closed = asBooleanValue(profile.closed, `${label}.closed`);
   const cap = asBooleanValue(profile.cap, `${label}.cap`);
+  if (
+    profile.polygonStarts !== undefined &&
+    (profile.bevel !== undefined || profile.contours === undefined)
+  )
+    fail('GEO-E005', 'Invalid polygon groups');
   let bevel: LineProfile['bevel'];
   if (profile.bevel !== undefined) {
     const b = asRecord(profile.bevel, label);
@@ -627,6 +633,11 @@ function readLineProfile(value: unknown, label = 'lineProfile'): LineProfile | n
         closed: asBooleanValue(c.closed, label),
       };
     });
+    if (profile.polygonStarts !== undefined) {
+      if (!validPolygonStarts(profile.polygonStarts, contours, cap))
+        fail('GEO-E005', 'Invalid polygon groups');
+      return { points, closed, cap, contours, polygonStarts: profile.polygonStarts };
+    }
     if (cap && (!contours.length || contours.some((c) => !c.closed || c.points.length < 3)))
       fail('GEO-E005', 'Compound CAP requires closed contours');
     if (contours.some((c) => c.closed)) {
@@ -1061,9 +1072,11 @@ function emitProfileSegment(
     if (!info || !info.profiled || info.mixed) return;
     const direction = normalize(subtract(to.position, from.position), EPSILON);
     if (!direction) return;
-    let prepared: ReturnType<typeof compoundProfile>;
+    let prepared: ReturnType<typeof polygonCaps>;
     try {
-      prepared = compoundProfile(profile.contours);
+      prepared = profile.polygonStarts
+        ? polygonCaps(profile.contours, profile.polygonStarts)
+        : compoundProfile(profile.contours);
     } catch (error) {
       fail('GEO-E005', error instanceof Error ? error.message : 'Invalid compound caps');
     }

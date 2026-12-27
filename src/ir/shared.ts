@@ -21,6 +21,7 @@ export function validateShared(
   reject: (index: number, message: string) => never,
 ): void {
   if (!scene.rules.some((rule) => rule.shared)) return;
+  const operations = new Map(scene.profileOperations?.map((op) => [op.name, op.operands]));
   const rules = new Map<string, Rule>();
   const ambiguous = new Set(scene.selectors.map((selector) => selector.name));
   const surfaces = new Set(scene.settings.isosurfaces.map((iso) => iso.name));
@@ -42,6 +43,13 @@ export function validateShared(
     }
 
     function inspect({ name, profile }: Dependency): Proof {
+      const operands = profile ? operations.get(name) : undefined;
+      if (operands)
+        return {
+          edges: operands.map((name) => ({ name, profile: true })),
+          capped: false,
+          complete: false,
+        };
       const rule = rules.get(name);
       if (!rule) return invalid(name, 'missing definition');
       if (

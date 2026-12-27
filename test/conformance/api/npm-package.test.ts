@@ -34,6 +34,17 @@ it('[API-R035] generates an unchanged browser companion and full bundled license
       expect(notices).toContain(`${name}@${dep.version}`);
       expect(notices).toContain(read(`node_modules/${name}/LICENSE`).trim());
     }
+    for (const [name, file] of [
+      ['polygon-clipping', 'LICENSE.md'],
+      ['robust-predicates', 'LICENSE'],
+      ['splaytree', 'Readme.md'],
+    ]) {
+      const dep = JSON.parse(read(`node_modules/${name}/package.json`));
+      expect(notices).toContain(`${name}@${dep.version}`);
+      expect(notices).toContain(
+        read(`node_modules/${name}/${file}`).split('## License').at(-1)?.trim(),
+      );
+    }
     const pkg = JSON.parse(read('package.json'));
     expect(pkg.jsdelivr).toBe('./dist/modeler.umd.js');
     expect(pkg.unpkg).toBe(pkg.jsdelivr);

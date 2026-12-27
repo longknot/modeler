@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1190 extends profile bindings with Boolean results. Resolve aliases to their underlying operation when applicable.
+
 Bind an MDG rule as a line profile with `rule SECTION = profile(OUTLINE)`.
 Consume SECTION through LINETO, ALINETO or linerule. Resolve the profile
 to its original procedural rule before evaluating the scene.
@@ -140,6 +142,8 @@ A future filled-region operation must define its own input validation
 for open, degenerate and nonplanar contours.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1190 extends profile bindings with Boolean results. Resolve aliases to their underlying operation when applicable.
 
 - 2026-12-27 — Verified with npm run check and ESM and UMD comparisons
   for the README pipe, projected pendulum and lathe vase.

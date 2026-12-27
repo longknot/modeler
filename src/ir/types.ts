@@ -26,7 +26,16 @@ export interface SourceRef {
   readonly column: number;
 }
 
+export const PROFILE_OPERATORS = ['union', 'intersect', 'difference', 'xor'] as const;
+export type ProfileOperator = (typeof PROFILE_OPERATORS)[number];
+export const MAX_PROFILE_DEPTH = 64;
+export interface ProfileOperation {
+  readonly name: string;
+  readonly op: ProfileOperator;
+  readonly operands: readonly string[];
+}
 export interface SceneDef {
+  readonly profileOperations?: readonly ProfileOperation[];
   readonly rules: readonly Rule[];
   readonly selectors: readonly Selector[];
   readonly settings: Settings;
@@ -276,6 +285,8 @@ export interface LineProfileContour {
 }
 
 export interface LineProfile {
+  /** Exterior offsets in contours, for generated planar regions only. */
+  readonly polygonStarts?: readonly number[];
   readonly bevel?: {
     readonly width: number;
     readonly depth: number;

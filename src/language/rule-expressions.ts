@@ -1,4 +1,7 @@
+import { MAX_PROFILE_DEPTH, type ProfileOperation } from '../ir/types.js';
 import type {
+  BooleanCall,
+  BooleanExpression,
   NumberLiteral,
   ParamReference,
   ProfileExpression,
@@ -16,7 +19,7 @@ export interface UnitStatement {
 }
 
 interface Binding {
-  readonly expr: TrackExpression | ProfileExpression;
+  readonly expr: TrackExpression | ProfileExpression | BooleanExpression;
   readonly sourceId: number;
 }
 
@@ -41,7 +44,20 @@ interface Reference {
 
 // Only operand syntax is recursive and is bounded by the parser. Named
 // dependencies may be arbitrarily deep, so visit those on an explicit stack.
-function* references(value: TrackOperand | ProfileExpression): Generator<Reference> {
+function* references(
+  value: TrackOperand | ProfileExpression | BooleanExpression | BooleanCall,
+): Generator<Reference> {
+  if ('value' in value) {
+    yield* references(value.value);
+    return;
+  }
+  if ('operands' in value) {
+    for (const child of value.operands) {
+      if (child.kind === 'booleanCall') yield* references(child);
+      else yield child;
+    }
+    return;
+  }
   if ('profile' in value) {
     yield { name: value.profile, span: value.profileSpan };
     return;
@@ -83,7 +99,11 @@ function* orderedBindings(definitions: Map<string, Binding>, rules: Set<string>,
 }
 
 function isBinding(item: TopLevel): item is Binding['expr'] {
-  return item.kind === 'trackExpression' || item.kind === 'profileExpression';
+  return (
+    item.kind === 'booleanExpression' ||
+    item.kind === 'trackExpression' ||
+    item.kind === 'profileExpression'
+  );
 }
 
 /** Flatten track operands and resolve profiles to the original sweep identity. */
@@ -91,9 +111,15 @@ export function bindRuleExpressions(
   units: readonly UnitStatement[],
   count: (arg: NumberLiteral | ParamReference, sourceId: number) => number,
   fail: Failure,
-): { units: readonly UnitStatement[]; profiles: ReadonlyMap<string, string> } {
+): {
+  units: readonly UnitStatement[];
+  profiles: ReadonlyMap<string, string>;
+  profileOperations: ProfileOperation[];
+} {
+  const profileOperations: ProfileOperation[] = [];
   const profiles = new Map<string, string>();
-  if (!units.some(({ statement }) => isBinding(statement))) return { units, profiles };
+  if (!units.some(({ statement }) => isBinding(statement)))
+    return { units, profiles, profileOperations };
 
   const rules = new Set<string>();
   const definitions = new Map<string, Binding>();
@@ -226,7 +252,37 @@ export function bindRuleExpressions(
     return { operand, depth };
   }
 
+  const depths = new Map<string, number>();
+  let nextOperation = 0;
+  function bindCall(value: BooleanCall, id: number, name = `@profile.${nextOperation++}`): string {
+    let depth = 1;
+    const operands = value.operands.map((operand) => {
+      let target: string;
+      if (operand.kind === 'booleanCall') target = bindCall(operand, id);
+      else {
+        requireProfile(operand.name, operand.span, id);
+        if (operand.kind === 'profileReference' && !profiles.has(operand.name))
+          fail(
+            `Expected a profile binding. Use profile(${operand.name}) for a rule`,
+            operand.span,
+            id,
+          );
+        target = profiles.get(operand.name) ?? operand.name;
+      }
+      depth = Math.max(depth, 1 + (depths.get(target) ?? 0));
+      return target;
+    });
+    if (depth > MAX_PROFILE_DEPTH) fail('Boolean profile depth limit exceeded', value.span, id);
+    depths.set(name, depth);
+    profileOperations.push({ name, op: value.op, operands });
+    return name;
+  }
+
   for (const { expr, sourceId } of orderedBindings(definitions, rules, fail)) {
+    if (expr.kind === 'booleanExpression') {
+      profiles.set(expr.name, bindCall(expr.value, sourceId, expr.name));
+      continue;
+    }
     if (expr.kind === 'profileExpression') {
       requireProfile(expr.profile, expr.profileSpan, sourceId);
       profiles.set(expr.name, profiles.get(expr.profile) ?? expr.profile);
@@ -300,5 +356,5 @@ export function bindRuleExpressions(
     });
     result.push({ sourceId, statement: { ...statement, iterators } });
   }
-  return { units: result.concat(helpers), profiles };
+  return { units: result.concat(helpers), profiles, profileOperations };
 }

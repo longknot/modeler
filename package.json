@@ -83,6 +83,7 @@
   },
   "dependencies": {
     "@fredli74/typr": "0.3.7",
-    "earcut": "3.0.2"
+    "earcut": "3.0.2",
+    "polygon-clipping": "0.15.7"
   }
 }

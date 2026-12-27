@@ -4,12 +4,14 @@ title: Compound Line Profiles
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-12-02
+updated: 2026-12-27
 ---
 
 # SPEC-0300 — Compound Line Profiles
 
 ## Summary
+
+SPEC-1190 uses separate polygon groups for generated Boolean profiles so point contacts can be swept. Authored contours retain strict validation.
 
 SPEC-0440 extends BEVEL support to capped compound contours, including concave glyph boundaries, holes and islands; the other straight-sweep restrictions remain.
 
@@ -143,6 +145,8 @@ New additive syntax; no legacy corpus migration. Existing profiles unchanged.
 None for this delivery. Font resources and GLYPHS follow separately.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1190 uses separate polygon groups for generated Boolean profiles so point contacts can be swept. Authored contours retain strict validation.
 
 - 2026-11-29 — Drafted compound contour foundation from the verified spike.
 

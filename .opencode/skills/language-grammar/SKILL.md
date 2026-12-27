@@ -60,6 +60,10 @@ SPEC-1180. Parse `rule NAME = profile(OUTLINE)` as ProfileExpression with
 its source span. Inline `LINETO(profile(OUTLINE))` and ALINETO reduce to
 ordinary selectors. Bare aliases inherit their kind during binding.
 
+SPEC-1190. Parse union, intersect, difference and xor as contextual
+calls in one-line profile bindings. Require two or more operands and
+at most 64 nested operations. Bare operands reference profile bindings.
+
 ## Approach
 
 - Grammar is specified in EBNF in the spec **before** code. The spec is the

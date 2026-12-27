@@ -47,6 +47,10 @@ SPEC-1180. Canonicalize profile aliases in selectors and linerule before
 shared validation. Emit the original rule name in SceneDef v1. Preserve
 one profile evaluation per source per sample and seeded group selection.
 
+SPEC-1190. Keep profileOperations in dependency order in SceneDef v1.
+Evaluate named dependencies once per sample. Propagate varying profile
+and shared checks. Validate polygonStarts in generated compound profiles.
+
 ## IR principles
 
 - The IR is the only contract between language front-ends and the renderer.

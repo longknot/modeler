@@ -4,12 +4,14 @@ title: npm Release Package Preparation
 status: Verified
 owners: [core]
 created: 2026-12-10
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 # npm Release Package Preparation
 
 ## Summary
+
+SPEC-1190 includes notices for the bundled polygon clipping library and its dependencies.
 
 Prepare `@longknot/modeler` for public npm distribution and verify its actual
 packed consumer surface before an owner performs publication.
@@ -34,7 +36,7 @@ through project resolution. Test tooling may be supplied by this repository.
 ## Requirements
 
 - **API-R034** (MUST) The manifest MUST use the name `@longknot/modeler` and the owner-selected release version synchronized under API-R001, permit publication (private omitted or false), set publishConfig access public and registry https://registry.npmjs.org/, and declare library repository, documentation homepage and issue-tracker URLs. A prepack hook MUST build fresh distribution files. Preparation commands MUST NOT publish or authenticate.
-- **API-R035** (MUST) A library build MUST retain dist/modeler.umd.cjs and its map, add a byte-identical dist/modeler.umd.js companion using the existing .cjs.map reference, and generate dist/THIRD_PARTY_NOTICES.txt containing the installed bundled earcut and @fredli74/typr versions and full license texts. jsdelivr and unpkg metadata MUST select the .js companion. Package contents MUST include ESM chunks, declarations, maps, README and project LICENSE without source tests, tooling or node_modules.
+- **API-R035** (MUST) A library build MUST retain dist/modeler.umd.cjs and its map, add a byte-identical dist/modeler.umd.js companion using the existing .cjs.map reference, and generate dist/THIRD_PARTY_NOTICES.txt containing the installed bundled earcut, @fredli74/typr, polygon-clipping, robust-predicates and splaytree versions and full license texts. jsdelivr and unpkg metadata MUST select the .js companion. Package contents MUST include ESM chunks, declarations, maps, README and project LICENSE without source tests, tooling or node_modules.
 - **API-R036** (MUST) An explicit test:package command MUST create a tarball and install it as a copied dependency into an independent temporary npm project with lifecycle scripts disabled. It MUST verify public root and four subpath ESM imports, VERSION, malformed/valid parsing, and strict consumer TypeScript compilation (skipLibCheck false) in both NodeNext and Bundler resolution without relying on library dev types. It MUST inspect archive paths and metadata, serve the installed .js UMD with JavaScript MIME to a software browser, compile an isolated model, observe geometry pixels distinct from clear color, and dispose the view. Failures MUST return nonzero; the tarball path and SHA256 MUST be reported for review. The verified artifact MUST be retained, and temporary servers/browser handles closed on success or failure.
 
 ## Grammar and Interface
@@ -98,6 +100,8 @@ None blocking preparation. npm authentication, name/version availability and
 actual publication are confirmed at the subsequent owner release step.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1190 includes notices for the bundled polygon clipping library and its dependencies.
 
 - 2026-12-25 — Verified 0.4.0 under API-R001 and API-R034 through API-R036. The smoke test identified the previous runtime before synchronization. Independent conformance review, full library checks, workspace traceability and installed consumer verification passed. No tag or publication.
 

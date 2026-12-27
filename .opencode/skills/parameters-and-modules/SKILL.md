@@ -34,6 +34,9 @@ and count. Traverse named dependencies iteratively, including guide edges.
 SPEC-1180. Qualify profile bindings and sources before resolving aliases.
 Resolve local linerule defaults and qualified selectors to the same source.
 
+SPEC-1190. Qualify Boolean leaves in the declaring module. Resolve
+forward aliases and mixed dependencies before validating operand kinds.
+
 ## Principles
 
 - **No text substitution.** Values are typed data bound during

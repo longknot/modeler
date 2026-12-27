@@ -1,9 +1,18 @@
 import { validBezierSegments } from '../ir/bezier.js';
 import { validIntervals } from '../ir/intervals.js';
-import { TRACK_COMPONENTS, type TrackComponent } from '../ir/types.js';
+import {
+  MAX_PROFILE_DEPTH,
+  PROFILE_OPERATORS,
+  type ProfileOperator,
+  TRACK_COMPONENTS,
+  type TrackComponent,
+} from '../ir/types.js';
 import { MATERIAL_PROPERTIES } from '../materials/index.js';
 import type {
   AxisName,
+  BooleanCall,
+  BooleanExpression,
+  BooleanOperand,
   Command,
   Directive,
   DirectiveValue,
@@ -494,8 +503,58 @@ class Parser {
     return { source, end: this.expectPunctuation(')') };
   }
 
-  private parseRuleExpression(start: Token, name: Token): TrackExpression | ProfileExpression {
+  private booleanOperator(): ProfileOperator | undefined {
+    if (this.peekAhead(1)?.text !== '(') return undefined;
+    return PROFILE_OPERATORS.find((op) => op === this.peek().text);
+  }
+
+  private parseBooleanCall(op: ProfileOperator, depth: number): { value: BooleanCall; end: Token } {
+    const start = this.advance();
+    if (depth > MAX_PROFILE_DEPTH)
+      fail('LANG-E014', 'Boolean expression nesting limit exceeded', start.span);
+    this.expectPunctuation('(');
+    const operands: BooleanOperand[] = [];
+    for (;;) {
+      const nested = this.booleanOperator();
+      if (nested) operands.push(this.parseBooleanCall(nested, depth + 1).value);
+      else {
+        const inline = this.isProfileCall();
+        const token = inline ? this.parseProfileCall().source : this.expectIdentifier();
+        operands.push({
+          kind: inline ? 'profileSource' : 'profileReference',
+          name: token.text,
+          span: token.span,
+        });
+      }
+      if (!this.isPunctuation(',')) break;
+      this.advance();
+    }
+    const end = this.expectPunctuation(')');
+    if (operands.length < 2) fail('LANG-E014', 'Expected at least two profiles', end.span);
+    return {
+      value: { kind: 'booleanCall', op, operands, span: makeSpan(start.span, end.span) },
+      end,
+    };
+  }
+
+  private parseRuleExpression(
+    start: Token,
+    name: Token,
+  ): TrackExpression | ProfileExpression | BooleanExpression {
     this.advance(); // =
+    const op = this.booleanOperator();
+    if (op) {
+      const { value, end } = this.parseBooleanCall(op, 1);
+      if (end.span.line !== start.span.line)
+        fail('LANG-E014', 'Boolean expressions must be on one line', end.span);
+      this.assertLineEnd(end.span, 'LANG-E014');
+      return {
+        kind: 'booleanExpression',
+        name: name.text,
+        value,
+        span: makeSpan(start.span, end.span),
+      };
+    }
     if (this.isProfileCall()) {
       const { source, end } = this.parseProfileCall();
       if (end.span.line !== start.span.line)
@@ -576,7 +635,7 @@ class Parser {
     return { operand: { ...driver, links: [...(driver.links ?? []), link] }, end };
   }
 
-  private parseRule(): Rule | TrackExpression | ProfileExpression {
+  private parseRule(): Rule | TrackExpression | ProfileExpression | BooleanExpression {
     const start = this.advance();
     const nameToken = this.expectIdentifier();
     if (nameToken.text.toUpperCase() === 'MATERIAL')

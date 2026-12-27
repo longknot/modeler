@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1190 exports BooleanExpression, BooleanCall and BooleanOperand from language and extends TopLevel. Runtime signatures are unchanged.
+
 SPEC-1180 — Expose ProfileExpression in the language TopLevel union. Keep the existing line command and runtime interfaces.
 
 SPEC-1170 — Expose TrackOperand and optional TrackExpression.links. Guide modifiers are optional in IR v1.
@@ -894,6 +896,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1190 exports BooleanExpression, BooleanCall and BooleanOperand from language and extends TopLevel. Runtime signatures are unchanged.
 
 - 2026-12-27 — SPEC-1180 — Expose ProfileExpression in the language TopLevel union. Keep the existing line command and runtime interfaces.
 

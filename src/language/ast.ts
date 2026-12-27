@@ -1,4 +1,4 @@
-import type { TrackComponent } from '../ir/types.js';
+import type { ProfileOperator, TrackComponent } from '../ir/types.js';
 import type { ExprNode } from './expression.js';
 import type { Span } from './token.js';
 
@@ -12,6 +12,7 @@ export type TopLevel =
   | Rule
   | TrackExpression
   | ProfileExpression
+  | BooleanExpression
   | Selector
   | Directive
   | Isosurface
@@ -44,6 +45,26 @@ export interface TrackOperand extends TrackModifiers {
     readonly radius?: NumberLiteral | ParamReference;
     readonly span: Span;
   })[];
+}
+
+export type BooleanOperand =
+  | BooleanCall
+  | {
+      readonly kind: 'profileReference' | 'profileSource';
+      readonly name: string;
+      readonly span: Span;
+    };
+export interface BooleanCall {
+  readonly kind: 'booleanCall';
+  readonly op: ProfileOperator;
+  readonly operands: readonly BooleanOperand[];
+  readonly span: Span;
+}
+export interface BooleanExpression {
+  readonly kind: 'booleanExpression';
+  readonly name: string;
+  readonly value: BooleanCall;
+  readonly span: Span;
 }
 
 export interface ProfileExpression {

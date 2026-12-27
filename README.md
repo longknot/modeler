@@ -133,6 +133,64 @@ A bare alias such as `rule OTHER = SECTION` inherits the profile kind.
 Writing `rule OTHER = TUBE` directly against a procedural rule creates
 a track. Using a track as a profile or vice versa produces `LANG-E016`.
 
+### Combine filled profiles
+
+Cut a bore and six bolt holes from a disk in one `difference` call.
+The hole pattern is an ordinary MDG rule. Repetition places each hole in
+its own contour.
+
+```mdg
+startshape DISPLAY
+camerarule CAMERA
+lightrule LIGHTS
+background .024 .036 .059 1
+rule CAMERA { FRAME {z 6.4 ry 180} }
+rule LIGHTS {
+  LIGHT {x -3 y 4 z 5 R 1 G .95 B .86}
+  LIGHT {x 4 y -2 z 1 R .48 G .67 B 1}
+}
+
+rule RIM = profile(DISK)
+rule FLANGE = difference(RIM, profile(BORE), profile(BOLT_PATTERN))
+rule DISK {96*{rz 3.75} VERTEX {x 1.6} CLOSE CAP}
+rule BORE {64*{rz 5.625} VERTEX {x .68} CLOSE}
+rule BOLT_PATTERN {6*{rz 60} HOLE {x 1.18}}
+rule HOLE {CONTOUR {24*{rz 15} VERTEX {x .14} CLOSE}}
+
+rule DISPLAY {
+  rx -25 ry 26 R .23 G .63 B .76
+  MOVETO {z -.14}
+  LINETO(FLANGE) {z .28}
+}
+```
+
+All four operations take two or more profiles on one line. Use a binding
+name such as `RIM` or wrap a procedural rule in `profile(...)`.
+
+| Expression | Area kept |
+| --- | --- |
+| `union(A, B, C)` | Inside any operand |
+| `intersect(A, B, C)` | Inside every operand |
+| `difference(A, B, C)` | Inside A and outside both B and C |
+| `xor(A, B, C)` | Inside an odd number of operands |
+
+Nest calls or reuse a result by name, as in
+`rule HALF = intersect(FLANGE, profile(MASK))`. The same named operation
+is computed once per sample. A path using a time-varying result requires
+a `dynamic` consumer. Up to 64 operations can lie on one dependency path.
+
+Each source must contain simple closed contours in local XY. Within one
+source, contours may nest but must never touch or cross. Each source uses
+nonzero winding independently. Different operands may cross, touch or
+coincide. A point or edge alone has no filled area, so two disks touching
+at one point yield an empty intersection. Empty results sweep no geometry.
+
+Use `CAP` on any operand to cap the result. An empty result drops this
+request. Generated boundaries get outward normals, zero additive colour
+and weight, and no bevel. Apply colour and material to the sweep.
+Each source and result is limited to 8,192 points. Invalid geometry
+reports `GEO-E005`.
+
 ## One design, many variations
 
 Typed parameters expose numbers, switches, and choices to your application.

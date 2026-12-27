@@ -23,6 +23,10 @@ SPEC-1180. Named profiles preserve open paths, holes, winding and caps.
 Changing aliases of one source along a sweep adds no path boundaries.
 Keep validation lazy and apply ordinary profile and bevel rules.
 
+SPEC-1190. Classify each Boolean source with nonzero winding before
+clipping. Triangulate generated polygon groups separately so point
+contacts between regions do not weaken authored contour validation.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

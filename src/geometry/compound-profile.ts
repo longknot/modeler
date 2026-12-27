@@ -35,7 +35,7 @@ interface Ring {
   kind: 'outer' | 'hole' | null;
 }
 /** Validates and classifies fixed XY contours using the nonzero winding rule. */
-export function compoundProfile(contours: readonly LineProfileContour[]) {
+function classifyContours(contours: readonly LineProfileContour[]) {
   if (contours.reduce((n, c) => n + c.points.length, 0) > 8192)
     throw Error('Compound profile point limit 8192');
   const rings: Ring[] = contours.map((c) => {
@@ -103,11 +103,13 @@ export function compoundProfile(contours: readonly LineProfileContour[]) {
       r.xy.reverse();
     }
   }
-  const boundaries = rings.filter((r) => r.kind !== null);
-  const points: LineProfilePoint[] = [];
-  const triangles: [number, number, number][] = [];
-  for (const outer of boundaries.filter((r) => r.kind === 'outer')) {
-    const group = [
+  return rings.filter((r) => r.kind !== null);
+}
+
+function groupBoundaries(boundaries: Ring[]) {
+  return boundaries
+    .filter((r) => r.kind === 'outer')
+    .map((outer) => [
       outer,
       ...boundaries.filter((r) => {
         if (r.kind !== 'hole') return false;
@@ -115,7 +117,33 @@ export function compoundProfile(contours: readonly LineProfileContour[]) {
         while (p && !p.kind) p = p.parent;
         return p === outer;
       }),
-    ];
+    ]);
+}
+
+export function classifiedPolygons(contours: readonly LineProfileContour[]) {
+  return groupBoundaries(classifyContours(contours));
+}
+
+export function compoundProfile(contours: readonly LineProfileContour[]) {
+  const boundaries = classifyContours(contours);
+  return {
+    contours: boundaries.map((r) => ({ points: r.points, closed: true })),
+    ...triangulateGroups(groupBoundaries(boundaries)),
+  };
+}
+
+export function polygonGroups(contours: readonly LineProfileContour[], starts: readonly number[]) {
+  return starts.map((start, i) => contours.slice(start, starts[i + 1]));
+}
+
+export function polygonCaps(contours: readonly LineProfileContour[], starts: readonly number[]) {
+  return triangulateGroups(polygonGroups(contours, starts));
+}
+
+function triangulateGroups(groups: readonly (readonly (Ring | LineProfileContour)[])[]) {
+  const points: LineProfilePoint[] = [];
+  const triangles: [number, number, number][] = [];
+  for (const group of groups) {
     const flat: number[] = [];
     const holes: number[] = [];
     const offset = points.length;
@@ -143,15 +171,20 @@ export function compoundProfile(contours: readonly LineProfileContour[]) {
       triangles.push([offset + a, offset + b, offset + c]);
     }
     const expected = group.reduce(
-      (s, r) => s + (r.kind === 'outer' ? 1 : -1) * Math.abs(r.area),
+      (s, r, i) =>
+        s +
+        (i === 0 ? 1 : -1) *
+          Math.abs(
+            'area' in r ? r.area : area(r.points.map((p) => [p.position[0], p.position[1]])),
+          ),
       0,
     );
-    if (Math.abs(actual - expected) > Math.max(1e-9, expected * 1e-5))
+    if (
+      !Number.isFinite(actual) ||
+      !Number.isFinite(expected) ||
+      Math.abs(actual - expected) > Math.max(1e-9, expected * 1e-5)
+    )
       throw Error('Cap area mismatch');
   }
-  return {
-    contours: boundaries.map((r) => ({ points: r.points, closed: true })),
-    points,
-    triangles,
-  };
+  return { points, triangles };
 }

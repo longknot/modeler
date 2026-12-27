@@ -2,11 +2,15 @@ import { validLiveAngle } from '../language/units.js';
 import { validateMaterialPatch } from '../materials/index.js';
 import { validBezierSegments } from './bezier.js';
 import { validIntervals } from './intervals.js';
+import { validPolygonStarts } from './polygons.js';
 import { validateShared } from './shared.js';
 import {
   type CommandStream,
   type Document,
   IR_VERSION,
+  type LineProfileContour,
+  MAX_PROFILE_DEPTH,
+  PROFILE_OPERATORS,
   type SceneDef,
   TRACK_COMPONENTS,
   type Vec3,
@@ -147,6 +151,28 @@ function validateScene(value: unknown, path: string): void {
     validateSelector(selector, `${path}.selectors[${index}]`, sources);
   });
   validateSettings(scene.settings, `${path}.settings`, sources);
+  if (scene.profileOperations !== undefined) {
+    const depths = new Map<string, number>();
+    for (const rule of asArray(scene.rules, path))
+      depths.set(asString(asRecord(rule, path).name, path), 0);
+    for (const [i, item] of asArray(scene.profileOperations, path).entries()) {
+      const at = `${path}.profileOperations[${i}]`;
+      const record = asRecord(item, at);
+      const name = asString(record.name, at);
+      validateEnum(record.op, PROFILE_OPERATORS, at);
+      const operands = asArray(record.operands, at);
+      if (!name || depths.has(name) || operands.length < 2)
+        fail('IR-E002', at, 'Expected a new profile name and two or more operands');
+      let depth = 1;
+      for (const operand of operands) {
+        const child = depths.get(asString(operand, at));
+        if (child === undefined) fail('IR-E002', at, 'Unresolved profile dependency');
+        depth = Math.max(depth, child + 1);
+      }
+      if (depth > MAX_PROFILE_DEPTH) fail('IR-E002', at, 'Boolean profile depth limit exceeded');
+      depths.set(name, depth);
+    }
+  }
   validateProfileEligibility(scene, `${path}.rules`);
   validateShared(scene as unknown as SceneDef, (index, message) =>
     fail('IR-E006', `${path}.rules[${index}].shared`, message),
@@ -679,10 +705,21 @@ function validateLineProfile(value: unknown, path: string): void {
       fail('IR-E002', path, 'Compound profiles require empty points and closed=false');
     asArray(profile.contours, `${path}.contours`).forEach((entry, i) => {
       const contour = asRecord(entry, `${path}.contours[${i}]`);
-      if ('contours' in contour) fail('IR-E002', path, 'Nested contours are invalid');
+      if ('contours' in contour || 'polygonStarts' in contour)
+        fail('IR-E002', path, 'Nested contours are invalid');
       validateLineProfile({ ...contour, cap: false }, `${path}.contours[${i}]`);
     });
   }
+  if (
+    profile.polygonStarts !== undefined &&
+    (profile.bevel !== undefined ||
+      !validPolygonStarts(
+        profile.polygonStarts,
+        profile.contours as readonly LineProfileContour[] | undefined,
+        profile.cap === true,
+      ))
+  )
+    fail('IR-E002', path, 'Invalid polygon groups');
 }
 
 function validateCommand(value: unknown, path: string, profileNames: Set<string>): void {

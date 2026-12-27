@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Planar Boolean profiles — 2026-12-27
+
+- SPEC-1190 adds union, intersect, difference and xor for at least two
+  profile operands. Use profile(RULE) for procedural sources. Bare
+  operands name bindings. Compound sources retain strict nonzero fill.
+- SceneDef v1 has optional profileOperations. Evaluate on demand with
+  sample-local reuse. Preserve point-touching pieces with polygonStarts.
+  CAP on any operand caps a nonempty result. Empty regions lose CAP.
+  Generated points have new outward normals, zero additive attributes
+  and no bevel. The clipping dependency is pinned to 0.15.7. Include
+  bundled notices for polygon-clipping, splaytree and robust-predicates.
+- Both independent reviews passed. All seven requirements are covered.
+  Node 24 npm run check passed (1,329 tests passed, 21 skipped). The
+  npm package check passed including strict consumer types and SwiftShader
+  rendering. ESM and UMD matched for all four operations on the README
+  flange. Difference rendered 1,240 triangles in Chromium WebGL2. A
+  separate deterministic grid comparison matched 320 cap areas.
+- No open correctness questions for this phase. Possible next work
+  includes deciding whether profile-derived attributes or bevel controls
+  should be exposed. Keep surface contact queries separate from area
+  operations. Floating-point clipping has ordinary precision limits.
+- Local library work only. No version bump, publication or push. Preserve
+  unrelated untracked spikes and the existing RND-R215 report hunk.
+
+## Historical handovers
+
 ### Named sweep profiles — 2026-12-27
 
 - SPEC-1180 adds `rule SECTION = profile(OUTLINE)`, bare profile aliases
@@ -25,8 +51,6 @@
 - Local library work only. Gallery sources are unchanged. No version
   bump, publication or push. Preserve unrelated untracked spikes and
   the pre-existing RND-R215 workspace report hunk.
-
-## Historical handovers
 
 ### Nested and connected track expressions — 2026-12-27
 

@@ -1,5 +1,8 @@
 export type {
   AxisName,
+  BooleanCall,
+  BooleanExpression,
+  BooleanOperand,
   BooleanLiteral,
   Command,
   Directive,

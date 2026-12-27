@@ -247,7 +247,11 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   };
   const materials = collectMaterials(statements, bindings);
 
-  const { units: bound, profiles } = bindRuleExpressions(
+  const {
+    units: bound,
+    profiles,
+    profileOperations,
+  } = bindRuleExpressions(
     statements,
     (arg, sourceId) => lowerIntervals(arg, { bindings, sourceId }),
     (message, span, sourceId) => failAt('LANG-E016', message, span, sourceId),
@@ -495,6 +499,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
   };
 
   const scene: SceneDef = {
+    ...(profileOperations.length && { profileOperations }),
     rules,
     selectors,
     settings,

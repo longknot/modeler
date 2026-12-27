@@ -11,6 +11,8 @@ updated: 2026-12-27
 
 ## Summary
 
+SPEC-1190 adds contextual variadic planar operations to one-line profile bindings.
+
 SPEC-1180 — Add profile bindings and inline profile selectors.
 
 SPEC-1170 — Extend track_rhs with nested stages and connect calls.
@@ -247,7 +249,11 @@ preset       = "preset" , ident , "{" ,
 assignment   = ident , "=" , literal ;
 literal      = signed | "true" | "false" | ident ;
 signed       = [ "+" | "-" ] , number ;
-rule         = spline_rule | ordinary_rule | shared_rule | track_binding | profile_binding ;
+rule         = spline_rule | ordinary_rule | shared_rule | track_binding | profile_binding | boolean_binding ;
+boolean_binding = "rule", ident, "=", boolean_call, newline ;
+boolean_call = op, "(", operand, ",", operand, { ",", operand }, ")" ;
+op = "union" | "intersect" | "difference" | "xor" ;
+operand = ident | profile_call | boolean_call ;
 profile_binding = "rule", ident, "=", profile_call, newline ;
 track_binding = "rule", ident, "=", track_rhs, newline ;
 track_rhs = [ "~" ], ( stage_path | component, "(", stage_path, ")" ) ;
@@ -674,6 +680,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-27 — SPEC-1190 adds contextual variadic planar operations to one-line profile bindings.
 
 - 2026-12-27 — SPEC-1180 — Add profile bindings and inline profile selectors.
 

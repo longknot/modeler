@@ -1,4 +1,5 @@
 import type {
+  BooleanCall,
   Material,
   NumberLiteral,
   ParamReference,
@@ -53,6 +54,8 @@ export class ModuleScope {
       case 'selector':
       case 'isosurface':
         return { ...item, name };
+      case 'booleanExpression':
+        return { ...item, name, value: this.booleanCall(item.value) };
       case 'profileExpression':
         return { ...item, name, profile: this.prefix + item.profile };
       case 'trackExpression':
@@ -82,6 +85,17 @@ export class ModuleScope {
             );
         });
     }
+  }
+
+  private booleanCall(value: BooleanCall): BooleanCall {
+    return {
+      ...value,
+      operands: value.operands.map((operand) =>
+        operand.kind === 'booleanCall'
+          ? this.booleanCall(operand)
+          : { ...operand, name: this.prefix + operand.name },
+      ),
+    };
   }
 
   private operand(value: TrackOperand): TrackOperand {

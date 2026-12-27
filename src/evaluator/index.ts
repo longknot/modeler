@@ -12,6 +12,7 @@ import {
   validateLiveConnections,
 } from '../animation/tracks.js';
 import { glyphProfilePoints } from '../fonts/profile.js';
+import { createProfileClipper } from '../geometry/planar-booleans.js';
 import { warpProfile } from '../geometry/rail-warp.js';
 import type {
   CameraPose,
@@ -21,6 +22,7 @@ import type {
   Light,
   LineProfile,
   LineProfilePoint,
+  ProfileOperation,
   Repeat,
   Rule,
   RuleIterator,
@@ -29,6 +31,7 @@ import type {
   ShapeItem,
   Vec3,
 } from '../ir/index.js';
+import { MAX_PROFILE_DEPTH } from '../ir/types.js';
 import { normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { normalize } from '../math/vectors.js';
 import { BezierSamples } from './bezier.js';
@@ -140,18 +143,18 @@ function evaluateScene(
   recording?: EvaluationRecording,
 ): EvalResult {
   try {
-    const contracts = new AnimationContracts();
+    const profiles = new ProfileContext(scene);
     const options = { ...inputOptions, fonts: { ...inputOptions.fonts } };
-    const geometryState = new EvalState(scene, options, 'geometry', recording, contracts);
+    const geometryState = new EvalState(scene, options, 'geometry', recording, profiles);
     const geometry = geometryState.run();
     const lights =
       scene.settings.lightRule === null || scene.settings.lightRule === undefined
         ? []
-        : (new EvalState(scene, options, 'light', recording, contracts).run().lights ?? []);
+        : (new EvalState(scene, options, 'light', recording, profiles).run().lights ?? []);
     const camera =
       scene.settings.camerarule === null || scene.settings.camerarule === undefined
         ? null
-        : new EvalState(scene, options, 'geometry', recording, contracts).runCamera();
+        : new EvalState(scene, options, 'geometry', recording, profiles).runCamera();
     if (
       scene.settings.cameraTarget !== null &&
       scene.settings.cameraTarget !== undefined &&
@@ -162,29 +165,21 @@ function evaluateScene(
     const target =
       scene.settings.cameraTarget === null || scene.settings.cameraTarget === undefined
         ? null
-        : new EvalState(scene, options, 'geometry', recording, contracts).runCameraTarget();
+        : new EvalState(scene, options, 'geometry', recording, profiles).runCameraTarget();
     const resolved =
       camera === null ? null : target === null ? camera : resolveCameraTarget(camera, target);
     const defaultProfileName = scene.settings.linerule;
-    const lineProfile =
-      defaultProfileName === null || defaultProfileName === undefined
-        ? null
-        : new EvalState(scene, options, 'profile', recording, contracts).runProfile(
-            defaultProfileName,
-          );
+    const resolve = profileResolver(profiles, (name) =>
+      new EvalState(scene, options, 'profile', recording, profiles).runProfile(name),
+    );
+    const lineProfile = defaultProfileName == null ? null : resolve(defaultProfileName);
     const lineProfiles: Record<string, LineProfile> = {};
     for (const name of geometryState.lineProfileNames()) {
       if (name === defaultProfileName) continue;
-      lineProfiles[name] = new EvalState(
-        scene,
-        options,
-        'profile',
-        recording,
-        contracts,
-      ).runProfile(name);
+      lineProfiles[name] = resolve(name);
     }
-    for (const name of contracts.rigidProfiles) {
-      if (contracts.varyingProfiles.has(name))
+    for (const name of profiles.rigidProfiles) {
+      if (profiles.varyingProfiles.has(name))
         fail(
           'ANIM-E003',
           `Animated profile "${name}" requires dynamic on its consuming geometry rule`,
@@ -219,7 +214,41 @@ function evaluateScene(
   }
 }
 
-class AnimationContracts {
+function profileResolver(profiles: ProfileContext, source: (name: string) => LineProfile) {
+  if (!profiles.operations) return source;
+  const operations = profiles.operations;
+  const cache = new Map<string, LineProfile>();
+  const combine = createProfileClipper();
+  function resolve(name: string, depth = 0): LineProfile {
+    const previous = cache.get(name);
+    if (previous) return previous;
+    const operation = operations.get(name);
+    if (!operation) {
+      const value = source(name);
+      cache.set(name, value);
+      return value;
+    }
+    if (depth >= MAX_PROFILE_DEPTH) fail('EVAL-E008', 'Invalid Boolean dependency depth', name);
+    const operands = operation.operands.map((child) => resolve(child, depth + 1));
+    if (operation.operands.some((child) => profiles.varyingProfiles.has(child)))
+      profiles.varyingProfiles.add(name);
+    try {
+      const value = combine(operation.op, operands);
+      cache.set(name, value);
+      return value;
+    } catch (error) {
+      fail('GEO-E005', error instanceof Error ? error.message : 'Invalid Boolean profile', name);
+    }
+  }
+  return resolve;
+}
+
+class ProfileContext {
+  readonly operations: ReadonlyMap<string, ProfileOperation> | undefined;
+  constructor(scene: SceneDef) {
+    if (scene.profileOperations?.length)
+      this.operations = new Map(scene.profileOperations.map((op) => [op.name, op]));
+  }
   readonly rigidProfiles = new Set<string>();
   readonly varyingProfiles = new Set<string>();
 }
@@ -269,7 +298,7 @@ class EvalState {
     options: EvalOptions,
     mode: 'geometry' | 'light' | 'profile' = 'geometry',
     private readonly recording?: EvaluationRecording,
-    private readonly contracts = new AnimationContracts(),
+    private readonly profiles = new ProfileContext(scene),
   ) {
     validateOptions(options);
     validateScene(scene);
@@ -991,7 +1020,7 @@ class EvalState {
     }
     if (clock) track = this.withClock(track, clock);
     if (this.mode === 'profile' && this.profileName && trackVaries(track))
-      this.contracts.varyingProfiles.add(this.profileName);
+      this.profiles.varyingProfiles.add(this.profileName);
     if (track.connections) this.recording?.liveConnections.add(track);
     return { sampled: sampleTrack(track, this.options.t), track };
   }
@@ -1439,7 +1468,7 @@ class EvalState {
       frame.animationMode !== 'dynamic'
     ) {
       const profile = command.profile ?? this.scene.settings.linerule;
-      if (profile) this.contracts.rigidProfiles.add(profile);
+      if (profile) this.profiles.rigidProfiles.add(profile);
     }
     const target = applyBody(command.body, frame);
     switch (name) {
@@ -1463,7 +1492,10 @@ class EvalState {
               command.name,
             );
           }
-          if (!this.groups.has(explicitProfile)) {
+          if (
+            !this.groups.has(explicitProfile) &&
+            !this.profiles.operations?.has(explicitProfile)
+          ) {
             fail('EVAL-E009', `Unknown linerule "${explicitProfile}"`, explicitProfile);
           }
         }

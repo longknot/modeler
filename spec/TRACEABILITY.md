@@ -223,6 +223,7 @@
 | EVAL-R028 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | EVAL-R029 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | EVAL-R030 | 1130-shared-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/shared.test.ts` |
+| EVAL-R031 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-normals.test.ts` |
 | EXP-R003 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/png.test.ts` |
@@ -322,6 +323,9 @@
 | GEO-R073 | 1010-bezier-profiles.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts` |
 | GEO-R074 | 1130-shared-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/shared.test.ts` |
 | GEO-R075 | 1180-profile-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/profile-expressions.test.ts` |
+| GEO-R076 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
+| GEO-R077 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
+| GEO-R078 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
@@ -380,6 +384,7 @@
 | IR-R043 | 1160-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/track-expressions.test.ts` |
 | IR-R044 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | IR-R045 | 1180-profile-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/profile-expressions.test.ts` |
+| IR-R046 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -429,6 +434,8 @@
 | LANG-R041 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | LANG-R042 | 1180-profile-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/profile-expressions.test.ts` |
 | LANG-R043 | 1180-profile-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/profile-expressions.test.ts` |
+| LANG-R044 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
+| LANG-R045 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |
