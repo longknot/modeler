@@ -243,6 +243,9 @@ every nonempty result.
 
 ## Limits
 
+The separate [coplanar experiment](../coplanar/README.md) handles shared
+faces using planar subdivision and two-sided occupancy.
+
 Source operands must consist of static, closed, orientable shells.
 Different shells in one operand may nest and must have disjoint boundaries.
 The checks do not prove absence of self-intersections within one shell.

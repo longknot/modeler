@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Coplanar faces in the Boolean experiment — 2026-12-27
+
+- Open spikes/coplanar/index.html offline. Seven examples show the input
+  plane and the selected GLB side by side. The README gives reproduction
+  steps, the two-sided occupancy table and the limits of the approach.
+- The spike overlays source edges and cuts on shared planes, propagates
+  edge splits, checks coverage and evaluates both sides of each cell.
+  A wins shared attribute ties. Only surviving seams need to form loops.
+  The original transverse spike keeps its full seam check and rejects
+  coplanar candidates. Production code, API and MDG syntax are unchanged.
+- Verified 64 occupancy decisions, 115 box placements, seven examples
+  under three operations, oblique shears, operand reversal, GLB validation,
+  replay of the same cutter and a chained octagonal counterbore. Subdivision,
+  fork, sweep and nested checks passed. Offline Chromium checked 21 selections
+  and 17 downloads. Full library check passed with 1,357 passed and 21 skipped.
+- Next address isolated point and edge contacts and non-manifold results.
+  Overlapping-box XOR still fails the seam audit. A 24-sided counterbore
+  exposes nearly coincident vertices and fails triangulation. Keep Float32
+  work deferred. Preserve the unrelated RND-R215 workspace report edit
+  and untracked spikes. Local commit only.
+
+## Historical handovers
+
 ### Nested shells in the Boolean experiment — 2026-12-27
 
 - Open spikes/nonconvex-intersection/nested.html offline. Three stages
@@ -27,8 +50,6 @@
   input validation remain open. Keep Float32 research deferred.
   Preserve unrelated RND-R215 workspace report edit and untracked spikes.
   No push.
-
-## Historical handovers
 
 ### Shared solid edges and Boolean selection — 2026-12-27
 

@@ -23,6 +23,16 @@ function split(corners, cuts, boundaryPoints) {
   const sides = corners.map((a, i) => [a, corners[(i + 1) % 3]]);
   const inside = (p) =>
     corners.every((a, i) => orientation * turn(a, corners[(i + 1) % 3], p) >= 0);
+  return graph(sides, cuts, boundaryPoints, inside);
+}
+
+// A complete plane has no clipping rim. Keep every bounded cell and
+// let its source triangles determine which parts of the plane are filled.
+export function planeGraph(lines, points = []) {
+  return graph(lines, [], points, () => true);
+}
+
+function graph(sides, cuts, boundaryPoints, inside) {
   const registry = new Map();
   function intern(p) {
     const key = id(p);
@@ -33,16 +43,24 @@ function split(corners, cuts, boundaryPoints) {
     const u = intern(a);
     const v = intern(b);
     if (u === v) throw Error('zero length cut');
-    return { a: binary64(u), b: binary64(v), u, v, boundary: i < 3, nodes: new Set([u, v]) };
+    return {
+      a: binary64(u),
+      b: binary64(v),
+      u,
+      v,
+      boundary: i < sides.length,
+      nodes: new Set([u, v]),
+    };
   });
   function insert(e, p) {
     if (compare(e.u, p) * compare(e.v, p) <= 0) e.nodes.add(p);
   }
   // A seam can meet a neighbouring face at only one point. Include that
   // point in the rim, without inventing a zero-length cutting segment.
+  const rim = segments.slice(0, sides.length);
   for (const point of boundaryPoints) {
     const p = intern(point);
-    for (const side of segments.slice(0, 3)) {
+    for (const side of rim) {
       if (!turn(side.u, side.v, p)) insert(side, p);
     }
   }
@@ -91,7 +109,7 @@ function split(corners, cuts, boundaryPoints) {
 
 // Walk BOTH sides of every edge. The native Boolean selector normally
 // discards walls between two filled cells. Here those walls are the answer.
-function cells(points, edges) {
+export function cells(points, edges) {
   const rays = points.map(() => []);
   const halves = [];
   for (const { a, b } of edges) {

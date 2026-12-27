@@ -147,7 +147,7 @@ export function crossing(a, b, na = planeOf(...a), nb = planeOf(...b)) {
   return cmp(first, last) < 0 ? [first, last] : null;
 }
 
-function centroid([a, b, c]) {
+export function centroid([a, b, c]) {
   const w = a[3] * b[3] * c[3];
   return reduce(
     [0, 1, 2]
@@ -215,7 +215,7 @@ export function defer(a, b, c) {
   );
 }
 
-function split(tri, cuts, rim, indexed, stats) {
+export function split(tri, cuts, rim, indexed, stats) {
   if (!cuts.length && !rim.length) return [tri];
   const { project, lift } = projection(tri);
   const xy = tri.map(project);
@@ -265,7 +265,7 @@ function loops(seams) {
   return count;
 }
 
-function* exhaustive(a, b) {
+export function* exhaustive(a, b) {
   const boxes = [a, b].map((m) => m.triangles.map(bounds));
   for (const i of a.triangles.keys())
     for (const j of b.triangles.keys()) if (overlaps(boxes[0][i], boxes[1][j])) yield [i, j];
@@ -350,6 +350,17 @@ export function partition(a, b, { indexed = true, stats = {}, indexAudit = index
 
 function assemble(op, inputs, segments, fragments) {
   check(['intersect', 'union', 'difference'].includes(op), 'unknown solid operation');
+  return assembleFragments(
+    inputs,
+    fragments,
+    ({ input, within }) => fragmentWinding(op, input, within),
+    { segments },
+  );
+}
+
+// Transverse cuts have a fixed seam set. With coincident faces only
+// the transitions surviving this operation belong to the result.
+export function assembleFragments(inputs, fragments, select, { segments, validateTransition }) {
   const vertices = [];
   const faces = [];
   const origins = [];
@@ -363,10 +374,10 @@ function assemble(op, inputs, segments, fragments) {
     }
     return ids.get(k);
   }
-  const seams = segments.map((hit) => hit.map(intern));
-  const count = loops(seams);
-  for (const { input, triangle, points, within } of fragments) {
-    const winding = fragmentWinding(op, input, within);
+  const seams = segments ? segments.map((hit) => hit.map(intern)) : [];
+  for (const fragment of fragments) {
+    const { input, triangle, points } = fragment;
+    const winding = select(fragment);
     if (!winding) {
       discarded.push({ input, triangle, points });
       continue;
@@ -383,13 +394,20 @@ function assemble(op, inputs, segments, fragments) {
     for (const [u, v] of cycle(t)) {
       const id = key(u, v);
       const from = origins[i].input;
-      if (owners.has(id) && owners.get(id) !== from) boundary.add(id);
+      if (owners.has(id) && owners.get(id) !== from) {
+        boundary.add(id);
+        if (!segments) {
+          validateTransition(vertices[u], vertices[v]);
+          seams.push([u, v]);
+        }
+      }
       owners.set(id, from);
     }
   check(
     boundary.size === seams.length && seams.every(([u, v]) => boundary.has(key(u, v))),
     'cut and output seams disagree',
   );
+  const count = loops(seams);
   const parts = auditComponents(vertices, faces);
   const volume = parts.reduce((s, p) => add(s, p.volume), [0n, 1n]);
   const rounded = faces.length ? emit(vertices, parts, volume) : null;

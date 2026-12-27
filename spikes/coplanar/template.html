@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coplanar faces · modeler.js</title>
+<style>/*CSS*/
+#plane {cursor:default;touch-action:auto}
+#note {margin:6px 0 0;max-width:740px}
+#examples {min-width:210px}
+figure {position:relative}
+#empty {position:absolute;inset:50% 0 auto;text-align:center;color:#cee0e3}
+@media(max-width:720px){
+  nav {grid-template-columns:repeat(3,1fr)}
+  .tools {grid-column:span 3}
+  button {padding:10px 4px;font-size:13px}
+}
+</style>
+<main>
+<header>
+<div><small>MODELER.JS &nbsp; / &nbsp; GEOMETRY LAB</small>
+<h1>Coplanar faces</h1></div>
+<select id="examples" aria-label="Example"></select>
+</header>
+<nav aria-label="Boolean operation">
+<button id="intersect">Intersection</button>
+<button id="union">Union</button>
+<button id="difference">A − B</button>
+<div class="tools"><label><input id="edges" type="checkbox"> Mesh edges</label>
+<button id="reset">Reset view</button></div>
+</nav>
+<section>
+<div class="panes">
+<figure><figcaption>01 &nbsp; Result · drag to rotate</figcaption><canvas width="920" height="760" id="result" tabindex="0" aria-label="Boolean result, drag or use arrow keys to rotate"></canvas><div id="empty" hidden>No enclosed volume</div></figure>
+<figure><figcaption>02 &nbsp; Input faces on <span id="axis"></span> · <span id="direction"></span> normals</figcaption><canvas width="920" height="760" id="plane" aria-label="Planar subdivision of the two inputs"></canvas></figure>
+</div>
+<div class="stats" aria-live="polite">
+<span><b id="volume"></b> volume</span>
+<span><b id="count"></b> triangles</span>
+<span><b id="loops"></b> seam loops</span>
+<span><b id="area"></b> shared area on plane</span>
+</div>
+</section>
+<footer>
+<div><div class="legend">
+<span><i style="background:#32b89b"></i>A · Plate</span>
+<span><i style="background:#f68a39"></i>B · Tool</span>
+<span><i style="background:#8aa0ae"></i>Both faces</span>
+</div><p id="note"></p></div>
+<a id="download" download>Download GLB ↓</a>
+</footer>
+</main>
+<script>
+/*SCRIPT*/
+</script>
+</html>
