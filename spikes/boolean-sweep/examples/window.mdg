@@ -1,0 +1,11 @@
+startshape S
+rule S { MOVETO {} LINETO(RESULT) {z 1} }
+rule RESULT = difference(union(A,B),intersect(C,D))
+rule A = profile(SHAPE_A)
+rule SHAPE_A { x -0.95 y 0.05 48*{rz 7.5} VERTEX {x 1.9} CLOSE CAP }
+rule B = profile(SHAPE_B)
+rule SHAPE_B { x 0.95 y -0.05 48*{rz 7.5} VERTEX {x 1.9} CLOSE }
+rule C = profile(SHAPE_C)
+rule SHAPE_C { x -0.24 y 0.27 48*{rz 7.5} VERTEX {x 1.22} CLOSE }
+rule D = profile(SHAPE_D)
+rule SHAPE_D { x 0.24 y -0.27 48*{rz 7.5} VERTEX {x 1.22} CLOSE }

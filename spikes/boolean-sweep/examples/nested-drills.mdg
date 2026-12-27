@@ -1,0 +1,29 @@
+startshape S
+rule S { MOVETO {} LINETO(RESULT) {z 1} }
+rule RESULT = difference(difference(difference(difference(difference(difference(difference(difference(difference(difference(difference(difference(A,CUT0),CUT1),CUT2),CUT3),CUT4),CUT5),CUT6),CUT7),CUT8),CUT9),CUT10),CUT11)
+rule A = profile(SHAPE_A)
+rule SHAPE_A { x 0 y 0 192*{rz 1.875} VERTEX {x 3} CLOSE CAP }
+rule CUT0 = profile(SHAPE_CUT0)
+rule SHAPE_CUT0 { x 2.2943673 y 0.1608685 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT1 = profile(SHAPE_CUT1)
+rule SHAPE_CUT1 { x 1.9065461 y 1.2864999 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT2 = profile(SHAPE_CUT2)
+rule SHAPE_CUT2 { x 1.0078674 y 2.0674146 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT3 = profile(SHAPE_CUT3)
+rule SHAPE_CUT3 { x -0.1608685 y 2.2943673 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT4 = profile(SHAPE_CUT4)
+rule SHAPE_CUT4 { x -1.2864999 y 1.9065461 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT5 = profile(SHAPE_CUT5)
+rule SHAPE_CUT5 { x -2.0674146 y 1.0078674 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT6 = profile(SHAPE_CUT6)
+rule SHAPE_CUT6 { x -2.2943673 y -0.1608685 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT7 = profile(SHAPE_CUT7)
+rule SHAPE_CUT7 { x -1.9065461 y -1.2864999 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT8 = profile(SHAPE_CUT8)
+rule SHAPE_CUT8 { x -1.0078674 y -2.0674146 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT9 = profile(SHAPE_CUT9)
+rule SHAPE_CUT9 { x 0.1608685 y -2.2943673 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT10 = profile(SHAPE_CUT10)
+rule SHAPE_CUT10 { x 1.2864999 y -1.9065461 32*{rz 11.25} VERTEX {x 0.26} CLOSE }
+rule CUT11 = profile(SHAPE_CUT11)
+rule SHAPE_CUT11 { x 2.0674146 y -1.0078674 32*{rz 11.25} VERTEX {x 0.26} CLOSE }

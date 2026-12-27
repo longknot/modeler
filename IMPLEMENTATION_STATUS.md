@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Boolean expression sweep experiment — 2026-12-27
+
+- Compare per-node clipping, APC-style band subdivision and one Martínez
+  sweep over a complete expression. See spikes/boolean-sweep/README.md
+  and offline index.html. No production, dependency or spec changes.
+- The standalone check matched filled area, CAP and sampled membership
+  across 16 MDG examples, 400 integer cases and 120 seeded radial cases.
+  The fused sweep matched 14/16 meshes byte for byte and bands 9/16.
+  Extra vertices, near-coincident contacts and intermediate overflow
+  prohibit assuming full equivalence. The sweep relies on in-memory
+  instrumentation specific to polygon-clipping 0.15.7.
+- Chromium 148 tested all 48 method views and narrow layout. A 12-cut
+  plate took 8.0–8.4 ms for nested differences vs 1.22–1.25 ms for one
+  existing variadic call with identical geometry. Timings cover Boolean
+  evaluation only. Node 24 npm run check passed (1,332 passed, 21 skipped).
+- Keep production unchanged. Possible next study is selective batching
+  of independent cuts while preserving shared branches, intermediate
+  limits and CAP. Preserve unrelated untracked spikes and the existing
+  RND-R215 workspace report hunk. Local work only.
+
+## Historical handovers
+
 ### Indexed compound contour validation — 2026-12-27
 
 - SPEC-1200 verified. Geometry uses direct validation below 32 edges,
@@ -27,8 +49,6 @@
   containment and grouping for many disconnected components. No public
   API, version or release change. Preserve unrelated untracked spikes
   and the RND-R215 workspace report hunk.
-
-## Historical handovers
 
 ### Contour validation experiment — 2026-12-27
 

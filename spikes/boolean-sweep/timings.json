@@ -1,0 +1,230 @@
+{
+  "browser": "148.0.7778.96",
+  "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+  "rows": [
+    {
+      "name": "Window",
+      "reverse": false,
+      "sequential": [0.65, 0.7, 0.73333],
+      "bands": [0.46818, 0.46818, 0.48182],
+      "sweep": [0.78, 0.79, 0.84]
+    },
+    {
+      "name": "Shared edges",
+      "reverse": false,
+      "sequential": [0.035211, 0.037089, 0.039906],
+      "bands": [0.025287, 0.02567, 0.027969],
+      "sweep": [0.055618, 0.055618, 0.057865]
+    },
+    {
+      "name": "Point contact",
+      "reverse": false,
+      "sequential": [0.017636, 0.018386, 0.018949],
+      "bands": [0.014939, 0.015396, 0.017073],
+      "sweep": [0.025, 0.02561, 0.025915]
+    },
+    {
+      "name": "Odd parity",
+      "reverse": false,
+      "sequential": [0.348, 0.364, 0.372],
+      "bands": [0.332, 0.336, 0.344],
+      "sweep": [0.48947, 0.5, 0.50526]
+    },
+    {
+      "name": "Shared branch",
+      "reverse": false,
+      "sequential": [0.87273, 0.9, 0.90909],
+      "bands": [0.39565, 0.41304, 0.42609],
+      "sweep": [0.67857, 0.70714, 0.71429]
+    },
+    {
+      "name": "Hole and island",
+      "reverse": false,
+      "sequential": [0.28667, 0.29333, 0.30333],
+      "bands": [0.204, 0.208, 0.21],
+      "sweep": [0.26333, 0.27667, 0.28]
+    },
+    {
+      "name": "Empty cap",
+      "reverse": false,
+      "sequential": [0.052247, 0.052809, 0.053371],
+      "bands": [0.018495, 0.01871, 0.01914],
+      "sweep": [0.030267, 0.030564, 0.031157]
+    },
+    {
+      "name": "Identical cuts",
+      "reverse": false,
+      "sequential": [0.19048, 0.2, 0.20476],
+      "bands": [0.14412, 0.14559, 0.15],
+      "sweep": [0.22553, 0.22553, 0.22979]
+    },
+    {
+      "name": "Redundant winding",
+      "reverse": false,
+      "sequential": [0.096429, 0.1, 0.1],
+      "bands": [0.092553, 0.093617, 0.096809],
+      "sweep": [0.14265, 0.14412, 0.14559]
+    },
+    {
+      "name": "Repeated source",
+      "reverse": false,
+      "sequential": [0.011081, 0.011354, 0.011491],
+      "bands": [0.0040625, 0.0041406, 0.0041797],
+      "sweep": [0.0097462, 0.0098477, 0.0099492]
+    },
+    {
+      "name": "Nested drills",
+      "reverse": false,
+      "sequential": [8, 8.4, 8.8],
+      "bands": [1.0889, 1.1111, 1.1667],
+      "sweep": [1.6333, 1.6667, 1.6833]
+    },
+    {
+      "name": "Variadic drills",
+      "reverse": false,
+      "sequential": [1.2, 1.25, 1.2625],
+      "bands": [1.1222, 1.1333, 1.1556],
+      "sweep": [1.5833, 1.6833, 1.7333]
+    },
+    {
+      "name": "Masked grid",
+      "reverse": false,
+      "sequential": [2.4, 2.425, 2.575],
+      "bands": [0.8, 0.83636, 0.84545],
+      "sweep": [3.0667, 3.1667, 3.3333]
+    },
+    {
+      "name": "Dense lens",
+      "reverse": false,
+      "sequential": [1.7167, 1.7667, 1.8167],
+      "bands": [1.5667, 1.6333, 1.6833],
+      "sweep": [2.5333, 2.6, 2.6]
+    },
+    {
+      "name": "Early rejection",
+      "reverse": false,
+      "sequential": [0.32, 0.328, 0.332],
+      "bands": [0.9, 0.93333, 0.94444],
+      "sweep": [1.55, 1.6167, 1.6333]
+    },
+    {
+      "name": "Covered circles",
+      "reverse": false,
+      "sequential": [0.56923, 0.57692, 0.61538],
+      "bands": [0.38696, 0.39565, 0.40435],
+      "sweep": [0.65333, 0.66667, 0.67333]
+    },
+    {
+      "name": "Covered circles",
+      "reverse": true,
+      "sequential": [0.59375, 0.60625, 0.61875],
+      "bands": [0.392, 0.396, 0.408],
+      "sweep": [0.64545, 0.64545, 0.64545]
+    },
+    {
+      "name": "Early rejection",
+      "reverse": true,
+      "sequential": [0.33077, 0.33846, 0.34615],
+      "bands": [0.9, 0.9, 0.91667],
+      "sweep": [1.5, 1.5167, 1.5667]
+    },
+    {
+      "name": "Dense lens",
+      "reverse": true,
+      "sequential": [1.7333, 1.7667, 1.8667],
+      "bands": [1.52, 1.54, 1.56],
+      "sweep": [2.55, 2.55, 2.65]
+    },
+    {
+      "name": "Masked grid",
+      "reverse": true,
+      "sequential": [2.325, 2.45, 2.525],
+      "bands": [0.8, 0.83333, 0.84167],
+      "sweep": [2.9667, 2.9667, 3]
+    },
+    {
+      "name": "Variadic drills",
+      "reverse": true,
+      "sequential": [1.1833, 1.2167, 1.2833],
+      "bands": [1.0833, 1.1167, 1.1333],
+      "sweep": [1.6, 1.62, 1.74]
+    },
+    {
+      "name": "Nested drills",
+      "reverse": true,
+      "sequential": [8, 8, 8.1],
+      "bands": [1.0625, 1.1125, 1.1375],
+      "sweep": [1.6167, 1.65, 1.7333]
+    },
+    {
+      "name": "Repeated source",
+      "reverse": true,
+      "sequential": [0.012125, 0.012375, 0.012375],
+      "bands": [0.0039223, 0.0040366, 0.0040746],
+      "sweep": [0.0094727, 0.009668, 0.0097656]
+    },
+    {
+      "name": "Redundant winding",
+      "reverse": true,
+      "sequential": [0.099, 0.101, 0.105],
+      "bands": [0.08866, 0.091753, 0.093814],
+      "sweep": [0.13378, 0.13784, 0.14054]
+    },
+    {
+      "name": "Identical cuts",
+      "reverse": true,
+      "sequential": [0.19057, 0.19623, 0.20755],
+      "bands": [0.14561, 0.14912, 0.15263],
+      "sweep": [0.2186, 0.22093, 0.22558]
+    },
+    {
+      "name": "Empty cap",
+      "reverse": true,
+      "sequential": [0.051546, 0.052577, 0.053093],
+      "bands": [0.017248, 0.017615, 0.017798],
+      "sweep": [0.029775, 0.030056, 0.030899]
+    },
+    {
+      "name": "Hole and island",
+      "reverse": true,
+      "sequential": [0.2871, 0.3, 0.3],
+      "bands": [0.20192, 0.20385, 0.20385],
+      "sweep": [0.26486, 0.27027, 0.27297]
+    },
+    {
+      "name": "Shared branch",
+      "reverse": true,
+      "sequential": [0.83846, 0.85385, 0.86923],
+      "bands": [0.37917, 0.39167, 0.4125],
+      "sweep": [0.64615, 0.66154, 0.66923]
+    },
+    {
+      "name": "Odd parity",
+      "reverse": true,
+      "sequential": [0.33462, 0.34615, 0.35385],
+      "bands": [0.32903, 0.33226, 0.33871],
+      "sweep": [0.45882, 0.46471, 0.49412]
+    },
+    {
+      "name": "Point contact",
+      "reverse": true,
+      "sequential": [0.01626, 0.017073, 0.018293],
+      "bands": [0.01368, 0.013953, 0.01409],
+      "sweep": [0.02325, 0.02375, 0.02425]
+    },
+    {
+      "name": "Shared edges",
+      "reverse": true,
+      "sequential": [0.034173, 0.034532, 0.034892],
+      "bands": [0.023653, 0.023888, 0.024122],
+      "sweep": [0.051, 0.0515, 0.053]
+    },
+    {
+      "name": "Window",
+      "reverse": true,
+      "sequential": [0.53529, 0.54118, 0.56471],
+      "bands": [0.37391, 0.38261, 0.4],
+      "sweep": [0.66667, 0.67333, 0.67333]
+    }
+  ]
+}

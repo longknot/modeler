@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boolean sweeps · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--green:#00695c;--muted:#52635e;--ink:#172a27;--line:#d7e0da;--sand:#f5f6ef;--gold:#ffbc5f}
+body{margin:0 auto;padding:36px 28px 56px;max-width:1180px;background:var(--sand);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header,.row,.heading,.bar,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{margin-bottom:20px}
+.logo{display:flex;align-items:center;gap:12px;letter-spacing:-.6px;font-size:20px;font-weight:750}
+.logo svg{width:37px}
+.eyebrow,dt,th{font:650 11px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(28px,4vw,47px);letter-spacing:-1.9px;line-height:1.13}
+h2{font-size:21px;letter-spacing:-.6px}
+p{color:var(--muted);max-width:85ch}
+.heading{margin:20px 0 16px}
+.heading p{margin-top:7px;max-width:64ch}
+select,button{font:inherit;cursor:pointer;color:inherit}
+select{background:#fff;border:1px solid #b2c1b9;padding:9px 10px;border-radius:8px;font-weight:600;max-width:100%}
+label{display:flex;gap:9px;align-items:center;color:var(--muted);font-size:14px}
+main{display:grid;grid-template-columns: minmax(0,1.52fr) minmax(320px,1fr);background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+figure{display:flex;flex-direction:column;justify-content:center;margin:0;background:#102e2e;color:#dbefe6;padding:20px 22px 14px;min-width:0}
+figure .eyebrow{color:#a7ccc2}
+#plot{width:100%;display:block;touch-action:pan-y;cursor:crosshair;margin:10px 0 4px}
+#position{width:100%;accent-color:var(--gold);cursor:ew-resize}
+.legend{justify-content:flex-start;gap:21px;font-size:13px;margin:9px 0 2px;color:#c5ddd8}
+.legend i{display:inline-block;width:17px;border-top:2px solid #4be1be;vertical-align:middle;margin-right:6px}
+.legend i.input{border-top:1px dashed #adcac2}
+.legend i.slice{border-top:3px solid var(--gold)}
+output,.mono,code{font:13px/1.55 ui-monospace,"DejaVu Sans Mono",monospace}
+#coord{color:var(--gold)}
+aside{padding:21px 23px;min-width:0}
+#expr{display:block;color:var(--green);font-size:15px;font-weight:600;margin:7px 0 14px;overflow-wrap:anywhere;max-height:92px;overflow:auto}
+.tab{display:flex;gap:3px;background:#eef2ed;border-radius:9px;padding:4px;margin:9px 0 14px}
+.tab button{flex:1;background:none;border:0;padding:7px 2px;border-radius:6px;color:var(--muted);font-size:14px;font-weight:600}
+.tab button[aria-pressed=true]{color:white;background:var(--green)}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:15px 0}
+dt{letter-spacing:.25px}
+dd{font-size:23px;font-weight:620;letter-spacing:-.6px;margin:0;font-variant-numeric:tabular-nums}
+#detail,#caution,small{font-size:13px;line-height:1.5;color:var(--muted)}
+#caution{color:#894207;margin-top:8px}
+#intervals{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#spans{max-height:182px;overflow:auto;margin-top:6px}
+.strip{display:flex;justify-content:space-between;padding:3px 6px;font:12px/1.48 ui-monospace,monospace;border-radius:4px;color:#566661}
+.strip.on{background:#ddf7ed;color:var(--green);font-weight:600}
+details,section{margin-top:17px;padding:18px 22px;background:#fff;border:1px solid var(--line);border-radius:14px}
+summary{cursor:pointer;font-weight:630}
+pre{overflow:auto;max-height:260px;padding:14px;background:#f2f5ef;font-size:13px;border-radius:8px}
+section>p{font-size:14px;margin:6px 0 16px}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;margin-bottom:12px}
+th,td{text-align:right;padding:8px 11px;border-bottom:1px solid #e8ede8}
+th:first-child,td:first-child{text-align:left}
+tbody tr:hover,tr.active{background:#e5f4ed}
+td button{border:0;background:none;color:var(--green);font-weight:600;padding:1px 0;text-align:left}
+td.best{font-weight:730;color:var(--green)}
+footer{margin-top:16px;font-size:13px;color:var(--muted)}
+@media(max-width:820px){main{grid-template-columns:1fr}body{padding:20px 15px}figure,aside,details,section{padding:15px} .legend{gap:12px} .heading{align-items:flex-start}h1{letter-spacing:-1px}}
+</style>
+<header>
+<div class="logo"><svg viewBox="0 0 42 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#008474"/><circle cx="26" cy="16" r="14" fill="#ffb751"/><path d="M21 2.92A14 14 0 0 1 21 29.08A14 14 0 0 1 21 2.92" fill="#113c34"/></svg>modeler.js</div>
+<span class="eyebrow">Geometry lab &nbsp; / &nbsp; Planar profiles</span>
+</header>
+<div class="heading">
+<div><h1>One sweep, many operands</h1>
+<p>Move the line to see which combinations of source profiles survive the Boolean expression.</p></div>
+<label>Example <select id="fixture"></select></label>
+</div>
+<main>
+<figure>
+<div class="bar"><span class="eyebrow" id="plotLabel"></span><output id="coord" for="position"></output></div>
+<svg id="plot" viewBox="0 0 600 325" role="img" aria-label="Profile outlines with the filled result and a movable vertical section"></svg>
+<input id="position" type="range" min="0" max="1000" value="430" aria-label="Section position">
+<div class="legend"><span><i class="input"></i>Sources</span><span><i></i>Filled result</span><span><i class="slice"></i>Kept intervals</span></div>
+</figure>
+<aside>
+<div class="eyebrow">MDG expression</div>
+<code id="expr"></code>
+<div class="tab" id="tabs" role="group" aria-label="Evaluation method">
+<button data-method="sequential">Current</button><button data-method="bands">APC bands</button><button data-method="sweep">Fused sweep</button>
+</div>
+<dl><div><dt>Median · ms</dt><dd id="ms"></dd></div><div><dt>Vertices</dt><dd id="points"></dd></div><div><dt>Triangles</dt><dd id="triangles"></dd></div></dl>
+<p id="detail"></p><p id="caution"></p>
+<div id="intervals">
+<div class="bar"><span class="eyebrow">Intervals from top</span><small id="spanCount"></small></div>
+<div id="spans"></div>
+</div>
+</aside>
+</main>
+<details><summary>View the MDG source</summary><pre id="source"></pre></details>
+<section>
+<div class="bar"><h2>Boolean evaluation time</h2><label>Fixture order <select id="order"><option>Forward</option><option>Reverse</option></select></label></div>
+<p>Median milliseconds for nine batches, including source classification and result construction. Select an example to inspect its geometry. Bold marks the fastest median in each row.</p>
+<div class="scroll"><table><thead><tr><th>Example</th><th>Operations</th><th>Current</th><th>APC bands</th><th>Fused sweep</th><th>Current ÷ fused</th></tr></thead><tbody id="times"></tbody></table></div>
+<small id="meta"></small>
+</section>
+<footer>These measurements use static synthetic profiles. The line queries recorded outlines. It illustrates membership between crossings, including holes, independently of the order in which the algorithms process edges.</footer>
+<script>/*script*/</script>
+</html>
