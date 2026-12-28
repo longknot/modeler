@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Native solid classification experiment — 2026-12-28
+
+- Investigated sharing parity across connected fragments in
+  [spikes/solid-regions](spikes/solid-regions/README.md) against 14ddb90.
+  Research only. No library, API, specification or package changes.
+- The region audit and two streaming comparisons matched all 400 native
+  operations each, including 49 rejections. Flange full parity calls fell
+  from 6,532 to 1,182 with diagonal links, or 1,588 with streaming.
+  npm run check passed with 1,452 passing, 21 skipped and no traceability
+  changes. Preserve unrelated untracked spike directories.
+- Keep the 64-obstacle test in ambiguity.mjs. Unconditional sharing loses
+  GEO-E010 on a valid input. Guarded streaming preserves that case but
+  still checks the ray index. SPEC-1250 GEO-R120 requires the diagnostic.
+- Ten rounds per variant gave median Flange reductions of 12.6% for
+  stars and 4.3% for guarded streaming. All 150 timed GLBs matched.
+  Keep the production kernel unchanged. If continuing, compare cached
+  first-ray edge equations alone under the existing diagnostic contract.
+  No decision to relax that contract or to promote a variant.
+
+## Historical handovers
+
 ### Browser package entry — 2026-12-28
 
 - SPEC-0810 now ships dist/modeler.js for classic scripts and points
@@ -21,8 +42,6 @@
   verify a fresh tarball before publishing. Retain the old plugin URL
   until the new browser filename is available on the CDN.
 - No open API decisions. Preserve unrelated untracked spike directories.
-
-## Historical handovers
 
 ### Gallery category consolidation — 2026-12-28
 

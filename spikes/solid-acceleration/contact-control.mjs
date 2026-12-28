@@ -59,7 +59,9 @@ export function interceptContacts() {
 // Both whole-scene and placement comparisons select one control before
 // loading the library, then remove its temporary import hook.
 export async function comparisonControl(prefix) {
+  const classification = ['regions', 'stars', 'stream', 'guarded'];
   const flags = [
+    ...classification,
     'contacts',
     'coplanar',
     'subdivision',
@@ -78,6 +80,10 @@ export async function comparisonControl(prefix) {
   assert(flags.length <= 1, 'Select one comparison mode');
   const [mode] = flags;
   if (!mode) return;
+  if (classification.includes(mode)) {
+    const { compare } = await import('../solid-regions/control.mjs');
+    return compare(mode);
+  }
   if (mode === 'weights') return import('./weights-control.mjs');
   if (mode === 'cutoff') return import('./cutoff-control.mjs');
   if (mode === 'predicates') return import('./predicates.mjs');
