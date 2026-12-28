@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Checked Earcut for single-loop caps — 2026-12-28
+
+- Implemented and verified SPEC-0125 GEO-R115 and aligned SPEC-0300.
+  Single loops with at least five vertices, strict convexity and uniform
+  color and weight use checked Earcut. Other loops and failed candidates
+  keep the original first-ear layout. No new dependency or public API.
+- See spikes/solid-acceleration/README.md for the comparison at cd1588e.
+  Flange mean compilation fell from 13.46 to 8.87 seconds across two
+  local runs per layout. Exact finished candidate pairs fell from 90,926
+  to 46,285. The output has 2,414 triangles. Triangle order and GLB
+  digests can change. Updated the validation spike reference and verified
+  its CPU mode against a fully validated build.
+- Exact volumes, oriented material outlines and shell topology matched on
+  flange, manifold and shadows. Both affected placement families retained
+  all 141 prior successes and gained one union. 113 available volume
+  identities passed. All 18 continuing rejections kept their diagnostics.
+  The flush bore covers both checked contractions and contraction-free
+  output. npm run check passed (1,400 passed, 21 skipped).
+- Next evaluate conservative diagonal bounds on ties, near contacts and
+  rotated or rejected meshes. Keep the existing source seams and validation.
+  Further merging across faces with varying attributes remains open.
+  Local library changes only. Leave unrelated spikes and the existing
+  workspace traceability edit untouched.
+
+## Historical handovers
+
 ### Solid acceleration and triangulation study — 2026-12-28
 
 - Tested the ideas in the workspace acceleration note in a library-only
@@ -25,8 +51,6 @@
   Arbitrary interpolation and full late triangulation remain open.
   Local research only. Leave existing untracked spikes and the
   workspace traceability edit untouched.
-
-## Historical handovers
 
 ### Flange validation cost experiment — 2026-12-27
 

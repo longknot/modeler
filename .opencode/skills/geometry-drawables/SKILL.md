@@ -12,6 +12,11 @@ coordinates/normals (`GEO-E003`); bone indices use the full `uint16` range (65,5
 (`GEO-E004` for invalid command-frame indices). Backend `maxBones` includes
 identity slot zero and can be smaller than the geometry representation limit.
 
+SPEC-0125 GEO-R115. Use checked Earcut on simple, strictly convex
+single-loop caps with at least five vertices and uniform color and weight.
+Keep the first-ear layout for other single loops and failed candidates.
+Project to the dominant plane before testing convexity and triangulating.
+
 SPEC-0940 adds local spherical UVs to weight.xy only on textured BALL meshes.
 Keep seam duplicates, pole midpoints, analytic metadata and untextured weights.
 

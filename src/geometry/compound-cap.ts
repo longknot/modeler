@@ -123,6 +123,12 @@ function restore(ids: number[], xy: number[], next: Uint32Array, target: number)
 
 export function triangulateCap(xy: number[], holes: number[], expected: number) {
   if (!Number.isFinite(expected)) throw Error('Cap area mismatch');
+  const ids = tryTriangulateCap(xy, holes, expected);
+  if (!ids) throw Error('Cap triangulation failed boundary or area validation');
+  return ids;
+}
+
+export function tryTriangulateCap(xy: number[], holes: number[], expected: number) {
   const n = xy.length / 2;
   const target = 3 * (n + 2 * holes.length - 2);
   const next = new Uint32Array(n);
@@ -145,5 +151,5 @@ export function triangulateCap(xy: number[], holes: number[], expected: number) 
     const repaired = restore(ids, xy, next, target);
     if (valid(repaired, xy, next, target, expected)) return repaired;
   }
-  throw Error('Cap triangulation failed boundary or area validation');
+  return undefined;
 }

@@ -36,6 +36,7 @@ import { BALL_TRIANGLES, ballMesh } from './ball-mesh.js';
 import { validateBevelShell } from './bevel-shell.js';
 import { bevelRings } from './bevel.js';
 import { compoundBevelRings } from './compound-bevel.js';
+import { tryTriangulateCap } from './compound-cap.js';
 import { compoundProfile, polygonCaps } from './compound-profile.js';
 import { edgeCollapseBevel } from './edge-collapse-bevel.js';
 import {
@@ -1358,6 +1359,18 @@ function emitProfileCap(
   }
 }
 
+function uniformCapAttributes(points: readonly LineProfilePoint[]): boolean {
+  const first = points[0];
+  return (
+    first !== undefined &&
+    points.every(
+      (point) =>
+        point.color.every((v, i) => v === first.color[i]) &&
+        point.weight.every((v, i) => v === first.weight[i]),
+    )
+  );
+}
+
 function triangulateProfile(points: readonly LineProfilePoint[], index: number): ProfileCap {
   if (points.length < 3) return { triangles: [], normal: [0, 0, 1] };
   const positions = points.map((point) => point.position);
@@ -1373,7 +1386,27 @@ function triangulateProfile(points: readonly LineProfilePoint[], index: number):
   const order =
     area < 0 ? [...Array(projected.length).keys()].reverse() : [...Array(projected.length).keys()];
   const triangles: Array<readonly [number, number, number]> = [];
-  const polygon = [...order];
+  // Distribute diagonals on convex caps. A different layout can change
+  // interpolation when the profile carries varying color or weight.
+  const n = order.length;
+  if (
+    n >= 5 &&
+    uniformCapAttributes(points) &&
+    order.every((b, i) =>
+      isConvex(projected, order[(i + n - 1) % n] as number, b, order[(i + 1) % n] as number),
+    )
+  ) {
+    const xy: number[] = [];
+    for (const [x, y] of projected) xy.push(x, y);
+    const ids = tryTriangulateCap(xy, [], Math.abs(area));
+    if (ids) {
+      for (let i = 0; i < ids.length; i += 3) {
+        triangles.push([ids[i] as number, ids[i + 1] as number, ids[i + 2] as number]);
+      }
+      return { triangles, normal };
+    }
+  }
+  const polygon = order;
   while (polygon.length > 3) {
     let clipped = false;
     for (let i = 0; i < polygon.length; i++) {

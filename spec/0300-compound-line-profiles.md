@@ -4,7 +4,7 @@ title: Compound Line Profiles
 status: Verified
 owners: [core]
 created: 2026-11-29
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # SPEC-0300 — Compound Line Profiles
@@ -29,7 +29,8 @@ The font spike demonstrated shared walls, attributes and compound caps.
 
 Support authored compound profiles with existing LINETO/ALINETO selection.
 Font parsing/resources, GLYPHS, bevels, topology changes and self-collision
-solving are outside this first delivery. Existing profiles keep exact behavior.
+solving are outside this first delivery. Existing profiles keep exact behavior
+except for eligible single-loop cap layouts under SPEC-0125 GEO-R115.
 
 ## Terminology
 
@@ -63,8 +64,9 @@ and a profile-wide cap request. A boundary separates zero and nonzero winding.
 - **GEO-R028** (MUST) CAP on compound profiles MUST triangulate the complete filled
   region deterministically, retaining holes and islands, and emit caps only at
   existing eligible path endpoints. All contours MUST be closed with at least
-  three points; errors MUST be GEO-E005. Legacy triangulation, mixed-profile path
-  suppression and zero-length segment behavior MUST remain unchanged.
+  three points; errors MUST be GEO-E005. Single-loop caps MUST follow
+  SPEC-0125 GEO-R017 and GEO-R115. Mixed-profile path suppression and
+  zero-length segment behavior MUST remain unchanged.
 
 ## Grammar and Interface
 
@@ -89,7 +91,7 @@ Contours share the profile-pass random stream but frame/stack changes cannot
 escape a contour. CLOSE applies to the current contour. CAP outside all contour
 blocks requests compound caps. Uncapped all-open profiles need not be planar.
 Closed contours are classified using nonzero winding, independent of input order.
-Caps use Earcut; old single-loop profiles retain their existing ear clipping.
+Compound caps use Earcut. Single-loop profiles follow SPEC-0125 GEO-R115.
 Compound frame reflection/self-intersection is not repaired automatically.
 
 ## IR Mapping
@@ -117,7 +119,7 @@ Then each component has its own walls and filled endpoints
 
 Given a pre-existing single-loop profile
 When evaluated and built
-Then its buffers remain unchanged
+Then its buffers remain unchanged except for cap layout under GEO-R115
 
 Given nested CONTOUR or bare vertices mixed with CONTOUR
 When evaluated
@@ -138,13 +140,20 @@ All cases live in test/conformance/geometry/compound-profiles.test.ts.
 
 ## Parity Notes
 
-New additive syntax; no legacy corpus migration. Existing profiles unchanged.
+New additive syntax; no legacy corpus migration. SPEC-0125
+GEO-R115 permits different interior diagonals on eligible single loops.
 
 ## Open Questions
 
 None for this delivery. Font resources and GLYPHS follow separately.
 
 ## Changelog
+
+- 2026-12-28 — Verified the single-loop amendment after independent conformance review and npm run check (1,400 passed, 21 skipped). The flush bore retained identical exact volume with both layouts.
+
+- 2026-12-28 — Implemented GEO-R115 with tagged tests for layout, endpoint winding, attribute compatibility and fallback.
+
+- 2026-12-28 — Approved under ADR-0009 after self-review and independent earcut_spec review. Avoid conflicting compatibility guarantees by delegating single-loop cap layout to SPEC-0125 GEO-R115. Compound caps are unchanged.
 
 - 2026-12-27 — SPEC-1190 uses separate polygon groups for generated Boolean profiles so point contacts can be swept. Authored contours retain strict validation.
 

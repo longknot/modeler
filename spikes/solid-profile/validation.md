@@ -8,6 +8,10 @@ Skipping the six within-boundary triangle-pair scans accounted for
 The remaining omissions saved another 0.22 s. Concentrate on making
 pair validation cheaper while retaining its guarantees.
 
+The current spike checks the [GEO-R115 layout](../solid-acceleration/README.md#single-loop-cap-follow-up)
+and its 2,414-triangle GLB. Use the script and library at `cd1588e`
+to replay the 2,978-triangle baseline below.
+
 ## Measured times
 
 Seconds per compile on the engine at `d280551`. The timer excludes

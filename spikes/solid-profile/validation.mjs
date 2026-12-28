@@ -14,7 +14,7 @@ assert(directory, 'Pass an output directory');
 const source = readFileSync('test/fixtures/models/solid-flange.mdg', 'utf8');
 const digest = (data) => createHash('sha256').update(data).digest('hex');
 assert.equal(digest(source), '3b5702278f4118e3268be82a7dbd944f6dd4a3317252dcee14fb10adb9fb8180');
-const reference = '8e50b3aab35abc63996a7e88fdb701268c7bf5974a23ffe1b9126b525d4a9d93';
+const reference = 'f0bdb6ac2c21fa23f24d494800b2ba10613fe2e5cf91d56d0330d59a60672d47';
 
 const modes = ['full', 'coplanarOff', 'roundedPairsOnly', 'pairsOff', 'minimal'];
 let mode;
@@ -115,7 +115,7 @@ function verify(result) {
   assert(result.ok, JSON.stringify(result.diagnostics));
   assert.deepEqual(
     stages.map((s) => s.faces),
-    [360, 188, 356, 1248, 2998, 2978],
+    [360, 188, 356, 1008, 2418, 2414],
   );
   assert.equal(
     sweeps,

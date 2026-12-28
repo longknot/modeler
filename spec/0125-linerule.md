@@ -4,7 +4,7 @@ title: Line Profile Rule
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-02
+updated: 2026-12-28
 ---
 
 # SPEC-0125 — Line Profile Rule
@@ -114,6 +114,9 @@ useful modeling concept while keeping evaluation deterministic and cacheable.
 - **GEO-R021** (MUST) The profile pass MUST use independent RNG, selector, hash,
   and frontier state from the geometry pass, reset from the same seed. Geometry
   selection MUST NOT affect profile generation and vice versa.
+- **GEO-R115** (MUST) For a single closed loop passing GEO-R017 validation,
+  use the checked Earcut layout below when eligible. Preserve the existing
+  first-ear layout for other single loops and if the checked layout fails.
 
 ## Grammar and Interface
 
@@ -173,6 +176,30 @@ readonly path?: number;
 - `SLINETO` and `BLENDTO` profile alignment remain deferred; their existing
   segment behavior is unchanged until a later spec.
 
+### Single-loop cap layout
+
+A fan of long diagonals can multiply triangle intersections in downstream
+solid operations. For each single-loop cap, including inset bevel rings,
+use the existing dominant-axis projection and simplicity, planarity and
+area checks before selecting diagonals. A loop is eligible exactly when
+
+- it has at least five vertices,
+- every consecutive triple including wraparound has projected cross product
+  greater than 1e-12 after orienting the loop counterclockwise, and
+- all four color and all four weight components are equal across the loop
+  by numeric equality. Changing diagonals could otherwise change interpolation.
+
+Pass the projected coordinates in original order, no holes and the absolute
+projected area to the candidate generation and validation steps of
+SPEC-1230 GEO-R091 through GEO-R093. Require n − 2
+positively oriented triangles with the original boundary, paired internal
+edges and checked area. Only interior diagonals and triangle order may change.
+Keep the original point references, cap normal and endpoint winding.
+If no checked layout succeeds, or the loop is ineligible, scan from the
+first remaining vertex in counterclockwise order (reverse the original list
+for negative area), clipping the first valid ear each time as before.
+Failure there remains GEO-E005. Compound contours retain SPEC-0300.
+
 ## IR Mapping
 
 - `CommandStream.lineProfile?: LineProfile` is additive within `irVersion` 1.
@@ -206,6 +233,14 @@ Given a profile with fewer than three points and CAP
 When geometry is built
 Then no cap triangles are emitted and no error is returned
 
+Given a regular 48-point unit circle with uniform attributes
+When swept along its normal with CLOSE and CAP in either winding
+Then each end has 46 triangles and no vertex belongs to more than 12 of them
+
+Given the same profile with one color or weight component changed at one point
+When capped
+Then the original first-ear diagonals are retained on both ends
+
 Given CAP without CLOSE
 When geometry is built
 Then GEO-E005 is returned
@@ -235,8 +270,12 @@ Then GEO-E005 is returned
 | GEO-R019 | `test/conformance/geometry/linerule-attributes.test.ts` — `[GEO-R019] ...` |
 | GEO-R020 | `test/conformance/geometry/linerule-scope.test.ts` — `[GEO-R020] ...` |
 | GEO-R021 | `test/conformance/geometry/linerule-state.test.ts` — `[GEO-R021] ...` |
+| GEO-R115 | `test/conformance/geometry/simple-cap-layout.test.ts` — `[GEO-R115] ...` |
 
 ## Parity Notes
+
+GEO-R115 intentionally changes eligible single-loop cap diagonals in v2.
+The original boundary and endpoint attributes remain unchanged.
 
 Legacy evaluated a line rule in each endpoint frame and could produce
 endpoint-dependent profiles. This specification intentionally uses a single
@@ -252,6 +291,12 @@ and were not implemented in the original project.
 - Explicit path closure and whether to suppress caps for closed paths.
 
 ## Changelog
+
+- 2026-12-28 — Verified the single-loop amendment after independent conformance review and npm run check (1,400 passed, 21 skipped). The flush bore retained identical exact volume with both layouts.
+
+- 2026-12-28 — Implemented GEO-R115 with tagged tests for layout, endpoint winding, attribute compatibility and fallback.
+
+- 2026-12-28 — Approved under ADR-0009 after self-review and independent earcut_spec review. Use checked Earcut for uniform strictly convex caps to reduce downstream solid fragmentation while preserving attribute interpolation.
 
 - 2026-11-17 — Verified after implementing the `SPEC-0126` multiple line-profile amendments.
 

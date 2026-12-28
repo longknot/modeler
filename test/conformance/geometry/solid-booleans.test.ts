@@ -39,14 +39,14 @@ rule SECTION {
  VERTEX {x ${w}}
  CLOSE CAP
 }`;
-const drill = (r: number, depth: number) => `startshape TOOL
+const drill = (r: number, depth: number, weighted = false) => `startshape TOOL
 rule TOOL {
  MATERIAL {basecolor 1 .3 .05}
  MOVETO {x .25 y .125 z 2}
  LINETO(RIM) {z -${depth}}
 }
 rule RIM {
- 24*{rz 15} VERTEX {x ${r}}
+ 24*{rz 15 ${weighted ? 'u .01' : ''}} VERTEX {x ${r}}
  CLOSE CAP
 }`;
 function mesh(vertices: number[][], faces: number[][]) {
@@ -176,19 +176,29 @@ it('[GEO-R101] separates contact from branching seams', () => {
 });
 it('[GEO-R102] chains a flush counterbore without rounding', () => {
   const a = from(box());
-  const hole = apply('difference', a, from(drill(0.875, 2)));
-  const stepped = apply('difference', hole, from(drill(1.125, 1.25)));
-  expect(stepped.shells).toMatchObject([{ genus: 1 }]);
-  const [n, d] = stepped.volume;
-  expect(Number(n) / Number(d)).toBeCloseTo(
-    32 - 12 * Math.sin(Math.PI / 12) * (0.875 ** 2 * 0.75 + 1.125 ** 2 * 1.25),
-    9,
-  );
-  const out = ok(solidBuffers(stepped));
-  expect(out.materials).toHaveLength(3);
-  expect(out.positions.length).toBeGreaterThan(0);
-  expect(out.positions.length / 12).toBeLessThan(stepped.faces.length);
-  expect(ok(solidBuffers(stepped))).toEqual(out);
+  // The original fan requires Float32 contractions. Varying a weight
+  // retains that layout while keeping the cutter geometry identical.
+  function counterbore(weighted: boolean) {
+    const hole = apply('difference', a, from(drill(0.875, 2, weighted)));
+    const stepped = apply('difference', hole, from(drill(1.125, 1.25, weighted)));
+    expect(stepped.shells).toMatchObject([{ genus: 1 }]);
+    const [n, d] = stepped.volume;
+    expect(Number(n) / Number(d)).toBeCloseTo(
+      32 - 12 * Math.sin(Math.PI / 12) * (0.875 ** 2 * 0.75 + 1.125 ** 2 * 1.25),
+      9,
+    );
+    const out = ok(solidBuffers(stepped));
+    expect(out.materials).toHaveLength(3);
+    expect(out.positions.length).toBeGreaterThan(0);
+    if (weighted) {
+      expect(out.positions.length / 12).toBeLessThan(stepped.faces.length);
+    } else {
+      expect(out.positions.length / 12).toBe(stepped.faces.length);
+    }
+    expect(ok(solidBuffers(stepped))).toEqual(out);
+    return stepped.volume;
+  }
+  expect(counterbore(true)).toEqual(counterbore(false));
 });
 it('[GEO-R103] expands source attributes and reversed walls', () => {
   const a = capture(box());
