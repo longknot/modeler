@@ -377,6 +377,7 @@
 | GEO-R126 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts`<br>`modeler-v2/test/conformance/geometry/solid-order.test.ts` |
 | GEO-R127 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-subdivision.test.ts` |
 | GEO-R128 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-subdivision.test.ts` |
+| GEO-R129 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-spatial.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

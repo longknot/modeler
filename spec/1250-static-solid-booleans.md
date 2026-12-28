@@ -67,6 +67,7 @@ source operands on the result.
 - **GEO-R126** (MUST) Boolean edge split planning MUST reuse canonical event tuples without reducing them again, preserving the general SPEC-1240 planner for independent callers.
 - **GEO-R127** (MUST) Subdivision MUST filter open-segment membership and proper crossing candidates by both exact rank orders below before evaluating the remaining exact predicates.
 - **GEO-R128** (MUST) Subdivision MUST check surviving segment pairs in the existing-edge-first order below, preserving insertion order, ordered fragments and diagnostics.
+- **GEO-R129** (MUST) Each indexed solid face build MUST convert each referenced vertex index to binary64 XYZ at most once for axis-aligned bounds, preserving exact geometry and validation order.
 
 ## Grammar and Interface
 
@@ -94,6 +95,10 @@ The private edge planner additionally accepts a fourth argument
 canonical tuple type. The ordinary three-argument SPEC-1240 call still
 accepts arbitrary positive-weight tuples. No public API change.
 
+Private helper in `solids/exact.ts` for GEO-R129
+`indexedFaces(vertices: readonly Tuple[], faces: readonly Triangle[]): Face[]`.
+No change to the standalone triangle call or public API.
+
 ## Semantics
 
 Use a successful, unmodified static SPEC-1210 mesh. If every corner has
@@ -106,6 +111,18 @@ Return reduced positions with positive denominators and reduced volume
 in cubic model units. Volume is the sum of oriented tetrahedra with
 the origin. An empty input mesh is valid. Empty results have no vertices, triangles or shells, volume
 0/1 and expand to empty streams. Empty operands obey ordinary set identities.
+
+For GEO-R129 use a separate temporary index table on each boundary
+build (including rounded audits) and each operand face build. Visit
+triangles in source order. Resolve the original corner references and
+validate the exact normal before requesting any coordinates for that
+triangle. On first use of an index, apply the existing Cartesian
+conversion with its exact binary64 rounding. Reuse that vector for
+subsequent bounds in this build alone. Never key by rounded value.
+Skip unused indices and discard the table after building the faces.
+Preserve closed bounds including ties, exact corners and normals,
+first diagnostics and the independent exact diagonal projections of
+GEO-R116. Empty face lists need no conversions.
 
 For a closed shell, changing the reference point of every tetrahedron
 to the same shell vertex preserves signed volume. Round each exact
@@ -476,6 +493,14 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given adjacent indexed triangles with distinct exact coordinates
+  rounding to the same binary64 value, when building faces twice,
+  then convert each used index once per build and match independent
+  triangle bounds, normals, corner identities and order.
+- Given an empty list or a degenerate first face followed by a bad
+  index, when constructing the faces, then perform no conversions
+  and preserve the empty result or first degeneracy diagnostic.
+
 - Given points tied in the secondary coordinate, including a transverse
   difference below binary64 precision, when subdividing in each axial
   projection and either winding, then split collinear points in the
@@ -676,6 +701,8 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R127 | `solid-subdivision.test.ts` — [GEO-R127] preserves exact secondary ties and sub-ulp crossings |
 | GEO-R127, GEO-R128 | `solid-subdivision.test.ts` — [GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments |
 | GEO-R128 | `solid-subdivision.test.ts` — [GEO-R128] tests the newest blocking line first |
+| GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] reuses Cartesian coordinates only within one indexed face build |
+| GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] retains lazy conversion and first face errors |
 
 ## Parity Notes
 
@@ -686,6 +713,21 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R129 with npm run check (1,431 tests
+  passed, 21 skipped). The [face replay](../spikes/solid-acceleration/xyz.md)
+  matched 30 indexed builds, all 400 placement operations and three
+  fixture GLBs against per-corner conversion.
+
+- 2026-12-28 — Implemented GEO-R129 at both indexed face builders.
+  Six spatial tests and independent conformance review passed.
+
+- 2026-12-28 — Approved GEO-R129 under ADR-0009 after self-review and
+  independent review. An index names one immutable tuple during each
+  face build, so repeating the same rounding is unnecessary.
+
+- 2026-12-28 — Proposed GEO-R129 to remove repeated Cartesian conversion
+  at shared corners identified in the solid CPU profile.
 
 - 2026-12-28 — Verified GEO-R127 and GEO-R128 with npm run check
   (1,429 tests passed, 21 skipped). The [replay](../spikes/solid-acceleration/ranks.md)

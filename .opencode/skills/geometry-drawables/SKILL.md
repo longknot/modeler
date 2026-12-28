@@ -82,6 +82,9 @@ For GEO-R127–128, require open interval overlap in both exact ranks
 before checking a proper crossing. Test existing lines newest first.
 Keep the XYZ constraint order and reject diagonals through points
 before scanning for crossings.
+For GEO-R129, use indexedFaces for boundary and operand faces. Keep
+rounded XYZ reuse local to one build and compute diagonal projections
+from the original exact tuples.
 
 ## Model
 

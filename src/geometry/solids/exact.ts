@@ -95,10 +95,10 @@ export function planeProjection(n: V) {
 export function side(n: V, a: Tuple, b: Tuple, p: Tuple) {
   return dot(n, cross(offset(b, a), offset(p, a)));
 }
-export function triangle(t: Points) {
+export function triangle(t: Points, position: (p: Tuple, corner: number) => Vec3 = cartesian) {
   const n = normal(t);
   requireSolid(n.some(Boolean), 'Degenerate solid triangle');
-  const xyz = t.map(cartesian);
+  const xyz = t.map(position);
   const bounds = ([0, 1, 2] as const).map((k) => {
     const values = xyz.map((p) => p[k]);
     return [Math.min(...values), Math.max(...values)] as const;
@@ -106,6 +106,18 @@ export function triangle(t: Points) {
   return { t, n, bounds };
 }
 export type Face = ReturnType<typeof triangle>;
+// Only the axis-aligned bounds use rounded positions. Leave exact corners
+// intact for normals, diagonal projections and intersection predicates.
+export function indexedFaces(vertices: readonly Tuple[], faces: readonly Triangle[]): Face[] {
+  const xyz: Vec3[] = [];
+  return faces.map((ids) =>
+    triangle(corners(vertices, ids), (p, i) => {
+      const id = at(ids, i);
+      xyz[id] ??= cartesian(p);
+      return xyz[id];
+    }),
+  );
+}
 export type Box = Pick<Face, 'bounds'>;
 export function separated(a: Box, b: Box) {
   return a.bounds.some(([lo, hi], i) => {

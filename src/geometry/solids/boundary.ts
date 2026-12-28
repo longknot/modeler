@@ -7,14 +7,13 @@ import {
   type Points,
   at,
   compare,
-  corners,
   covers,
   edges,
+  indexedFaces,
   inside,
   meet,
   requireSolid,
   side,
-  triangle,
 } from './exact.js';
 import { FaceIndex } from './spatial.js';
 import { Volume } from './volume.js';
@@ -129,7 +128,7 @@ export function boundary(
     'Coincident solid positions',
   );
   requireSolid(new Set(faces.flat()).size === vertices.length, 'Unused solid position');
-  const shapes = faces.map((t) => triangle(corners(vertices, t)));
+  const shapes = indexedFaces(vertices, faces);
   function flipFace(i: number) {
     faces[i] = reverse(at(faces, i));
     const src = at(sources, i);

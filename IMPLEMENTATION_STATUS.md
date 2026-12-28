@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Indexed face coordinates — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R129. Cache Cartesian XYZ
+  per index within each face build only, after validating normals.
+  Exact diagonal projection and corner references remain unchanged.
+- npm run check passed (1,431 tests passed, 21 skipped). All 400
+  placement operations, 280 available volume checks and three GLBs
+  matched. See spikes/solid-acceleration/xyz.md for the replay.
+- Flange face construction averaged 134.2 ms before and 56.6 ms
+  after. Complete build timings varied. Initial slowdowns on the
+  smaller fixtures did not repeat after warmup.
+- Next consider a fresh profile before choosing another optimization.
+  WebGPU remains deferred. No further changes selected.
+- Local library only. Existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Subdivision rank filters and crossing order — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R127 and GEO-R128. Use the
@@ -25,8 +43,6 @@
   No further implementation selected. WebGPU stays deferred.
 - Library only. Existing workspace traceability edit and unrelated
   untracked spikes left untouched.
-
-## Historical handovers
 
 ### Exact point ordering and split reuse — 2026-12-28
 

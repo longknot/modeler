@@ -1,6 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import * as rational from '../../../src/geometry/clipping/rational.js';
-import { type Box, at, exactPoint, triangle } from '../../../src/geometry/solids/exact.js';
+import {
+  type Box,
+  at,
+  corners,
+  exactPoint,
+  indexedFaces,
+  triangle,
+} from '../../../src/geometry/solids/exact.js';
 import { FaceIndex } from '../../../src/geometry/solids/spatial.js';
 
 function flat(x: number, y = 0, z = 0) {
@@ -141,5 +148,54 @@ it('[GEO-R116] rounds projections once and caches by identity per index', () => 
     [-huge, huge, 1n],
   ] as const) {
     expect(new FaceIndex([plane(x, y, w)]).pairs(plane(x + 1n, y, w))).toEqual([0]);
+  }
+});
+
+it('[GEO-R129] reuses Cartesian coordinates only within one indexed face build', () => {
+  const d = 1n << 500n;
+  const vertices = [
+    [d, 0n, 0n, d],
+    [d + 1n, 0n, 0n, d],
+    exactPoint([1, 1, 0]),
+    exactPoint([1, 0, 1]),
+    exactPoint([9, 9, 9]),
+  ] as const;
+  const faces = [
+    [0, 1, 2],
+    [1, 0, 3],
+    [2, 1, 3],
+  ] as const;
+  const expected = faces.map((f) => triangle(corners(vertices, f)));
+  const convert = vi.spyOn(rational, 'binary64');
+  try {
+    for (const build of [1, 2]) {
+      const actual = indexedFaces(vertices, faces);
+      // Cartesian conversion uses one XY pair and one Z pair per used index.
+      expect(convert).toHaveBeenCalledTimes(build * 4 * 2);
+      expect(actual).toEqual(expected);
+      expect(actual[0]?.bounds[0]).toEqual([1, 1]);
+      for (const [i, f] of actual.entries())
+        for (const [j, p] of f.t.entries()) expect(p).toBe(expected[i]?.t[j]);
+    }
+  } finally {
+    convert.mockRestore();
+  }
+});
+
+it('[GEO-R129] retains lazy conversion and first face errors', () => {
+  const vertices = [exactPoint([0, 0, 0]), exactPoint([1, 0, 0])];
+  const convert = vi.spyOn(rational, 'binary64');
+  try {
+    expect(indexedFaces(vertices, [])).toEqual([]);
+    expect(() =>
+      indexedFaces(vertices, [
+        [0, 1, 0],
+        [1, 0, 9],
+      ]),
+    ).toThrow('Degenerate solid triangle');
+    expect(() => indexedFaces(vertices, [[1, 0, 9]])).toThrow('Invalid solid index');
+    expect(convert).not.toHaveBeenCalled();
+  } finally {
+    convert.mockRestore();
   }
 });

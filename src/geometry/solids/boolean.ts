@@ -16,10 +16,10 @@ import {
   distance,
   dot,
   exactPoint,
+  indexedFaces,
   inside,
   meet,
   requireSolid,
-  triangle,
 } from './exact.js';
 import { type SolidOperation, fragmentWinding } from './selection.js';
 import { FaceIndex } from './spatial.js';
@@ -79,7 +79,7 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
       'Unknown solid operation',
     );
     const inputs = [a, b] as const;
-    const shapes = inputs.map((m) => m.faces.map((t) => triangle(corners(m.vertices, t))));
+    const shapes = inputs.map((m) => indexedFaces(m.vertices, m.faces));
     const indexes = shapes.map((fs) => new FaceIndex(fs));
     // High-valence fans may report the same contact once per face pair.
     const hits = shapes.map((fs) =>
