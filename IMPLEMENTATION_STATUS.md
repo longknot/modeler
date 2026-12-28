@@ -5,6 +5,23 @@
 
 ## Handover
 
+### Solid CPU profile after predicate changes — 2026-12-28
+
+- Profiled 93459a0 across 39 timed builds. Source and GLB hashes,
+  triangles and all recorded structural counts matched a863c48.
+  See spikes/solid-profile/profile-93459a0.md and the ignored local
+  archive of the same name with extension .tgz. No engine changes.
+- Plain flange median 1.68 s, validation 34.2% and subdivision 19.5%
+  in the separate stage measurements. Sessions differ in load.
+  npm run check passed (1,435 passed, 21 skipped).
+- Next experiment to consider is reusing turn signs across permutations
+  in each subdivision. The flange repeated 42.9% of unordered triples.
+  Measure additional table writes before adopting this approach.
+- Local library only. Pre-existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Spatial queries and exact plane distances — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R131 and GEO-R132. Scan
@@ -19,8 +36,6 @@
   committing to additional BVH work. No new cache or public interface.
 - Local library only. Existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Conversion-local barycentric factors — 2026-12-28
 
