@@ -63,6 +63,9 @@ For GEO-R118, project only proven coplanar faces without shared indices.
 Reuse the exact planar line predicates. Require strict exterior signs
 for all three opposite vertices on one edge before skipping containment
 and crossing checks.
+For GEO-R119, use the same cyclic projection within a face. Keep line
+and turn caches local to that subdivision. Exact XYZ ranks can exclude
+a point or a proper crossing. Retain the 3D diagonal order and audits.
 
 ## Model
 

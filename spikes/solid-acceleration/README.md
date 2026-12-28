@@ -195,7 +195,9 @@ fixtures cannot establish compatibility across the placement sweep.
    convex caps, attribute compatibility and cylinder placements.
 2. The [bounds follow-up](bounds.md) covers diagonal bounds, shared
    contacts and coplanar separation for pairs without shared vertices.
-3. For longer chains, investigate carrying planar outlines and their
+3. The [subdivision profile](subdivision.md) measures exact projection
+   and segment filtering within individual cut faces.
+4. For longer chains, investigate carrying planar outlines and their
    attribute seams through multiple operations. Keep original
    triangulation wherever interpolation would change. Compare against
    the cost of the simpler intermediate merge measured here.

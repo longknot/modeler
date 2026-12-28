@@ -1,6 +1,6 @@
 import { type Point, lineSide, cross as lineThrough } from '../clipping/rational.js';
 import type { Tuple } from '../convex.js';
-import { type Face, at, distance, side } from './exact.js';
+import { type Face, at, distance, planeProjection, side } from './exact.js';
 
 function sameSide(u: bigint, v: bigint): boolean {
   return (u > 0n && v > 0n) || (u < 0n && v < 0n);
@@ -52,14 +52,10 @@ function separates(face: Point[], other: Point[], winding: bigint): boolean {
   return false;
 }
 
-// Only after meet establishes a common plane. Cyclic projection preserves
-// the sign of the selected normal component for each face independently.
+// Only after meet establishes a common plane.
 export function coplanarSeparated(a: Face, b: Face): boolean {
   if (a.t.some((p) => b.t.includes(p))) return false;
-  const axis = a.n[2] ? 2 : a.n[1] ? 1 : 0;
-  const u = (axis + 1) % 3;
-  const v = (axis + 2) % 3;
-  const project = (p: Tuple): Point => ({ x: at(p, u), y: at(p, v), w: p[3] });
+  const { axis, project } = planeProjection(a.n);
   const left = a.t.map(project);
   const right = b.t.map(project);
   return separates(left, right, a.n[axis]) || separates(right, left, b.n[axis]);

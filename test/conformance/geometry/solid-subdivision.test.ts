@@ -1,0 +1,111 @@
+import { expect, it, vi } from 'vitest';
+import * as planar from '../../../src/geometry/clipping/rational.js';
+import type { Tuple } from '../../../src/geometry/convex.js';
+import { type Points, exactPoint, triangle } from '../../../src/geometry/solids/exact.js';
+import { subdivide } from '../../../src/geometry/solids/subdivision.js';
+
+const xy = (x: number, y: number) => exactPoint([x, y, 0]);
+function indices(parts: Points[], points: Tuple[]) {
+  return parts.map((part) => part.map((p) => points.indexOf(p)));
+}
+
+it('[GEO-R119] preserves ordered fragments and reuses projected lines', () => {
+  const cross = vi.spyOn(planar, 'cross');
+  const side = vi.spyOn(planar, 'lineSide');
+  try {
+    for (const p of [
+      xy,
+      (x: number, y: number) => exactPoint([0, x, y]),
+      (x: number, y: number) => exactPoint([y, 2, x]),
+      (x: number, y: number) => exactPoint([x, y, 3 * x - 5 * y]),
+    ]) {
+      const [a, b, c, h, r] = [p(0, 0), p(6, 0), p(0, 6), p(1, 1), p(3, 0)] as const;
+      for (const reverse of [false, true]) {
+        cross.mockClear();
+        side.mockClear();
+        const face = triangle(reverse ? [a, c, b] : [a, b, c]);
+        const parts = subdivide(face, [[h, r]], [r]);
+        // Original 3D subdivision order, including tuple identity.
+        expect(indices(parts, [a, b, c, h, r])).toEqual(
+          reverse
+            ? [
+                [0, 2, 3],
+                [0, 3, 4],
+                [2, 1, 3],
+                [1, 4, 3],
+              ]
+            : [
+                [0, 4, 3],
+                [0, 3, 2],
+                [1, 2, 3],
+                [1, 3, 4],
+              ],
+        );
+        const lines = cross.mock.calls.map((pair) =>
+          pair.map((p) => [p.x, p.y, p.w].join()).join('/'),
+        );
+        expect(lines.length).toBeGreaterThan(0);
+        expect(new Set(lines).size).toBe(lines.length);
+        expect(side.mock.calls.length).toBeGreaterThan(lines.length);
+      }
+    }
+  } finally {
+    cross.mockRestore();
+    side.mockRestore();
+  }
+});
+
+it('[GEO-R119] splits equal-prefix and sub-ulp points exactly', () => {
+  const w = 1n << 500n;
+  const a = exactPoint([0, 2, 0]);
+  const b = exactPoint([0, 2, 1]);
+  const c = exactPoint([0, 3, 1]);
+  const d = exactPoint([0, 2, 0.5]);
+  const e: Tuple = [0n, 2n * w, w / 2n + 1n, w];
+  const parts = subdivide(triangle([a, b, c]), [[a, b]], [e, d]);
+  expect(indices(parts, [a, b, c, d, e])).toEqual([
+    [0, 3, 2],
+    [1, 2, 4],
+    [2, 3, 4],
+  ]);
+});
+
+it('[GEO-R119] filters disjoint intervals and preserves subdivision errors', () => {
+  const a = xy(0, 0);
+  const b = xy(30, 0);
+  const c = xy(0, 30);
+  const face = triangle([a, b, c]);
+  // The endpoint ranks interleave. No integer rank is inside both intervals.
+  expect(() =>
+    subdivide(
+      face,
+      [
+        [xy(1, 1), xy(3, 4)],
+        [xy(2, 4), xy(4, 1)],
+      ],
+      [],
+    ),
+  ).toThrow('Crossing solid constraints');
+  const rim = Array.from({ length: 29 }, (_, i) => xy(i + 1, 0));
+  const side = vi.spyOn(planar, 'lineSide');
+  try {
+    const parts = subdivide(face, [], rim);
+    expect(indices(parts, [a, b, c, ...rim])).toEqual([
+      [0, 3, 2],
+      [1, 2, 31],
+      ...rim.slice(1).map((_, i) => [2, i + 3, i + 4]),
+    ]);
+    expect(side.mock.calls.length).toBeGreaterThan(0);
+    // 2,064 with both filters. Omitting segment or point pruning costs 2,877 or 7,315.
+    expect(side.mock.calls.length).toBeLessThan(2500);
+  } finally {
+    side.mockRestore();
+  }
+  expect(() =>
+    subdivide(
+      face,
+      [],
+      Array.from({ length: 126 }, (_, i) => xy((i + 1) / 8, 0)),
+    ),
+  ).toThrow('Solid face subdivision limit');
+});

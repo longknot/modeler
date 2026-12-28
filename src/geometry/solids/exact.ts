@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../ir/index.js';
-import { binary64, dyadic, gcd, sign } from '../clipping/rational.js';
+import { type Point, binary64, dyadic, gcd, sign } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
 import type { GeometryDiagnostic } from '../types.js';
 import type { FaceIndex } from './spatial.js';
@@ -79,6 +79,15 @@ export function cross(a: V | Tuple, b: V | Tuple): V {
 }
 export function normal([a, b, c]: Points) {
   return cross(offset(b, a), offset(c, a));
+}
+// On a common plane, cyclic projection preserves the sign of the
+// selected normal component for each face independently.
+export function planeProjection(n: V) {
+  const axis = n[2] ? 2 : n[1] ? 1 : 0;
+  const u = (axis + 1) % 3;
+  const v = (axis + 2) % 3;
+  const project = (p: Tuple): Point => ({ x: at(p, u), y: at(p, v), w: p[3] });
+  return { axis, project } as const;
 }
 export function side(n: V, a: Tuple, b: Tuple, p: Tuple) {
   return dot(n, cross(offset(b, a), offset(p, a)));

@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Exact subdivision on projected faces — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R119. Used the same cyclic
+  projection as GEO-R118, cached directed lines per face and filtered
+  strict incidence and crossing tests with exact XYZ ranks. Kept the
+  3D diagonal order, 128-point limit, original audits and source data.
+- npm run check passed (1,414 passed, 21 skipped). The subdivision
+  comparison matched all 400 operations, including 351 outputs and
+  49 rejections. All 280 available volume checks passed. Three GLBs
+  and all 920 ordered flange subdivisions matched.
+- See spikes/solid-acceleration/subdivision.md for timings and replay.
+  Fresh flange orientations fell from 998,110 to 378,630. Isolated
+  subdivision averaged 3.41 s before and 0.80 s after. Whole-build
+  timings varied. The spike needs Git history including 2cb893d.
+- Next investigate fragment classification and exact point location.
+  In two instrumented flange builds winding took 1.06 and 1.46 s.
+  Keep exact shared-patch handling. WebGPU remains postponed.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched.
+
+## Historical handovers
+
 ### Exact projected separation for coplanar triangles — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R118. After exact coplanarity
@@ -25,8 +47,6 @@
   exact contact, source and first-error behavior. WebGPU is postponed.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched.
-
-## Historical handovers
 
 ### Exact contact validation for adjacent triangles — 2026-12-28
 

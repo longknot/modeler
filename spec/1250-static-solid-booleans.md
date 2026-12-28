@@ -57,6 +57,7 @@ source operands on the result.
 - **GEO-R116** (MUST) Boundary and cross-operand triangle scans MUST refine GEO-R109 candidates using the cached closed diagonal intervals below, preserving exact results, diagnostics and output order.
 - **GEO-R117** (MUST) Boundary pair validation MUST recognize contact confined to a shared indexed vertex or edge by the exact tests below and use the general pair check in all other cases.
 - **GEO-R118** (MUST) Within the general boundary check, coplanar pairs without shared indices MUST use the exact projected separating-edge test below before the existing containment and edge-crossing checks.
+- **GEO-R119** (MUST) Subdivision MUST decide collinearity, strict crossings and local winding by the exact projected tests and order filters below, preserving ordered triangles and first diagnostics.
 
 ## Grammar and Interface
 
@@ -222,6 +223,33 @@ cut, reduce every endpoint to a positive-weight tuple with no shared
 factor. Use the same tuples for both faces. Existing canonical vertex
 references can be reused. Do not defer normalization of keys or output.
 
+### Exact subdivision on a face
+
+The corners, retained hits and shared edge splits of a face lie in its
+plane. For a subdivision with more than three unique points, project
+them once in cyclic order as in GEO-R118. The sign of a projected turn
+times the sign of the selected normal component equals the sign of the
+original 3D side test. Reuse each requested directed line within this
+face. Memoize exact turn signs, including zero, locally to the subdivision.
+Do not round coordinates for these decisions.
+
+Rank the unique points by exact lexicographic XYZ order, comparing
+positive-weight homogeneous coordinates by cross multiplication.
+Every strict interior point of a segment lies strictly between its
+endpoints in that order, since the first unequal coordinate interpolates
+strictly. For a point on an open segment require strict rank inclusion
+before testing collinearity. For two segments skip the proper crossing
+test if their open rank intervals do not overlap. Overlapping intervals
+still require the exact opposite-side tests. Ranks alone prove neither
+incidence nor crossing.
+
+Preserve point insertion order, constraint splitting and order, the
+existing binary64 3D shortest-first diagonal heuristic and its tie order,
+the 128-point limit and all graph audits. Preserve original point tuples,
+ordered fragments, winding, provenance and first errors.
+
+### Selected boundary
+
 Split faces at boundary intersections, conform shared edges, retain
 outward triangles with material on exactly one side and orient toward
 empty space. Use the SPEC-1240 selection for ordinary pieces. On shared
@@ -321,6 +349,16 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given axial or oblique faces in either winding with a split edge and
+  an interior hit, when subdividing, then the ordered original tuples
+  agree with the 3D method and each directed line is formed at most once.
+- Given collinear points with equal leading coordinates or coordinates
+  indistinguishable in binary64, when splitting a constraint, then
+  preserve all exact subsegments and orientation.
+- Given crossing constraints, excessive points or a dense valid face,
+  when subdividing, then retain the first rejection or ordered result
+  and use strict rank separation to avoid unnecessary orientation tests.
 
 - Given disjoint coplanar triangles with overlapping coordinate boxes,
   when tested in either winding and order on axial and oblique planes,
@@ -446,6 +484,9 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] distinguishes exact gaps, touches, overlaps and crossings |
 | GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] preserves shared and noncoplanar checks |
 | GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] matches the original checker on coplanar grids |
+| GEO-R119 | `solid-subdivision.test.ts` — [GEO-R119] preserves ordered fragments and reuses projected lines |
+| GEO-R119 | `solid-subdivision.test.ts` — [GEO-R119] splits equal-prefix and sub-ulp points exactly |
+| GEO-R119 | `solid-subdivision.test.ts` — [GEO-R119] filters disjoint intervals and preserves subdivision errors |
 
 ## Parity Notes
 
@@ -456,6 +497,16 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R119 with npm run check (1,414 passed,
+  21 skipped). The previous subdivider matched on 920 flange subdivisions,
+  400 placement operations and all three fixture GLBs.
+- 2026-12-28 — Implemented GEO-R119 with per-face line reuse and
+  lexicographic filtering. All three targeted tests and independent
+  conformance review passed.
+- 2026-12-28 — Approved GEO-R119 under ADR-0009 after self-review and
+  independent spec review. Exact projected signs and open rank intervals
+  avoid repeated 3D orientation work while retaining exact cuts.
 
 - 2026-12-28 — Verified GEO-R118 with npm run check (1,411 passed,
   21 skipped). All 400 placement operations matched the control with

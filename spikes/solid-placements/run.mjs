@@ -7,7 +7,10 @@ import * as observer from './observe.mjs';
 
 const contacts = process.argv.includes('--compare-contacts');
 const coplanar = process.argv.includes('--compare-coplanar');
-assert(!(coplanar && contacts));
+const subdivision = process.argv.includes('--compare-subdivision')
+  ? await import('../solid-acceleration/subdivision-control.mjs')
+  : undefined;
+assert([contacts, coplanar, subdivision].filter(Boolean).length <= 1);
 const finish = (contacts || coplanar) && interceptContacts();
 const buffers = new URL('../../src/geometry/solids/buffers.ts', import.meta.url).href;
 let linked = false;
@@ -23,6 +26,7 @@ const { prepareSolid, combineSolids, solidBuffers } = await import(
 );
 hooks.deregister();
 if (finish) finish();
+subdivision?.ready();
 assert(linked, 'Cannot observe the library diagonal repair');
 const { buildIntermediateGeometry } = await import('../../src/geometry/index.ts');
 const { stream } = await import('../../test/conformance/geometry/linerule-helpers.ts');
@@ -111,7 +115,7 @@ function run({ id, a, b, pose }, evidence) {
   return { ...row, results, identities };
 }
 assert.equal(new Set(cases.map((c) => c.id)).size, 100);
-const compare = coplanar || contacts || process.argv.includes('--compare');
+const compare = subdivision || coplanar || contacts || process.argv.includes('--compare');
 const filter = process.argv.slice(2).find((arg) => !arg.startsWith('--compare'));
 const selected = cases.filter((c) => !filter || c.id === filter || c.id.startsWith(`${filter}/`));
 assert(selected.length, 'Expected a pair or a pair/placement ID');
@@ -123,8 +127,9 @@ for (const c of selected) {
     // typed arrays. V8 serialization can vary with internal array storage.
     const reference = [];
     const replay = () => run(c, reference);
-    const baseline =
-      contacts || coplanar
+    const baseline = subdivision
+      ? subdivision.previous(replay)
+      : contacts || coplanar
         ? withoutShortcut(contacts ? 'general' : 'coplanar', replay)
         : measure('boxes', replay);
     assert.deepEqual(row.preparation, baseline.preparation);

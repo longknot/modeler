@@ -71,7 +71,9 @@ Use `--compare-contacts` instead to retain 18-DOP filtering in both runs
 and compare both contact shortcuts against the full check on every candidate.
 Use `--compare-coplanar` to isolate GEO-R118. This keeps the shared-contact
 checks (GEO-R117) active in both runs and disables only projected separation
-in the control.
+in the control. Use `--compare-subdivision` to compare GEO-R119 with the
+[previous 3D subdivider](../solid-acceleration/subdivision.md) at
+`2cb893d`. This mode requires that commit in the local library history.
 The comparison covers intermediate boundaries and rounded output, including
 unsuccessful conversions and repair retries.
 
