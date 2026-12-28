@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Fresh solid CPU profile — 2026-12-28
+
+- Profiled compileGeometry at 836ed12 after GEO-R124. No implementation
+  or spec changes. See spikes/solid-profile/profile-836ed12.md and the
+  local ignored profile-836ed12.tgz in the same folder for nine V8
+  captures, counters and reports.
+- Across 39 timed builds, GLB digests matched within each fixture.
+  Plain medians were 2,288 ms for the flange, 728 ms for the manifold
+  and 168 ms for the sculpture. npm run check passed (1,423 tests
+  passed, 21 skipped).
+- Boundary validation took 33.0% on the flange, including 15.7% in
+  pair checks and 2.6% in horizontal coplanar pairs. Subdivision took
+  19.6% and fragment classification 14.2%.
+- Suggested next experiment is to share the early-exit comparator
+  from edge-splits.ts with exact.ts. X decided 43,798 of 47,626 flange
+  comparisons. Actual savings are unknown. Verify exact ties and
+  rejection behavior against the placement sweep. WebGPU stays deferred.
+- Local report only. Existing workspace traceability edit and unrelated
+  untracked spikes left untouched.
+
+## Historical handovers
+
 ### Triangle-plane endpoint reuse — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R124. Each section computes
@@ -24,8 +46,6 @@
   WebGPU remains postponed.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched.
-
-## Historical handovers
 
 ### Plane signs and shared contacts — 2026-12-28
 

@@ -1,5 +1,10 @@
 # Profiling the counterbored flange
 
+See the [updated CPU profile at `836ed12`](profile-836ed12.md) for the
+flange, manifold and sculpture after the solid geometry optimizations.
+
+## Original baseline at `6ebd102`
+
 The main cost is **checking pairs of triangles on the same boundary**.
 On this model, 98,693 checks between triangles on a common horizontal
 plane consumed almost half the compilation time. I would first test a
