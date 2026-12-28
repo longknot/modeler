@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Manifold WASM comparison — 2026-12-28
+
+- Compared native solids at ff4a64a with manifold-3d 3.4.0 via an
+  isolated compileGeometry adapter. See spikes/manifold-wasm/README.md
+  for reproduction and limits. No production or dependency changes.
+- Warm MDG compilation medians improved by 23–44× across three scenes.
+  Local startup median 51.7 ms. Both emitted meshes passed independent
+  boundary checks on each fixture. Exact intermediate guarantees and
+  validation costs differ. The native pipe rejected conversion only
+  in the separate early-Float32 control. See note on corner normals.
+- npm run check passed (1,438 passed, 21 skipped). The npm tarball
+  stayed in temporary storage. Browser and embedded loading untested.
+- Next consider native connected-region classification. An optional
+  preview backend would require broader placement and fidelity checks,
+  a specification and an explicit initialization and packaging decision.
+- Local library only. Pre-existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Boundary validation and subtree cutoffs — 2026-12-28
 
 - Profiled boundary work outside contact tests (17.13% of instrumented
@@ -20,8 +40,6 @@
   separately. Keep spatial sorting for shuffled inputs.
 - Local library only. Pre-existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Adaptive diagonal rejection — 2026-12-28
 
