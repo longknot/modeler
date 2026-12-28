@@ -76,6 +76,7 @@ source operands on the result.
 - **GEO-R133** (MUST) Within one face subdivision, evaluate the exact turn at most once per unordered triple of distinct local point indices, preserving ordered fragments and diagnostics.
 - **GEO-R134** (MUST) For optional subdivision diagonals, start each face with the interior-point check first and thereafter prioritize the most recent rejection reason, preserving all required constraints, ordered fragments and diagnostics.
 - **GEO-R135** (MUST) Solid index queries MUST skip subtrees whose minimum face index reaches or exceeds the exclusive cutoff before comparing their spatial bounds, preserving GEO-R109 results and order.
+- **GEO-R138** (MUST) Solid expansion MUST use the rounded outward face normal at any corner whose shading normal fails the two direction checks below.
 
 ## Grammar and Interface
 
@@ -95,8 +96,11 @@ type Result<T> = {ok:true,value:T} |
   {ok:false,diagnostics:readonly GeometryDiagnostic[]}
 prepareSolid(mesh: IntermediateGeometry): Result<Solid>
 combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<Solid>
-solidBuffers(solid: Solid): Result<GeometryBuffers>
+solidBuffers(solid: Solid, frame?: Frame, kernel?: SolidKernel): Result<GeometryBuffers>
 ```
+
+The optional kernel argument defaults to native and selects only
+the GEO-R138 shading tolerance during buffer conversion.
 
 The private edge planner additionally accepts a fourth argument
 `'canonical'` only for events carrying the exact reducer's compile-time
@@ -460,8 +464,24 @@ Do not perturb surfaces or collapse short features during selection.
 Evaluate barycentric weights against each original face at the exact
 output corner. Linearly interpolate RGBA and four weight components and
 normalize interpolated normals, reversing for reversed source winding.
-Use the outward geometric unit normal if interpolation is zero or faces
-away. Preserve legacy material IDs and remap nonlegacy materials by
+For GEO-R138, test each normalized, oriented and placed shading normal
+against both outward unit face normals from the successful placement
+audit. Use the placed triangle before Float32 rounding and its surviving
+rounded triangle, including any accepted diagonal repair. Compute each
+unit direction from the exact cross product divided by its L1 length
+and normalized in binary64. Keep the shading normal only if both unit
+dot products exceed the kernel threshold. Use 1e-12 for native.
+For SPEC-1270 use 2^-20 (eight binary32 spacings at one) because the
+decoded source positions and normals have already passed through
+Float32. This angular tolerance covers small roundoff in both operands,
+without guaranteeing a bound for ill-conditioned triangles.
+Otherwise, including zero interpolation,
+use the rounded outward unit face normal. This rejects tangent normals
+even when rounding tilts a narrow fragment toward them. Do not average
+across corners or seams. For SPEC-1270 the pre-rounding triangle comes
+from the placed decoded Manifold boundary.
+
+Preserve legacy material IDs and remap nonlegacy materials by
 source mesh and ID in first-use order. Write non-indexed Float32 XYZ1,
 normals, colors and weights, Uint16 bone slot zero and no primitive ranges.
 
@@ -552,6 +572,19 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given the flange fixture with axial profile normals, when either
+  kernel expands it, then every wall corner follows its rounded face
+  direction and the flat caps retain their outward normals.
+- Given a reversed native face with unit corner normals at and above the
+  threshold, when expanded, then a dot of 1e-12 falls back and a dot
+  of 2e-12 retains the oriented smooth normal if both checks pass.
+- Given a sloping face that becomes horizontal on rounding, when its
+  shading normal passes only the pre-rounding check, then expansion
+  uses the rounded outward normal.
+- Given the tilted branch of the pipe fixture, when Manifold returns
+  axial normals affected by Float32 roundoff, then all expanded corner
+  normals align with their rounded faces (unit dot greater than .99).
 
 - Given a query covering all boxes, when the cutoff is zero, then no
   spatial bounds are read. Given a cutoff excluding a complete branch,
@@ -803,6 +836,10 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R133 | `solid-subdivision.test.ts` — [GEO-R133] evaluates each unordered triple once per subdivision |
 | GEO-R134 | `solid-subdivision.test.ts` — [GEO-R134] keeps point rejection first on a full collinear rim |
 | GEO-R135 | `solid-spatial.test.ts` — [GEO-R135] skips ineligible subtrees before reading bounds |
+| GEO-R138 | `solid-booleans.test.ts` — [GEO-R138] checks the tangent threshold per reversed corner |
+| GEO-R138 | `solid-booleans.test.ts` — [GEO-R138] rejects a normal tangent only after rounding |
+| GEO-R138 | `../api/solid-kernel.test.ts` — [GEO-R138] rejects axial flange wall normals in both kernels |
+| GEO-R138 | `../api/solid-kernel.test.ts` — [GEO-R138] rejects tilted pipe tangents after Manifold decoding |
 
 ## Parity Notes
 
@@ -813,6 +850,36 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R138 with npm run check (1,452 passed,
+  21 skipped) and a Chromium WebGL2 comparison of both kernels. All
+  1,099 native and 384 Manifold interior flange triangles passed.
+  Authored radial normals matched the previous build exactly.
+
+- 2026-12-28 — Implemented the decoded Manifold tolerance. All four
+  focused tests and independent conformance review passed. The tilted
+  pipe now has a minimum face alignment above .999999 in Manifold.
+
+- 2026-12-28 — Approved the GEO-R138 amendment under ADR-0009 after
+  independent review and self-review. Limit the binary32 tolerance
+  to the decoded Manifold path and retain the native threshold.
+
+- 2026-12-28 — Reopened GEO-R138 for a Manifold-specific tolerance.
+  The tilted pipe retained 291 nearly tangent corners even before
+  placement because both decoded streams had already been rounded.
+
+- 2026-12-28 — Implemented GEO-R138 using both directions already
+  computed by the orientation audit. Independent conformance review
+  passed. The three focused tests cover the flange, threshold and
+  loss of outward alignment on rounding.
+
+- 2026-12-28 — Approved GEO-R138 under ADR-0009 after self-review
+  and independent review. The two checks distinguish authored smooth
+  normals from tangents without changing solid topology or placement.
+  Added the converse rounding case suggested in review.
+
+- 2026-12-28 — Proposed GEO-R138 to prevent Float32 tilt from
+  admitting tangent shading normals on cut walls under GEO-R103.
 
 - 2026-12-28 — Exact solid semantics apply to the default native kernel. SPEC-1270 defines the explicit approximate Manifold alternative.
 

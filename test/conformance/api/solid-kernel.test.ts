@@ -1,11 +1,15 @@
+import { readFileSync } from 'node:fs';
 import Module from 'manifold-3d';
 import { expect, it, vi } from 'vitest';
 import {
+  type SolidKernel,
   compileGeometry,
   compileGeometryAsync,
   createModeler,
   createModelerAsync,
 } from '../../../src/index.js';
+import { cross, dot, normalize, subtract } from '../../../src/math/vectors.js';
+import { normal, position } from '../geometry/helpers.js';
 import { fakeCanvas } from '../render/helpers.js';
 import { fakeBackend } from './helpers.js';
 
@@ -150,6 +154,39 @@ it('[GEO-R137] checks placed attributes, mirror winding and empty identities', a
   }
   const empty = scene.replace('difference(BASE,solid(B))', 'difference(BASE,BASE)');
   expect(compileGeometry(empty, options).geometry?.positions.length).toBe(0);
+});
+
+async function worstFaceAlignment(fixture: string, solidKernel: SolidKernel) {
+  const source = readFileSync(
+    new URL(`../../fixtures/models/solid-${fixture}.mdg`, import.meta.url),
+    'utf8',
+  );
+  const result = await compileGeometryAsync(source, { ...options, solidKernel });
+  if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+  const g = result.geometry;
+  let walls = 0;
+  let worst = 1;
+  for (let i = 0; i < g.positions.length / 4; i += 3) {
+    const a = position(g, i);
+    const b = position(g, i + 1);
+    const c = position(g, i + 2);
+    const face = normalize(cross(subtract(b, a), subtract(c, a)));
+    if (!face) throw Error(`Degenerate triangle in ${fixture}`);
+    if (a[2] !== b[2] || b[2] !== c[2]) walls++;
+    for (let j = i; j < i + 3; j++) worst = Math.min(worst, dot(face, normal(g, j)));
+  }
+  expect(walls).toBeGreaterThan(0);
+  return worst;
+}
+
+it('[GEO-R138] rejects axial flange wall normals in both kernels', async () => {
+  for (const kernel of ['native', 'manifold'] as const) {
+    expect(await worstFaceAlignment('flange', kernel), kernel).toBeGreaterThan(1 - 1e-6);
+  }
+}, 30000);
+
+it('[GEO-R138] rejects tilted pipe tangents after Manifold decoding', async () => {
+  expect(await worstFaceAlignment('manifold', 'manifold')).toBeGreaterThan(0.99);
 });
 
 it('[GEO-R137] carries legacy and explicit material faces with corner color and weight', async () => {

@@ -153,7 +153,7 @@ export function manifoldSession(loader: ManifoldLoader): SolidSession<Manifold |
         cache.set(s, value);
         return value;
       });
-      return local.ok ? solidBuffers(local.value, frame) : local;
+      return local.ok ? solidBuffers(local.value, frame, 'manifold') : local;
     },
     dispose() {
       for (const s of owned) s.delete();

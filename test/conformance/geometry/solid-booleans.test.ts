@@ -233,6 +233,24 @@ it('[GEO-R103] preserves a smooth corner normal when repairing source winding', 
   expect(s.sources[0]?.reversed).toBe(true);
   expect(ok(solidBuffers(s)).normals.slice(0, 3)).toEqual(Float32Array.of(-0.36, -0.48, -0.8));
 });
+it('[GEO-R138] checks the tangent threshold per reversed corner', () => {
+  const t = mesh(cube, closed);
+  const normals = t.indices.flatMap(() => [1, 0, 1e-12]);
+  normals[8] = 2e-12;
+  const s = ok(prepareSolid({ ...t, normals }));
+  expect(s.sources[0]?.reversed).toBe(true);
+  // The bottom triangle changes corner order from 0,1,2 to 0,2,1.
+  const out = ok(solidBuffers(s));
+  expect(out.normals.slice(0, 9)).toEqual(Float32Array.of(0, 0, -1, -1, -0, -2e-12, 0, 0, -1));
+});
+it('[GEO-R138] rejects a normal tangent only after rounding', () => {
+  // The top face has a small positive X component that disappears in Float32.
+  const top = corners.map((p) => [...p, 2 - Number(p[0]) * 1e-8]);
+  const t = mesh([...cube.slice(0, 4), ...top], closed);
+  const normals = t.indices.flatMap(() => [1, 0, 0]);
+  const out = ok(solidBuffers(ok(prepareSolid({ ...t, normals }))));
+  expect(out.normals.slice(-9)).toEqual(Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1));
+});
 it('[GEO-R104] checks rounded contractions and rejects lost topology', () => {
   const split = mesh(
     [...cube, [-1 + 2 ** -30, -1, 0]],

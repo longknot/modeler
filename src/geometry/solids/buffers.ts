@@ -5,6 +5,7 @@ import {
   snapshotMaterial,
 } from '../../materials/index.js';
 import { rotateVector } from '../../math/quaternions.js';
+import { EPSILON, dot as dot3 } from '../../math/vectors.js';
 import { binary64 } from '../clipping/rational.js';
 import { type Triangle, type Tuple, placeExact } from '../convex.js';
 import { type IntermediateGeometry, packGeometry } from '../intermediate.js';
@@ -25,6 +26,7 @@ import {
   normal,
   requireSolid,
 } from './exact.js';
+import type { SolidKernel } from './kernel.js';
 
 type Surface = Omit<Solid, 'volume'>;
 
@@ -44,10 +46,13 @@ function audit(
     return vertices.push(at(points, i)) - 1;
   }
   const triangles: Triangle[] = [];
+  const audited = [];
   for (const [i, f] of faces) {
-    const before = normal(corners(s.vertices, at(input, i)));
+    const face = at(input, i);
+    const before = normal(corners(s.vertices, face));
     const after = normal(corners(points, f));
     requireSolid(dot(before, after) > 0n, 'Collapsed or reversed Float32 triangle');
+    audited.push({ i, face, original: direction(before), outward: direction(after) });
     triangles.push([compact(f[0]), compact(f[1]), compact(f[2])]);
   }
   const result = boundary(
@@ -67,6 +72,7 @@ function audit(
       'Float32 shell topology changed',
     );
   }
+  return audited;
 }
 
 function rounded(s: Surface) {
@@ -75,11 +81,10 @@ function rounded(s: Surface) {
     return [Math.fround(x), Math.fround(y), Math.fround(z)];
   });
   const points = xyz.map(exactPoint);
-  let input = s.faces;
-  const faces = contracted(input, points);
+  const faces = contracted(s.faces, points);
   const sourceIds = [...faces.keys()];
   try {
-    audit(s, input, points, faces, sourceIds);
+    return { xyz, audited: audit(s, s.faces, points, faces, sourceIds) };
   } catch (error) {
     const revised = repairDiagonals(s, points, sourceIds);
     if (!revised) throw error;
@@ -88,10 +93,8 @@ function rounded(s: Surface) {
       retry.size === sourceIds.length && sourceIds.every((i) => retry.has(i)),
       'Float32 contraction changed',
     );
-    audit(s, revised, points, retry, sourceIds);
-    input = revised;
+    return { xyz, audited: audit(s, revised, points, retry, sourceIds) };
   }
-  return { sourceIds, xyz, points, input };
 }
 
 function unit([x, y, z]: Vec3): Vec3 {
@@ -161,9 +164,15 @@ function placed(s: Solid, frame?: Frame): Surface {
   };
 }
 
-export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
+export function solidBuffers(
+  s: Solid,
+  frame?: Frame,
+  kernel: SolidKernel = 'native',
+): Result<GeometryBuffers> {
   return checked('GEO-E011', () => {
-    const { xyz, sourceIds, points, input } = rounded(placed(s, frame));
+    // Manifold has already rounded positions and normals to Float32 before placement.
+    const tangentTolerance = kernel === 'manifold' ? 2 ** -20 : EPSILON;
+    const { xyz, audited } = rounded(placed(s, frame));
     const positions: number[] = [];
     const normals: number[] = [];
     const weights: number[] = [];
@@ -172,8 +181,7 @@ export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
     const materialIds: number[] = [];
     const lookup = factorLookup();
     const tables = new Map<IntermediateGeometry, Map<number, number>>();
-    for (const i of sourceIds) {
-      const f = at(input, i);
+    for (const { i, face: f, original, outward } of audited) {
       const src = at(s.sources, i);
       const { mesh, face } = src;
       const id = mesh.materialIds[face] ?? LEGACY_MATERIAL_ID;
@@ -185,7 +193,6 @@ export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
           table.set(id, materialTable.push(snapshotMaterial(at(mesh.materialTable, id))) - 1);
         materialIds.push(table.get(id) as number);
       }
-      const outward = direction(normal(corners(points, f)));
       for (const j of f) {
         const factors = lookup(src.corners, at(s.vertices, j));
         const interpolate = (values: readonly number[], size: number, k: number) =>
@@ -205,9 +212,9 @@ export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
               ),
             )
           : local;
-        normals.push(
-          ...(n[0] * outward[0] + n[1] * outward[1] + n[2] * outward[2] > 0 ? n : outward),
-        );
+        // Float32 rounding can tilt a narrow cut toward a tangent profile normal.
+        const valid = dot3(n, original) > tangentTolerance && dot3(n, outward) > tangentTolerance;
+        normals.push(...(valid ? n : outward));
       }
     }
     const buffers = packGeometry(

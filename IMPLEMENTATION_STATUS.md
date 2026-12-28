@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Solid wall shading — 2026-12-28
+
+- Independent reviews and npm run check passed (1,452 passed,
+  21 skipped), including four new GEO-R138 tests.
+- GEO-R138 checks each placed shading normal against both face
+  directions in the successful Float32 audit. Native uses 1e-12.
+  Decoded Manifold uses 2^-20 because WASM has already rounded its
+  positions and properties. Neither threshold affects topology.
+- Compared both kernels with the previous build. The flange lost all
+  352 native and one Manifold axial wall artifacts. The explicit radial
+  variant matched byte for byte. All other attribute streams matched
+  on the flange, pipe and shadow fixtures. Chromium WebGL2 comparison
+  is in ../outputs/flange-normals/engine-fix.png.
+- The fallback gives faceted walls. Use radial VERTEX normals for
+  smooth shading. Consider a separate sample update if desired.
+  The tolerances cannot bound arbitrary ill-conditioned fragments.
+- Local library work only. Keep the existing workspace traceability,
+  playground edits and untracked spikes separate. No release or push.
+
+## Historical handovers
+
 ### Playground solid kernels — 2026-12-28
 
 - Integrated SPEC-1270 in the playground under SPEC-1280. Preview →
@@ -20,8 +41,6 @@
   Evaluate precision and performance before reconsidering the default.
 - Local changes only. Leave unrelated gallery, tree-walk, README,
   traceability and untracked spike work intact. No deployment.
-
-## Historical handovers
 
 ### Selectable solidKernel and on-demand compilation — 2026-12-28
 
