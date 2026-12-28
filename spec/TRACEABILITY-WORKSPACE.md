@@ -778,7 +778,7 @@
 | RND-R212 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
 | RND-R213 | 1090-raster-effects.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/raster-effects.test.ts` |
 | RND-R214 | 1100-playground-showcase.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
-| RND-R215 | 1100-playground-showcase.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
+| RND-R215 | 1100-playground-showcase.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts`<br>`modeler-playground/test/conformance/deployment/tree-walk.test.ts` |
 | RND-R216 | 1110-showcase-animation.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
 | RND-R217 | 1110-showcase-animation.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
 | RND-R218 | 1110-showcase-animation.md | Verified | webapp | `modeler-playground/test/conformance/deployment/showcase.test.ts` |
@@ -795,3 +795,6 @@
 | RND-R229 | 1280-playground-solid-kernel.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/deployment/solid-kernel.test.ts` |
 | RND-R230 | 1280-playground-solid-kernel.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/deployment/solid-kernel.test.ts` |
 | RND-R231 | 1280-playground-solid-kernel.md | Verified | webapp | `modeler-playground/test/browser.test.mjs` |
+| RND-R232 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/games.test.ts` |
+| RND-R233 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/games.test.ts` |
+| RND-R234 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/games.test.ts` |

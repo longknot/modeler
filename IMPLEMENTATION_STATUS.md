@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Showcase walkthrough and games — 2026-12-28
+
+- Playground bbc563b integrates the existing Yggdrasil walkthrough and adds
+  Lilytide and The Last Foundry. Six experiences now link to editable
+  scenes. SPEC-1290 covers the game hosts and RND-R232 through RND-R234.
+- Lilytide shares its lagoon GLSL fragment between the WebGL2 game and
+  editor. The game adds one inherited material at startup to enable the
+  surface hook. The editor uses standalone GLSL or WGSL with procedural
+  water. Keep map positions and shader constants in sync.
+- Both project checks passed (1,452 library tests, 247 playground tests
+  and three tracer checks). Workspace traceability passed. Chromium
+  with SwiftShader verified both static mounts, all six experiences,
+  164 manifests and 571 built URLs per mount. Run software browser
+  checks separately from the gallery suite to avoid CPU contention.
+- Local commits only. No library runtime changes or open decisions.
+  Physical GPU and touch-device checks remain optional before release.
+  Leave unrelated untracked spike directories alone.
+
+## Historical handovers
+
 ### Mandala gallery cleanup — 2026-12-28
 
 - Playground 8196ba8 retains The Rose Engine unchanged as the sole
@@ -15,8 +35,6 @@
   Workspace traceability passed. No library behavior changed.
 - Local only. Keep the pending Yggdrasil, tree-walk and spike work
   separate. No further gallery cleanup scheduled.
-
-## Historical handovers
 
 ### Boolean gallery examples — 2026-12-28
 

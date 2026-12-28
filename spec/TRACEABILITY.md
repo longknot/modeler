@@ -795,3 +795,6 @@
 | RND-R229 | 1280-playground-solid-kernel.md | Verified | webapp | External ownership; not audited |
 | RND-R230 | 1280-playground-solid-kernel.md | Verified | webapp | External ownership; not audited |
 | RND-R231 | 1280-playground-solid-kernel.md | Verified | webapp | External ownership; not audited |
+| RND-R232 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
+| RND-R233 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
+| RND-R234 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |

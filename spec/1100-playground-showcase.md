@@ -4,7 +4,7 @@ title: Playground showcase and standalone walkthroughs
 status: Verified
 owners: [webapp]
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # SPEC-1100 — Playground showcase and standalone walkthroughs
@@ -19,7 +19,7 @@ A standalone experience can demonstrate custom controls, reflections and post-pr
 
 ## Goals and Non-goals
 
-Reuse the playground repository, Modeler source aliases, gallery assets, verification and Pages deployment. Keep code for the editor and each experience independently loaded. No new library API, remote services, history router or automatic publication. SPEC-1110 extends the registry to animation players.
+Reuse the playground repository, Modeler source aliases, gallery assets, verification and Pages deployment. Keep code for the editor and each experience independently loaded. No new library API, remote services, history router or automatic publication. SPEC-1110 extends the registry to animation players. SPEC-1290 extends it to games, where viewpoints select starting areas or rendering options.
 
 ## Terminology
 
@@ -80,3 +80,4 @@ None.
 - 2026-12-25 — Implemented the registered pages, shared scenes, gallery navigation and walkthrough controls with tagged tests and a two-mount browser check.
 - 2026-12-25 — Verified after independent conformance review, both project checks, and Pages smoke tests at / and /modeler-playground/ with 160 gallery entries. Native WebGL2 checks covered desktop and simulated phone input, reset, invalid viewpoints and startup error feedback.
 - 2026-12-25 — Added SPEC-1110 animation entries alongside the original walkthrough.
+- 2026-12-28 — Approved the game launch extension under ADR-0009 after reviewing SPEC-1290. Game options use the same accessible selection and link behavior.
