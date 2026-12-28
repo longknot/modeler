@@ -1,22 +1,14 @@
 // Compare with the last 3D subdivider without switching the working tree.
 // Load only the pinned file, leaving all other geometry code unchanged.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { registerHooks } from 'node:module';
 import { subdivide as projected } from '../../src/geometry/solids/subdivision.ts';
+
+import { referenceModule } from './reference.mjs';
 
 const path = 'src/geometry/solids/subdivision.ts';
 const revision = '2cb893d512890d7fe699f56d5534f879d2110e6a';
-const source = execFileSync('git', ['show', `${revision}:${path}`], { encoding: 'utf8' });
-const reference = new URL(`../../${path}?reference`, import.meta.url).href;
-const loader = registerHooks({
-  load(url, context, next) {
-    if (url !== reference) return next(url, context);
-    return { format: 'module', shortCircuit: true, source: stripTypeScriptTypes(source) };
-  },
-});
-const { subdivide: original } = await import(reference);
-loader.deregister();
+const { subdivide: original } = await referenceModule(revision, path);
 
 export let subdivide = projected;
 export function previous(run) {

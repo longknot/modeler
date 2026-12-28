@@ -66,6 +66,9 @@ and crossing checks.
 For GEO-R119, use the same cyclic projection within a face. Keep line
 and turn caches local to that subdivision. Exact XYZ ranks can exclude
 a point or a proper crossing. Retain the 3D diagonal order and audits.
+For GEO-R120, project along the exact parity ray. Exclude outside
+hits before retrying zero turns. Preserve the shared-patch test,
+ordered candidates, shell depth and 64-direction retry rules.
 
 ## Model
 

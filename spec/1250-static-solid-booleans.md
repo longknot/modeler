@@ -58,6 +58,7 @@ source operands on the result.
 - **GEO-R117** (MUST) Boundary pair validation MUST recognize contact confined to a shared indexed vertex or edge by the exact tests below and use the general pair check in all other cases.
 - **GEO-R118** (MUST) Within the general boundary check, coplanar pairs without shared indices MUST use the exact projected separating-edge test below before the existing containment and edge-crossing checks.
 - **GEO-R119** (MUST) Subdivision MUST decide collinearity, strict crossings and local winding by the exact projected tests and order filters below, preserving ordered triangles and first diagnostics.
+- **GEO-R120** (MUST) Ray parity for fragment classification and shell depth MUST use the exact projected tests below with unchanged candidate order, retries and diagnostics.
 
 ## Grammar and Interface
 
@@ -223,6 +224,30 @@ cut, reduce every endpoint to a positive-weight tuple with no shared
 factor. Use the same tuples for both faces. Existing canonical vertex
 references can be reused. Do not defer normalization of keys or output.
 
+### Exact ray parity
+
+Retain the homogeneous interior sample and the separate on-surface
+test for shared patches before parity. For each sample requiring parity,
+try directions (1,k,k²) for k from 0 through 63 in order. Start each
+attempt with even parity. Query the unchanged GEO-R109 ray bounds.
+
+For a face with normal N let s be its dot product with the direction.
+Let d be the signed plane evaluation at the sample (positive homogeneous
+scale). If s is zero, retry the direction sequence at the next k when
+d is zero and otherwise skip this face. For nonzero s only nonzero d
+with opposite sign gives a strictly forward plane hit.
+
+Test this hit by projecting the sample and triangle vertices along the
+ray to (Y−kX, Z−k²X, W) in homogeneous coordinates. This is constant
+along the ray in Cartesian coordinates. The projected triangle has
+orientation sign equal to the sign of s. Use exact integer turns with
+positive weights, without constructing the 3D hit or rounding. If any
+directed edge gives the opposite sign, skip this face even if another
+edge gives zero. Otherwise a zero turn means a boundary hit and restarts
+the attempt at the next k. Three strictly interior turns toggle parity.
+Return the parity of the first completed attempt. Exhausting 64
+directions retains the existing ambiguous classification diagnostic.
+
 ### Exact subdivision on a face
 
 The corners, retained hits and shared edge splits of a face lie in its
@@ -349,6 +374,15 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given axial or oblique rays and triangles of either winding, when
+  classifying samples including rounded ties, then exact projected
+  turns preserve the forward, outside and interior decisions.
+- Given parallel, coplanar, origin, edge, vertex and edge-extension
+  cases, when tracing parity, then restart only for the specified
+  ambiguities and preserve the 64-direction failure.
+- Given a grid of samples and shell faces, when compared with the
+  previous exact 3D method, then parity and attempted directions agree.
 
 - Given axial or oblique faces in either winding with a split edge and
   an interior hit, when subdividing, then the ordered original tuples
@@ -487,6 +521,9 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R119 | `solid-subdivision.test.ts` — [GEO-R119] preserves ordered fragments and reuses projected lines |
 | GEO-R119 | `solid-subdivision.test.ts` — [GEO-R119] splits equal-prefix and sub-ulp points exactly |
 | GEO-R119 | `solid-subdivision.test.ts` — [GEO-R119] filters disjoint intervals and preserves subdivision errors |
+| GEO-R120 | `solid-parity.test.ts` — [GEO-R120] projects axial and oblique rays exactly in either winding |
+| GEO-R120 | `solid-parity.test.ts` — [GEO-R120] preserves ray retries, strict hits and exhaustion |
+| GEO-R120 | `solid-parity.test.ts` — [GEO-R120] matches the 3D checker on a sample grid |
 
 ## Parity Notes
 
@@ -497,6 +534,16 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R120 with npm run check (1,417 passed,
+  21 skipped). All 6,604 captured parity queries, 400 placement
+  operations and three fixture GLBs matched the previous checker.
+- 2026-12-28 — Implemented GEO-R120 with homogeneous 2D turns. Three
+  targeted tests and independent conformance review passed, including
+  a 343-sample grid and all 64 retry directions.
+- 2026-12-28 — Approved GEO-R120 under ADR-0009 after self-review and
+  independent spec review. Projecting along the ray preserves exact
+  edge signs while avoiding large 3D intersection coordinates.
 
 - 2026-12-28 — Verified GEO-R119 with npm run check (1,414 passed,
   21 skipped). The previous subdivider matched on 920 flange subdivisions,

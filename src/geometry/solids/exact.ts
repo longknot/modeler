@@ -1,5 +1,5 @@
 import type { Vec3 } from '../../ir/index.js';
-import { type Point, binary64, dyadic, gcd, sign } from '../clipping/rational.js';
+import { type Point, binary64, dyadic, gcd, sign, turn } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
 import type { GeometryDiagnostic } from '../types.js';
 import type { FaceIndex } from './spatial.js';
@@ -162,27 +162,31 @@ export function meet(a: Face, b: Face): Tuple[] | null {
 export function inside(p: Tuple, index: FaceIndex, xyz = cartesian(p)) {
   direction: for (let k = 0n; k < 64n; k++) {
     const ray: V = [1n, k, k * k];
+    // Along this ray both projected coordinates are constant. The
+    // projected triangle's winding is the sign of its normal dot ray.
+    const project = ([x, y, z, w]: Tuple): Point => ({ x: y - k * x, y: z - ray[2] * x, w });
+    const q = project(p);
     let odd = false;
     for (const id of index.point(xyz, ray)) {
       const f = at(index.faces, id);
       const d = distance(f, p);
-      const s = dot(f.n, ray);
-      if (!s) {
+      const winding = sign(k ? dot(f.n, ray) : f.n[0]);
+      if (!winding) {
         if (!d) continue direction;
         continue;
       }
-      if (!d || d * s > 0n) continue;
-      const scale = s * f.t[0][3];
-      const flip = scale < 0n ? -1n : 1n;
-      const q: Tuple = [
-        (p[0] * scale - d) * flip,
-        (p[1] * scale - d * k) * flip,
-        (p[2] * scale - d * k * k) * flip,
-        p[3] * scale * flip,
-      ];
-      const turns = edges(f.t).map(([a, b]) => side(f.n, a, b, q));
-      if (turns.some((t) => t < 0n)) continue;
-      if (turns.includes(0n)) continue direction;
+      if (sign(d) !== -winding) continue;
+      const a = project(f.t[0]);
+      const b = project(f.t[1]);
+      const c = project(f.t[2]);
+      // A zero on an edge extension is harmless if another edge excludes q.
+      const least = Math.min(
+        winding * turn(a, b, q),
+        winding * turn(b, c, q),
+        winding * turn(c, a, q),
+      );
+      if (least < 0) continue;
+      if (!least) continue direction;
       odd = !odd;
     }
     return odd;

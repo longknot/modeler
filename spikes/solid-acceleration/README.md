@@ -197,7 +197,9 @@ fixtures cannot establish compatibility across the placement sweep.
    contacts and coplanar separation for pairs without shared vertices.
 3. The [subdivision profile](subdivision.md) measures exact projection
    and segment filtering within individual cut faces.
-4. For longer chains, investigate carrying planar outlines and their
+4. The [ray parity profile](parity.md) measures projected forward hits
+   for fragment classification and shell depth.
+5. For longer chains, investigate carrying planar outlines and their
    attribute seams through multiple operations. Keep original
    triangulation wherever interpolation would change. Compare against
    the cost of the simpler intermediate merge measured here.

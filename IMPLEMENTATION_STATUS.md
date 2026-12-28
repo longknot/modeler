@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Exact projected ray parity — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R120. Fragment classification
+  and shell nesting use exact homogeneous projection along the ray.
+  Kept the shared patch checks, strict forward test, existing spatial
+  queries and deterministic retry sequence. No persistent cache.
+- npm run check passed (1,417 passed, 21 skipped). The --compare-parity
+  sweep matched all 400 operations, including 351 outputs, 49 rejections
+  and 79 repair attempts. All 280 available volume checks passed.
+  All three GLBs and all 6,604 captured flange queries matched.
+- See spikes/solid-acceleration/parity.md. Isolated parity averaged
+  646 ms before and 228 ms after. Median flange compile time dropped
+  from 3.06 to 2.57 s over four runs per method with variable host load.
+  The replay harness needs commit d126122 in local Git history.
+- Next consider profiling repeated plane evaluations in shared-vertex
+  validation. The final exact flange boundary still has 22,935 pairs
+  in this category. Preserve first diagnostics and exact sign handling.
+  WebGPU remains postponed.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched.
+
+## Historical handovers
+
 ### Exact subdivision on projected faces — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R119. Used the same cyclic
@@ -24,8 +47,6 @@
   Keep exact shared-patch handling. WebGPU remains postponed.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched.
-
-## Historical handovers
 
 ### Exact projected separation for coplanar triangles — 2026-12-28
 
