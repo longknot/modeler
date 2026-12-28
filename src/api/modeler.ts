@@ -14,6 +14,7 @@ import {
   sceneCameraFrame,
   zoomCamera,
 } from '../camera/index.js';
+import type { Vec3 } from '../camera/types.js';
 import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
 import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
@@ -38,7 +39,9 @@ import type { RenderBackend, RenderFrame, RenderLight } from '../render/index.js
 import { assertMaterialSupport } from '../render/validation.js';
 import { tryWebGPUBackend, validateWebGPUOptions } from '../render/webgpu.js';
 import { ModelerError } from './errors.js';
+import { Projection, hitPlane } from './projection.js';
 import { createMulberry32 } from './rng.js';
+import type { ShaderUniforms, WorldPlane } from './types.js';
 import type {
   AsyncModelerOptions,
   AsyncModelerView,
@@ -51,6 +54,7 @@ import type {
   ParamMetadata,
   Params,
 } from './types.js';
+import { Uniforms } from './uniforms.js';
 
 import type { FontResources } from '../fonts/types.js';
 
@@ -179,7 +183,7 @@ class ModelerViewImpl implements ModelerView {
   private readonly progressCallbacks = new Set<(current: number, total: number) => void>();
   private fovOverride: number | undefined;
   private camera: CameraView = createDefaultCamera();
-  private injectedAspect = 1;
+  private viewport: readonly [number, number] = [1, 1];
   private params: Params;
   private compiled: CompiledState | null = null;
   private uploadedParts: readonly GeometryBuffers[] | null = null;
@@ -199,6 +203,7 @@ class ModelerViewImpl implements ModelerView {
     private readonly fonts: FontResources,
     private readonly meshes: MeshResources,
     loader: ManifoldLoader | undefined,
+    private readonly uniforms = new Uniforms(),
   ) {
     this.solidKernel = loader ? 'manifold' : 'native';
     this.solidOptions = loader ? { loadManifold: loader } : {};
@@ -525,6 +530,35 @@ class ModelerViewImpl implements ModelerView {
     }
   }
 
+  setUniforms(patch: ShaderUniforms): void {
+    this.assertActive();
+    if (this.uniforms.patch(patch)) this.renderCamera();
+  }
+
+  private projection() {
+    this.assertActive();
+    this.resolvePose();
+    if (!this.compiled) failure('API-E004', 'No compiled camera');
+    const canvas = this.hostCanvas;
+    const [width, height] = canvas
+      ? canvas.clientWidth > 0 && canvas.clientHeight > 0
+        ? [canvas.clientWidth, canvas.clientHeight]
+        : [canvas.width, canvas.height]
+      : this.viewport;
+    const { viewProjection, cameraPosition } = this.cameraForFrame(this.aspect(), this.compiled);
+    return new Projection(viewProjection, cameraPosition, width, height);
+  }
+
+  project(point: Vec3) {
+    return this.projection().project(point);
+  }
+  screenRay(x: number, y: number) {
+    return this.projection().ray(x, y);
+  }
+  unprojectToPlane(x: number, y: number, plane: WorldPlane) {
+    return hitPlane(this.screenRay(x, y), plane);
+  }
+
   getCamera(): CameraView {
     this.assertActive();
     return copyCamera(this.effectiveCamera());
@@ -565,8 +599,8 @@ class ModelerViewImpl implements ModelerView {
   resize(width: number, height: number, dpr = 1): void {
     this.assertActive();
     if (!isPositiveFinite(width) || !isPositiveFinite(height) || !isPositiveFinite(dpr)) return;
-    if (this.hostCanvas === null) this.injectedAspect = width / height;
     this.backend?.resize(width, height, dpr);
+    if (this.hostCanvas === null) this.viewport = [width, height];
     this.renderCamera();
   }
 
@@ -642,16 +676,20 @@ class ModelerViewImpl implements ModelerView {
       const { width, height } = this.hostCanvas;
       return isPositiveFinite(width) && isPositiveFinite(height) ? width / height : 1;
     }
-    return this.injectedAspect;
+    return this.viewport[0] / this.viewport[1];
+  }
+
+  private cameraForFrame(aspect: number, compiled: CompiledState | null) {
+    const sceneCamera = compiled?.camera ?? null;
+    return sceneCamera === null
+      ? cameraFrame(this.effectiveCamera(compiled), aspect)
+      : sceneCameraFrame(sceneCamera, this.effectiveCamera(compiled), aspect);
   }
 
   private frame(aspect = this.aspect(), compiled = this.compiled): RenderFrame {
-    const sceneCamera = compiled?.camera ?? null;
-    const camera =
-      sceneCamera === null
-        ? cameraFrame(this.effectiveCamera(compiled), aspect)
-        : sceneCameraFrame(sceneCamera, this.effectiveCamera(compiled), aspect);
+    const camera = this.cameraForFrame(aspect, compiled);
     return {
+      ...(this.uniforms.data ? { shaderInputs: this.uniforms.data.slice() } : {}),
       time: compiled?.time ?? 0,
       viewProjection: camera.viewProjection,
       cameraPosition: camera.cameraPosition,
@@ -1008,8 +1046,21 @@ function createCanvasBackend(
   }
 }
 
+function hostUniforms(input: ModelerOptions | AsyncModelerOptions) {
+  const values = new Uniforms(input.uniforms);
+  if (
+    values.data &&
+    (!input.backend || typeof input.backend === 'string') &&
+    !input.surfaceShader &&
+    !input.postShader
+  )
+    failure('API-E004', 'Uniforms require a shader hook or injected backend');
+  return values;
+}
+
 export function createModeler(input: ModelerOptions): ModelerView {
   const { params, loader } = compileOptions(input);
+  const uniforms = hostUniforms(input);
   if (input.scheduler !== undefined) validateScheduler(input.scheduler);
   const resolver = input.resolver;
   const scheduler = input.scheduler ?? createDefaultScheduler();
@@ -1022,7 +1073,18 @@ export function createModeler(input: ModelerOptions): ModelerView {
   } else {
     const canvas = resolveCanvas(input.element);
     hostCanvas = canvas;
-    backend = createCanvasBackend(canvas, input);
+    backend = createCanvasBackend(
+      canvas,
+      uniforms.data
+        ? {
+            ...input,
+            ...(input.surfaceShader
+              ? { surfaceShader: uniforms.shader(input.surfaceShader, 'glsl') }
+              : {}),
+            ...(input.postShader ? { postShader: uniforms.shader(input.postShader, 'glsl') } : {}),
+          }
+        : input,
+    );
   }
 
   return new ModelerViewImpl(
@@ -1034,12 +1096,14 @@ export function createModeler(input: ModelerOptions): ModelerView {
     input.fonts ?? {},
     input.meshes ?? {},
     loader,
+    uniforms,
   );
 }
 
 /** Prefer WebGPU raster without changing the synchronous WebGL2 entry point. */
 export async function createModelerAsync(input: AsyncModelerOptions): Promise<AsyncModelerView> {
   const { params, loader } = compileOptions(input);
+  const uniforms = hostUniforms(input);
   const { element, backend = 'auto', scheduler, resolver, fonts = {}, meshes = {} } = input;
   if (scheduler !== undefined) validateScheduler(scheduler);
   if (
@@ -1061,23 +1125,23 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
     )
       failure('API-E004', 'Expected GLSL and WGSL shader functions');
   }
-  const postGLSL = post?.webgl2;
-  const glsl = surface?.webgl2;
+  const postGLSL = post && uniforms.shader(post.webgl2, 'glsl');
+  const glsl = surface && uniforms.shader(surface.webgl2, 'glsl');
   const canvas = resolveCanvas(element);
   // A retry must see the same pixels even if the caller mutates its table
   // while WebGPU is acquiring an adapter.
   const options = {
     ...(input.planarReflection === undefined ? {} : { planarReflection: input.planarReflection }),
     ...(input.auxiliaryImages === undefined ? {} : { auxiliaryImages: input.auxiliaryImages }),
-    ...(post ? { postShader: post.webgpu } : {}),
-    ...(surface ? { surfaceShader: surface.webgpu } : {}),
+    ...(post ? { postShader: uniforms.shader(post.webgpu, 'post') } : {}),
+    ...(surface ? { surfaceShader: uniforms.shader(surface.webgpu, 'wgsl') } : {}),
     ...(input.environmentMap === undefined
       ? { materialPreview: true }
       : { environmentMap: input.environmentMap }),
     ...(input.shadows === undefined ? {} : { shadows: input.shadows }),
     ...(input.images === undefined ? {} : { images: input.images }),
   };
-  const accepted = validateWebGPUOptions(options);
+  const accepted = validateWebGPUOptions(options, !!uniforms.data);
   // Preserve the original coefficients for GL validation. Normalizing twice
   // can round a valid boundary offset outside the supported range.
   const plane = options.planarReflection ? options.planarReflection.plane : undefined;
@@ -1108,6 +1172,7 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
       fonts,
       meshes,
       loader,
+      uniforms,
     );
     return Object.assign(view, { technology: gpu ? ('webgpu' as const) : ('webgl2' as const) });
   } catch (error) {

@@ -153,6 +153,8 @@
 | API-R061 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | API-R062 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | API-R063 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
+| API-R064 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| API-R065 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -197,6 +199,9 @@
 | CAM-R042 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | CAM-R043 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | CAM-R044 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
+| CAM-R045 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| CAM-R046 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| CAM-R047 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | EVAL-R001 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/determinism.test.ts` |
 | EVAL-R002 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/selectors.test.ts` |
 | EVAL-R003 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/traversal.test.ts` |
@@ -798,3 +803,5 @@
 | RND-R232 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R233 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R234 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
+| RND-R235 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| RND-R236 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |

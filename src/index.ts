@@ -21,6 +21,10 @@ export {
   type Params,
   type Scheduler,
   type ShaderSources,
+  type ShaderUniforms,
+  type ScreenPoint,
+  type ScreenRay,
+  type WorldPlane,
 } from './api/index.js';
 export {
   attachOrbitControls,

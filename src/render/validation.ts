@@ -191,6 +191,12 @@ function tuple(value: readonly number[]): boolean {
 
 export function snapshotFrame(frame: RenderFrame, maxBones = BONE_CAP): RenderFrame {
   if (frame === null || typeof frame !== 'object') invalid('Frame must be an object');
+  const inputs = frame.shaderInputs;
+  if (
+    inputs !== undefined &&
+    (!(inputs instanceof Float32Array) || inputs.length !== 64 || !inputs.every(Number.isFinite))
+  )
+    invalid('Expected 16 finite vec4 shader inputs');
   const time = frame.time;
   if (
     time !== undefined &&
@@ -226,6 +232,7 @@ export function snapshotFrame(frame: RenderFrame, maxBones = BONE_CAP): RenderFr
   )
     invalid('Light position/color must be finite vec3s and radius finite nonnegative');
   return {
+    ...(inputs ? { shaderInputs: inputs.slice() } : {}),
     ...(time === undefined ? {} : { time }),
     viewProjection: frame.viewProjection.slice(),
     ...(frame.bones === undefined ? {} : { bones: frame.bones.map((matrix) => matrix.slice()) }),

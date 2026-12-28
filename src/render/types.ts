@@ -17,6 +17,8 @@ export interface RenderLight {
 }
 
 export interface RenderFrame {
+  /** Sixteen vec4 slots in ASCII name order for interactive raster shaders. */
+  readonly shaderInputs?: Float32Array;
   /** Sample time in seconds. Raster shaders default to zero. */
   readonly time?: number;
   readonly viewProjection: Float32Array;

@@ -1,5 +1,5 @@
 import type { Scheduler } from '../animation/index.js';
-import type { CameraView } from '../camera/types.js';
+import type { CameraView, Vec3 } from '../camera/types.js';
 import type { FontResources } from '../fonts/types.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
@@ -29,7 +29,24 @@ export type AsyncModelerOptions = Omit<
 };
 export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
 
+export type ShaderUniforms = Readonly<Record<string, number | boolean | readonly number[]>>;
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly depth: number;
+  readonly visible: boolean;
+}
+export interface ScreenRay {
+  readonly origin: Vec3;
+  readonly direction: Vec3;
+}
+export interface WorldPlane {
+  readonly normal: Vec3;
+  readonly offset: number;
+}
 export interface ModelerOptions extends RasterEffectOptions {
+  /** Initial values define the types of app_NAME() accessors for raster hooks. */
+  readonly uniforms?: ShaderUniforms;
   readonly solidKernel?: SolidKernel;
   readonly loadManifold?: ManifoldLoader;
   readonly shadows?: false | import('../render/types.js').ShadowOptions;
@@ -99,6 +116,12 @@ export interface ModelerView {
   setLiveParams(patch: Readonly<Record<string, number>>): void;
   getLiveParams(): Readonly<Record<string, number>>;
   setFov(degrees: number): void;
+  setUniforms(patch: ShaderUniforms): void;
+  /** Top-left local CSS pixels, with unclamped window depth. */
+  project(point: Vec3): ScreenPoint | null;
+  screenRay(x: number, y: number): ScreenRay;
+  /** Intersect a forward ray with dot(normal, world) + offset = 0. */
+  unprojectToPlane(x: number, y: number, plane: WorldPlane): Vec3 | null;
   getCamera(): CameraView;
   orbit(dx: number, dy: number): void;
   /** Pan by fractional viewport extents, positive right/down. */

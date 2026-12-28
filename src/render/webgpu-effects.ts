@@ -11,7 +11,7 @@ export class WebGPUEffects {
   private readonly sampler: GPUSampler;
   private readonly auxiliary: GPUTexture[] = [];
   private fallback: GPUTexture | undefined;
-  private postTime: GPUBuffer | undefined;
+  private postState: GPUBuffer | undefined;
   private post: GPURenderPipeline | undefined;
   private downsample: GPURenderPipeline | undefined;
 
@@ -76,7 +76,10 @@ export class WebGPUEffects {
     };
     this.downsample = await pipeline(MIP_SHADER, 'auto');
     if (this.settings.post) {
-      this.postTime = device.createBuffer({ size: 16, usage: 64 | 8 });
+      this.postState = device.createBuffer({
+        size: this.settings.withInputs ? 272 : 16,
+        usage: 64 | 8,
+      });
       const layout = device.createBindGroupLayout({
         entries: [
           imageBinding(0),
@@ -142,13 +145,17 @@ export class WebGPUEffects {
     depth: GPUTexture,
     output: GPUTexture,
     time: number,
+    inputs?: Float32Array,
   ) {
-    if (!this.post || !this.postTime) return;
+    if (!this.post || !this.postState) return;
     this.mipmaps(encoder, scene);
-    this.device.queue.writeBuffer(this.postTime, 0, Float32Array.of(time));
+    const state = new Float32Array(this.settings.withInputs ? 68 : 1);
+    state[0] = time;
+    if (inputs && this.settings.withInputs) state.set(inputs, 4);
+    this.device.queue.writeBuffer(this.postState, 0, state);
     this.fullscreen(encoder, this.post, output.createView(), scene.createView(), [
       { binding: 2, resource: depth.createView() },
-      { binding: 3, resource: { buffer: this.postTime } },
+      { binding: 3, resource: { buffer: this.postState } },
       ...this.maps(4),
     ]);
   }
@@ -156,7 +163,7 @@ export class WebGPUEffects {
     for (const texture of this.auxiliary.splice(0)) texture.destroy();
     this.fallback?.destroy();
     this.fallback = undefined;
-    this.postTime?.destroy();
-    this.postTime = undefined;
+    this.postState?.destroy();
+    this.postState = undefined;
   }
 }

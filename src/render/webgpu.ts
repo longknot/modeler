@@ -74,7 +74,7 @@ async function checkModule(module: GPUShaderModule) {
   if (diagnostics) throw new RenderError('RND-E002', 'WGSL compilation failed', diagnostics);
 }
 
-export function validateWebGPUOptions(options: WebGPUBackendOptions) {
+export function validateWebGPUOptions(options: WebGPUBackendOptions, withInputs = false) {
   if (options === null || typeof options !== 'object' || Array.isArray(options))
     throw new RenderError('RND-E008', 'Expected backend options object');
   const { mode, features, shaderLanguage, shader, sampleCount = 4 } = options;
@@ -138,7 +138,8 @@ export function validateWebGPUOptions(options: WebGPUBackendOptions) {
       intensity: 0,
     });
   return {
-    effects,
+    effects: effects && withInputs ? { ...effects, withInputs } : effects,
+    surfaceInputs: withInputs && !!surfaceShader,
     surfaceShader,
     shadows: shadowOptions(options.shadows, shader !== undefined),
     preview: !environmentMap && shader === undefined,
@@ -177,6 +178,7 @@ class WebGPUBackend implements DescribedRenderBackend {
   private boneTable: GPUBuffer | null = null;
   private boneHighWater = 1;
   private geometryBoneCount = 1;
+  private uniformBytes = UNIFORM_BYTES;
   private uniform: GPUBuffer | null = null;
   private group: GPUBindGroup | null = null;
   private pipeline: GPURenderPipeline | null = null;
@@ -224,6 +226,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     profile?: ShadowProfile,
     surfaceShader?: string,
     effects?: RasterEffects,
+    surfaceInputs = false,
   ): Promise<void> {
     if (effects) this.effects = new WebGPUEffects(this.device, effects, !!surfaceShader);
     const sceneEffects = this.effects?.sceneLayout ? effects : undefined;
@@ -341,7 +344,14 @@ class WebGPUBackend implements DescribedRenderBackend {
         const studio = device.createShaderModule({
           code:
             profile || surfaceShader || sceneEffects
-              ? phongShader(true, !!this.textures, profile?.mode, surfaceShader, sceneEffects)
+              ? phongShader(
+                  true,
+                  !!this.textures,
+                  profile?.mode,
+                  surfaceShader,
+                  sceneEffects,
+                  surfaceInputs,
+                )
               : this.textures
                 ? TEXTURED_STUDIO_SHADER
                 : MATERIAL_WEBGPU_SHADER,
@@ -376,10 +386,8 @@ class WebGPUBackend implements DescribedRenderBackend {
       storageBoneCapacity(this.device.limits) * 64,
       BUFFER.STORAGE | BUFFER.COPY_DST,
     );
-    this.uniform = this.buffer(
-      this.environment ? 448 : UNIFORM_BYTES,
-      BUFFER.UNIFORM | BUFFER.COPY_DST,
-    );
+    this.uniformBytes = this.environment ? 448 : UNIFORM_BYTES + (surfaceInputs ? 256 : 0);
+    this.uniform = this.buffer(this.uniformBytes, BUFFER.UNIFORM | BUFFER.COPY_DST);
     const { uniform, boneTable } = this;
     if (this.shadows) await this.shadows.initialize(boneTable);
     const groupFor = (pipeline: GPURenderPipeline, buffer = uniform) =>
@@ -399,7 +407,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       });
     this.group = groupFor(this.pipeline);
     if (effects?.mirror) {
-      const buffer = this.buffer(UNIFORM_BYTES, BUFFER.UNIFORM | BUFFER.COPY_DST);
+      const buffer = this.buffer(this.uniformBytes, BUFFER.UNIFORM | BUFFER.COPY_DST);
       this.reflected = { uniform: buffer, group: groupFor(this.pipeline, buffer) };
     }
     if (this.previewPipeline) this.previewGroup = groupFor(this.previewPipeline);
@@ -543,6 +551,7 @@ class WebGPUBackend implements DescribedRenderBackend {
           part.previewPipeline = this.previewPipeline;
           part.previewGroup = this.previewGroup;
           part.group = this.group;
+          part.uniformBytes = this.uniformBytes;
           part.uniform = this.uniform;
           part.boneTable = this.boneTable;
           part.background = this.background;
@@ -791,7 +800,14 @@ class WebGPUBackend implements DescribedRenderBackend {
     }
     this.drawScene(encoder, target, frame, false);
     if (target.scene && frame)
-      this.effects?.finish(encoder, target.scene, target.depth, target.color, frame.time ?? 0);
+      this.effects?.finish(
+        encoder,
+        target.scene,
+        target.depth,
+        target.color,
+        frame.time ?? 0,
+        frame.shaderInputs,
+      );
   }
   private drawScene(
     encoder: GPUCommandEncoder,
@@ -846,7 +862,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       this.group &&
       this.uniform
     ) {
-      const state = new Float32Array(this.environment ? 112 : UNIFORM_BYTES / 4);
+      const state = new Float32Array(this.uniformBytes / 4);
       const magnitude = this.environment ? Math.max(...frame.viewProjection.map(Math.abs)) : 1;
       const projection = this.environment
         ? frame.viewProjection.map((value) => value / magnitude)
@@ -870,6 +886,8 @@ class WebGPUBackend implements DescribedRenderBackend {
       });
       state[52] = frame.lights?.length ?? 0;
       state[55] = frame.time ?? 0;
+      if (frame.shaderInputs && !this.environment && this.uniformBytes > UNIFORM_BYTES)
+        state.set(frame.shaderInputs, 56);
       if (this.environment && this.lighting) {
         state[53] = target.width;
         state[54] = target.height;
@@ -931,6 +949,7 @@ async function prepareBackend(
         options.shadows,
         options.surfaceShader,
         options.effects,
+        options.surfaceInputs,
       );
     } catch (error) {
       initializationError = error;

@@ -345,6 +345,35 @@ Use `bindings` to map parameter names and `onMove` to update a HUD. Set
 `view.setFov(84)` overrides it until `resetCamera()` or successful compilation.
 `getCamera().fov` remains in radians. The default is 40 degrees.
 
+### Place a label or aim at a plane
+
+After compilation, use the same camera as the renderer for HUD labels
+and pointer input. Coordinates start at the canvas's top left in local
+CSS pixels. With an injected backend, call `resize` first and use its
+logical dimensions before DPR.
+
+```ts
+const point = view.project([0, 1, 0]);
+label.hidden = !point?.visible;
+if (point?.visible) {
+  label.style.transform = `translate(${point.x}px, ${point.y}px)`;
+}
+
+canvas.addEventListener("pointerdown", event => {
+  const x = event.offsetX;
+  const y = event.offsetY;
+  const ray = view.screenRay(x, y);
+  const target = view.unprojectToPlane(x, y, { normal: [0, 1, 0], offset: 0 });
+  if (target) console.log("Water surface", target, ray.direction);
+});
+```
+
+`project` returns null for points on or behind the eye plane. Otherwise
+`visible` tests the camera frustum only and `depth` spans 0 at the near
+plane to 1 at the far plane. Screen rays start at the eye. Plane hits
+satisfy `dot(normal, point) + offset = 0`. Parallel or backward hits return
+null. Camera queries include pending live poses without drawing.
+
 ### Update a view once per frame
 
 When the camera and animation change together, group their updates. Both
@@ -479,6 +508,37 @@ sources. The WGSL function receives an additional first argument
 `vertex: Vertex`. See [the shader interface](spec/1080-custom-surface-shaders.md)
 for material fields, samplers and shadow access. This host option is
 incompatible with full shader overrides and HDR environment maps.
+
+### Send game state to a shader
+
+Declare up to 16 inputs with initial values. Modeler generates
+`app_NAME()` functions with the same names in GLSL and WGSL, for both
+surface and post hooks. This WebGL2 example pulses the tint on explicit
+materials using a host clock that can advance independently of playback.
+
+```ts
+const view = createModeler({
+  element: canvas,
+  uniforms: { gameTime: 0, tint: [0.05, 0.3, 0.5], active: true },
+  surfaceShader: `
+    vec4 shadeSurface(vec4 shaded, vec3 base, vec3 normal, vec3 eye) {
+      float pulse = app_active() ? 0.5 + 0.5 * sin(app_gameTime()) : 0.0;
+      return vec4(shaded.rgb + pulse * app_tint(), shaded.a);
+    }`,
+});
+view.compile(source);
+view.batch(() => {
+  view.setLiveParams(pose);
+  view.setUniforms({ gameTime: elapsed });
+});
+```
+
+Names start with an ASCII letter and contain up to 32 ASCII letters,
+digits or underscores without consecutive underscores. Use booleans,
+finite float32 numbers or numeric arrays of length 2–4. A patch keeps
+omitted values and rejects unknown names or changes of type or length
+atomically. Uniforms persist across recompiles. See the
+[interactive view contract](spec/1300-interactive-views.md).
 
 ### Reflect a scene and process the finished frame
 
@@ -1344,6 +1404,9 @@ playground at `../modeler-playground` (test owner `webapp`). Wrapper and shipped
 application's checkout. With both checkouts present, library
 `npm run traceability:workspace` audits their combined requirement coverage.
 Optional native browser and GPU tests run separately from the default checks.
+Run `node scripts/interactive-browser.mjs` to check camera coordinates and captured
+shader inputs on WebGL2 and WebGPU. Set `MODELER_BROWSER=swiftshader` for
+the software adapter.
 
 ## npm release preparation
 

@@ -9,6 +9,7 @@ import {
 
 export type Mirror = Required<PlanarReflectionOptions>;
 export interface RasterEffects {
+  readonly withInputs?: boolean;
   readonly mirror: Mirror | undefined;
   readonly post: string | undefined;
   readonly auxiliary: TextureImages;

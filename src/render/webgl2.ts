@@ -39,6 +39,7 @@ interface UniformLocations {
   readonly camera: WebGLUniformLocation;
   readonly lightPosition: WebGLUniformLocation;
   readonly lightColor: WebGLUniformLocation;
+  readonly inputs: WebGLUniformLocation | null;
   readonly time: WebGLUniformLocation | null;
   readonly lightCount: WebGLUniformLocation;
 }
@@ -574,6 +575,8 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.uniform1i(locations.uniforms.lightCount, lights.length);
     if (locations.uniforms.time !== null) gl.uniform1f(locations.uniforms.time, frame.time ?? 0);
 
+    if (frame.shaderInputs && locations.uniforms.inputs !== null)
+      gl.uniform4fv(locations.uniforms.inputs, frame.shaderInputs);
     const runs = this.visible(projection, frame.bones);
     if (this.images && locations.uniforms.images)
       this.images.draw(gl, locations.uniforms.images, runs);
@@ -724,6 +727,7 @@ class WebGL2Backend implements DescribedRenderBackend {
             }
           : {}),
         time,
+        inputs: gl.getUniformLocation(program, 'modelerInputs[0]'),
         projection: uniform('uPMatrix'),
         bones: uniform('uBoneTexture'),
         camera: uniform('uCameraPos'),

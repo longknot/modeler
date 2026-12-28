@@ -12,6 +12,7 @@ export function phongShader(
   mode?: ShadowMode,
   surfaceShader?: string,
   effects?: RasterEffects,
+  surfaceInputs = false,
 ) {
   const contact = mode === 'contact' ? 'contactFactor(vertex.world)*' : '';
   return `
@@ -19,6 +20,7 @@ ${receiveWGSL(mode)}
 struct State {
   projection: mat4x4<f32>, camera: vec4<f32>,
   lightPositions: array<vec4<f32>,4>, lightColors: array<vec4<f32>,4>, count: vec3<f32>, time: f32,
+  ${surfaceInputs ? 'modelerInputs: array<vec4<f32>,16>,' : ''}
 }
 @group(0) @binding(0) var<uniform> state: State;
 @group(0) @binding(1) var<storage,read> bones:array<mat4x4<f32>>;

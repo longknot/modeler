@@ -171,6 +171,8 @@ export class WebGL2Effects {
       this.bindAux(this.post);
       gl.uniform2f(gl.getUniformLocation(this.post, 'uSize'), width, height);
       gl.uniform1f(gl.getUniformLocation(this.post, 'uTime'), frame.time ?? 0);
+      if (frame.shaderInputs)
+        gl.uniform4fv(gl.getUniformLocation(this.post, 'modelerInputs[0]'), frame.shaderInputs);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } finally {
       this.reflecting = false;

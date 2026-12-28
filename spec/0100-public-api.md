@@ -11,6 +11,10 @@ updated: 2026-12-28
 
 ## Summary
 
+SPEC-1300 extends ModelerView with project, screenRay, unprojectToPlane and
+setUniforms. ModelerOptions and AsyncModelerOptions accept uniforms. Export
+ScreenPoint, ScreenRay, WorldPlane and ShaderUniforms under that contract.
+
 SPEC-1270 adds SolidKernel, ManifoldLoader, solidKernel, loadManifold, view.compileAsync and compileGeometryAsync to the public API.
 
 SPEC-1260 adds SolidExpression and the solidSource Boolean operand to language. Runtime method signatures stay unchanged.
@@ -348,6 +352,7 @@ export interface ModuleResolver {
 }
 
 export interface ModelerOptions {
+  readonly uniforms?: ShaderUniforms; // SPEC-1300
   readonly planarReflection?: false | PlanarReflectionOptions; // root and render type exports per SPEC-1090
   readonly auxiliaryImages?: TextureImages;
   readonly postShader?: string; // AsyncModelerOptions uses {webgl2: string, webgpu: string}
@@ -401,6 +406,10 @@ export interface ModelerView {
   getLiveParams(): Readonly<Record<string, number>>;
   setFov(degrees: number): void;
   getCamera(): CameraView;
+  project(point: Vec3): ScreenPoint | null;
+  screenRay(x: number, y: number): ScreenRay;
+  unprojectToPlane(x: number, y: number, plane: WorldPlane): Vec3 | null;
+  setUniforms(patch: ShaderUniforms): void;
   orbit(dx: number, dy: number): void;
   pan(dx: number, dy: number): void;
   zoom(delta: number): void;
@@ -524,7 +533,7 @@ does nothing. Outside scopes all existing behavior remains immediate.
 
 During a scope every operation that normally requests an ordinary render
 marks the view dirty instead. This includes successful compilation, camera
-and lens changes, valid resizes, live patches, seeks and playback ticks.
+and lens changes, valid resizes, live patches, uniform patches, seeks and playback ticks.
 Preserve existing no-ops (including duplicate timeline seeks). No value
 comparison beyond existing no-ops is required. Backend resize still runs at
 the call. The outer flush submits at most one ordinary render with the final
@@ -538,8 +547,8 @@ asynchronous restoration follows ordinary redraw rules at restoration time.
 Validation, logical changes, playback and progress notifications retain call
 order. A bad patch leaves prior accepted changes intact. Fully retained
 single-buffer scenes coalesce consecutive live patches into one sample of the
-latest inputs at the next actual seek or tick, pan, geometry read, export
-or outer flush, whichever comes first. Reuse that sample until inputs change.
+latest inputs at the next actual seek or tick, pan, project, screenRay,
+unprojectToPlane, geometry read, export or outer flush, whichever comes first. Reuse that sample until inputs change.
 Each time change samples in order, so a failed connect() or other invalid track
 sample still throws at that call and cannot advance time or progress. A rejected
 seek preserves prior accepted live edits for a later read, seek or flush.
@@ -901,6 +910,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-28 — Added the SPEC-1300 camera query and shader input surface to the public contract.
 
 - 2026-12-28 — SPEC-1270 adds SolidKernel, ManifoldLoader, solidKernel, loadManifold, view.compileAsync and compileGeometryAsync to the public API.
 

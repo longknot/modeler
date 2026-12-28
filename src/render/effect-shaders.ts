@@ -115,7 +115,12 @@ export const MIP_SHADER = `${screenVertex}
 export function postWGSL(settings: RasterEffects, msaa: boolean) {
   return `${screenVertex}
 @group(0) @binding(2) var depthImage:${msaa ? 'texture_depth_multisampled_2d' : 'texture_depth_2d'};
-@group(0) @binding(3) var<uniform> postTime:f32;
+${
+  settings.withInputs
+    ? `struct ModelerPostState { time:f32, modelerInputs:array<vec4<f32>,16>, }
+@group(0) @binding(3) var<uniform> postState:ModelerPostState;`
+    : '@group(0) @binding(3) var<uniform> postTime:f32;'
+}
 fn sceneColor(uv:vec2<f32>,lod:f32)->vec4<f32>{return textureSampleLevel(image,effectSampler,uv,lod);}
 fn sceneDepth(uv:vec2<f32>)->f32{
  let size=vec2<i32>(textureDimensions(depthImage));
@@ -125,6 +130,6 @@ ${auxiliaryWGSL(settings, true)}
 ${settings.post}
 @fragment fn fs(@builtin(position) p:vec4<f32>)->@location(0) vec4<f32>{
  let size=vec2<f32>(textureDimensions(image));
- return postProcess(p.xy/size,size,postTime);
+ return postProcess(p.xy/size,size,${settings.withInputs ? 'postState.time' : 'postTime'});
 }`;
 }

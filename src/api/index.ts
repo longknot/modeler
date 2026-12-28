@@ -23,6 +23,10 @@ export type {
   Params,
   Scheduler,
   ShaderSources,
+  ShaderUniforms,
+  ScreenPoint,
+  ScreenRay,
+  WorldPlane,
 } from './types.js';
 
 export type { FontResource, FontResources } from '../fonts/types.js';

@@ -5,6 +5,32 @@
 
 ## Handover
 
+### Game rendering, camera queries and shader inputs — 2026-12-28
+
+- SPEC-1300 verified. Views now expose project, screenRay,
+  unprojectToPlane and setUniforms. Supply uniforms at creation and call
+  app_NAME() in surface and post hooks. Both raster backends pass the
+  same values via ordinary frame snapshots. See README for examples.
+- npm run check passed (1,461 tests passed, 21 skipped). Independent
+  spec and conformance reviews passed. All seven IDs covered. Native
+  NVIDIA and SwiftShader passed scripts/interactive-browser.mjs. Native
+  surface-browser and effects-browser passed. Stopped the extra software
+  surface run after nearly six minutes. Local built UMD smoke passed.
+- Compared 726 projections to host formulas from Bellwick, Foundry and
+  Lilytide. Maximum error below 0.00007 CSS pixels. Six native WebGL2
+  Lilytide readbacks matched byte for byte with the two light carriers
+  replaced in memory by uniform accessors. No game assets changed.
+- [Foundry benchmark](spikes/game-materials/README.md) shows that sorting
+  changes pixels. A vertex palette and post-cull merging preserved sampled
+  RGB and triangle counts while reducing reflected draws from 1,477.5 to
+  80.5 median. Readback times varied. Research only. Next evaluate game
+  resolution without synchronized readback and a dedicated attribute.
+- No release, version change, playground migration or new dependency.
+  Unrelated untracked spikes remain local. Decide whether to pursue a
+  renderer spec after broader device and material tests.
+
+## Historical handovers
+
 ### Native solid classification experiment — 2026-12-28
 
 - Investigated sharing parity across connected fragments in
@@ -23,8 +49,6 @@
   Keep the production kernel unchanged. If continuing, compare cached
   first-ray edge equations alone under the existing diagnostic contract.
   No decision to relax that contract or to promote a variant.
-
-## Historical handovers
 
 ### Browser package entry — 2026-12-28
 
