@@ -5,6 +5,28 @@
 
 ## Handover
 
+### WebGL2 material palette experiment — 2026-12-28
+
+- [Foundry at game resolution](spikes/game-materials/palette.md) compares
+  a dedicated unsigned byte per vertex and a vertex uniform table with
+  the current renderer. Adjacent draws join separately after each pass
+  culls. Research only, with no production, API, package or game changes.
+- On NVIDIA at 1280 × 720, the 16-slot variant cut median reflected
+  submissions from 1,477.5 to 80.5 draws and from 3.5 to 1.6 ms CPU.
+  Both sustained about 60 fps. A 64-slot variant performed similarly.
+  Software at 832 × 468 showed lower median CPU time but noisy throughput.
+- Native and SwiftShader passed benchmark.mjs and check.mjs. The six
+  poses with reflection off and on matched local RGBA bytes and ordered
+  triangles per pass. The separate checks cover captures, switching
+  materials, missing and excessive IDs, texture and surface hook fallback.
+- npm run check passed with 1,461 tests passed and 21 skipped.
+- Next test an integrated or mobile GPU and scenes with few draws before
+  proposing automatic eligibility. A library spec would also need to
+  address multipart retention, recovery and allocation failures.
+  Unrelated untracked spike directories remain local.
+
+## Historical handovers
+
 ### Game rendering, camera queries and shader inputs — 2026-12-28
 
 - SPEC-1300 verified. Views now expose project, screenRay,
@@ -28,8 +50,6 @@
 - No release, version change, playground migration or new dependency.
   Unrelated untracked spikes remain local. Decide whether to pursue a
   renderer spec after broader device and material tests.
-
-## Historical handovers
 
 ### Native solid classification experiment — 2026-12-28
 

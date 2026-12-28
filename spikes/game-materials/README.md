@@ -1,5 +1,8 @@
 # Foundry material submission
 
+See the [dedicated material index experiment](palette.md) for the follow-up
+with sustained frame timings and fallback checks.
+
 Run `MODELER_BROWSER=swiftshader node spikes/game-materials/run.mjs` from the
 library root with the sibling games archive available, or append the path
 to Foundry-Game/arena.mdg. The default browser mode uses the project's
@@ -73,7 +76,7 @@ reflections they took 8.70 and 2.15 ms to submit, 12.35 and 10.45 ms
 through readback. The modes run in fixed order. Do not infer frame rate
 from these short, synchronized measurements.
 
-## Recommendation
+## Initial recommendation
 
 Keep the existing renderer for now. Coalescing after culling removes
 about 95% of draws without increasing the number of submitted triangles.
