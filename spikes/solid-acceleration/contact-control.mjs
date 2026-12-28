@@ -65,6 +65,7 @@ export async function comparisonControl(prefix) {
     'subdivision',
     'ranks',
     'turns',
+    'blocking',
     'xyz',
     'weights',
     'predicates',
@@ -85,7 +86,8 @@ export async function comparisonControl(prefix) {
     const { exactControl } = await import('./exact-control.mjs');
     return exactControl(mode);
   }
-  if (['subdivision', 'ranks', 'turns'].includes(mode)) return import('./subdivision-control.mjs');
+  if (['subdivision', 'ranks', 'turns', 'blocking'].includes(mode))
+    return import('./subdivision-control.mjs');
   const modes = mode === 'contacts' ? ['general', 'shared'] : ['coplanar', 'projected'];
   return { ready: interceptContacts(), modes, previous: (run) => withoutShortcut(modes[0], run) };
 }

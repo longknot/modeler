@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Adaptive diagonal rejection — 2026-12-28
+
+- Investigated candidate rejection and verified SPEC-1250 GEO-R134
+  and revised GEO-R128. Prioritize the last rejection reason within
+  one face. Required constraints retain their original checks.
+- Independent reviews and npm run check passed (1,437 passed, 21 skipped).
+  Ordered subdivisions, 400 operations, 280 available volume checks
+  and three GLBs matched. See spikes/solid-acceleration/diagonal-rejection.md.
+- Replay medians fell 47.9% for the two largest flange faces and
+  23.7% for flange subdivision. Complete flange builds varied widely
+  and the median rose 2%. Overall speedup remains uncertain.
+- Next consider measuring boundary validation outside pair tests
+  before adding more subdivision heuristics.
+- Local library only. Pre-existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Face-local turn reuse — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R133. Store all six point
@@ -19,8 +37,6 @@
   largest flange faces. They still account for 46.6% of fresh tests.
 - Local library only. Pre-existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Solid CPU profile after predicate changes — 2026-12-28
 

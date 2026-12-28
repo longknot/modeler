@@ -72,6 +72,7 @@ source operands on the result.
 - **GEO-R131** (MUST) Compare solid boxes with one bounds lookup per operand and an ordered scan ending at the first strictly disjoint interval.
 - **GEO-R132** (MUST) Omit zero-normal coordinate terms from exact plane distances while preserving the full signed integer result.
 - **GEO-R133** (MUST) Within one face subdivision, evaluate the exact turn at most once per unordered triple of distinct local point indices, preserving ordered fragments and diagnostics.
+- **GEO-R134** (MUST) For optional subdivision diagonals, start each face with the interior-point check first and thereafter prioritize the most recent rejection reason, preserving all required constraints, ordered fragments and diagnostics.
 
 ## Grammar and Interface
 
@@ -406,10 +407,20 @@ surviving pair, first test the candidate endpoints against the existing
 directed line. Only if the signs are strictly opposite, test the
 existing endpoints against the candidate line. Reject a crossing only
 when both pairs of signs are strictly opposite. A zero is never a
-strict crossing. Stop at the first blocker. Keep the point-on-segment
-check before attempting an optional diagonal. This order changes
-only which exact tests are requested and reuses cached signs for
-edges that participate in many checks.
+strict crossing. Stop at the first blocker. This segment order is independent of
+the optional diagonal policy in GEO-R134.
+
+For GEO-R134, each subdivision starts with the interior-point test
+first. Ignore already connected endpoints. For each other optional
+diagonal, try the preferred test first and the other only if the
+first passes. Reject on the first failure. A point strictly inside
+the segment makes the point test preferred. A proper crossing makes
+the crossing test preferred. When both would reject, only the first
+reason counts. Success and existing edges leave the preference
+unchanged. Insert only after both tests pass. Use the same exact
+rank filters, collinearity and GEO-R128 crossing order throughout.
+Required constraints keep their original point splitting and crossing
+diagnostics and do not participate in this policy.
 
 Preserve point insertion order, constraint splitting and order, the
 existing binary64 3D shortest-first diagonal heuristic and its tie order,
@@ -529,6 +540,12 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given a dense comb with repeated blocked diagonals, when subdividing,
+  then use fewer than 4,500 fresh exact turns and preserve the original
+  ordered 97 triangles. Given a 128-point face with 125 points on one
+  edge, when subdividing after the comb, then retain the ordered fan
+  with at most 16,000 fresh turns.
 
 - Given a split face with collinear and noncollinear triples visited
   in different orders, when subdividing in each winding, then perform
@@ -757,7 +774,7 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R126 | `solid-order.test.ts` — [GEO-R126] reuses canonical splits and preserves general validation |
 | GEO-R126 | `solid-booleans.test.ts` — [GEO-R126] reduces retained Boolean endpoints only once |
 | GEO-R127 | `solid-subdivision.test.ts` — [GEO-R127] preserves exact secondary ties and sub-ulp crossings |
-| GEO-R127, GEO-R128 | `solid-subdivision.test.ts` — [GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments |
+| GEO-R127, GEO-R128, GEO-R134 | `solid-subdivision.test.ts` — [GEO-R127] [GEO-R128] [GEO-R134] prunes dense cuts without changing ordered fragments |
 | GEO-R128, GEO-R133 | `solid-subdivision.test.ts` — [GEO-R128] [GEO-R133] tests the newest blocking line first |
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] reuses Cartesian coordinates only within one indexed face build |
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] retains lazy conversion and first face errors |
@@ -766,6 +783,7 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R131 | `solid-predicates.test.ts` — [GEO-R131] scans closed intervals once through the first gap |
 | GEO-R132 | `solid-predicates.test.ts` — [GEO-R132] skips inactive coordinates and keeps exact plane weights |
 | GEO-R133 | `solid-subdivision.test.ts` — [GEO-R133] evaluates each unordered triple once per subdivision |
+| GEO-R134 | `solid-subdivision.test.ts` — [GEO-R134] keeps point rejection first on a full collinear rim |
 
 ## Parity Notes
 
@@ -776,6 +794,22 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R134 and revised GEO-R128 with npm run
+  check (1,437 passed, 21 skipped). The [comparison](../spikes/solid-acceleration/diagonal-rejection.md)
+  matched ordered subdivisions, all 400 operations and three GLBs.
+
+- 2026-12-28 — Implemented GEO-R134 and amended GEO-R128 with one
+  preference flag per subdivision. Independent conformance review
+  and all eight focused tests passed.
+
+- 2026-12-28 — Approved GEO-R134 and revised GEO-R128 under ADR-0009
+  after self-review and independent review. The rejection tests are
+  independent and optional diagonals still must pass both before insertion.
+
+- 2026-12-28 — Proposed GEO-R134 and amended GEO-R128 after comparing
+  both fixed orders. Checking points first wastes tests on blocked
+  diagonals, while checking crossings first penalizes long split edges.
 
 - 2026-12-28 — Verified GEO-R133 with npm run check (1,436 passed,
   21 skipped). The [comparison](../spikes/solid-acceleration/turns.md)

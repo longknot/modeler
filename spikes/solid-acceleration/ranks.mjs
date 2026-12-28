@@ -14,8 +14,8 @@ export function lineSide(line, p) {
 
 async function replay() {
   assert(
-    process.argv.includes('--ranks') || process.argv.includes('--turns'),
-    'Pass --ranks or --turns',
+    ['--ranks', '--turns', '--blocking'].some((arg) => process.argv.includes(arg)),
+    'Pass --ranks, --turns or --blocking',
   );
   const count = process.argv.includes('--counts');
   const path = new URL('../../src/geometry/solids/subdivision.ts', import.meta.url).href;

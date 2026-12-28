@@ -73,8 +73,15 @@ export function subdivide(face: Face, hits: Tuple[][], rim: readonly Tuple[]): P
   const adjacency = points.map(() => new Set<number>());
   const segments: { u: number; v: number; lo1: number; hi1: number; lo2: number; hi2: number }[] =
     [];
-  function connect(a: number, b: number) {
+  // Shortest-first candidates often fail in runs for the same reason.
+  // Required edges have already been split at every interior point.
+  let pointsFirst = true;
+  function throughPoint(a: number, b: number) {
+    return points.some((_, k) => between(a, b, k));
+  }
+  function connect(a: number, b: number, optional = false) {
     if (at(adjacency, a).has(b)) return true;
+    if (optional && pointsFirst && throughPoint(a, b)) return false;
     const lo1 = Math.min(at(rank, a), at(rank, b));
     const hi1 = Math.max(at(rank, a), at(rank, b));
     const lo2 = Math.min(at(second, a), at(second, b));
@@ -84,7 +91,14 @@ export function subdivide(face: Face, hits: Tuple[][], rim: readonly Tuple[]): P
       const edge = at(segments, k);
       if (hi1 <= edge.lo1 || edge.hi1 <= lo1 || hi2 <= edge.lo2 || edge.hi2 <= lo2) continue;
       const { u, v } = edge;
-      if (turn(u, v, a) * turn(u, v, b) < 0 && turn(a, b, u) * turn(a, b, v) < 0) return false;
+      if (turn(u, v, a) * turn(u, v, b) < 0 && turn(a, b, u) * turn(a, b, v) < 0) {
+        if (optional) pointsFirst = false;
+        return false;
+      }
+    }
+    if (optional && !pointsFirst && throughPoint(a, b)) {
+      pointsFirst = true;
+      return false;
     }
     at(adjacency, a).add(b);
     at(adjacency, b).add(a);
@@ -124,8 +138,7 @@ export function subdivide(face: Face, hits: Tuple[][], rim: readonly Tuple[]): P
     }
   for (const { i, j } of choices.sort((a, b) => a.length - b.length)) {
     if (segments.length === 3 * n - 3 - border) break;
-    if (at(adjacency, i).has(j) || points.some((_, k) => between(i, j, k))) continue;
-    connect(i, j);
+    connect(i, j, true);
   }
   requireSolid(segments.length === 3 * n - 3 - border, 'Incomplete solid triangulation');
   // Take the first ray on the left of each directed edge.

@@ -7,14 +7,19 @@ import { subdivide as projected } from '../../src/geometry/solids/subdivision.ts
 import { referenceModule } from './reference.mjs';
 
 const path = 'src/geometry/solids/subdivision.ts';
-const ranks = process.argv.some((arg) => arg === '--ranks' || arg === '--compare-ranks');
-const turns = process.argv.some((arg) => arg === '--turns' || arg === '--compare-turns');
-const revision = turns
-  ? 'ab7d3271f2b34e5366b7a933d32035148a8a822d'
-  : ranks
-    ? '58ed6a3f04874b69843cf7b3dfb5fed4f4bdb30f'
-    : '2cb893d512890d7fe699f56d5534f879d2110e6a';
-export const modes = ['original', turns ? 'turns' : ranks ? 'ranks' : 'projected'];
+const revisions = {
+  projected: '2cb893d512890d7fe699f56d5534f879d2110e6a',
+  ranks: '58ed6a3f04874b69843cf7b3dfb5fed4f4bdb30f',
+  turns: 'ab7d3271f2b34e5366b7a933d32035148a8a822d',
+  blocking: 'd0edf6202f4597e96cda80458b0062555b3ffe68',
+};
+const selected = Object.keys(revisions).filter(
+  (name) => process.argv.includes(`--${name}`) || process.argv.includes(`--compare-${name}`),
+);
+assert(selected.length <= 1, 'Select one subdivision comparison');
+const mode = selected[0] ?? 'projected';
+export const modes = ['original', mode];
+const revision = revisions[mode];
 const { subdivide: original } = await referenceModule(revision, path);
 
 export let subdivide = projected;

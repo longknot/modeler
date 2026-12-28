@@ -149,12 +149,17 @@ it('[GEO-R127] preserves exact secondary ties and sub-ulp crossings', () => {
   }
 });
 
-it('[GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments', () => {
+function comb() {
   const face = triangle([xy(0, 0), xy(96, 0), xy(0, 96)]);
   const cuts = Array.from({ length: 24 }, (_, i) => [
     xy(2 * i + 1, 1 + (i % 3)),
     xy(2 * i + 2, 24 + (i % 5)),
   ]);
+  return { face, cuts };
+}
+
+it('[GEO-R127] [GEO-R128] [GEO-R134] prunes dense cuts without changing ordered fragments', () => {
+  const { face, cuts } = comb();
   const side = vi.spyOn(planar, 'lineSide');
   try {
     const parts = subdivide(face, cuts, []);
@@ -165,7 +170,7 @@ it('[GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments',
       '047b4a15df0181e49c4207c7d0b9a09302d7d2799fbb1e69e87a0ea7d0bd49a0',
     );
     expect(side.mock.calls.length).toBeGreaterThan(0);
-    expect(side.mock.calls.length).toBeLessThan(11000);
+    expect(side.mock.calls.length).toBeLessThan(4500);
   } finally {
     side.mockRestore();
   }
@@ -220,6 +225,28 @@ it('[GEO-R133] evaluates each unordered triple once per subdivision', () => {
       expect(side).toHaveBeenCalledTimes(4);
       expect(side.mock.results.filter((r) => r.value === 0)).toHaveLength(1);
     }
+  } finally {
+    side.mockRestore();
+  }
+});
+
+it('[GEO-R134] keeps point rejection first on a full collinear rim', () => {
+  const { face, cuts } = comb();
+  subdivide(face, cuts, []);
+  const a = xy(0, 0);
+  const b = xy(128, 0);
+  const c = xy(0, 128);
+  const rim = Array.from({ length: 125 }, (_, i) => xy(i + 1, 0));
+  const side = vi.spyOn(planar, 'lineSide');
+  try {
+    const parts = subdivide(triangle([a, b, c]), [], rim);
+    expect(indices(parts, [a, b, c, ...rim])).toEqual([
+      [0, 3, 2],
+      [1, 2, 127],
+      ...rim.slice(1).map((_, i) => [2, i + 3, i + 4]),
+    ]);
+    expect(side.mock.calls.length).toBeGreaterThan(0);
+    expect(side.mock.calls.length).toBeLessThanOrEqual(16000);
   } finally {
     side.mockRestore();
   }
