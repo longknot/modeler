@@ -5,6 +5,25 @@
 
 ## Handover
 
+### On-demand Manifold browser experiment — 2026-12-28
+
+- Tested Manifold as the default in an isolated async compileGeometry
+  wrapper. See spikes/manifold-wasm/demand.md. Chromium 148 fetched
+  zero optional assets for ordinary or unused solids, shared one load
+  across concurrent requests, and recovered from JS and WASM failures.
+  Native worked under a WASM-blocking CSP.
+- Flange medians 111.7 ms local first use, 402.1 ms simulated 10 Mbps,
+  1,417.8 ms at 1.5 Mbps, 36.3 ms resident. Optional gzip 208,099 bytes.
+- Next specify a per-build provider and asynchronous preparation before
+  proposing a preview default. Resolve approximate semantics, placements,
+  materials, browser hosting and embedded restrictions. Do not reuse
+  the spike's first-pass replay or assume parity with exact geometry.
+- npm run check (1,438 passed, 21 skipped), spike lint and browser
+  runner passed. Local spike only. No package or public API changes.
+  Existing workspace traceability edit and unrelated spikes untouched.
+
+## Historical handovers
+
 ### Manifold placement sweep — 2026-12-28
 
 - Compared native and Manifold 3.4.0 across 400 operations. See
@@ -17,8 +36,6 @@
 - npm run check and spike Biome checks passed. Repeated ball-ball/tiny
   reproduced the same JSON. Local spike only, no dependency changes.
   Existing workspace traceability edit and unrelated spikes untouched.
-
-## Historical handovers
 
 ### Manifold WASM comparison — 2026-12-28
 

@@ -48,8 +48,8 @@ a speedup attributable to WebAssembly alone.
 Nine fresh processes took a median **51.7 ms** (48.7–58.4 ms) to import
 the local JS module, instantiate WASM and call setup. The first flange
 compile in the WASM-first process took another 94.7 ms, for about
-146 ms including initialization in that run. Network transfer, browser
-sandbox policies and mobile performance are unmeasured.
+146 ms including initialization in that run. See the [on-demand browser experiment](demand.md) for Chromium loading
+and simulated network limits. Mobile performance remains unmeasured.
 
 | Optional file | Bytes | Gzip bytes |
 | --- | ---: | ---: |
