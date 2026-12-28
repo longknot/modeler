@@ -5,6 +5,21 @@
 
 ## Handover
 
+### Manifold placement sweep — 2026-12-28
+
+- Compared native and Manifold 3.4.0 across 400 operations. See
+  spikes/manifold-wasm/placements.md for methodology and reproduction.
+  Native emitted 351, WASM passed export checks on 371, both passed 348.
+- All 13 shell differences occurred at 1e-8 offsets, overlaps or gaps.
+  Eight positive native intermediate volumes became empty. Keep native
+  as reference and avoid automatic fallback. Input precision vs kernel
+  behavior remains open. Next consider native connected region classification.
+- npm run check and spike Biome checks passed. Repeated ball-ball/tiny
+  reproduced the same JSON. Local spike only, no dependency changes.
+  Existing workspace traceability edit and unrelated spikes untouched.
+
+## Historical handovers
+
 ### Manifold WASM comparison — 2026-12-28
 
 - Compared native solids at ff4a64a with manifold-3d 3.4.0 via an
@@ -22,8 +37,6 @@
   a specification and an explicit initialization and packaging decision.
 - Local library only. Pre-existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Boundary validation and subtree cutoffs — 2026-12-28
 

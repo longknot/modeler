@@ -134,7 +134,8 @@ backend through an early Float32 conversion.
    boundary or separate entry point. Merely loading WASM on demand
    leaves statically imported native code in the bundle. Defer that
    packaging decision until measuring actual bundle savings.
-4. Before production, run the placement sweep and test nested shells,
+4. The [placement sweep](placements.md) found topology differences.
+   Before production, test nested input shells,
    coplanar contacts, mixed materials, placements, empty results,
    diagnostics, lifecycle and browser loading. Keep connected-region
    classification as an independent native optimization experiment.

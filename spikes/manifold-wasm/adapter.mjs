@@ -46,13 +46,13 @@ function orient({ indices, positions }) {
   return flips;
 }
 
-export function bridge({ Mesh, Manifold }) {
+export function bridge({ Mesh, Manifold }, { allowEmpty = false } = {}) {
   const allocated = [];
   const materials = new Map();
   function keep(value) {
     allocated.push(value);
     assert.equal(value.status().value, 0);
-    assert(value.numTri() > 0);
+    assert(value.numTri() > 0 || allowEmpty);
     return value;
   }
   function prepare(mesh) {
@@ -147,7 +147,7 @@ export function bridge({ Mesh, Manifold }) {
       const ny = w * x - u * z;
       const nz = u * y - v * x;
       const len = Math.hypot(nx, ny, nz);
-      assert(len > 0);
+      assert(len > 0, 'Zero geometric normal on export');
       for (let j = 3 * i; j < 3 * i + 9; j += 3) {
         if (normals[j] * nx + normals[j + 1] * ny + normals[j + 2] * nz <= 0) {
           normals[j] = nx / len;
