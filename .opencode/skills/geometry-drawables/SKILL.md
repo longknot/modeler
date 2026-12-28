@@ -53,6 +53,9 @@ for bounded static solids. Keep exact positions and original corner
 sources between cuts. Audit the selected manifold including vertex links
 even at branching seams. Only allow checked edge contractions at Float32
 conversion. Keep ordinary builds independent of the Boolean path.
+Use FaceIndex.pairs for triangle checks (GEO-R116). Project exact
+numerators before rounding once and retain closed interval ties.
+Keep raw box, point and ray queries on the GEO-R109 coordinate tree.
 
 ## Model
 

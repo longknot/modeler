@@ -132,7 +132,7 @@ export function boundary(
   const groups = connected(faces, repair, flipFace);
   const index = new FaceIndex(shapes);
   for (const [i, f] of shapes.entries())
-    for (const j of index.query(f, i)) checkPair(f, at(shapes, j));
+    for (const j of index.pairs(f, i)) checkPair(f, at(shapes, j));
   const skins =
     groups.length === 1
       ? [index]

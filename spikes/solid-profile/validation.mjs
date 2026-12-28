@@ -77,7 +77,7 @@ const hooks = registerHooks({
         'const hit=meet(a,b);if(hit===null&&bench.skipCoplanar)return;',
       );
       const query =
-        'for(const[i,f]of shapes.entries())for(const j of index.query(f,i))checkPair(f,at(shapes,j));';
+        'for(const[i,f]of shapes.entries())for(const j of index.pairs(f,i))checkPair(f,at(shapes,j));';
       text = replace(text, query, `if(!bench.skipPairs()){${query}}`);
       // In minimal mode only prepareSolid needs a real boundary. The two
       // cuts are consumed without shell data and the final audit is omitted.

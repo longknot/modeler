@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import * as rational from '../../../src/geometry/clipping/rational.js';
 import { type Box, at, exactPoint, triangle } from '../../../src/geometry/solids/exact.js';
 import { FaceIndex } from '../../../src/geometry/solids/spatial.js';
 
@@ -69,4 +70,76 @@ it('[GEO-R109] prunes sparse queries and preserves rounded ties', () => {
   expect(mixed.query(flat(1))).toContain(512);
   expect(mixed.query(flat(1))).not.toContain(513);
   expect(mixed.query(far)).toEqual([514]);
+});
+
+it('[GEO-R116] filters all six diagonals and keeps touching faces in order', () => {
+  for (const axis of [0, 1, 2])
+    for (const sign of [-1, 1]) {
+      // Parallel triangles, separated on just one of the nine axes.
+      function point(x: number, y: number, z: number) {
+        const t = [x, sign * y, z] as const;
+        return exactPoint([at(t, axis), at(t, (axis + 1) % 3), at(t, (axis + 2) % 3)]);
+      }
+      const a = triangle([point(0, 0, 0), point(4, 4, 0), point(0, 0, 4)]);
+      const b = triangle([point(1, 0, 0), point(5, 4, 0), point(1, 0, 4)]);
+      const touching = triangle([point(4, 4, 0), point(5, 4, 0), point(4, 4, 1)]);
+      const index = new FaceIndex([b, a, touching, b, a]);
+      expect(index.query(a)).toEqual([0, 1, 2, 3, 4]);
+      expect(index.pairs(a)).toEqual([1, 2, 4]);
+      expect(index.pairs(a, 4)).toEqual([1, 2]);
+      expect(index.pairs(b)).toEqual([0, 2, 3]);
+      expect(new FaceIndex([]).pairs(a)).toEqual([]);
+    }
+});
+
+it('[GEO-R116] rounds projections once and caches by identity per index', () => {
+  // x-y is constant on each triangle. Adding 1 to an already rounded
+  // coordinate at 2^60 loses the separation between these planes.
+  function plane(x: bigint, y: bigint, w = 1n) {
+    return triangle([
+      [x, y, 0n, w],
+      [x + 8n, y + 8n, 0n, w],
+      [x, y, w, w],
+    ]);
+  }
+  const big = 1n << 60n;
+  const a = plane(big, big);
+  const b = plane(big + 1n, big);
+  const neighbor = triangle([a.t[0], a.t[1], b.t[2]]);
+  let reads = 0;
+  const counted = {
+    ...a,
+    get t() {
+      reads++;
+      return a.t;
+    },
+  };
+  const calls = vi.spyOn(rational, 'rounded');
+  try {
+    const index = new FaceIndex([neighbor, b]);
+    expect(index.query(counted)).toEqual([0, 1]);
+    expect(index.pairs(counted)).toEqual([0]);
+    expect(calls).toHaveBeenCalledTimes(6 * 6);
+    const first = reads;
+    expect(first).toBeGreaterThan(0);
+    expect(index.pairs(counted)).toEqual([0]);
+    expect(reads).toBe(first);
+    expect(calls).toHaveBeenCalledTimes(6 * 6);
+    expect(new FaceIndex([b]).pairs(counted)).toEqual([]);
+    expect(reads).toBeGreaterThan(first);
+    expect(calls).toHaveBeenCalledTimes(2 * 6 * 6);
+  } finally {
+    calls.mockRestore();
+  }
+  // Distinct exact projected endpoints can round to the same binary64
+  // value at normal, subnormal and overflow magnitudes.
+  const huge = 1n << 1023n;
+  for (const [x, y, w] of [
+    [big, 0n, 1n],
+    [0n, 0n, 1n << 1076n],
+    [huge, -huge, 1n],
+    [-huge, huge, 1n],
+  ] as const) {
+    expect(new FaceIndex([plane(x, y, w)]).pairs(plane(x + 1n, y, w))).toEqual([0]);
+  }
 });

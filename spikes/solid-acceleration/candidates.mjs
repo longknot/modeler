@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { rounded } from '../../src/geometry/clipping/rational.ts';
 import { cartesian, corners, edges, separated, triangle } from '../../src/geometry/solids/exact.ts';
-import { FaceIndex } from '../../src/geometry/solids/spatial.ts';
+import { FaceIndex, diagonalBounds } from '../../src/geometry/solids/spatial.ts';
 
-import { diagonalBounds } from './diagonal.mjs';
 const axes = [0, 1, 2];
 const box = (points) => ({
   bounds: points[0].map((_, k) => {

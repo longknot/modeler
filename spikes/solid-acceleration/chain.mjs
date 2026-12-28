@@ -19,7 +19,7 @@ const order = [
   [true, true],
 ];
 for (const [merge, filter] of [...order, ...order.toReversed()]) {
-  measure(filter, () => {
+  measure(filter ? 'both' : 'boxes', () => {
     const a = performance.now();
     const drilled = difference(solids.get('BLANK'), solids.get('TOOLS'));
     const b = performance.now();

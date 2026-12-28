@@ -7,9 +7,10 @@ const sources = ['flange', 'manifold', 'shadows'].map((name) => [
   readFileSync(`test/fixtures/models/solid-${name}.mdg`, 'utf8'),
 ]);
 const references = new Map();
-for (const filtered of [false, true, true, false]) {
+const modes = ['boxes', 'boundary', 'both'];
+for (const mode of [...modes, ...modes.toReversed()]) {
   for (const [name, source] of sources) {
-    measure(filtered, () => {
+    measure(mode, () => {
       const start = performance.now();
       const result = compileGeometry(source);
       const ms = performance.now() - start;
@@ -17,7 +18,7 @@ for (const filtered of [false, true, true, false]) {
       const bytes = exportGLB(result.geometry);
       if (!references.has(name)) references.set(name, bytes);
       assert.deepEqual(bytes, references.get(name));
-      console.log(name, filtered ? 'diagonals' : 'stock', ms.toFixed(1), bytes.length);
+      console.log(name, mode, ms.toFixed(1), bytes.length);
     });
   }
 }

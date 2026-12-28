@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Solid triangle bounds and adjacency study — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R116. FaceIndex.pairs refines
+  ordered box candidates with six cached exact numerator projections
+  rounded once per direction. Applied to cross-operand and all boundary
+  triangle scans. Left raw queries, point tests and ray tests unchanged.
+- See spikes/solid-acceleration/bounds.md. Mean local flange compilation
+  over two runs fell from 9.36 s to 7.60 s. Boundary filtering accounts
+  for most of the savings. All three fixture GLBs were byte-identical.
+  The UMD grew by 539 bytes. No new dependency or public API.
+- npm run check passed (1,403 passed, 21 skipped). The full comparison
+  sweep matched on 400 operations, including 351 checked buffers and
+  49 rejections. Compare values directly with the placement runner's
+  --compare option. Serialized V8 arrays can differ for equal values.
+- Next assess exact shared-edge and shared-vertex shortcuts across whole
+  builds and invalid inputs. The isolated adjacency spike reduced the
+  flange's final exact pair-check time by 56% on precomputed candidates.
+  No topology shortcuts in production. Keep contact and orientation
+  validation, including rounded conversion and retries.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched.
+
+## Historical handovers
+
 ### Checked Earcut for single-loop caps — 2026-12-28
 
 - Implemented and verified SPEC-0125 GEO-R115 and aligned SPEC-0300.
@@ -28,8 +52,6 @@
   Further merging across faces with varying attributes remains open.
   Local library changes only. Leave unrelated spikes and the existing
   workspace traceability edit untouched.
-
-## Historical handovers
 
 ### Solid acceleration and triangulation study — 2026-12-28
 

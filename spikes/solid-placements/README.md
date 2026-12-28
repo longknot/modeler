@@ -60,6 +60,13 @@ node --import tsx spikes/solid-placements/run.mjs ball-ball/unit
 node --import tsx spikes/solid-placements/run.mjs cylinder-box
 ```
 
+Append `--compare` to replay the same placements with only the original
+axis-aligned boxes. Each placement checks the [GEO-R116 diagonal filter](../solid-acceleration/bounds.md)
+against this reference. It compares exact coordinates, faces, source data,
+volumes, shells, output buffers and diagnostics directly. Reserve this
+mode for correctness checks since it reads lazy volumes for comparison
+and retains both runs in memory per placement.
+
 To print the two input grammars for a case, use the same fixture generator.
 
 ```sh

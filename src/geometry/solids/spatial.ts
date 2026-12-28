@@ -1,12 +1,49 @@
 import type { Vec3 } from '../../ir/index.js';
+import { rounded } from '../clipping/rational.js';
+import type { Tuple } from '../convex.js';
 import { type Box, type Face, type V, at, separated } from './exact.js';
 
 type Node = Box & ({ ids: number[] } | { left: Node; right: Node });
+
+// A triangle reaches its extrema at vertices. Project before rounding:
+// separately rounded coordinates can lose a small difference or invent a gap.
+export function diagonalBounds() {
+  const vertices = new WeakMap<Tuple, number[]>();
+  const faces = new WeakMap<Face, Box>();
+  function project(p: Tuple) {
+    let values = vertices.get(p);
+    if (!values) {
+      const [x, y, z, w] = p;
+      values = [x + y, x - y, x + z, x - z, y + z, y - z].map((v) => rounded(v, w));
+      vertices.set(p, values);
+    }
+    return values;
+  }
+  return (face: Face): Box => {
+    let box = faces.get(face);
+    if (!box) {
+      const [p, q, r] = face.t;
+      const a = project(p);
+      const b = project(q);
+      const c = project(r);
+      box = {
+        bounds: a.map((v, i) => {
+          const u = at(b, i);
+          const w = at(c, i);
+          return [Math.min(v, u, w), Math.max(v, u, w)] as const;
+        }),
+      };
+      faces.set(face, box);
+    }
+    return box;
+  };
+}
 
 // Median splits affect traversal cost only. Every rejection uses the same
 // closed binary64 intervals as the exhaustive face tests.
 export class FaceIndex {
   private readonly root: Node;
+  private diagonals?: ReturnType<typeof diagonalBounds>;
 
   constructor(readonly faces: readonly Face[]) {
     const build = (ids: number[]): Node => {
@@ -52,6 +89,16 @@ export class FaceIndex {
     };
     visit(this.root);
     return hits.sort((a, b) => a - b);
+  }
+
+  // Refine triangle pairs only. Point and ray queries use the XYZ tree directly.
+  pairs(face: Face, before?: number): number[] {
+    const ids = this.query(face, before);
+    if (!ids.length) return ids;
+    this.diagonals ??= diagonalBounds();
+    const project = this.diagonals;
+    const box = project(face);
+    return ids.filter((id) => !separated(box, project(at(this.faces, id))));
   }
 
   // Each positive ray component extends its interval to infinity.

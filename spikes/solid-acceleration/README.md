@@ -10,6 +10,9 @@ This is a research spike on library commit `7f55a91`, using Node 24.24.0
 on Linux x64. No library behavior or specifications changed. See the
 [earlier validation measurements](../solid-profile/validation.md).
 
+See [diagonal bounds and shared triangles](bounds.md) for the later
+GEO-R116 implementation, current timings and adjacency experiment.
+
 ## Single-loop cap follow-up
 
 GEO-R115 uses the existing checked Earcut implementation for single
@@ -190,8 +193,8 @@ fixtures cannot establish compatibility across the placement sweep.
 
 1. The [single-loop follow-up](#single-loop-cap-follow-up) covers
    convex caps, attribute compatibility and cylinder placements.
-2. Exercise diagonal rejection on adversarial ties, near contacts,
-   rotated meshes and rejected inputs. Require byte parity on successes.
+2. The [bounds follow-up](bounds.md) covers diagonal rejection. Evaluate
+   the shared-contact predicates across complete builds next.
 3. For longer chains, investigate carrying planar outlines and their
    attribute seams through multiple operations. Keep original
    triangulation wherever interpolation would change. Compare against

@@ -101,7 +101,7 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
     // need no overlay because the first operand owns coincident material.
     const right = at(indexes, 1);
     for (const [i, f] of at(shapes, 0).entries())
-      for (const j of right.query(f)) {
+      for (const j of right.pairs(f)) {
         const hit = meet(f, at(right.faces, j));
         if (!hit?.length) continue;
         const line = hit.map(canonical);

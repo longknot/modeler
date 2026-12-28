@@ -4,7 +4,7 @@ title: Static indexed solid Booleans and checked buffer conversion
 status: Verified
 owners: [core]
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # SPEC-1250 — Static indexed solid Booleans and checked buffer conversion
@@ -54,6 +54,7 @@ source operands on the result.
 - **GEO-R111** (MUST) If a rounded boundary fails validation after valid contractions, conversion MUST attempt the bounded source-local diagonal repair below and accept only a fully revalidated result.
 - **GEO-R112** (MUST) Diagonal repair MUST preserve source ownership, exact geometry, surviving face slots, vertex positions and corner interpolation, leaving the triangulation of successful first attempts unchanged.
 - **GEO-R113** (MUST) Conversion MUST defer blocked equal-position pairs and contract eligible edges in the deterministic order below, rejecting unresolved duplicates with GEO-E011.
+- **GEO-R116** (MUST) Boundary and cross-operand triangle scans MUST refine GEO-R109 candidates using the cached closed diagonal intervals below, preserving exact results, diagnostics and output order.
 
 ## Grammar and Interface
 
@@ -134,6 +135,25 @@ is positive and equals the rounded origin otherwise. Keep all existing
 exact tests and retry rules after filtering. Empty sets have no hits.
 Do not reorder caller data or materialize all pairs. Dense overlap can
 still require all pairs.
+
+After a GEO-R109 query, refine only triangle pairs. For boundary validation
+(including prepared inputs, exact results and rounded output) apply the
+existing index cutoff. For each cross-operand face query use the full
+opposite index. Return the original ordered candidates except those strictly
+separated on at least one of x+y, x−y, x+z, x−z, y+z, y−z. These six
+directions plus the coordinate axes form an 18-plane bounding volume
+(18-DOP). Point, ray and ordinary box queries remain unchanged.
+
+For each exact homogeneous vertex (X,Y,Z,W) with W positive, add or
+subtract the integer numerators before correctly rounding the quotient
+by W once to binary64, including subnormal and signed overflow results.
+Use each triangle's closed minimum and maximum on each direction.
+Keep ties, including equal infinities. No tolerance, intermediate coordinate
+rounding or normalization of directions is allowed. Cache projections by
+vertex tuple identity and intervals by face identity within one index only.
+No projected data survives into subsequent builds. For surviving pairs
+retain all existing exact contact, overlap and orientation tests, including
+pairs that share vertices. Empty queries produce no pairs.
 
 For a strict edge-plane crossing, weight each homogeneous endpoint
 by the absolute plane evaluation at the opposite endpoint. This yields
@@ -244,6 +264,17 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given overlapping coordinate boxes but strict separation on any one
+  diagonal, when scanning pairs, then omit that pair in either order.
+  Given shared contacts, rounded ties or an empty index, then retain
+  touching intervals in source order, or return no hits for the empty index.
+- Given repeated queries with shared vertices and a cancellation-sensitive
+  projection, when refining, then reuse the per-index projections and
+  preserve the result of rounding the exact sum or difference once.
+- Given a Boolean cut, a non-manifold contact and a failed Float32 audit,
+  when compared to unrefined closed-box scans, then exact solids, buffers
+  and diagnostics agree.
+
 - Given a static fork and a bar crossing both arms, when intersected,
   then the two shells enclose the sum of both rectangular intersections.
 - Given adjacent boxes, when joined, then the interior wall disappears.
@@ -324,6 +355,9 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R113 | [GEO-R113] contracts a chain in non-geometric index order |
 | GEO-R113 | [GEO-R113] contracts blocked BALL edges |
 | GEO-R113 | [GEO-R113] keeps topology and orientation gates |
+| GEO-R116 | `solid-spatial.test.ts` — [GEO-R116] filters all six diagonals and keeps touching faces in order |
+| GEO-R116 | `solid-spatial.test.ts` — [GEO-R116] rounds projections once and caches by identity per index |
+| GEO-R116 | [GEO-R116] matches unrefined boundary and cross-operand scans |
 
 ## Parity Notes
 
@@ -334,6 +368,18 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R116 after independent conformance review,
+  npm run check (1,403 passed, 21 skipped), 400 operations matching
+  unrefined results and byte-identical GLBs on three fixtures. See
+  spikes/solid-acceleration/bounds.md for the measurements.
+
+- 2026-12-28 — Implemented GEO-R116 on both triangle scans. Focused
+  tests passed for projected intervals, caching and unrefined parity.
+
+- 2026-12-28 — Approved GEO-R116 under ADR-0009 after self-review and
+  independent dop_spec review. Strict separation after monotone projection
+  can reduce exact pair checks without changing the box query contract.
 
 - 2026-12-27 — Drafted after the roof and Float32 experiments.
 - 2026-12-27 — Approved under ADR-0009 after independent boolean_spec_review

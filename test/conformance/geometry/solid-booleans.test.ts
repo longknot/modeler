@@ -564,3 +564,34 @@ it('[GEO-R113] keeps topology and orientation gates', () => {
     diagnostics: [{ code: 'GEO-E011', message: 'Collapsed or reversed Float32 triangle' }],
   });
 }, 30000);
+
+it('[GEO-R116] matches unrefined boundary and cross-operand scans', () => {
+  function run() {
+    const a = from(box());
+    const part = apply('difference', a, from(drill(0.875, 2)));
+    const contact = combineSolids('union', a, from(box(2, 2)));
+    const gap = apply('union', a, from(box(2 + 2 ** -30)));
+    return {
+      part,
+      volume: part.volume,
+      buffers: solidBuffers(part),
+      contact,
+      unsafe: solidBuffers(gap),
+    };
+  }
+  const pairs = vi.spyOn(FaceIndex.prototype, 'pairs');
+  try {
+    const filtered = run();
+    expect(filtered.buffers.ok).toBe(true);
+    expect(filtered.contact.ok).toBe(false);
+    expect(filtered.unsafe.ok).toBe(false);
+    expect(pairs.mock.calls.some(([, limit]) => limit === undefined)).toBe(true);
+    expect(pairs.mock.calls.some(([, limit]) => limit !== undefined)).toBe(true);
+    pairs.mockImplementation(function (this: FaceIndex, face, before) {
+      return this.query(face, before);
+    });
+    expect(run()).toEqual(filtered);
+  } finally {
+    pairs.mockRestore();
+  }
+});

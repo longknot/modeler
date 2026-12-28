@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { measure } from '../solid-acceleration/diagonal.mjs';
 import { cases, source } from './cases.mjs';
 import * as observer from './observe.mjs';
 
@@ -36,7 +37,24 @@ function check(x, y, target) {
   return n * target[1] === target[0] * d;
 }
 const ms = (start) => Math.round((performance.now() - start) * 100) / 100;
-function run({ id, a, b, pose }) {
+// Compare each source mesh once. Thousands of output faces can reference
+// the same arrays. Retain the operand identity and all corner metadata.
+function snapshot(result, sources) {
+  if (!result.ok) return result;
+  const { vertices, faces, volume, shells } = result.value;
+  return {
+    vertices,
+    faces,
+    volume,
+    shells,
+    sources: result.value.sources.map(({ mesh, ...source }) => {
+      const index = sources.indexOf(mesh);
+      assert(index >= 0);
+      return { ...source, mesh: index };
+    }),
+  };
+}
+function run({ id, a, b, pose }, evidence) {
   const start = performance.now();
   const left = prepare(a, '');
   const right = prepare(b, pose);
@@ -44,6 +62,8 @@ function run({ id, a, b, pose }) {
   if (!left.ok || !right.ok) return { ...row, preparation: [left.diagnostics, right.diagnostics] };
   const x = left.value;
   const y = right.value;
+  const meshes = evidence && [...new Set([...x.sources, ...y.sources].map((s) => s.mesh))];
+  evidence?.push(meshes);
   const results = {};
   const volumes = {};
   for (const [name, op, l, r] of [
@@ -56,6 +76,7 @@ function run({ id, a, b, pose }) {
     const exact = combineSolids(op, l, r);
     const result = { buildMs: ms(t) };
     results[name] = result;
+    evidence?.push(snapshot(exact, meshes));
     if (!exact.ok) {
       result.construction = exact.diagnostics[0];
       continue;
@@ -68,6 +89,7 @@ function run({ id, a, b, pose }) {
     const s = performance.now();
     const out = solidBuffers(exact.value);
     result.bufferMs = ms(s);
+    evidence?.push(out);
     assert(observer.calls - calls <= 1);
     result.retry =
       observer.calls === calls ? 'none' : observer.proposals === proposals ? 'no-swap' : 'swapped';
@@ -83,11 +105,22 @@ function run({ id, a, b, pose }) {
   return { ...row, results, identities };
 }
 assert.equal(new Set(cases.map((c) => c.id)).size, 100);
-const filter = process.argv[2];
+const compare = process.argv.includes('--compare');
+const filter = process.argv.slice(2).find((arg) => arg !== '--compare');
 const selected = cases.filter((c) => !filter || c.id === filter || c.id.startsWith(`${filter}/`));
 assert(selected.length, 'Expected a pair or a pair/placement ID');
 for (const c of selected) {
-  const row = run(c);
+  const evidence = compare ? [] : undefined;
+  const row = run(c, evidence);
+  if (compare) {
+    // Compare values directly, including BigInts, source provenance and
+    // typed arrays. V8 serialization can vary with internal array storage.
+    const reference = [];
+    const baseline = measure('boxes', () => run(c, reference));
+    assert.deepEqual(row.preparation, baseline.preparation);
+    assert.deepEqual(row.identities, baseline.identities);
+    assert.deepEqual(evidence, reference, c.id);
+  }
   console.log(JSON.stringify(row));
   if (row.preparation || Object.values(row.identities).includes(false)) process.exitCode = 1;
 }
