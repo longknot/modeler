@@ -78,6 +78,10 @@ of a triangle section. Keep directed edge order and endpoint tie choices.
 For GEO-R125–126, use the shared exact XYZ comparator. Pass canonical
 events to the split planner only from the retained cut producer. Preserve
 ordinary reduction and validation for independently supplied events.
+For GEO-R127–128, require open interval overlap in both exact ranks
+before checking a proper crossing. Test existing lines newest first.
+Keep the XYZ constraint order and reject diagonals through points
+before scanning for crossings.
 
 ## Model
 

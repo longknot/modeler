@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
 import * as planar from '../../../src/geometry/clipping/rational.js';
 import type { Tuple } from '../../../src/geometry/convex.js';
@@ -108,4 +109,87 @@ it('[GEO-R119] filters disjoint intervals and preserves subdivision errors', () 
       Array.from({ length: 126 }, (_, i) => xy((i + 1) / 8, 0)),
     ),
   ).toThrow('Solid face subdivision limit');
+});
+
+it('[GEO-R127] preserves exact secondary ties and sub-ulp crossings', () => {
+  const d = 1n << 500n;
+  // XY, XZ and YZ. The second rank is Y on XY and Z on the other two.
+  for (const embed of [
+    (x: bigint, y: bigint, w: bigint): Tuple => [x, y, 0n, w],
+    (x: bigint, y: bigint, w: bigint): Tuple => [x, 0n, y, w],
+    (x: bigint, y: bigint, w: bigint): Tuple => [0n, x, y, w],
+  ]) {
+    const p = (x: bigint, y: bigint) => embed(x, y, 1n);
+    const a = p(0n, 0n);
+    const b = p(12n, 0n);
+    const c = p(0n, 12n);
+    const mid = p(3n, 0n);
+    for (const reversed of [false, true]) {
+      const face = triangle(reversed ? [a, c, b] : [a, b, c]);
+      const parts = subdivide(face, [], [mid]);
+      expect(indices(parts, [a, b, c, mid])).toEqual(
+        reversed
+          ? [
+              [0, 2, 3],
+              [2, 1, 3],
+            ]
+          : [
+              [0, 3, 2],
+              [1, 2, 3],
+            ],
+      );
+      // The first point on the sloping segment rounds to height 2.
+      // Its exact height puts it above the horizontal constraint.
+      const cuts = [
+        [p(2n, 2n), p(8n, 2n)],
+        [embed(2n * d - 1n, 2n * d + 1n, d), p(6n, 1n)],
+      ];
+      expect(() => subdivide(face, cuts, [])).toThrow('Crossing solid constraints');
+    }
+  }
+});
+
+it('[GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments', () => {
+  const face = triangle([xy(0, 0), xy(96, 0), xy(0, 96)]);
+  const cuts = Array.from({ length: 24 }, (_, i) => [
+    xy(2 * i + 1, 1 + (i % 3)),
+    xy(2 * i + 2, 24 + (i % 5)),
+  ]);
+  const side = vi.spyOn(planar, 'lineSide');
+  try {
+    const parts = subdivide(face, cuts, []);
+    const ids = indices(parts, [...face.t, ...cuts.flat()]);
+    expect(ids).toHaveLength(97);
+    // Ordered original tuple indices captured at 58ed6a3 (22,851 fresh turns).
+    expect(createHash('sha256').update(JSON.stringify(ids)).digest('hex')).toBe(
+      '047b4a15df0181e49c4207c7d0b9a09302d7d2799fbb1e69e87a0ea7d0bd49a0',
+    );
+    expect(side.mock.calls.length).toBeGreaterThan(0);
+    expect(side.mock.calls.length).toBeLessThan(11000);
+  } finally {
+    side.mockRestore();
+  }
+});
+
+it('[GEO-R128] tests the newest blocking line first', () => {
+  const face = triangle([xy(0, 0), xy(20, 0), xy(0, 20)]);
+  const cuts = [
+    [xy(1, 2), xy(8, 2)],
+    [xy(1, 4), xy(8, 4)],
+    [xy(5, 1), xy(5, 6)],
+  ];
+  const side = vi.spyOn(planar, 'lineSide');
+  try {
+    expect(() => subdivide(face, cuts, [])).toThrow('Crossing solid constraints');
+    const horizontal = { x: 0n, y: 7n, w: -28n };
+    const vertical = { x: -5n, y: 0n, w: 25n };
+    expect(side.mock.calls.slice(-4)).toEqual([
+      [horizontal, { x: 5n, y: 1n, w: 1n }],
+      [horizontal, { x: 5n, y: 6n, w: 1n }],
+      [vertical, { x: 1n, y: 4n, w: 1n }],
+      [vertical, { x: 8n, y: 4n, w: 1n }],
+    ]);
+  } finally {
+    side.mockRestore();
+  }
 });

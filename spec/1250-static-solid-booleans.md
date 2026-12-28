@@ -65,6 +65,8 @@ source operands on the result.
 - **GEO-R124** (MUST) Each triangle-plane section MUST evaluate the plane once per triangle vertex and reuse the full exact value on both incident edges, preserving the ordered intersection results below.
 - **GEO-R125** (MUST) Solid point comparisons for intersections, boundary contacts, subdivision and edge splits MUST use one exact lexicographic comparator that stops at the first differing coordinate.
 - **GEO-R126** (MUST) Boolean edge split planning MUST reuse canonical event tuples without reducing them again, preserving the general SPEC-1240 planner for independent callers.
+- **GEO-R127** (MUST) Subdivision MUST filter open-segment membership and proper crossing candidates by both exact rank orders below before evaluating the remaining exact predicates.
+- **GEO-R128** (MUST) Subdivision MUST check surviving segment pairs in the existing-edge-first order below, preserving insertion order, ordered fragments and diagnostics.
 
 ## Grammar and Interface
 
@@ -341,8 +343,31 @@ endpoints in that order, since the first unequal coordinate interpolates
 strictly. For a point on an open segment require strict rank inclusion
 before testing collinearity. For two segments skip the proper crossing
 test if their open rank intervals do not overlap. Overlapping intervals
-still require the exact opposite-side tests. Ranks alone prove neither
-incidence nor crossing.
+in both orders still require the exact opposite-side tests. Ranks alone
+prove neither incidence nor crossing.
+
+For GEO-R127 keep the XYZ rank for constraint traversal. Within each
+nontrivial subdivision also rank the same points by Y if the face
+normal has nonzero Z, otherwise by Z. Compare this coordinate by exact
+cross multiplication and break ties with the XYZ rank. Thus the
+second ordering uses the other coordinate of XY, XZ or YZ even when
+the first coordinate is constant along an edge. A strict interior
+point lies strictly between its endpoints in both orders, including
+when a coordinate is constant and ties use XYZ. Eliminate a point
+outside either open interval. Eliminate a segment pair if either
+order gives disjoint open intervals, including touching endpoints.
+In each order overlap means max(lo₁, lo₂) < min(hi₁, hi₂), even when
+no integer rank lies between them. Preserve exact tests for remaining candidates.
+
+For GEO-R128 scan previously inserted segments newest first. For a
+surviving pair, first test the candidate endpoints against the existing
+directed line. Only if the signs are strictly opposite, test the
+existing endpoints against the candidate line. Reject a crossing only
+when both pairs of signs are strictly opposite. A zero is never a
+strict crossing. Stop at the first blocker. Keep the point-on-segment
+check before attempting an optional diagonal. This order changes
+only which exact tests are requested and reuses cached signs for
+edges that participate in many checks.
 
 Preserve point insertion order, constraint splitting and order, the
 existing binary64 3D shortest-first diagonal heuristic and its tie order,
@@ -451,6 +476,17 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given points tied in the secondary coordinate, including a transverse
+  difference below binary64 precision, when subdividing in each axial
+  projection and either winding, then split collinear points in the
+  original order and still reject true crossings.
+- Given an interleaved set of constraints, when adding a crossing
+  constraint, then the most recently inserted overlapping edge is
+  tested first and the existing line is queried before the candidate.
+- Given a dense set of cuts with overlapping XYZ ranges, when completing
+  the graph, then the original fragments and order remain unchanged
+  with fewer than 11,000 fresh projected turns on the 24-cut comb
+  fixture in the test plan.
 - Given unequal homogeneous points with large weights, when comparing
   in either direction, then stop after the deciding axis. Given scaled
   equal points, then return zero after all axes.
@@ -637,6 +673,9 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R125 | `solid-order.test.ts` — [GEO-R125] stops at the first unequal homogeneous coordinate |
 | GEO-R126 | `solid-order.test.ts` — [GEO-R126] reuses canonical splits and preserves general validation |
 | GEO-R126 | `solid-booleans.test.ts` — [GEO-R126] reduces retained Boolean endpoints only once |
+| GEO-R127 | `solid-subdivision.test.ts` — [GEO-R127] preserves exact secondary ties and sub-ulp crossings |
+| GEO-R127, GEO-R128 | `solid-subdivision.test.ts` — [GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments |
+| GEO-R128 | `solid-subdivision.test.ts` — [GEO-R128] tests the newest blocking line first |
 
 ## Parity Notes
 
@@ -647,6 +686,25 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R127 and GEO-R128 with npm run check
+  (1,429 tests passed, 21 skipped). The [replay](../spikes/solid-acceleration/ranks.md)
+  matched 1,279 nontrivial subdivisions, all 400 placement operations
+  and three fixture GLBs against 58ed6a3.
+
+- 2026-12-28 — Implemented GEO-R127 and GEO-R128 with stable secondary
+  sorting and reverse segment traversal. Six subdivision tests and
+  independent conformance review passed, including original triple
+  order on the 24-cut comb.
+
+- 2026-12-28 — Approved GEO-R127 and GEO-R128 under ADR-0009 after
+  independent review and self-review. Both lexicographic orders
+  retain every strict interior point, and checking the same crossing
+  conjunction in reverse order cannot change the accepted graph.
+
+- 2026-12-28 — Proposed GEO-R127 and GEO-R128 after replaying the
+  large flange subdivisions and collinear stress cases. Retain the
+  point check before crossing tests to avoid extra work on long chains.
 
 - 2026-12-28 — Verified GEO-R125 and GEO-R126 with npm run check
   (1,426 passed, 21 skipped). The [comparison](../spikes/solid-acceleration/order.md)

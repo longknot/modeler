@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Subdivision rank filters and crossing order — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R127 and GEO-R128. Use the
+  stable secondary rank as well as XYZ, test existing lines newest
+  first and retain the original graph order and audits. Deferring
+  point checks made collinear fans more expensive and was discarded.
+- npm run check passed (1,429 tests passed, 21 skipped). Against
+  58ed6a3 all 1,279 nontrivial subdivisions, 400 placement operations,
+  repair decisions and three fixture GLBs matched. All 280 available
+  volume identities held.
+- See spikes/solid-acceleration/ranks.md. The two largest faces went
+  from 205,396 to 57,907 fresh turns. Flange subdivision averaged
+  470.05 ms before and 342.93 ms after. Complete build timing ranges
+  overlapped. Replays require local revision 58ed6a3.
+- Next consider measuring reuse of exact-to-binary64 coordinates
+  at face construction within each indexed boundary. Keep closed
+  interval ties, exact diagonal projection and output order.
+  No further implementation selected. WebGPU stays deferred.
+- Library only. Existing workspace traceability edit and unrelated
+  untracked spikes left untouched.
+
+## Historical handovers
+
 ### Exact point ordering and split reuse — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R125 and GEO-R126. Share the
@@ -23,8 +46,6 @@
   triangulation audit. WebGPU stays deferred.
 - Local library changes only. Leave existing unrelated untracked
   spikes and workspace traceability edit untouched.
-
-## Historical handovers
 
 ### Fresh solid CPU profile — 2026-12-28
 

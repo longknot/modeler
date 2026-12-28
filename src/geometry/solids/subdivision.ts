@@ -1,4 +1,4 @@
-import { type Point, lineSide, cross as lineThrough } from '../clipping/rational.js';
+import { type Point, lineSide, cross as lineThrough, sign } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
 import { edgeKey } from './boundary.js';
 import {
@@ -44,27 +44,50 @@ export function subdivide(face: Face, hits: Tuple[][], rim: readonly Tuple[]): P
   }
   // The first differing XYZ coordinate varies strictly along a segment.
   // An interior point must therefore lie in its open lexicographic interval.
-  const rank: number[] = [];
+  function ranks(order: number[]) {
+    const result: number[] = [];
+    for (const [k, i] of order.entries()) result[i] = k;
+    return result;
+  }
   const order = [...points.keys()].sort((i, j) => compare(at(points, i), at(points, j)));
-  for (const [k, i] of order.entries()) rank[i] = k;
+  const rank = ranks(order);
+  // Stable sorting breaks equal Y (XY) or Z (XZ, YZ) coordinates by XYZ.
+  // Both orders are strict along every segment, even on an axis-aligned edge.
+  const secondaryAxis = axis === 2 ? 1 : 2;
+  const second = ranks(
+    order.sort((i, j) => {
+      const a = at(points, i);
+      const b = at(points, j);
+      return sign(a[secondaryAxis] * b[3] - b[secondaryAxis] * a[3]);
+    }),
+  );
   const adjacency = points.map(() => new Set<number>());
-  const segments: [number, number, number, number][] = [];
+  const segments: { u: number; v: number; lo1: number; hi1: number; lo2: number; hi2: number }[] =
+    [];
   function connect(a: number, b: number) {
     if (at(adjacency, a).has(b)) return true;
-    const lo = Math.min(at(rank, a), at(rank, b));
-    const hi = Math.max(at(rank, a), at(rank, b));
-    for (const [u, v, start, end] of segments) {
-      if (hi <= start || end <= lo) continue;
-      if (turn(a, b, u) * turn(a, b, v) < 0 && turn(u, v, a) * turn(u, v, b) < 0) return false;
+    const lo1 = Math.min(at(rank, a), at(rank, b));
+    const hi1 = Math.max(at(rank, a), at(rank, b));
+    const lo2 = Math.min(at(second, a), at(second, b));
+    const hi2 = Math.max(at(second, a), at(second, b));
+    // Recent edges often block the next diagonal. Test their cached lines first.
+    for (let k = segments.length - 1; k >= 0; k--) {
+      const edge = at(segments, k);
+      if (hi1 <= edge.lo1 || edge.hi1 <= lo1 || hi2 <= edge.lo2 || edge.hi2 <= lo2) continue;
+      const { u, v } = edge;
+      if (turn(u, v, a) * turn(u, v, b) < 0 && turn(a, b, u) * turn(a, b, v) < 0) return false;
     }
     at(adjacency, a).add(b);
     at(adjacency, b).add(a);
-    segments.push([a, b, lo, hi]);
+    segments.push({ u: a, v: b, lo1, hi1, lo2, hi2 });
     return true;
   }
+  function spans(ranks: number[], i: number, j: number, k: number) {
+    const r = at(ranks, k);
+    return (at(ranks, i) - r) * (at(ranks, j) - r) < 0;
+  }
   function between(i: number, j: number, k: number) {
-    const r = at(rank, k);
-    return (at(rank, i) - r) * (at(rank, j) - r) < 0 && turn(i, j, k) === 0;
+    return spans(rank, i, j, k) && spans(second, i, j, k) && turn(i, j, k) === 0;
   }
   let border = 0;
   function constrain(a: Tuple, b: Tuple) {

@@ -1,4 +1,4 @@
-// Compare with the last 3D subdivider without switching the working tree.
+// Compare with a pinned subdivider without switching the working tree.
 // Load only the pinned file, leaving all other geometry code unchanged.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -7,7 +7,11 @@ import { subdivide as projected } from '../../src/geometry/solids/subdivision.ts
 import { referenceModule } from './reference.mjs';
 
 const path = 'src/geometry/solids/subdivision.ts';
-const revision = '2cb893d512890d7fe699f56d5534f879d2110e6a';
+const ranks = process.argv.some((arg) => arg === '--ranks' || arg === '--compare-ranks');
+const revision = ranks
+  ? '58ed6a3f04874b69843cf7b3dfb5fed4f4bdb30f'
+  : '2cb893d512890d7fe699f56d5534f879d2110e6a';
+export const modes = ['original', ranks ? 'ranks' : 'projected'];
 const { subdivide: original } = await referenceModule(revision, path);
 
 export let subdivide = projected;
@@ -32,4 +36,19 @@ const hook = registerHooks({
 export function ready() {
   hook.deregister();
   assert(linked, 'Cannot observe subdivision');
+}
+
+export function capture(run) {
+  const calls = [];
+  subdivide = (...args) => {
+    const result = projected(...args);
+    if (result.length > 1) calls.push(args);
+    return result;
+  };
+  try {
+    run();
+    return calls;
+  } finally {
+    subdivide = projected;
+  }
 }

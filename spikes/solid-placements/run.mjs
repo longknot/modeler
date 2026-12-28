@@ -123,6 +123,8 @@ for (const c of selected) {
     const baseline = control ? control.previous(replay) : measure('boxes', replay);
     assert.deepEqual(row.preparation, baseline.preparation);
     assert.deepEqual(row.identities, baseline.identities);
+    for (const [name, result] of Object.entries(row.results ?? {}))
+      assert.equal(result.retry, baseline.results[name].retry, `${c.id}/${name}`);
     assert.deepEqual(evidence, reference, c.id);
   }
   console.log(JSON.stringify(row));

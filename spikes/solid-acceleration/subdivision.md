@@ -1,5 +1,8 @@
 # Exact subdivision of cut faces
 
+See [pruning exact turns](ranks.md) for the later second rank filter,
+segment traversal changes and timings on the two largest faces.
+
 After the coplanar boundary check at `2cb893d`, subdivision took 2.34 s
 of a 4.89 s instrumented flange build. A separate V8 profile attributed
 2.28 s to stacks containing `subdivide`. Within those stacks, homogeneous
