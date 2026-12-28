@@ -89,6 +89,10 @@ For GEO-R130, reuse only the barycentric factors for each exact local
 vertex and original corner triple within a single conversion. Continue
 interpolating attributes and transforming normals per occurrence.
 
+For GEO-R131 and GEO-R132, scan closed bounds by index up to the
+first strict gap. Skip zero-normal coordinates in plane distances
+and keep the exact scale used for section interpolation.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

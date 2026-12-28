@@ -5,6 +5,23 @@
 
 ## Handover
 
+### Spatial queries and exact plane distances — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R131 and GEO-R132. Scan
+  bounds once and omit zero-normal terms while preserving full
+  signed integers. Independent review and 14 focused tests passed.
+- npm run check passed (1,435 passed, 21 skipped). All 400 placement
+  operations, 280 available volume checks and three GLBs matched.
+- See spikes/solid-acceleration/predicates.md. Flange replay medians
+  fell 32% for queries and 29.5% for distances. Complete builds varied
+  with load, including a warmed repeat with little change on flange.
+- Next consider refreshing the CPU profile under steadier load before
+  committing to additional BVH work. No new cache or public interface.
+- Local library only. Existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Conversion-local barycentric factors — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R130. Reuse factors for
@@ -21,8 +38,6 @@
   No further changes selected. WebGPU stays deferred.
 - Local library only. Existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Updated solid CPU profile — 2026-12-28
 

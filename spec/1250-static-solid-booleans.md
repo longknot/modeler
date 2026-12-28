@@ -69,6 +69,8 @@ source operands on the result.
 - **GEO-R128** (MUST) Subdivision MUST check surviving segment pairs in the existing-edge-first order below, preserving insertion order, ordered fragments and diagnostics.
 - **GEO-R129** (MUST) Each indexed solid face build MUST convert each referenced vertex index to binary64 XYZ at most once for axis-aligned bounds, preserving exact geometry and validation order.
 - **GEO-R130** (MUST) Within one solid buffer conversion, compute barycentric factors only once per original ordered source corner triple and exact output vertex identity pair, preserving all per-corner attributes and diagnostics.
+- **GEO-R131** (MUST) Compare solid boxes with one bounds lookup per operand and an ordered scan ending at the first strictly disjoint interval.
+- **GEO-R132** (MUST) Omit zero-normal coordinate terms from exact plane distances while preserving the full signed integer result.
 
 ## Grammar and Interface
 
@@ -112,6 +114,19 @@ Return reduced positions with positive denominators and reduced volume
 in cubic model units. Volume is the sum of oriented tetrahedra with
 the origin. An empty input mesh is valid. Empty results have no vertices, triangles or shells, volume
 0/1 and expand to empty streams. Empty operands obey ordinary set identities.
+
+For GEO-R131 read each bounds array once per separation test. Compare
+corresponding closed intervals by index in ascending order, for both
+XYZ and the six diagonal axes. Stop on a strict gap in either direction.
+Endpoint contact counts as overlap, including signed zeros and matching
+infinities. Use the existing equal-length internal boxes and retain
+candidate order and all subsequent checks.
+
+For GEO-R132 with origin o at the first face corner, point p and the
+original exact normal n, sum n[i] * (p[i] * o[3] - o[i] * p[3])
+over spatial indices with nonzero n[i]. Skip reading both spatial
+coordinates on omitted axes. Do not normalize or rescale the result.
+This applies to both sign queries and section interpolation (GEO-R124).
 
 For GEO-R129 use a separate temporary index table on each boundary
 build (including rounded audits) and each operand face build. Visit
@@ -506,6 +521,13 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given touching XYZ or diagonal intervals followed by a strict gap,
+  when testing separation, then fetch each array once, detect the gap
+  and leave any later intervals unread. Touching alone yields overlap.
+- Given unequal homogeneous weights and sparse or dense normals, when
+  measuring plane distance, then match the full offset dot product
+  without accessing point or origin coordinates on zero-normal axes.
+
 - Given a cut with repeated vertex references within and across source
   triangles, when converting twice, then evaluate one factor triple per
   distinct pair in each call, preserving the original face-specific
@@ -726,6 +748,8 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] retains lazy conversion and first face errors |
 | GEO-R130 | [GEO-R130] reuses factors per source and vertex within one conversion |
 | GEO-R130 | [GEO-R130] preserves outside-source errors at shared vertices |
+| GEO-R131 | `solid-predicates.test.ts` — [GEO-R131] scans closed intervals once through the first gap |
+| GEO-R132 | `solid-predicates.test.ts` — [GEO-R132] skips inactive coordinates and keeps exact plane weights |
 
 ## Parity Notes
 
@@ -736,6 +760,22 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R131 and GEO-R132 with npm run check
+  (1,435 passed, 21 skipped). The [replay](../spikes/solid-acceleration/predicates.md)
+  matched all query lists, exact distances, 400 placement operations
+  and three GLBs.
+
+- 2026-12-28 — Implemented GEO-R131 and GEO-R132 with an indexed interval
+  scan and sparse exact plane terms. Independent conformance review
+  and 14 focused tests passed.
+
+- 2026-12-28 — Approved GEO-R131 and GEO-R132 under ADR-0009 after self-review
+  and independent review. Both omit measurable redundant work while
+  retaining closed bounds and exact crossing weights.
+
+- 2026-12-28 — Proposed GEO-R131 and GEO-R132 after query and plane
+  distance replays on three solid fixtures.
 
 - 2026-12-28 — Verified GEO-R130 with npm run check (1,433 passed,
   21 skipped). The [comparison](../spikes/solid-acceleration/weights.md)

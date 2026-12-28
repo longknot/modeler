@@ -120,13 +120,23 @@ export function indexedFaces(vertices: readonly Tuple[], faces: readonly Triangl
 }
 export type Box = Pick<Face, 'bounds'>;
 export function separated(a: Box, b: Box) {
-  return a.bounds.some(([lo, hi], i) => {
-    const [l, h] = at(b.bounds, i);
-    return lo > h || hi < l;
-  });
+  const x = a.bounds;
+  const y = b.bounds;
+  for (let i = 0; i < x.length; i++) {
+    const u = at(x, i);
+    const v = at(y, i);
+    if (u[0] > v[1] || u[1] < v[0]) return true;
+  }
+  return false;
+}
+// Keep the full homogeneous scale for edge interpolation.
+function planeTerm(n: bigint, p: Tuple, o: Tuple, i: 0 | 1 | 2) {
+  return n ? n * (p[i] * o[3] - o[i] * p[3]) : 0n;
 }
 export function distance(f: Face, p: Tuple) {
-  return dot(f.n, offset(p, f.t[0]));
+  const n = f.n;
+  const o = f.t[0];
+  return planeTerm(n[0], p, o, 0) + planeTerm(n[1], p, o, 1) + planeTerm(n[2], p, o, 2);
 }
 export function covers(f: Face, p: Tuple) {
   return edges(f.t).every(([a, b]) => side(f.n, a, b, p) >= 0n);
