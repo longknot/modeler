@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deserialize } from 'node:v8';
 import { checkGeneralPair, checkPair } from '../../src/geometry/solids/boundary.ts';
-import { sharedContact } from '../../src/geometry/solids/contacts.ts';
+import { planeSigns, sharedContact } from '../../src/geometry/solids/contacts.ts';
 import { corners, distance, exactPoint, triangle } from '../../src/geometry/solids/exact.ts';
 import { FaceIndex } from '../../src/geometry/solids/spatial.ts';
 
@@ -31,6 +31,12 @@ for (const other of [
 // Include valid and invalid incident pairs in several orientations. The
 // certificate may decline valid pairs but may never accept an invalid one.
 function checkStar() {
+  const straddles = (f, g) => {
+    const u = distance(f, g.t[1]);
+    const v = distance(f, g.t[2]);
+    return (u || v) && u * v <= 0n;
+  };
+
   const rim = [];
   for (const z of [-1, 0, 1]) {
     for (const x of [-1, 0, 1]) {
@@ -46,6 +52,7 @@ function checkStar() {
       faces.push(triangle([origin, p, q]));
     }
   let certified = 0;
+  let opposite = 0;
   let invalid = 0;
   for (const a of faces)
     for (const b of faces) {
@@ -53,6 +60,8 @@ function checkStar() {
       if (sharedContact(a, b)) {
         checkGeneralPair(a, b);
         certified++;
+        if (!a.t.slice(1).some((p) => b.t.includes(p)) && straddles(a, b) && straddles(b, a))
+          opposite++;
       } else {
         try {
           checkPair(a, b);
@@ -65,9 +74,10 @@ function checkStar() {
         }
       }
     }
-  assert.equal(certified, 3840);
+  assert.equal(certified - opposite, 3840);
+  assert.equal(opposite, 1980);
   assert.equal(invalid, 1068);
-  console.log('star', { pairs: faces.length * (faces.length - 1), certified, invalid });
+  console.log('star', { pairs: faces.length * (faces.length - 1), certified, opposite, invalid });
 }
 checkStar();
 
@@ -77,6 +87,7 @@ function inspect(solid) {
   const pairs = faces.map((face, i) => index.pairs(face, i));
   const counts = {};
   function scan(mode) {
+    const classify = planeSigns();
     const start = performance.now();
     for (const [i, ids] of pairs.entries())
       for (const j of ids) {
@@ -91,7 +102,7 @@ function inspect(solid) {
           }
           counts[key] = (counts[key] ?? 0) + 1;
         }
-        if (mode === 'fast') checkPair(a, b);
+        if (mode === 'fast') checkPair(a, b, classify);
         else checkGeneralPair(a, b);
       }
     return Math.round(performance.now() - start);

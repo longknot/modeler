@@ -1,20 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { interceptContacts, withoutShortcut } from './contact-control.mjs';
+import { comparisonControl } from './contact-control.mjs';
 import { measure } from './diagonal.mjs';
-const contacts = process.argv.includes('--contacts');
-const coplanar = process.argv.includes('--coplanar');
-const parity = process.argv.includes('--parity');
-const subdivision = process.argv.includes('--subdivision');
-assert([contacts, coplanar, parity, subdivision].filter(Boolean).length <= 1);
-const control = parity
-  ? await import('./parity-control.mjs')
-  : subdivision
-    ? await import('./subdivision-control.mjs')
-    : undefined;
-const finish = (contacts || coplanar) && interceptContacts();
+const control = await comparisonControl('--');
 const { compileGeometry, exportGLB } = await import('../../src/index.ts');
-if (finish) finish();
 control?.ready();
 const sources = ['flange', 'manifold', 'shadows'].map((name) => [
   name,
@@ -22,17 +11,11 @@ const sources = ['flange', 'manifold', 'shadows'].map((name) => [
 ]);
 const references = new Map();
 const modes = control
-  ? ['original', 'projected']
-  : coplanar
-    ? ['coplanar', 'projected']
-    : contacts
-      ? ['general', 'shared']
-      : ['boxes', 'boundary', 'both'];
+  ? (control.modes ?? ['original', 'projected'])
+  : ['boxes', 'boundary', 'both'];
 function benchmark(mode, run) {
-  if (mode === 'original') return control.previous(run);
-  if (mode === 'general' || mode === 'coplanar') return withoutShortcut(mode, run);
-  if (mode === 'shared' || mode === 'projected') return run();
-  return measure(mode, run);
+  if (!control) return measure(mode, run);
+  return mode === modes[0] ? control.previous(run) : run();
 }
 for (const mode of [...modes, ...modes.toReversed()]) {
   for (const [name, source] of sources) {

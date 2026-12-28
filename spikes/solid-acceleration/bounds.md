@@ -97,7 +97,8 @@ with unique indexed positions. All comparisons use exact signs.
   collinear ties and pairs without shared indices. Never skip a pair
   solely because it shares a vertex.
 
-The experiment verified the original checker on every candidate before
+The following measurements predate [plane sign reuse and opposite
+intersection rays](signs.md). The experiment verified the original checker on every candidate before
 timing. It also tried same-side overlaps, a crossing away from the shared
 vertex, duplicates and a separate set of 6,972 ordered pairs around one
 vertex. Of these, 3,840 passed a shortcut and the original checker agreed

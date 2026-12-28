@@ -69,10 +69,10 @@ function watch(name, fn) {
       return hit;
     };
   if (name === 'checkPair')
-    return (a, b) => {
+    return (a, b, classify) => {
       contact = 'shared'; // meet overwrites this on the general path.
       const start = performance.now();
-      fn(a, b);
+      fn(a, b, classify);
       const ms = performance.now() - start;
       const common =
         Number(b.t.includes(a.t[0])) + Number(b.t.includes(a.t[1])) + Number(b.t.includes(a.t[2]));

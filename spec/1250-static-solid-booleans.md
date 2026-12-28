@@ -59,6 +59,9 @@ source operands on the result.
 - **GEO-R118** (MUST) Within the general boundary check, coplanar pairs without shared indices MUST use the exact projected separating-edge test below before the existing containment and edge-crossing checks.
 - **GEO-R119** (MUST) Subdivision MUST decide collinearity, strict crossings and local winding by the exact projected tests and order filters below, preserving ordered triangles and first diagnostics.
 - **GEO-R120** (MUST) Ray parity for fragment classification and shell depth MUST use the exact projected tests below with unchanged candidate order, retries and diagnostics.
+- **GEO-R121** (MUST) During a boundary scan the shared-contact test MUST reuse exact plane signs for repeated vertex references against the current query face as specified below.
+- **GEO-R122** (MUST) Coplanar shared-edge and shared-vertex tests MUST use the projected strict exterior tests below with unchanged handling of ties.
+- **GEO-R123** (MUST) Noncoplanar triangles sharing one vertex MUST also accept opposite intersection rays under the exact sign rule below, retaining the general check for all unresolved pairs.
 
 ## Grammar and Interface
 
@@ -178,7 +181,8 @@ the current boundary coordinates, with no epsilon.
   For coplanar triangles, test the two edges incident on the common
   vertex of each triangle. Accept if both nonshared vertices of the other
   triangle lie strictly across any such line from the triangle interior.
-  In each case only the common vertex can belong to both triangles.
+  For noncoplanar triangles also apply GEO-R123 below. In each
+  accepted case only the common vertex can belong to both triangles.
 - For every remaining pair, including zero or three common indices,
   use the existing general triangle intersection and coplanar overlap
   checks. A zero sign does not establish a strict side. An inconclusive
@@ -187,6 +191,43 @@ the current boundary coordinates, with no epsilon.
 Only the pair predicate changes. Preserve candidate order, topology,
 winding, diagnostics including the first error, contraction and repair
 rules, exact results, source attribution and emitted buffers.
+
+### Reusing shared-contact signs
+
+For each query face A, cache only the sign (−1, 0, +1) of each requested
+plane evaluation of A against a vertex of a candidate B. Key by tuple
+identity. Cache zero as well. Limit reuse to shared-contact tests during
+the current scan of A. Discard entries before another query face, audit
+or retry. Reverse tests against B do not populate this cache. Preserve
+full exact evaluations where intersection coordinates are needed.
+
+For a proven common plane, use the cyclic projection of GEO-R118 for
+both faces. Test the directed shared edge against the opposite vertex,
+or each directed incident edge against both other vertices as applicable.
+Require every tested vertex for one edge to have sign strictly opposite
+to the interior sign for that edge's face. A zero cannot certify that
+edge. Preserve the existing fallback for unresolved coplanar contacts.
+
+### Opposite intersection rays
+
+For one common vertex P, write A = (P,S,T) and B = (P,Q,R) by cyclic
+rotation, preserving winding. Denote the signs of Q and R against A by
+u and v, and those of S and T against B by x and y. After excluding
+coplanarity and the strict same-side cases of GEO-R117, each pair has
+opposite signs or one zero. Each triangle intersects the common line
+of the planes in a segment starting at P.
+
+Orient the line by N_A × N_B. In A the segment extends in the direction
+given by x if nonzero, otherwise −y. In B use v if nonzero, otherwise
+−u. Accept contact at P alone if these two directions have strictly
+opposite signs. Otherwise run the original general check.
+
+To see this, treat S,T,Q,R as Cartesian vectors from P and use the
+corresponding oriented normals. The line direction equals both
+T(N_B · S) − S(N_B · T) and Q(N_A · R) − R(N_A · Q).
+In each expression the nonzero coefficients have the same sign.
+Positive homogeneous scaling preserves these signs. No actual line,
+intersection coordinates or new plane evaluations are needed.
 
 ### Coplanar pairs without shared indices
 
@@ -375,6 +416,19 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given repeated vertex references including points exactly on a
+  plane, when scanning a query face, then compute each requested sign
+  once and never reuse it against another face or in another audit.
+- Given coplanar shared vertices or edges in either winding on axial
+  and oblique planes, when projecting, then accept the same strict
+  exterior contacts and preserve overlap and tie behavior.
+- Given triangles sharing one vertex with noncoplanar sections including
+  endpoints exactly on a plane, when the sections extend in opposite
+  directions, then accept without computing intersections. When they
+  extend together, preserve the original self-intersection diagnostic.
+- Given a finite fan of triangles around a common point, when comparing
+  the new predicate and the general check, then verdicts agree.
+
 - Given axial or oblique rays and triangles of either winding, when
   classifying samples including rounded ties, then exact projected
   turns preserve the forward, outside and interior decisions.
@@ -524,6 +578,10 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R120 | `solid-parity.test.ts` — [GEO-R120] projects axial and oblique rays exactly in either winding |
 | GEO-R120 | `solid-parity.test.ts` — [GEO-R120] preserves ray retries, strict hits and exhaustion |
 | GEO-R120 | `solid-parity.test.ts` — [GEO-R120] matches the 3D checker on a sample grid |
+| GEO-R121 | `solid-signs.test.ts` — [GEO-R121] reuses signs only for the current query face |
+| GEO-R122 | `solid-signs.test.ts` — [GEO-R122] projects shared contacts with strict exterior signs |
+| GEO-R123 | `solid-signs.test.ts` — [GEO-R123] distinguishes opposite and overlapping intersection rays |
+| GEO-R123 | `solid-signs.test.ts` — [GEO-R123] matches the general check around an incident fan |
 
 ## Parity Notes
 
@@ -534,6 +592,16 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R121–123 with npm run check (1,421 passed,
+  21 skipped). All 400 placement operations and three fixture GLBs
+  matched the previous shared-contact checker.
+- 2026-12-28 — Implemented GEO-R121–123. Independent conformance
+  review and all four targeted tests passed. The 6,972 incident pairs
+  retained all 1,068 rejections and all prior accepted contacts.
+- 2026-12-28 — Approved GEO-R121–123 under ADR-0009 after self-review
+  and independent spec review. Reusing exact signs and using their
+  directions extends GEO-R117 without changing the allowed contacts.
 
 - 2026-12-28 — Verified GEO-R120 with npm run check (1,417 passed,
   21 skipped). All 6,604 captured parity queries, 400 placement

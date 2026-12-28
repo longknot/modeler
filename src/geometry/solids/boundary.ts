@@ -1,6 +1,6 @@
 import type { Triangle, Tuple } from '../convex.js';
 import type { IntermediateGeometry } from '../intermediate.js';
-import { coplanarSeparated, sharedContact } from './contacts.js';
+import { coplanarSeparated, planeSigns, sharedContact } from './contacts.js';
 import {
   type Face,
   type Fraction,
@@ -38,8 +38,8 @@ const reverse = ([a, b, c]: Triangle): Triangle => [a, c, b];
 
 // Every pair may meet only on its common indexed simplex. This also
 // detects accidental contacts between separate shells after rounding.
-export function checkPair(a: Face, b: Face) {
-  if (!sharedContact(a, b)) checkGeneralPair(a, b);
+export function checkPair(a: Face, b: Face, classify?: ReturnType<typeof planeSigns>) {
+  if (!sharedContact(a, b, classify)) checkGeneralPair(a, b);
 }
 
 export function checkGeneralPair(a: Face, b: Face) {
@@ -137,8 +137,9 @@ export function boundary(
   }
   const groups = connected(faces, repair, flipFace);
   const index = new FaceIndex(shapes);
+  const classify = planeSigns();
   for (const [i, f] of shapes.entries())
-    for (const j of index.pairs(f, i)) checkPair(f, at(shapes, j));
+    for (const j of index.pairs(f, i)) checkPair(f, at(shapes, j), classify);
   const skins =
     groups.length === 1
       ? [index]

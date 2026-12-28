@@ -69,6 +69,10 @@ a point or a proper crossing. Retain the 3D diagonal order and audits.
 For GEO-R120, project along the exact parity ray. Exclude outside
 hits before retrying zero turns. Preserve the shared-patch test,
 ordered candidates, shell depth and 64-direction retry rules.
+For GEO-R121–123, cache shared-contact signs only against the current
+query face. Use projected strict exterior tests for coplanar contacts.
+For noncoplanar one-vertex sections, preserve cyclic order and only
+skip the general check for strict same-side or opposite-ray proofs.
 
 ## Model
 

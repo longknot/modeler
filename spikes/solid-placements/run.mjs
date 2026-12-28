@@ -1,21 +1,11 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { interceptContacts, withoutShortcut } from '../solid-acceleration/contact-control.mjs';
+import { comparisonControl } from '../solid-acceleration/contact-control.mjs';
 import { measure } from '../solid-acceleration/diagonal.mjs';
 import { cases, source } from './cases.mjs';
 import * as observer from './observe.mjs';
 
-const contacts = process.argv.includes('--compare-contacts');
-const coplanar = process.argv.includes('--compare-coplanar');
-const parity = process.argv.includes('--compare-parity');
-const subdivision = process.argv.includes('--compare-subdivision');
-assert([contacts, coplanar, parity, subdivision].filter(Boolean).length <= 1);
-const control = parity
-  ? await import('../solid-acceleration/parity-control.mjs')
-  : subdivision
-    ? await import('../solid-acceleration/subdivision-control.mjs')
-    : undefined;
-const finish = (contacts || coplanar) && interceptContacts();
+const control = await comparisonControl('--compare-');
 const buffers = new URL('../../src/geometry/solids/buffers.ts', import.meta.url).href;
 let linked = false;
 const hooks = registerHooks({
@@ -29,7 +19,6 @@ const { prepareSolid, combineSolids, solidBuffers } = await import(
   '../../src/geometry/solids/index.ts'
 );
 hooks.deregister();
-if (finish) finish();
 control?.ready();
 assert(linked, 'Cannot observe the library diagonal repair');
 const { buildIntermediateGeometry } = await import('../../src/geometry/index.ts');
@@ -119,7 +108,7 @@ function run({ id, a, b, pose }, evidence) {
   return { ...row, results, identities };
 }
 assert.equal(new Set(cases.map((c) => c.id)).size, 100);
-const compare = control || coplanar || contacts || process.argv.includes('--compare');
+const compare = control || process.argv.includes('--compare');
 const filter = process.argv.slice(2).find((arg) => !arg.startsWith('--compare'));
 const selected = cases.filter((c) => !filter || c.id === filter || c.id.startsWith(`${filter}/`));
 assert(selected.length, 'Expected a pair or a pair/placement ID');
@@ -131,11 +120,7 @@ for (const c of selected) {
     // typed arrays. V8 serialization can vary with internal array storage.
     const reference = [];
     const replay = () => run(c, reference);
-    const baseline = control
-      ? control.previous(replay)
-      : contacts || coplanar
-        ? withoutShortcut(contacts ? 'general' : 'coplanar', replay)
-        : measure('boxes', replay);
+    const baseline = control ? control.previous(replay) : measure('boxes', replay);
     assert.deepEqual(row.preparation, baseline.preparation);
     assert.deepEqual(row.identities, baseline.identities);
     assert.deepEqual(evidence, reference, c.id);

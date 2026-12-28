@@ -4,12 +4,32 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import * as original from '../../src/geometry/solids/contacts.ts';
 
+export { planeSigns } from '../../src/geometry/solids/contacts.ts';
+let current = original;
+export async function signControl() {
+  const { referenceModule } = await import('./reference.mjs');
+  const reference = await referenceModule(
+    '6ef2df2393a38d1fa3e4042b6515e5f4098a779a',
+    'src/geometry/solids/contacts.ts',
+  );
+  return {
+    ready: interceptContacts(),
+    previous(run) {
+      current = reference;
+      try {
+        return run();
+      } finally {
+        current = original;
+      }
+    },
+  };
+}
 let control;
-export function sharedContact(a, b) {
-  return control !== 'general' && original.sharedContact(a, b);
+export function sharedContact(a, b, classify) {
+  return control !== 'general' && current.sharedContact(a, b, classify);
 }
 export function coplanarSeparated(a, b) {
-  return !control && original.coplanarSeparated(a, b);
+  return !control && current.coplanarSeparated(a, b);
 }
 export function withoutShortcut(mode, run) {
   assert(mode === 'general' || mode === 'coplanar');
@@ -34,4 +54,20 @@ export function interceptContacts() {
     hook.deregister();
     assert(linked, 'Cannot observe contact tests');
   };
+}
+
+// Both whole-scene and placement comparisons select one control before
+// loading the library, then remove its temporary import hook.
+export async function comparisonControl(prefix) {
+  const flags = ['contacts', 'coplanar', 'subdivision', 'parity', 'signs'].filter((name) =>
+    process.argv.includes(prefix + name),
+  );
+  assert(flags.length <= 1, 'Select one comparison mode');
+  const [mode] = flags;
+  if (!mode) return;
+  if (mode === 'signs') return signControl();
+  if (mode === 'parity') return import('./parity-control.mjs');
+  if (mode === 'subdivision') return import('./subdivision-control.mjs');
+  const modes = mode === 'contacts' ? ['general', 'shared'] : ['coplanar', 'projected'];
+  return { ready: interceptContacts(), modes, previous: (run) => withoutShortcut(modes[0], run) };
 }

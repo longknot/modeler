@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Plane signs and shared contacts — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R121–123. Shared contacts
+  reuse signed plane evaluations for one query face, project coplanar
+  exterior tests and use the four existing signs to prove opposite rays.
+  Kept the general check for all unresolved pairs.
+- npm run check passed (1,421 passed, 21 skipped). The --compare-signs
+  sweep matched 400 operations including 351 outputs, 49 rejections and
+  79 repair attempts. All 280 available volume identities passed. All
+  three GLBs matched. The incident fan retained all 1,068 rejections.
+- See spikes/solid-acceleration/signs.md. The flange reused 25,141 signs
+  with at most 63 entries in the map. Incident checks averaged 220 ms
+  before and 97 ms after. Median flange builds fell from 3.10 to 2.49 s
+  with variable load. Comparison requires local commit 6ef2df2.
+- Next consider measuring duplicate endpoint evaluations in section()
+  in exact.ts. Both edges incident on a triangle vertex currently call
+  distance() with the same arguments. Preserve full exact magnitudes
+  for interpolation, input order and fallback diagnostics.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched. WebGPU remains postponed.
+
+## Historical handovers
+
 ### Exact projected ray parity — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R120. Fragment classification
@@ -25,8 +48,6 @@
   WebGPU remains postponed.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched.
-
-## Historical handovers
 
 ### Exact subdivision on projected faces — 2026-12-28
 
