@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { capture, inside, previous, ready } from './parity-control.mjs';
+import { exactControl } from './exact-control.mjs';
+const { capture, current, reference, ready, modes } = await exactControl(
+  process.argv.includes('--section') ? 'section' : 'parity',
+);
 
 const { compileGeometry } = await import('../../src/index.ts');
 ready();
@@ -10,14 +13,13 @@ const calls = capture(() => {
   assert(result.ok, JSON.stringify(result.diagnostics));
 });
 assert(calls.length);
-const reference = previous(() => inside);
-assert.notEqual(reference, inside);
+assert.notEqual(reference, current);
 const expected = calls.map((args) => reference(...args));
-for (const fn of [reference, inside, inside, reference, inside, reference, reference, inside]) {
+for (const fn of [reference, current, current, reference, current, reference, reference, current]) {
   const start = performance.now();
   const actual = calls.map((args) => fn(...args));
   console.log(
-    fn === reference ? 'original' : 'projected',
+    fn === reference ? modes[0] : modes[1],
     calls.length,
     (performance.now() - start).toFixed(1),
   );

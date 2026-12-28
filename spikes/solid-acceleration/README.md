@@ -201,7 +201,9 @@ fixtures cannot establish compatibility across the placement sweep.
    for fragment classification and shell depth.
 5. The [shared-contact profile](signs.md) evaluates plane sign reuse,
    coplanar projection and opposite intersection rays.
-6. For longer chains, investigate carrying planar outlines and their
+6. The [section comparison](sections.md) measures reuse of exact
+   endpoint evaluations in the triangle intersection routine.
+7. For longer chains, investigate carrying planar outlines and their
    attribute seams through multiple operations. Keep original
    triangulation wherever interpolation would change. Compare against
    the cost of the simpler intermediate merge measured here.

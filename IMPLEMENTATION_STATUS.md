@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Triangle-plane endpoint reuse — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R124. Each section computes
+  three signed exact values once and reuses them on both incident
+  edges. No new cache. Kept edge order, raw crossing weights, tuple
+  identity on ties and early exits.
+- npm run check passed (1,423 passed, 21 skipped). The --compare-section
+  sweep matched 400 operations including 351 outputs and 49 rejections.
+  All 280 available volume identities, 79 repair decisions and three
+  fixture GLBs matched. The comparison needs local commit 43042cf.
+- See spikes/solid-acceleration/sections.md. The flange avoided 71,949
+  plane evaluations. Replaying all 15,792 triangle pairs averaged
+  269.5 ms before and 230.1 ms after. Whole-build changes were small
+  relative to timing variation.
+- Next obtain a fresh stage and CPU profile before choosing another
+  optimization. Preserve exact interpolation, ordering and diagnostics.
+  WebGPU remains postponed.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched.
+
+## Historical handovers
+
 ### Plane signs and shared contacts — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R121–123. Shared contacts
@@ -25,8 +47,6 @@
   for interpolation, input order and fallback diagnostics.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched. WebGPU remains postponed.
-
-## Historical handovers
 
 ### Exact projected ray parity — 2026-12-28
 

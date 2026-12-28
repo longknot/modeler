@@ -73,6 +73,8 @@ For GEO-R121–123, cache shared-contact signs only against the current
 query face. Use projected strict exterior tests for coplanar contacts.
 For noncoplanar one-vertex sections, preserve cyclic order and only
 skip the general check for strict same-side or opposite-ray proofs.
+For GEO-R124, reuse each full plane evaluation on both incident edges
+of a triangle section. Keep directed edge order and endpoint tie choices.
 
 ## Model
 

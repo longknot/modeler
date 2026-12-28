@@ -77,7 +77,9 @@ in the control. Use `--compare-subdivision` to compare GEO-R119 with the
 [ray parity checker](../solid-acceleration/parity.md) at `d126122`.
 Use `--compare-signs` to compare GEO-R121–123 with the
 [shared-contact tests](../solid-acceleration/signs.md) at `6ef2df2`.
-These three modes need the respective commit in local library history.
+Use `--compare-section` to compare GEO-R124 with the
+[triangle-plane sections](../solid-acceleration/sections.md) at `43042cf`.
+These four modes need the respective commit in local library history.
 The comparison covers intermediate boundaries and rounded output, including
 unsuccessful conversions and repair retries.
 

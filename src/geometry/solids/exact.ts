@@ -116,11 +116,9 @@ export function distance(f: Face, p: Tuple) {
 export function covers(f: Face, p: Tuple) {
   return edges(f.t).every(([a, b]) => side(f.n, a, b, p) >= 0n);
 }
-function section(t: Points, f: Face) {
+function section([p, q, r]: Points, f: Face) {
   const hit: Tuple[] = [];
-  for (const [a, b] of edges(t)) {
-    const s = distance(f, a);
-    const d = distance(f, b);
+  function edge(a: Tuple, b: Tuple, s: bigint, d: bigint) {
     if (!s) hit.push(a);
     else if (d && s < 0n !== d < 0n) {
       // Opposite signs give a positive-weight representative in either
@@ -131,6 +129,12 @@ function section(t: Points, f: Face) {
       hit.push([x(0), x(1), x(2), x(3)]);
     }
   }
+  const dp = distance(f, p);
+  const dq = distance(f, q);
+  const dr = distance(f, r);
+  edge(p, q, dp, dq);
+  edge(q, r, dq, dr);
+  edge(r, p, dr, dp);
   return hit;
 }
 export function compare(a: Tuple, b: Tuple) {

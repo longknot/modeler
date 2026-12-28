@@ -62,6 +62,7 @@ source operands on the result.
 - **GEO-R121** (MUST) During a boundary scan the shared-contact test MUST reuse exact plane signs for repeated vertex references against the current query face as specified below.
 - **GEO-R122** (MUST) Coplanar shared-edge and shared-vertex tests MUST use the projected strict exterior tests below with unchanged handling of ties.
 - **GEO-R123** (MUST) Noncoplanar triangles sharing one vertex MUST also accept opposite intersection rays under the exact sign rule below, retaining the general check for all unresolved pairs.
+- **GEO-R124** (MUST) Each triangle-plane section MUST evaluate the plane once per triangle vertex and reuse the full exact value on both incident edges, preserving the ordered intersection results below.
 
 ## Grammar and Interface
 
@@ -256,6 +257,16 @@ buffers, including repair retries.
 
 ### Exact intersection and boundary construction
 
+For every triangle-plane section actually visited by the general
+boundary or cross-operand intersection check, compute the three signed
+homogeneous plane evaluations once each. Keep their full magnitudes
+local to the section, including exact zeros. Process directed edges
+(0,1), (1,2), (2,0) in that order. Emit an on-plane vertex by its
+original reference at the start of its outgoing edge. Retain the same
+unreduced crossing tuples, interval order and endpoint tie choices.
+Preserve existing bounding-box, empty-section and coplanarity exits
+before computing a second section.
+
 For a strict edge-plane crossing, weight each homogeneous endpoint
 by the absolute plane evaluation at the opposite endpoint. This yields
 a positive denominator. Compare homogeneous positions by exact cross
@@ -415,6 +426,13 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given triangle pairs requiring zero, one or two sections, when finding
+  their intersection, then evaluate the target plane exactly three times
+  per visited section and leave skipped planes unevaluated.
+- Given strict crossings with unequal weights or a contact at a vertex
+  or along an edge, when intersecting the triangles, then preserve
+  unreduced coordinates, order and original on-plane vertex references.
 
 - Given repeated vertex references including points exactly on a
   plane, when scanning a query face, then compute each requested sign
@@ -582,6 +600,8 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R122 | `solid-signs.test.ts` — [GEO-R122] projects shared contacts with strict exterior signs |
 | GEO-R123 | `solid-signs.test.ts` — [GEO-R123] distinguishes opposite and overlapping intersection rays |
 | GEO-R123 | `solid-signs.test.ts` — [GEO-R123] matches the general check around an incident fan |
+| GEO-R124 | `solid-section.test.ts` — [GEO-R124] evaluates each visited plane once per vertex |
+| GEO-R124 | `solid-section.test.ts` — [GEO-R124] preserves full crossing weights and on-plane references |
 
 ## Parity Notes
 
@@ -592,6 +612,16 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R124 with npm run check (1,423 passed,
+  21 skipped). All 15,792 flange triangle pairs, 400 placement operations
+  and three fixture GLBs matched the previous checker.
+- 2026-12-28 — Implemented GEO-R124 with three local evaluations per
+  section. Both targeted tests and independent conformance review passed,
+  including raw homogeneous ties and early exits.
+- 2026-12-28 — Approved GEO-R124 under ADR-0009 after self-review and
+  independent spec review. Both incident edges use the same exact
+  endpoint evaluation, so local reuse preserves interpolation and ties.
 
 - 2026-12-28 — Verified GEO-R121–123 with npm run check (1,421 passed,
   21 skipped). All 400 placement operations and three fixture GLBs
