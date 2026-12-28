@@ -7,7 +7,9 @@ const dist = resolve(process.argv[2] ?? `${root}/dist`);
 await mkdir(dist, { recursive: true });
 // Keep the original .cjs.map reference and .cjs artifacts for existing hosts.
 await readFile(`${dist}/modeler.umd.cjs.map`);
-await copyFile(`${dist}/modeler.umd.cjs`, `${dist}/modeler.umd.js`);
+for (const name of ['modeler.js', 'modeler.umd.js']) {
+  await copyFile(`${dist}/modeler.umd.cjs`, `${dist}/${name}`);
+}
 const notices = ['Bundled third-party software\n'];
 const licenses = {
   earcut: 'LICENSE',

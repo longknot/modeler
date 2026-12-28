@@ -38,6 +38,7 @@ const sha256 = createHash('sha256')
 console.log(`[API-R036] Tarball: ${tarball}\nSHA256: ${sha256}`);
 assert.equal(packed.name, pkg.name);
 assert.equal(packed.version, pkg.version);
+const browserScripts = ['modeler.js', 'modeler.umd.js'];
 const paths = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' }).trim().split('\n');
 for (const path of paths) {
   assert.ok(!path.split('/').includes('..'), `Unsafe archive path: ${path}`);
@@ -51,7 +52,7 @@ for (const path of [
   'README.md',
   'LICENSE',
   'dist/THIRD_PARTY_NOTICES.txt',
-  'dist/modeler.umd.js',
+  ...browserScripts.map((name) => `dist/${name}`),
   'dist/modeler.umd.cjs',
   'dist/modeler.umd.cjs.map',
   ...Object.values(pkg.exports)
@@ -82,6 +83,8 @@ const actual = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'
 assert.equal(actual.name, pkg.name);
 assert.equal(actual.version, pkg.version);
 assert.equal(actual.private === true, false);
+assert.equal(actual.jsdelivr, './dist/modeler.js');
+assert.equal(actual.unpkg, actual.jsdelivr);
 assert.deepEqual(actual.publishConfig, {
   access: 'public',
   registry: 'https://registry.npmjs.org/',
@@ -177,20 +180,23 @@ for (const mode of ['NodeNext', 'Bundler']) {
   }
   console.log(`[API-R036] Strict ${mode} consumer types passed (types:[], skipLibCheck:false).`);
 }
+const umd = await readFile(join(installed, 'dist/modeler.umd.cjs'));
+assert.match(umd.toString('utf8'), /\/\/# sourceMappingURL=modeler\.umd\.cjs\.map\s*$/);
 const assets = new Map([
-  ['/modeler.umd.js', ['text/javascript', await readFile(join(installed, 'dist/modeler.umd.js'))]],
   [
     '/modeler.umd.cjs.map',
     ['application/json', await readFile(join(installed, 'dist/modeler.umd.cjs.map'))],
   ],
-  [
-    '/',
-    [
-      'text/html',
-      '<canvas width="128" height="128"></canvas><script src="./modeler.umd.js"></script>',
-    ],
-  ],
 ]);
+for (const name of browserScripts) {
+  const script = await readFile(join(installed, 'dist', name));
+  assert.ok(script.equals(umd), `${name} differs from modeler.umd.cjs`);
+  assets.set(`/${name}`, ['text/javascript', script]);
+  assets.set(`/${name}.html`, [
+    'text/html',
+    `<canvas width="128" height="128"></canvas><script src="./${name}"></script>`,
+  ]);
+}
 const server = createServer((request, response) => {
   const asset = assets.get(request.url);
   response.writeHead(asset ? 200 : 404, { 'content-type': asset?.[0] ?? 'text/plain' });
@@ -203,16 +209,34 @@ try {
     server.listen(0, '127.0.0.1', accept);
   });
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const response = await fetch(`${origin}/modeler.umd.js`);
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type'), /javascript/);
   session = await launchTestBrowser({
     environment: { ...process.env, MODELER_BROWSER: 'swiftshader' },
   });
-  const page = await session.browser.newPage();
+  for (const name of browserScripts) {
+    const page = await session.browser.newPage();
+    try {
+      await verifyBrowserScript(page, origin, name);
+    } finally {
+      await page.close();
+    }
+  }
+  console.log(`VERIFIED ${tarball}\nSHA256 ${sha256}`);
+} finally {
+  try {
+    await session?.close();
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+async function verifyBrowserScript(page, origin, name) {
+  const response = await fetch(`${origin}/${name}`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /javascript/);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(origin);
+  await page.goto(`${origin}/${name}.html`);
   const result = await page.evaluate((model) => {
     const clipped = Modeler.compileGeometry(model);
     if (!clipped.ok || clipped.geometry.positions.length / 12 !== 32)
@@ -297,14 +321,6 @@ rule S { BALL { material GOLD } }`);
   }
   assert.deepEqual(errors, []);
   console.log(
-    `[API-R036] Installed classic UMD compiled/rendered ${result.colored} colored pixels; disposed; GL_NO_ERROR (software browser).`,
+    `[API-R036] Installed ${name} compiled/rendered ${result.colored} colored pixels; disposed; GL_NO_ERROR (software browser).`,
   );
-  console.log(`VERIFIED ${tarball}\nSHA256 ${sha256}`);
-} finally {
-  try {
-    await session?.close();
-  } finally {
-    server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
-  }
 }

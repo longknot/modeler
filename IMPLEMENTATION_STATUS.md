@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Browser package entry — 2026-12-28
+
+- SPEC-0810 now ships dist/modeler.js for classic scripts and points
+  jsdelivr and unpkg to it. Keep dist/modeler.umd.js for existing plugin
+  links and dist/modeler.umd.cjs plus its map for Pages. No ESM changes.
+- Independent review, npm run check (1,452 passed, 21 skipped), workspace
+  traceability and npm run test:package passed. Both installed .js files
+  rendered 63 colored pixels in isolated software Chromium pages. All
+  three names match byte for byte. The docs example also ran offline.
+- The local 0.4.0 test artifact is in ../outputs/browser-entry/ and has
+  SHA256 95589c576038a6d80e347057ad8434ab32be209c03f9c8d039425f63f9feedba.
+  The older archive in ../outputs/ remains untouched. No release, version
+  bump or CDN change has been deployed. Select a release version and
+  verify a fresh tarball before publishing. Retain the old plugin URL
+  until the new browser filename is available on the CDN.
+- No open API decisions. Preserve unrelated untracked spike directories.
+
+## Historical handovers
+
 ### Gallery category consolidation — 2026-12-28
 
 - Playground 642065b moves Knots and Tendrils from Legacy into Experimental
@@ -18,8 +37,6 @@
   the gallery metadata check.
 - Local only. No library runtime changes, outstanding decisions or further
   category changes planned. Preserve the unrelated untracked spike folders.
-
-## Historical handovers
 
 ### Showcase walkthrough and games — 2026-12-28
 

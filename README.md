@@ -1363,7 +1363,7 @@ archive, and installs the resulting tarball into a new temporary npm project
 with lifecycle scripts disabled. The install downloads declared dependencies
 from the public npm registry. It checks all five public ESM entrypoints and
 valid/malformed parsing, compiles a consumer with strict TypeScript in NodeNext
-and Bundler modes, and renders the installed UMD asset in software Chromium.
+and Bundler modes, and renders both browser filenames in separate Chromium pages.
 The browser check needs Playwright Chromium installed (`npx playwright install
 chromium`); it uses software rendering explicitly and does not establish native
 GPU or ChatGPT preview compatibility. A system `tar` command is also required.
@@ -1375,14 +1375,26 @@ The archive includes README, LICENSE, ESM chunks, declarations and source maps,
 plus `dist/THIRD_PARTY_NOTICES.txt` containing full bundled dependency licenses.
 It excludes repository tests, tooling and node_modules.
 
-For browser/CDN use, `dist/modeler.umd.js` is the classic-script companion exposing
-`Modeler`. Its existing `modeler.umd.cjs.map` reference is retained; the original
-`.cjs` file also remains available. The `jsdelivr` and `unpkg` metadata select the
-`.js` companion. For example, after version 0.1.1 is published, its explicit URL is:
+For a standalone browser page, copy `dist/modeler.js` beside your HTML file.
+Load it as a classic script to use the global `Modeler` object.
 
-```text
-https://cdn.jsdelivr.net/npm/@longknot/modeler@0.1.1/dist/modeler.umd.js
+```html
+<script src="./modeler.js"></script>
 ```
+
+The `jsdelivr` and `unpkg` fields select `./dist/modeler.js`. For example,
+after publishing a version with this file, replace `VERSION` with that
+release number in the following URL.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@longknot/modeler@VERSION/dist/modeler.js"></script>
+```
+
+The shorter `https://cdn.jsdelivr.net/npm/@longknot/modeler@latest` follows
+the package default. Pin a version for reproducible deployments.
+`dist/modeler.umd.js` and `dist/modeler.umd.cjs` remain byte-identical
+compatibility files. All three reference `modeler.umd.cjs.map`. Copy the
+map alongside the script for debugging. ES module imports are unchanged.
 
 After reviewing the artifact, the owner can authenticate to npm and publish the
 exact verified tarball (substitute its actual path):

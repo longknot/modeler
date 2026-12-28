@@ -15,8 +15,8 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "jsdelivr": "./dist/modeler.umd.js",
-  "unpkg": "./dist/modeler.umd.js",
+  "jsdelivr": "./dist/modeler.js",
+  "unpkg": "./dist/modeler.js",
   "type": "module",
   "engines": {
     "node": ">=20"

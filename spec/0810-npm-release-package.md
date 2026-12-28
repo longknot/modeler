@@ -4,7 +4,7 @@ title: npm Release Package Preparation
 status: Verified
 owners: [core]
 created: 2026-12-10
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # npm Release Package Preparation
@@ -36,8 +36,8 @@ through project resolution. Test tooling may be supplied by this repository.
 ## Requirements
 
 - **API-R034** (MUST) The manifest MUST use the name `@longknot/modeler` and the owner-selected release version synchronized under API-R001, permit publication (private omitted or false), set publishConfig access public and registry https://registry.npmjs.org/, and declare library repository, documentation homepage and issue-tracker URLs. A prepack hook MUST build fresh distribution files. Preparation commands MUST NOT publish or authenticate.
-- **API-R035** (MUST) A library build MUST retain dist/modeler.umd.cjs and its map, add a byte-identical dist/modeler.umd.js companion using the existing .cjs.map reference, and generate dist/THIRD_PARTY_NOTICES.txt containing the installed bundled earcut and @fredli74/typr versions and full license texts. The library manifest, lockfile, built modules and notices MUST exclude polygon-clipping, robust-predicates and splaytree. jsdelivr and unpkg metadata MUST select the .js companion. Package contents MUST include ESM chunks, declarations, maps, README and project LICENSE without source tests, tooling or node_modules.
-- **API-R036** (MUST) An explicit test:package command MUST create a tarball and install it as a copied dependency into an independent temporary npm project with lifecycle scripts disabled. It MUST verify public root and four subpath ESM imports, VERSION, malformed/valid parsing, and strict consumer TypeScript compilation (skipLibCheck false) in both NodeNext and Bundler resolution without relying on library dev types. It MUST inspect archive paths and metadata, serve the installed .js UMD with JavaScript MIME to a software browser, compile an isolated model, observe geometry pixels distinct from clear color, and dispose the view. Failures MUST return nonzero; the tarball path and SHA256 MUST be reported for review. The verified artifact MUST be retained, and temporary servers/browser handles closed on success or failure.
+- **API-R035** (MUST) A library build MUST retain dist/modeler.umd.cjs and its map, ship dist/modeler.js as the preferred classic script and dist/modeler.umd.js for compatibility (both byte-identical to dist/modeler.umd.cjs and referencing modeler.umd.cjs.map), and generate dist/THIRD_PARTY_NOTICES.txt containing the installed bundled earcut and @fredli74/typr versions and full license texts. The library manifest, lockfile, built modules and notices MUST exclude polygon-clipping, robust-predicates and splaytree. The jsdelivr and unpkg fields MUST both equal ./dist/modeler.js. Package contents MUST include ESM chunks, declarations, maps, README and project LICENSE without source tests, tooling or node_modules.
+- **API-R036** (MUST) An explicit test:package command MUST create a tarball and install it as a copied dependency into an independent temporary npm project with lifecycle scripts disabled. It MUST verify public root and four subpath ESM imports, VERSION, malformed/valid parsing, and strict consumer TypeScript compilation (skipLibCheck false) in both NodeNext and Bundler resolution without relying on library dev types. It MUST inspect archive paths and metadata, check the installed CDN fields, compare both installed browser scripts byte for byte with the installed .cjs and check the map reference. For each .js UMD filename it MUST serve the installed file with JavaScript MIME to a fresh software browser page, compile an isolated model, observe geometry pixels distinct from clear color, and dispose the view. Failures MUST return nonzero; the tarball path and SHA256 MUST be reported for review. The verified artifact MUST be retained, and temporary servers/browser handles closed on success or failure.
 
 ## Grammar and Interface
 
@@ -77,10 +77,13 @@ manifest and packed package both identify `@longknot/modeler` at 0.4.0,
 and the runtime and both root lockfile versions match under API-R001.
 
 Given a clean build, when npm pack runs, then it rebuilds and includes the browser
-companion, notices, README/LICENSE, declarations and all ESM dependencies.
+scripts, notices, README/LICENSE, declarations and all ESM dependencies.
+Given the installed package, when checking both CDN fields, then each selects
+`./dist/modeler.js`. Both .js UMD files match the original .cjs bytes and
+reference the same installed source map.
 Given the tarball installed outside the repository, when consumer verification
-runs, then all five imports and both strict TypeScript modes work and the served
-UMD compiles/renders visible geometry with no GL error. Any failure exits nonzero.
+runs, then all five imports and both strict TypeScript modes work and each browser
+filename independently exposes Modeler and renders visible geometry with no GL error. Any failure exits nonzero.
 
 Given a clean build with native clipping, when inspecting its manifest,
 lockfile, source maps and notices, then no former clipping package appears
@@ -91,8 +94,8 @@ and both remaining dependency notices contain their full licenses.
 | Requirement | Evidence |
 | --- | --- |
 | API-R034 | test/conformance/api/npm-package.test.ts — package name, metadata and lifecycle contract. `test/smoke.test.ts` checks API-R001 and `scripts/verify-package.mjs` checks packed identity. |
-| API-R035 | same file — manifest, lockfile, companion and notices. scripts/verify-package.mjs checks packed files and bundled module sources in maps |
-| API-R036 | same file — explicit verification command contract; scripts/verify-package.mjs executes real install/import/type/browser assertions with reported artifact/hash |
+| API-R035 | same file — [API-R035] generates byte-identical browser scripts, CDN defaults and bundled notices. scripts/verify-package.mjs checks packed files and bundled module sources in maps |
+| API-R036 | same file — [API-R036] exposes the explicit packed-consumer verification command; scripts/verify-package.mjs executes real install/import/type/browser assertions with reported artifact/hash |
 
 ## Parity Notes
 
@@ -104,6 +107,24 @@ None blocking preparation. npm authentication, name/version availability and
 actual publication are confirmed at the subsequent owner release step.
 
 ## Changelog
+
+- 2026-12-28 — Verified by independent conformance review, npm run check
+  and npm run test:package. Both installed browser scripts rendered 63
+  colored pixels each in separate Chromium pages with no GL error. The
+  three bundles matched byte for byte. All five ESM imports and both
+  strict consumer type checks passed. No publication or CDN test.
+
+- 2026-12-28 — Implemented API-R035 and API-R036. The tagged regression
+  caught the missing modeler.js before the change. Preparation now copies
+  the UMD to both names and the verifier tests both installed scripts.
+
+- 2026-12-28 — Approved under ADR-0009 after independent and self-review.
+  Both browser paths, byte equality, map reference, CDN metadata and
+  independent browser checks are explicit. The ESM export map stays intact.
+
+- 2026-12-28 — Proposed modeler.js as the browser entry for API-R035 and
+  independent packed checks of both filenames for API-R036. This keeps
+  existing plugin and hosted script links valid while simplifying examples.
 
 - 2026-12-27 — Verified with independent conformance review, npm run check
   and npm run test:package. The installed ESM and browser UMD each
