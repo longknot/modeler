@@ -213,7 +213,7 @@ rule RIM {16*{rz 22.5} VERTEX {x .5} CLOSE CAP}
 Wrap a static, closed 3D rule in `solid(...)`. Use `union`, `intersect`
 or `difference` with two solid operands. Reuse a result by name in
 another cut or place it directly with a transform such as `PART {ry 45}`.
-The engine keeps intermediate cuts exact until a result is drawn.
+The default native kernel keeps intermediate cuts exact until a result is drawn.
 
 Each source and result can have up to 4,096 triangles. Open or unsupported
 boundaries report `GEO-E010`. A result that cannot safely be drawn with
@@ -223,6 +223,50 @@ combining profiles before sweeping is usually faster.
 Try the [counterbored flange](test/fixtures/models/solid-flange.mdg),
 [hollow pipe manifold](test/fixtures/models/solid-manifold.mdg) or
 [heart and spade shadow sculpture](test/fixtures/models/solid-shadows.mdg).
+
+### Load Manifold when a solid is used
+
+For interactive solid previews, select `solidKernel: 'manifold'` and
+provide a loader. The renderer remains an independent choice. In Node,
+install `manifold-3d@3.4.1` in your application and use the following
+with the MDG text above as `source`.
+
+```js
+import { compileGeometryAsync } from '@longknot/modeler';
+
+const loadManifold = async () => {
+  const { default: Module } = await import('manifold-3d');
+  return Module();
+};
+const options = { solidKernel: 'manifold', loadManifold };
+const result = await compileGeometryAsync(source, options);
+if (!result.ok) console.error(result.diagnostics);
+```
+
+For a browser, host `manifold.js` and `manifold.wasm` from that package
+together, serving the WASM file as `application/wasm`. Use the hosted
+module URL in the loader, for example `await import('/vendor/manifold.js')`.
+The host controls asset location and must permit WASM execution.
+
+```js
+import { createModelerAsync } from '@longknot/modeler';
+
+const view = await createModelerAsync({ element: canvas, ...options });
+const compiled = await view.compileAsync(source);
+if (compiled.ok) console.log(view.solidKernel, view.technology);
+```
+
+Reuse the same loader function across calls. Modeler calls `setup()`
+and shares initialization only when a scene actually uses a solid.
+After initialization, synchronous `view.compile()` and `compileGeometry()`
+can use the same loader. A cold synchronous request or a failed load
+returns `API-E008`. A superseded pending request returns `API-E009`.
+Both preserve the current view. An async compile waits for loading,
+then does the geometry work on the calling thread.
+
+Manifold uses Float32 inputs. Thin features may disappear or merge.
+Check the model with the native kernel when exact cuts matter.
+The library never switches kernels automatically.
 
 ## One design, many variations
 

@@ -6,6 +6,53 @@ version referenced by the local Babylon.js CSG2 checkout. The spike
 calls Manifold directly. It changes no production code, package
 dependencies or public API.
 
+## Library follow-up with checked placement
+
+The [opt-in library API](../../README.md#load-manifold-when-a-solid-is-used)
+uses Manifold 3.4.1. The original 3.4.0 benchmark below describes the
+prototype. The library validates native inputs, exports a checked local
+boundary and runs the normal placed Float32 conversion. Compare the
+following timings when planning an application.
+
+| Fixture | Native ms | Manifold ms | Ratio | Native / Manifold triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Flange | 1,430 | 269 | 5.3× | 2,414 / 984 |
+| Pipe manifold | 472 | 110 | 4.3× | 884 / 468 |
+| Sculpture | 85 | 21 | 4.0× | 186 / 80 |
+
+Local Node 24.24.0 with tsx. Each fixture ran four alternating pairs
+starting with Manifold. Discard the first pair and take the median of
+the remaining three per kernel. These small samples illustrate the cost
+of the integrated path. Validation, version and attribute handling changed
+together. An additional audit found matching shell depth and genus and
+absolute volume differences below 2e-7 across the three fixtures.
+
+Run from the library root with development dependencies installed.
+
+```sh
+node --import tsx --input-type=module <<'JS'
+import { readFileSync } from 'node:fs';
+import { compileGeometry, compileGeometryAsync } from './src/index.ts';
+const options = {
+  solidKernel: 'manifold',
+  loadManifold: async () => (await import('manifold-3d')).default(),
+};
+for (const name of ['flange', 'manifold', 'shadows']) {
+  const source = readFileSync(`test/fixtures/models/solid-${name}.mdg`, 'utf8');
+  for (let pair = 0; pair < 4; pair++) {
+    for (const kernel of ['manifold', 'native']) {
+      const start = performance.now();
+      const result = kernel === 'native'
+        ? compileGeometry(source)
+        : await compileGeometryAsync(source, options);
+      if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+      console.log(name, pair, kernel, performance.now() - start, result.geometry.positions.length / 12);
+    }
+  }
+}
+JS
+```
+
 ## What was measured
 
 [The runner](run.mjs) redirects only the solid imports in the geometry

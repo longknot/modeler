@@ -20,6 +20,8 @@ import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../ex
 import { BONE_CAP } from '../geometry/constants.js';
 import { buildGeometry, joinGeometry } from '../geometry/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
+import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
+import { initialize, initialized } from '../geometry/solids/manifold.js';
 import type { CameraPose, CommandStream, SceneDef } from '../ir/index.js';
 import {
   type ModuleResolver,
@@ -162,7 +164,13 @@ function toDiagnostics(
   return values.map(({ code, message }) => ({ code, message }));
 }
 
+function kernelFailure(code: string, message: string): CompileResult {
+  return { ok: false, diagnostics: [{ code, message }] };
+}
 class ModelerViewImpl implements ModelerView {
+  private revision = 0;
+  private readonly solidOptions: { loadManifold?: ManifoldLoader };
+  readonly solidKernel: SolidKernel;
   private readonly backend: RenderBackend | null;
   private readonly resolver: ModuleResolver | undefined;
   private readonly hostCanvas: HTMLCanvasElement | null;
@@ -190,7 +198,10 @@ class ModelerViewImpl implements ModelerView {
     scheduler: Scheduler,
     private readonly fonts: FontResources,
     private readonly meshes: MeshResources,
+    loader: ManifoldLoader | undefined,
   ) {
+    this.solidKernel = loader ? 'manifold' : 'native';
+    this.solidOptions = loader ? { loadManifold: loader } : {};
     this.backend = backend;
     this.params = params;
     this.resolver = resolver;
@@ -199,7 +210,35 @@ class ModelerViewImpl implements ModelerView {
   }
 
   compile(source: string): CompileResult {
+    const stage = this.prepare(source);
+    return 'finish' in stage
+      ? kernelFailure('API-E008', 'Manifold is cold. Use compileAsync or compileGeometryAsync.')
+      : stage;
+  }
+
+  async compileAsync(source: string): Promise<CompileResult> {
+    const stage = this.prepare(source);
+    if (!('finish' in stage)) return stage;
+    const stale = () => this.disposed || stage.revision !== this.revision;
+    const superseded = () => kernelFailure('API-E009', 'Compilation superseded or view disposed');
+    try {
+      await initialize(stage.loader);
+    } catch (error) {
+      return stale()
+        ? superseded()
+        : kernelFailure(
+            'API-E008',
+            error instanceof Error ? error.message : 'Manifold initialization failed',
+          );
+    }
+    return stale() ? superseded() : stage.finish();
+  }
+
+  private prepare(
+    source: string,
+  ): CompileResult | { loader: ManifoldLoader; revision: number; finish: () => CompileResult } {
     this.assertActive();
+    const revision = ++this.revision;
     if (typeof source !== 'string') {
       failure('API-E004', 'compile source must be a string');
     }
@@ -248,63 +287,73 @@ class ModelerViewImpl implements ModelerView {
       return { ok: false, diagnostics: toDiagnostics(evaluated.diagnostics) };
     }
 
-    let maxBones: number;
-    try {
-      maxBones = this.backend ? boneCapacity(this.backend.getCapabilities?.()) : BONE_CAP;
-    } catch (error) {
-      this.clearCompiled();
-      failure('API-E004', error instanceof Error ? error.message : 'Invalid backend capacity');
-    }
-    let animation: ReturnType<typeof compileAnimationGeometry>;
-    try {
-      if (
-        lowered.params.some((def) => def.live) &&
-        (!recorded.recording.eligible ||
-          lowered.document.scene.rules.some((rule) => rule.animationMode === 'dynamic'))
-      )
-        failure('ANIM-E005', 'Live parameters require a fully retained rigid scene');
-      animation = compileAnimationGeometry(
-        lowered.document.scene,
-        evaluated.stream,
-        recorded.recording,
-        { isosurfaces: lowered.document.scene.settings.isosurfaces, meshes },
-        { params: this.params, seed: 0, t: 0, rng: this.rng, fonts },
-        maxBones,
-        !this.backend || typeof this.backend.uploadParts === 'function',
-      );
-    } catch (error) {
-      this.clearCompiled();
-      if (error instanceof ModelerError)
-        return { ok: false, diagnostics: [{ code: error.code, message: error.message }] };
-      throw error;
-    }
-    const plan = animation.plan;
-    const geometry = { buffers: animation.buffers };
+    const finish = (): CompileResult => {
+      let maxBones: number;
+      try {
+        maxBones = this.backend ? boneCapacity(this.backend.getCapabilities?.()) : BONE_CAP;
+      } catch (error) {
+        this.clearCompiled();
+        failure('API-E004', error instanceof Error ? error.message : 'Invalid backend capacity');
+      }
+      let animation: ReturnType<typeof compileAnimationGeometry>;
+      try {
+        if (
+          lowered.params.some((def) => def.live) &&
+          (!recorded.recording.eligible ||
+            lowered.document.scene.rules.some((rule) => rule.animationMode === 'dynamic'))
+        )
+          failure('ANIM-E005', 'Live parameters require a fully retained rigid scene');
+        animation = compileAnimationGeometry(
+          lowered.document.scene,
+          evaluated.stream,
+          recorded.recording,
+          {
+            ...this.solidOptions,
+            isosurfaces: lowered.document.scene.settings.isosurfaces,
+            meshes,
+          },
+          { params: this.params, seed: 0, t: 0, rng: this.rng, fonts },
+          maxBones,
+          !this.backend || typeof this.backend.uploadParts === 'function',
+        );
+      } catch (error) {
+        this.clearCompiled();
+        if (error instanceof ModelerError)
+          return { ok: false, diagnostics: [{ code: error.code, message: error.message }] };
+        throw error;
+      }
+      const plan = animation.plan;
+      const geometry = { buffers: animation.buffers };
 
-    this.stopTimeline();
-    this.uploadedBuffers = null;
-    this.uploadedParts = null;
-    this.fovOverride = undefined;
-    this.posePending = false;
-    this.compiled = {
-      liveValues: new Map(),
-      time: 0,
-      meshes,
-      fonts,
-      plan,
-      ...(animation.parts ? { parts: animation.parts } : {}),
-      bones: plan?.sample(0).bones ?? [new Float32Array(IDENTITY_MATRIX)],
-      scene: lowered.document.scene,
-      buffers: geometry.buffers,
-      geometryKey: plan === null ? geometryInputKey(evaluated.stream) : '',
-      lights: evaluated.stream.lights ?? [],
-      camera: evaluated.stream.camera ?? null,
-      params: lowered.params,
-      presets: lowered.presets,
+      this.stopTimeline();
+      this.uploadedBuffers = null;
+      this.uploadedParts = null;
+      this.fovOverride = undefined;
+      this.posePending = false;
+      this.compiled = {
+        liveValues: new Map(),
+        time: 0,
+        meshes,
+        fonts,
+        plan,
+        ...(animation.parts ? { parts: animation.parts } : {}),
+        bones: plan?.sample(0).bones ?? [new Float32Array(IDENTITY_MATRIX)],
+        scene: lowered.document.scene,
+        buffers: geometry.buffers,
+        geometryKey: plan === null ? geometryInputKey(evaluated.stream) : '',
+        lights: evaluated.stream.lights ?? [],
+        camera: evaluated.stream.camera ?? null,
+        params: lowered.params,
+        presets: lowered.presets,
+      };
+      this.timeline = this.createTimelineFor(lowered.document.scene);
+      this.renderCamera();
+      return { ok: true, diagnostics: [] };
     };
-    this.timeline = this.createTimelineFor(lowered.document.scene);
-    this.renderCamera();
-    return { ok: true, diagnostics: [] };
+    const loader = this.solidOptions.loadManifold;
+    if (loader && evaluated.stream.solidSources?.length && !initialized(loader))
+      return { loader, revision, finish };
+    return finish();
   }
 
   play(): void {
@@ -410,6 +459,7 @@ class ModelerViewImpl implements ModelerView {
   setParams(params: Params): void {
     this.assertActive();
     this.params = validateParams(params);
+    this.revision++;
   }
 
   setLiveParams(patch: Readonly<Record<string, number>>): void {
@@ -437,6 +487,7 @@ class ModelerViewImpl implements ModelerView {
       this.evaluateAt(compiled.time, liveValues);
     }
     this.params = { ...this.params, ...values };
+    this.revision++;
   }
 
   getLiveParams(): Readonly<Record<string, number>> {
@@ -754,6 +805,7 @@ class ModelerViewImpl implements ModelerView {
     let buffers = compiled.buffers;
     if (geometryKey !== compiled.geometryKey) {
       const geometry = buildGeometry(evaluated.stream, {
+        ...this.solidOptions,
         isosurfaces: compiled.scene.settings.isosurfaces,
         meshes: compiled.meshes,
       });
@@ -840,13 +892,52 @@ function validateScheduler(value: unknown): asserts value is Scheduler {
   }
 }
 
-function compileParams(options: CompileGeometryOptions): Params {
+function compileOptions(options: CompileGeometryOptions) {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
     failure('API-E004', 'ModelerOptions must be an object');
   }
+  const { solidKernel, loadManifold } = options;
+  if (solidKernel !== undefined && solidKernel !== 'native' && solidKernel !== 'manifold')
+    failure('API-E004', 'Unknown solid kernel');
+  if (
+    (solidKernel === 'manifold' || loadManifold !== undefined) &&
+    typeof loadManifold !== 'function'
+  )
+    failure('API-E004', 'Expected loadManifold function');
   const params = options.params === undefined ? {} : validateParams(options.params);
   if (options.resolver !== undefined) validateResolver(options.resolver);
-  return params;
+  return { params, loader: solidKernel === 'manifold' ? loadManifold : undefined };
+}
+
+function headless(options: CompileGeometryOptions) {
+  const { params, loader } = compileOptions(options);
+  if (options.time !== undefined && !Number.isFinite(options.time))
+    failure('API-E004', 'seek time must be a finite number');
+  return new ModelerViewImpl(
+    null,
+    params,
+    options.resolver,
+    null,
+    createDefaultScheduler(),
+    options.fonts ?? {},
+    options.meshes ?? {},
+    loader,
+  );
+}
+
+function sample(
+  view: ModelerView,
+  result: CompileResult,
+  time: number | undefined,
+): CompileGeometryResult {
+  if (!result.ok) return { ...result, geometry: null };
+  if (time !== undefined && time !== 0) view.seek(time);
+  return { ok: true, geometry: view.getGeometry(), diagnostics: [] };
+}
+
+function compileError(error: unknown): CompileGeometryResult {
+  if (!(error instanceof ModelerError)) throw error;
+  return { ok: false, geometry: null, diagnostics: [{ code: error.code, message: error.message }] };
 }
 
 /** Compile and sample once without creating a canvas, renderer or playback loop. */
@@ -854,31 +945,29 @@ export function compileGeometry(
   source: string,
   options: CompileGeometryOptions = {},
 ): CompileGeometryResult {
-  let view: ModelerViewImpl | undefined;
+  let view: ModelerView | undefined;
   try {
-    const params = compileParams(options);
-    if (options.time !== undefined && !Number.isFinite(options.time))
-      failure('API-E004', 'seek time must be a finite number');
-    view = new ModelerViewImpl(
-      null,
-      params,
-      options.resolver,
-      null,
-      createDefaultScheduler(),
-      options.fonts ?? {},
-      options.meshes ?? {},
-    );
-    const result = view.compile(source);
-    if (!result.ok) return { ...result, geometry: null };
-    if (options.time !== undefined && options.time !== 0) view.seek(options.time);
-    return { ok: true, geometry: view.getGeometry(), diagnostics: [] };
+    view = headless(options);
+    return sample(view, view.compile(source), options.time);
   } catch (error) {
-    if (!(error instanceof ModelerError)) throw error;
-    return {
-      ok: false,
-      geometry: null,
-      diagnostics: [{ code: error.code, message: error.message }],
-    };
+    return compileError(error);
+  } finally {
+    view?.dispose();
+  }
+}
+
+/** Await the selected solid kernel only when the evaluated scene needs it. */
+export async function compileGeometryAsync(
+  source: string,
+  options: CompileGeometryOptions = {},
+): Promise<CompileGeometryResult> {
+  let view: ModelerView | undefined;
+  try {
+    view = headless(options);
+    const time = options.time;
+    return sample(view, await view.compileAsync(source), time);
+  } catch (error) {
+    return compileError(error);
   } finally {
     view?.dispose();
   }
@@ -920,7 +1009,7 @@ function createCanvasBackend(
 }
 
 export function createModeler(input: ModelerOptions): ModelerView {
-  const params = compileParams(input);
+  const { params, loader } = compileOptions(input);
   if (input.scheduler !== undefined) validateScheduler(input.scheduler);
   const resolver = input.resolver;
   const scheduler = input.scheduler ?? createDefaultScheduler();
@@ -944,12 +1033,13 @@ export function createModeler(input: ModelerOptions): ModelerView {
     scheduler,
     input.fonts ?? {},
     input.meshes ?? {},
+    loader,
   );
 }
 
 /** Prefer WebGPU raster without changing the synchronous WebGL2 entry point. */
 export async function createModelerAsync(input: AsyncModelerOptions): Promise<AsyncModelerView> {
-  const params = compileParams(input);
+  const { params, loader } = compileOptions(input);
   const { element, backend = 'auto', scheduler, resolver, fonts = {}, meshes = {} } = input;
   if (scheduler !== undefined) validateScheduler(scheduler);
   if (
@@ -1017,6 +1107,7 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
       scheduler ?? createDefaultScheduler(),
       fonts,
       meshes,
+      loader,
     );
     return Object.assign(view, { technology: gpu ? ('webgpu' as const) : ('webgl2' as const) });
   } catch (error) {

@@ -4,12 +4,14 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+SPEC-1270 adds SolidKernel, ManifoldLoader, solidKernel, loadManifold, view.compileAsync and compileGeometryAsync to the public API.
 
 SPEC-1260 adds SolidExpression and the solidSource Boolean operand to language. Runtime method signatures stay unchanged.
 
@@ -144,13 +146,13 @@ fallback/retained-animation semantics supplement the contracts below.
   current `t`, update geometry according to API-R022, and render when the backend is available.
   Export behavior is defined by API-R014/R015.
 - **API-R005** (MUST) Calling any method other than `dispose()` after
-  `dispose()` MUST throw `ModelerError` `API-E001`; method-specific argument or
+  `dispose()` MUST throw (or for compileAsync, reject with) `ModelerError` `API-E001`; method-specific argument or
   state errors MUST NOT take precedence over `API-E001`.
 - **API-R006** (SHOULD) The API SHOULD be ESM-first with declaration files and no
   CommonJS-only entry points.
 - **API-R007** (MUST) `getParams()` MUST return a new array of metadata from the
   most recent successful compile (empty before the first successful compile or
-  after a failed compile), and `getPresets()` MUST return a new object mapping
+  after a failure clearing state), and `getPresets()` MUST return a new object mapping
   preset names to their values from the same compile. `setParams()` MUST accept
   and store a shallow copy of a params map, and `getParamValues()` MUST return a
   shallow copy of that stored map. `setParams()` MUST NOT re-evaluate or
@@ -471,7 +473,8 @@ rotation tuple; current-view interaction has no pitch limit.
   scene lights (an empty list when the scene has no `lightrule`). If the backend is unavailable, compilation still succeeds and no
   render occurs. Backend upload/render failures propagate as the renderer's
   coded `RenderError`; the compiled state remains stored.
-- A failed compile (one that returns `ok: false`) clears the compiled state
+- A failed compile (one that returns `ok: false`) except SPEC-1270's
+  API-E008 and API-E009 clears the compiled state
   (scene and buffers) before returning diagnostics. An invalid/non-string
   argument throws `API-E004` and leaves the previous compiled state unchanged; a
   backend `RenderError` after a successful stage pipeline also leaves the
@@ -495,7 +498,7 @@ rotation tuple; current-view interaction has no pitch limit.
   produced by lowering. `getParams()` returns a new array of `ParamMetadata`
   projected from it (`name`, `type`, `defaultValue`, `min`, `max`, `items` and optional `live`).
   `getPresets()` returns a new object whose values are fresh shallow copies.
-  Both are empty before the first successful compile and after a failed compile.
+  Both are empty before the first successful compile and after a failure clearing state.
 - `setParams` accepts a plain object whose values are finite numbers, booleans,
   or strings, and stores a shallow copy. `getParamValues` returns a shallow copy,
   so callers cannot mutate stored primitives. Invalid params throw `API-E004`.
@@ -898,6 +901,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-28 — SPEC-1270 adds SolidKernel, ManifoldLoader, solidKernel, loadManifold, view.compileAsync and compileGeometryAsync to the public API.
 
 - 2026-12-27 — SPEC-1190 exports BooleanExpression, BooleanCall and BooleanOperand from language and extends TopLevel. Runtime signatures are unchanged.
 

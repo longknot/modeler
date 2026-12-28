@@ -1,5 +1,6 @@
 export {
   compileGeometry,
+  compileGeometryAsync,
   createModeler,
   createModelerAsync,
   ModelerError,
@@ -11,6 +12,8 @@ export {
   type CompileResult,
   type Diagnostic,
   type ModelerOptions,
+  type SolidKernel,
+  type ManifoldLoader,
   type ModelerView,
   type ModuleResolver,
   type ParamMetadata,

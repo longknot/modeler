@@ -149,6 +149,10 @@
 | API-R057 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
 | API-R058 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
 | API-R059 | 1140-scene-mdg-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/modules.test.ts` |
+| API-R060 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
+| API-R061 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
+| API-R062 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
+| API-R063 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -384,6 +388,8 @@
 | GEO-R133 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-subdivision.test.ts` |
 | GEO-R134 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-subdivision.test.ts` |
 | GEO-R135 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-spatial.test.ts` |
+| GEO-R136 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
+| GEO-R137 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

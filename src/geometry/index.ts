@@ -50,7 +50,9 @@ import { smoothstep } from './math.js';
 import type { AnalyticPrimitive } from './primitives.js';
 import { quantizedCapTriangles } from './quantized-cap.js';
 import { type SweepTemplate, createSweepTemplate } from './shared.js';
-import { type Solid, combineSolids, prepareSolid, solidBuffers } from './solids/index.js';
+import { combineSolids, prepareSolid, solidBuffers } from './solids/index.js';
+import type { SolidSession } from './solids/kernel.js';
+import { manifoldSession } from './solids/manifold.js';
 import type { GeometryDiagnostic, GeometryOptions, GeometryResult } from './types.js';
 
 export type {
@@ -95,6 +97,8 @@ interface PathInfo {
 }
 
 type PathMap = Map<number, PathInfo>;
+
+type Placement = (frame: BuildFrame) => ReturnType<typeof solidBuffers>;
 
 interface BuildFrame {
   readonly material?: MaterialPatch;
@@ -165,11 +169,11 @@ class Builder {
     this.bones.push(bone);
   }
 
-  solid(frame: BuildFrame, s: Solid, index: number, remaining: number): number {
+  solid(frame: BuildFrame, place: Placement, index: number, remaining: number): number {
     if (this.positions.length % 12 !== 0)
       fail('GEO-E001', 'Solid requires complete preceding triangles', index);
     if (frame.scale === 0) return 0;
-    const result = solidBuffers(s, frame);
+    const result = place(frame);
     if (!result.ok)
       throw new GeometryFailure({ ...solidDiagnostic(result.diagnostics), commandIndex: index });
     const { positions, normals, colors, weights, materials, materialIds } = result.value;
@@ -381,11 +385,11 @@ function geometryDiagnostic(error: unknown): GeometryDiagnostic {
 
 // The stream contains only demanded dependencies in topological order.
 // Keep exact intermediate results even if they could not be drawn alone.
-function buildSolids(stream: CommandStream, options?: GeometryOptions) {
-  const values = new Map<string, Solid>();
+function buildSolids<T>(kernel: SolidSession<T>, stream: CommandStream, options?: GeometryOptions) {
+  const values = new Map<string, T>();
   function get(name: string | undefined) {
-    const value = name && values.get(name);
-    if (!value) fail('GEO-E010', `Missing solid "${name}"`);
+    const value = name === undefined ? undefined : values.get(name);
+    if (value === undefined) fail('GEO-E010', `Missing solid "${name}"`);
     return value;
   }
   for (const entry of stream.solidSources ?? []) {
@@ -397,7 +401,7 @@ function buildSolids(stream: CommandStream, options?: GeometryOptions) {
       fail('GEO-E010', 'Nested solid source');
     const built = buildIntermediateGeometry(entry.stream, options);
     if (!built.ok) throw new GeometryFailure(solidDiagnostic(built.diagnostics));
-    const prepared = prepareSolid(built.mesh);
+    const prepared = kernel.prepareSolid(built.mesh);
     if (!prepared.ok) throw new GeometryFailure(solidDiagnostic(prepared.diagnostics));
     values.set(entry.name, prepared.value);
   }
@@ -407,11 +411,14 @@ function buildSolids(stream: CommandStream, options?: GeometryOptions) {
       values.set(name, a);
       continue;
     }
-    const result = combineSolids(op, a, get(operands[1]));
+    const result = kernel.combineSolids(op, a, get(operands[1]));
     if (!result.ok) throw new GeometryFailure(solidDiagnostic(result.diagnostics));
     values.set(name, result.value);
   }
-  return get;
+  return (name: string): Placement => {
+    const value = get(name);
+    return (frame) => kernel.solidBuffers(value, frame);
+  };
 }
 
 function build(
@@ -429,6 +436,7 @@ function build(
   let meshTriangles = 0;
   let solidTriangles = 0;
   let solids: ReturnType<typeof buildSolids> | undefined;
+  let session: ReturnType<typeof manifoldSession> | undefined;
   const defaultProfile = readLineProfile(stream.lineProfile);
   const profiles = readLineProfiles(stream.lineProfiles);
   const paths =
@@ -438,12 +446,22 @@ function build(
   const templates = new Map<Rule, SweepTemplate>();
   let placement: SweepPlacement | undefined;
   const isosurfaces: IsosurfaceCache = { definitions: null, meshes: new Map() };
-  commands.forEach((command, index) => {
+  const visit = (command: unknown, index: number) => {
     const record = asRecord(command, `commands[${index}]`);
     const kind = record.kind;
     if (kind === 'solid') {
       if (typeof record.name !== 'string') fail('GEO-E010', 'Invalid solid name', index);
-      solids ??= buildSolids(input as CommandStream, options);
+      if (!solids) {
+        if (options?.loadManifold) {
+          session = manifoldSession(options.loadManifold);
+          solids = buildSolids(session, input as CommandStream, options);
+        } else
+          solids = buildSolids(
+            { prepareSolid, combineSolids, solidBuffers },
+            input as CommandStream,
+            options,
+          );
+      }
       solidTriangles += builder.solid(
         readFrame(record.frame, index),
         solids(record.name),
@@ -523,8 +541,13 @@ function build(
       return;
     }
     fail('GEO-E001', `Unknown command kind "${String(kind)}"`, index);
-  });
-  builder.validate();
+  };
+  try {
+    commands.forEach(visit);
+    builder.validate();
+  } finally {
+    session?.dispose?.();
+  }
 }
 
 interface IsosurfaceCache {

@@ -1,5 +1,10 @@
 export { ModelerError } from './errors.js';
-export { compileGeometry, createModeler, createModelerAsync } from './modeler.js';
+export {
+  compileGeometry,
+  compileGeometryAsync,
+  createModeler,
+  createModelerAsync,
+} from './modeler.js';
 export type {
   AsyncModelerOptions,
   AsyncModelerView,
@@ -9,6 +14,8 @@ export type {
   CompileResult,
   Diagnostic,
   ModelerOptions,
+  SolidKernel,
+  ManifoldLoader,
   ModelerView,
   ModuleResolver,
   ParamMetadata,

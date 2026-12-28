@@ -4,7 +4,7 @@ title: Headless geometry and static GLB export
 status: Verified
 owners: [core]
 created: 2026-12-19
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
 # Headless geometry and static GLB export
@@ -71,7 +71,7 @@ API-R038 and API-R039 reuse the compile and timeline pipeline. API-R040 reads Ge
 
 ## Errors and Edge Cases
 
-Use the original diagnostic codes for compilation and sampling. Invalid options, source type or nonfinite time use API-E004, subject to existing parameter and resolver validation codes. View access before successful compilation or after failed compilation throws ModelerError API-E004, after disposal API-E001. An unavailable rendering backend does not prevent snapshots or GLB export. An empty compile can succeed. Reject empty or incomplete triangles, invalid SPEC-0130 geometry (including nonfinite attributes or invalid material references) and nonzero bone indices with ExportError EXP-E001. Reject a binary layout exceeding uint32 lengths with EXP-E003. Preserve degenerate triangles.
+Use the original diagnostic codes for compilation and sampling. Invalid options, source type or nonfinite time use API-E004, subject to existing parameter and resolver validation codes. View access before successful compilation or after a failure clearing state (excluding API-E008 and API-E009) throws ModelerError API-E004, after disposal API-E001. An unavailable rendering backend does not prevent snapshots or GLB export. An empty compile can succeed. Reject empty or incomplete triangles, invalid SPEC-0130 geometry (including nonfinite attributes or invalid material references) and nonzero bone indices with ExportError EXP-E001. Reject a binary layout exceeding uint32 lengths with EXP-E003. Preserve degenerate triangles.
 
 ## Acceptance Criteria
 
@@ -109,6 +109,8 @@ These additive APIs have no Pascal counterpart. STL and PNG retain SPEC-0090 beh
 None for static export.
 
 ## Changelog
+
+- 2026-12-28 — Retain snapshots across SPEC-1270 load failures and stale work.
 
 - 2026-12-19 — Drafted the shared snapshot and native GLB contract.
 - 2026-12-19 — Approved under ADR-0009 after independent and self-review. Sharing the current sample avoids a separate evaluator and keeps native export independent of rendering.

@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Selectable solidKernel and on-demand compilation — 2026-12-28
+
+- Implemented SPEC-1270 in the library. Default native, explicit manifold
+  via a host loadManifold function shared by identity. Both view factories,
+  compileAsync and compileGeometryAsync use evaluated demand. Cold sync
+  and stale work return API-E008 and API-E009 preserving the prior view.
+- Manifold 3.4.1 is a development-only dependency. Checked placement,
+  orientation, material mapping, mirroring, empty chains and cleanup are
+  covered. Warm local medians improved by 4.0–5.3× on the three fixtures.
+  See spikes/manifold-wasm/README.md for the integrated comparison.
+- Independent specification and conformance reviews passed. Ten new tests
+  cover six library requirements. npm run check (1,448 passed, 21 skipped)
+  and packed consumer verification passed.
+  Chromium WebGL2 UMD smoke loaded each external asset once for the
+  flange, emitted 984 triangles and exported a 53,900 byte GLB.
+- Next consider a playground selector, host asset deployment and explicit
+  loading diagnostics before reconsidering the default. Approximate
+  topology can differ. The prior 400-case sweep used the 3.4.0 spike.
+  Actual embedded clients remain untested. No playground change, version
+  bump or publication. Existing workspace traceability edit and unrelated
+  untracked spikes left untouched.
+
+## Historical handovers
+
 ### On-demand Manifold browser experiment — 2026-12-28
 
 - Tested Manifold as the default in an isolated async compileGeometry
@@ -21,8 +45,6 @@
 - npm run check (1,438 passed, 21 skipped), spike lint and browser
   runner passed. Local spike only. No package or public API changes.
   Existing workspace traceability edit and unrelated spikes untouched.
-
-## Historical handovers
 
 ### Manifold placement sweep — 2026-12-28
 

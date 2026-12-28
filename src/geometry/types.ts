@@ -15,6 +15,7 @@ export interface GeometryBuffers {
 import type { IsosurfaceDef } from '../ir/index.js';
 
 export interface GeometryOptions {
+  readonly loadManifold?: import('./solids/kernel.js').ManifoldLoader;
   readonly meshes?: MeshResources;
   readonly isosurfaces?: readonly IsosurfaceDef[];
 }

@@ -4,12 +4,14 @@ title: Static solid rule expressions
 status: Verified
 owners: [core]
 created: 2026-12-27
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # SPEC-1260 — Static solid rule expressions
 
 ## Summary
+
+Exact solid semantics apply to the default native kernel. SPEC-1270 defines the explicit approximate Manifold alternative.
 
 Expose SPEC-1250 through typed rule bindings. Draw a closed source or
 Boolean result directly, preserving exact intermediates across named cuts.
@@ -147,6 +149,8 @@ New syntax. The legacy evaluator has no corresponding binding.
 Consider variadic operators and broader source proofs after authoring trials.
 
 ## Changelog
+
+- 2026-12-28 — Exact solid semantics apply to the default native kernel. SPEC-1270 defines the explicit approximate Manifold alternative.
 
 - 2026-12-27 — Proposed an opt-in static expression path under SPEC-1250.
 - 2026-12-27 — Approved under ADR-0009 after self-review and independent

@@ -2,11 +2,13 @@ import type { Scheduler } from '../animation/index.js';
 import type { CameraView } from '../camera/types.js';
 import type { FontResources } from '../fonts/types.js';
 import type { GeometryBuffers } from '../geometry/index.js';
+import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
 import type { ModuleResolver } from '../language/index.js';
 import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
 import type { RasterEffectOptions } from '../render/types.js';
 
+export type { SolidKernel, ManifoldLoader };
 export type { Scheduler } from '../animation/index.js';
 export type { Timeline } from '../animation/index.js';
 export type { CameraView } from '../camera/types.js';
@@ -28,6 +30,8 @@ export type AsyncModelerOptions = Omit<
 export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
 
 export interface ModelerOptions extends RasterEffectOptions {
+  readonly solidKernel?: SolidKernel;
+  readonly loadManifold?: ManifoldLoader;
   readonly shadows?: false | import('../render/types.js').ShadowOptions;
   /** Named top-first sRGB RGBA8 images for a library-created raster backend. */
   readonly images?: import('../render/texture-images.js').TextureImages;
@@ -67,13 +71,15 @@ export type CompileResult =
 
 export type CompileGeometryOptions = Pick<
   ModelerOptions,
-  'params' | 'resolver' | 'fonts' | 'meshes'
+  'params' | 'resolver' | 'fonts' | 'meshes' | 'solidKernel' | 'loadManifold'
 > & { readonly time?: number };
 export type CompileGeometryResult =
   | { readonly ok: true; readonly geometry: GeometryBuffers; readonly diagnostics: [] }
   | { readonly ok: false; readonly geometry: null; readonly diagnostics: Diagnostic[] };
 
 export interface ModelerView {
+  readonly solidKernel: SolidKernel;
+  compileAsync(source: string): Promise<CompileResult>;
   compile(source: string): CompileResult;
   play(): void;
   pause(): void;

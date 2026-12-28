@@ -11,6 +11,8 @@ updated: 2026-12-28
 
 ## Summary
 
+Exact solid semantics apply to the default native kernel. SPEC-1270 defines the explicit approximate Manifold alternative.
+
 Compute regularized intersection, union and ordered difference of two
 bounded static solids. Keep exact positions and source corners through a
 chain of operations. Validate a separate Float32 expansion.
@@ -811,6 +813,8 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Exact solid semantics apply to the default native kernel. SPEC-1270 defines the explicit approximate Manifold alternative.
 
 - 2026-12-28 — Verified GEO-R135 with npm run check (1,438 passed,
   21 skipped). The [comparison](../spikes/solid-profile/boundary-40c1ceb.md)
