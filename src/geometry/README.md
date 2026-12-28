@@ -42,12 +42,16 @@ the topology and placement capture. This interface is private to the library.
 For one prepared, indexed solid, `planEdgeSplits` takes exact positions,
 oriented faces and seam endpoints tagged by face index. Supply each
 affected face with its ordered boundary points even if it has no cutting
-segment. Use a separate plan per operand.
+segment. Use a separate plan per operand. The three-argument call reduces
+accepted points. Only [the Boolean pipeline](solids/boolean.ts) supplies
+already reduced events with the fourth argument `'canonical'`. Both paths
+use the same checks and compare exact coordinates in X, Y, Z order,
+stopping at the first difference.
 
 After classification, `fragmentWinding` returns 0 to discard a fragment,
-1 to retain it and −1 to reverse both winding and normals. The complete
-Boolean pipeline remains in the [non-convex experiment](../../spikes/nonconvex-intersection/README.md).
-Neither helper is a public package export.
+1 to retain it and −1 to reverse both winding and normals. See
+[SPEC-1250](../../spec/1250-static-solid-booleans.md) for the full
+Boolean pipeline. Both helpers are internal.
 
 ## Convex profile preparation
 

@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Exact point ordering and split reuse — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R125 and GEO-R126. Share the
+  exact XYZ comparator, stop at the first difference and reuse typed
+  canonical cut events. Preserve the three-argument planner for
+  independent callers and validate both paths.
+- npm run check passed (1,426 tests passed, 21 skipped). All 400
+  placement operations and 280 available volume checks matched, as
+  did 15,792 flange intersections, four split plans and three GLBs.
+  Comparison requires local revision 2ec133e.
+- See spikes/solid-acceleration/order.md. On the flange, isolated
+  intersection replay took 21% less time and edge split planning
+  took 69% less. Whole-build timings varied substantially.
+- Suggested next experiment is subdivision on the two flange faces
+  with over 100 points. Keep exact turn tests, ordering, and the final
+  triangulation audit. WebGPU stays deferred.
+- Local library changes only. Leave existing unrelated untracked
+  spikes and workspace traceability edit untouched.
+
+## Historical handovers
+
 ### Fresh solid CPU profile — 2026-12-28
 
 - Profiled compileGeometry at 836ed12 after GEO-R124. No implementation
@@ -24,8 +45,6 @@
   rejection behavior against the placement sweep. WebGPU stays deferred.
 - Local report only. Existing workspace traceability edit and unrelated
   untracked spikes left untouched.
-
-## Historical handovers
 
 ### Triangle-plane endpoint reuse — 2026-12-28
 

@@ -39,9 +39,12 @@ export function add([a, b]: Fraction, [c, d]: Fraction, inputs: FractionInputs =
   const k = gcd(n, reduced ? h : w);
   return k === 1n ? [n, w] : [n / k, w / k];
 }
-export function canonical([x, y, z, w]: Tuple): Tuple {
+// Only the reducer certifies tuples for reuse by the split planner.
+declare const reduced: unique symbol;
+export type CanonicalTuple = Tuple & { readonly [reduced]: true };
+export function canonical([x, y, z, w]: Tuple): CanonicalTuple {
   const k = gcd(gcd(x, y), gcd(z, w)) * (w < 0n ? -1n : 1n);
-  return [x / k, y / k, z / k, w / k];
+  return [x / k, y / k, z / k, w / k] as const as CanonicalTuple;
 }
 export function exactPoint(p: Vec3): Tuple {
   requireSolid(p.every(Number.isFinite), 'Nonfinite position');
@@ -138,8 +141,11 @@ function section([p, q, r]: Points, f: Face) {
   return hit;
 }
 export function compare(a: Tuple, b: Tuple) {
-  const [x, y, z] = offset(a, b);
-  return sign(x) || sign(y) || sign(z);
+  return (
+    sign(a[0] * b[3] - b[0] * a[3]) ||
+    sign(a[1] * b[3] - b[1] * a[3]) ||
+    sign(a[2] * b[3] - b[2] * a[3])
+  );
 }
 // A nonparallel pair meets in a closed interval, possibly a point.
 // A null result denotes a common plane. Endpoints are exact but may

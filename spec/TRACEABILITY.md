@@ -373,6 +373,8 @@
 | GEO-R122 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-signs.test.ts` |
 | GEO-R123 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-signs.test.ts` |
 | GEO-R124 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-section.test.ts` |
+| GEO-R125 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-order.test.ts` |
+| GEO-R126 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts`<br>`modeler-v2/test/conformance/geometry/solid-order.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

@@ -633,3 +633,18 @@ it('[GEO-R117] preserves exact, rounded and rejected boundaries', () => {
     retry.mockRestore();
   }
 }, 30000);
+
+it('[GEO-R126] reduces retained Boolean endpoints only once', () => {
+  const blank = from(box());
+  const tool = from(box(-1, -1, -1, 2, 2, 4));
+  const reduction = vi.spyOn(exact, 'canonical');
+  try {
+    const result = apply('difference', blank, tool);
+    expect(result.volume).toEqual([24n, 1n]);
+    const reduced = new Set(reduction.mock.results.map((r) => r.value));
+    expect(reduced.size).toBeGreaterThan(0);
+    for (const [point] of reduction.mock.calls) expect(reduced.has(point)).toBe(false);
+  } finally {
+    reduction.mockRestore();
+  }
+});

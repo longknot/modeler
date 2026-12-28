@@ -91,6 +91,9 @@ Looking up the flange call stacks gives four useful distinctions.
 
 ## First experiment to try
 
+See the [subsequent implementation and timing results](../solid-acceleration/order.md)
+for both early exit and reuse of canonical split events.
+
 [The solid comparator](../../src/geometry/solids/exact.ts) computes all
 three homogeneous differences before testing X, Y and Z in order.
 [Edge split planning](../../src/geometry/solids/edge-splits.ts) already

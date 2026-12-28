@@ -59,12 +59,19 @@ export function interceptContacts() {
 // Both whole-scene and placement comparisons select one control before
 // loading the library, then remove its temporary import hook.
 export async function comparisonControl(prefix) {
-  const flags = ['contacts', 'coplanar', 'subdivision', 'parity', 'signs', 'section'].filter(
-    (name) => process.argv.includes(prefix + name),
-  );
+  const flags = [
+    'contacts',
+    'coplanar',
+    'subdivision',
+    'parity',
+    'signs',
+    'section',
+    'order',
+  ].filter((name) => process.argv.includes(prefix + name));
   assert(flags.length <= 1, 'Select one comparison mode');
   const [mode] = flags;
   if (!mode) return;
+  if (mode === 'order') return import('./order-control.mjs');
   if (mode === 'signs') return signControl();
   if (mode === 'parity' || mode === 'section') {
     const { exactControl } = await import('./exact-control.mjs');

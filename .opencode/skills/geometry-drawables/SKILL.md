@@ -75,6 +75,9 @@ For noncoplanar one-vertex sections, preserve cyclic order and only
 skip the general check for strict same-side or opposite-ray proofs.
 For GEO-R124, reuse each full plane evaluation on both incident edges
 of a triangle section. Keep directed edge order and endpoint tie choices.
+For GEO-R125–126, use the shared exact XYZ comparator. Pass canonical
+events to the split planner only from the retained cut producer. Preserve
+ordinary reduction and validation for independently supplied events.
 
 ## Model
 

@@ -63,6 +63,8 @@ source operands on the result.
 - **GEO-R122** (MUST) Coplanar shared-edge and shared-vertex tests MUST use the projected strict exterior tests below with unchanged handling of ties.
 - **GEO-R123** (MUST) Noncoplanar triangles sharing one vertex MUST also accept opposite intersection rays under the exact sign rule below, retaining the general check for all unresolved pairs.
 - **GEO-R124** (MUST) Each triangle-plane section MUST evaluate the plane once per triangle vertex and reuse the full exact value on both incident edges, preserving the ordered intersection results below.
+- **GEO-R125** (MUST) Solid point comparisons for intersections, boundary contacts, subdivision and edge splits MUST use one exact lexicographic comparator that stops at the first differing coordinate.
+- **GEO-R126** (MUST) Boolean edge split planning MUST reuse canonical event tuples without reducing them again, preserving the general SPEC-1240 planner for independent callers.
 
 ## Grammar and Interface
 
@@ -84,6 +86,11 @@ prepareSolid(mesh: IntermediateGeometry): Result<Solid>
 combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<Solid>
 solidBuffers(solid: Solid): Result<GeometryBuffers>
 ```
+
+The private edge planner additionally accepts a fourth argument
+`'canonical'` only for events carrying the exact reducer's compile-time
+canonical tuple type. The ordinary three-argument SPEC-1240 call still
+accepts arbitrary positive-weight tuples. No public API change.
 
 ## Semantics
 
@@ -276,6 +283,23 @@ cut, reduce every endpoint to a positive-weight tuple with no shared
 factor. Use the same tuples for both faces. Existing canonical vertex
 references can be reused. Do not defer normalization of keys or output.
 
+For GEO-R125 compare finite positions represented by positive-weight
+integer tuples A and B. For each axis i in X, Y, Z order compute the
+sign of A[i] × B[3] − B[i] × A[3]. Return the first nonzero sign without
+reading later axes. Return zero for equal positions even at different
+scales. Keep all existing tie choices, raw interval endpoints, directed
+split ordering and diagnostics. Operations needing a whole displacement
+vector still evaluate all coordinates.
+
+For GEO-R126 only the events collected from already reduced retained
+endpoints use the canonical mode. Keep the event tuple itself as the
+split representative, with no second GCD. Equal reports use the last
+registered representative for that indexed edge. Canonicality is a
+producer guarantee, with no runtime tag or persistent cache. Both modes
+use the same membership, deduplication, ordering and GEO-E009 validation
+rules of SPEC-1240. Ordinary calls still reduce each accepted split.
+Preserve GEO-E010 handling in the Boolean caller.
+
 ### Exact ray parity
 
 Retain the homogeneous interior sample and the separate on-surface
@@ -427,6 +451,14 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given unequal homogeneous points with large weights, when comparing
+  in either direction, then stop after the deciding axis. Given scaled
+  equal points, then return zero after all axes.
+- Given canonical events from a Boolean cut, when distributing splits,
+  then reuse the retained tuples in opposite edge orders without further
+  reduction. Given ordinary scaled events, then produce the same reduced
+  coordinates. Both paths reject malformed references and denominators
+  without a partial plan.
 - Given triangle pairs requiring zero, one or two sections, when finding
   their intersection, then evaluate the target plane exactly three times
   per visited section and leave skipped planes unevaluated.
@@ -602,6 +634,9 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R123 | `solid-signs.test.ts` — [GEO-R123] matches the general check around an incident fan |
 | GEO-R124 | `solid-section.test.ts` — [GEO-R124] evaluates each visited plane once per vertex |
 | GEO-R124 | `solid-section.test.ts` — [GEO-R124] preserves full crossing weights and on-plane references |
+| GEO-R125 | `solid-order.test.ts` — [GEO-R125] stops at the first unequal homogeneous coordinate |
+| GEO-R126 | `solid-order.test.ts` — [GEO-R126] reuses canonical splits and preserves general validation |
+| GEO-R126 | `solid-booleans.test.ts` — [GEO-R126] reduces retained Boolean endpoints only once |
 
 ## Parity Notes
 
@@ -612,6 +647,24 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R125 and GEO-R126 with npm run check
+  (1,426 passed, 21 skipped). The [comparison](../spikes/solid-acceleration/order.md)
+  matched all 400 placement operations, 15,792 flange intersections,
+  four split plans and three fixture GLBs against 2ec133e.
+
+- 2026-12-28 — Implemented GEO-R125 and GEO-R126 with a shared
+  short-circuit comparator and a typed canonical event path. All 37
+  focused tests and independent conformance review passed.
+
+- 2026-12-28 — Approved GEO-R125 and GEO-R126 under ADR-0009 after
+  independent review and self-review. The first nonzero exact sign
+  decides the order. The retained cut producer already guarantees
+  reduction, so a typed handoff avoids repeated work without changing
+  the general planner or contact semantics.
+
+- 2026-12-28 — Proposed GEO-R125 and GEO-R126 after profiling repeated
+  coordinate arithmetic and reduction of already canonical events.
 
 - 2026-12-28 — Verified GEO-R124 with npm run check (1,423 passed,
   21 skipped). All 15,792 flange triangle pairs, 400 placement operations

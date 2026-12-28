@@ -1,20 +1,11 @@
-import { sign } from '../clipping/rational.js';
 import type { Triangle, Tuple } from '../convex.js';
 import type { GeometryDiagnostic } from '../types.js';
-import { canonical } from './exact.js';
+import { type CanonicalTuple, canonical, compare } from './exact.js';
 
-type Event = readonly [face: number, point: Tuple];
+type Event<T extends Tuple = Tuple> = readonly [face: number, point: T];
 export type SplitPlan =
   | { ok: true; byFace: ReadonlyMap<number, readonly Tuple[]> }
   | { ok: false; diagnostics: readonly GeometryDiagnostic[] };
-
-function compare(a: Tuple, b: Tuple) {
-  return (
-    sign(a[0] * b[3] - b[0] * a[3]) ||
-    sign(a[1] * b[3] - b[1] * a[3]) ||
-    sign(a[2] * b[3] - b[2] * a[3])
-  );
-}
 
 // Both differences have positive denominators, irrelevant for collinearity.
 function strictlyBetween(a: Tuple, b: Tuple, p: Tuple) {
@@ -38,7 +29,7 @@ const validId = (id: number, length: number) => Number.isInteger(id) && id >= 0 
 export function planEdgeSplits(
   vertices: readonly Tuple[],
   faces: readonly Triangle[],
-  events: readonly Event[],
+  ...[events, mode]: [readonly Event[]] | [readonly Event<CanonicalTuple>[], 'canonical']
 ): SplitPlan {
   if (vertices.some((p) => p[3] <= 0n)) return invalid('Invalid solid vertex denominator');
   for (const face of faces)
@@ -54,7 +45,7 @@ export function planEdgeSplits(
       if (!strictlyBetween(vertices[a] as Tuple, vertices[b] as Tuple, p)) continue;
       const edge = key(a, b);
       const points = registry.get(edge) ?? new Map<string, Tuple>();
-      const point = canonical(p);
+      const point = mode === 'canonical' ? p : canonical(p);
       points.set(point.join(), point);
       registry.set(edge, points);
       break;

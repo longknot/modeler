@@ -17,7 +17,8 @@ function benchmark(mode, run) {
   if (!control) return measure(mode, run);
   return mode === modes[0] ? control.previous(run) : run();
 }
-for (const mode of [...modes, ...modes.toReversed()]) {
+const order = process.argv.includes('--reverse') ? modes.toReversed() : modes;
+for (const mode of [...order, ...order.toReversed()]) {
   for (const [name, source] of sources) {
     benchmark(mode, () => {
       const start = performance.now();

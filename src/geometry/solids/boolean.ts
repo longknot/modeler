@@ -3,6 +3,7 @@ import type { IntermediateGeometry } from '../intermediate.js';
 import { type Solid, type Source, boundary } from './boundary.js';
 import { planEdgeSplits } from './edge-splits.js';
 import {
+  type CanonicalTuple,
   type Face,
   type Points,
   type Result,
@@ -84,8 +85,8 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
     const hits = shapes.map((fs) =>
       fs.map(() => ({ lines: new Map<string, Tuple[]>(), points: new Set<string>() })),
     );
-    const events: [number, Tuple][][] = [[], []];
-    function record(k: number, i: number, line: Tuple[]) {
+    const events: [number, CanonicalTuple][][] = [[], []];
+    function record(k: number, i: number, line: CanonicalTuple[]) {
       const { lines, points } = at(at(hits, k), i);
       lines.set(line.join('/'), line);
       for (const p of line) {
@@ -121,7 +122,7 @@ export function combineSolids(op: SolidOperation, a: Solid, b: Solid): Result<So
     }
     for (const k of [0, 1] as const) {
       const m = inputs[k];
-      const splits = planEdgeSplits(m.vertices, m.faces, at(events, k));
+      const splits = planEdgeSplits(m.vertices, m.faces, at(events, k), 'canonical');
       requireSolid(splits.ok, 'Invalid solid split');
       for (const [i, f] of at(shapes, k).entries()) {
         const pieces = subdivide(
