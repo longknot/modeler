@@ -366,6 +366,7 @@
 | GEO-R115 | 0125-linerule.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/simple-cap-layout.test.ts` |
 | GEO-R116 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts`<br>`modeler-v2/test/conformance/geometry/solid-spatial.test.ts` |
 | GEO-R117 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-booleans.test.ts`<br>`modeler-v2/test/conformance/geometry/solid-contacts.test.ts` |
+| GEO-R118 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-coplanar.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |

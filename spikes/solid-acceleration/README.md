@@ -193,8 +193,8 @@ fixtures cannot establish compatibility across the placement sweep.
 
 1. The [single-loop follow-up](#single-loop-cap-follow-up) covers
    convex caps, attribute compatibility and cylinder placements.
-2. The [bounds follow-up](bounds.md) covers diagonal rejection and
-   shared contacts. Investigate coplanar pairs without shared vertices next.
+2. The [bounds follow-up](bounds.md) covers diagonal bounds, shared
+   contacts and coplanar separation for pairs without shared vertices.
 3. For longer chains, investigate carrying planar outlines and their
    attribute seams through multiple operations. Keep original
    triangulation wherever interpolation would change. Compare against

@@ -1,6 +1,6 @@
 import type { Triangle, Tuple } from '../convex.js';
 import type { IntermediateGeometry } from '../intermediate.js';
-import { sharedContact } from './contacts.js';
+import { coplanarSeparated, sharedContact } from './contacts.js';
 import {
   type Face,
   type Fraction,
@@ -53,6 +53,7 @@ export function checkGeneralPair(a: Face, b: Face) {
       );
     return;
   }
+  if (coplanarSeparated(a, b)) return;
   for (const p of a.t) requireSolid(b.t.includes(p) || !covers(b, p), 'Coplanar overlap');
   for (const p of b.t) requireSolid(a.t.includes(p) || !covers(a, p), 'Coplanar overlap');
   for (const [p, q] of edges(a.t))

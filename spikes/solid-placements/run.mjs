@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { generalOnly, interceptContacts } from '../solid-acceleration/contact-control.mjs';
+import { interceptContacts, withoutShortcut } from '../solid-acceleration/contact-control.mjs';
 import { measure } from '../solid-acceleration/diagonal.mjs';
 import { cases, source } from './cases.mjs';
 import * as observer from './observe.mjs';
 
 const contacts = process.argv.includes('--compare-contacts');
-const finish = contacts && interceptContacts();
+const coplanar = process.argv.includes('--compare-coplanar');
+assert(!(coplanar && contacts));
+const finish = (contacts || coplanar) && interceptContacts();
 const buffers = new URL('../../src/geometry/solids/buffers.ts', import.meta.url).href;
 let linked = false;
 const hooks = registerHooks({
@@ -109,7 +111,7 @@ function run({ id, a, b, pose }, evidence) {
   return { ...row, results, identities };
 }
 assert.equal(new Set(cases.map((c) => c.id)).size, 100);
-const compare = contacts || process.argv.includes('--compare');
+const compare = coplanar || contacts || process.argv.includes('--compare');
 const filter = process.argv.slice(2).find((arg) => !arg.startsWith('--compare'));
 const selected = cases.filter((c) => !filter || c.id === filter || c.id.startsWith(`${filter}/`));
 assert(selected.length, 'Expected a pair or a pair/placement ID');
@@ -121,7 +123,10 @@ for (const c of selected) {
     // typed arrays. V8 serialization can vary with internal array storage.
     const reference = [];
     const replay = () => run(c, reference);
-    const baseline = contacts ? generalOnly(replay) : measure('boxes', replay);
+    const baseline =
+      contacts || coplanar
+        ? withoutShortcut(contacts ? 'general' : 'coplanar', replay)
+        : measure('boxes', replay);
     assert.deepEqual(row.preparation, baseline.preparation);
     assert.deepEqual(row.identities, baseline.identities);
     assert.deepEqual(evidence, reference, c.id);

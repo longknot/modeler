@@ -68,7 +68,10 @@ mode for correctness checks since it reads lazy volumes for comparison
 and retains both runs in memory per placement.
 
 Use `--compare-contacts` instead to retain 18-DOP filtering in both runs
-and compare GEO-R117 against the full triangle check on every candidate.
+and compare both contact shortcuts against the full check on every candidate.
+Use `--compare-coplanar` to isolate GEO-R118. This keeps the shared-contact
+checks (GEO-R117) active in both runs and disables only projected separation
+in the control.
 The comparison covers intermediate boundaries and rounded output, including
 unsuccessful conversions and repair retries.
 

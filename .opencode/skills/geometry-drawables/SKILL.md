@@ -59,6 +59,10 @@ Keep raw box, point and ray queries on the GEO-R109 coordinate tree.
 For GEO-R117, prove shared contacts only within one indexed boundary,
 including rounded audits. Use strict exact signs and fall back to the
 general pair check whenever the contact is inconclusive.
+For GEO-R118, project only proven coplanar faces without shared indices.
+Reuse the exact planar line predicates. Require strict exterior signs
+for all three opposite vertices on one edge before skipping containment
+and crossing checks.
 
 ## Model
 

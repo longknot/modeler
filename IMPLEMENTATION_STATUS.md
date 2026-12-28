@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Exact projected separation for coplanar triangles — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R118. After exact coplanarity
+  is established for faces without shared indices, test both sets of
+  directed edges with the planar clipping predicates. Only strict
+  separation bypasses containment and crossing. No persistent cache,
+  GPU code, public API changes or changes to cross-operand intersection.
+- npm run check passed (1,411 passed, 21 skipped). The grid test matched
+  the original checker on 22,982 pairs. The --compare-coplanar sweep
+  matched all 400 operations including 351 outputs and 49 rejections.
+  All 280 available volume identities passed. The three GLBs matched.
+- See spikes/solid-acceleration/bounds.md for replay and timing caveats.
+  The 2,953 exact coplanar flange pairs averaged 755 ms before and 49 ms
+  after. Four complete builds per mode averaged 7.04 s and 5.23 s.
+  Timings for the other two scenes varied substantially.
+- Next profile subdivision, which took 2.53 s across the flange cuts
+  in one instrumented build. Keep the CPU implementation and preserve
+  exact contact, source and first-error behavior. WebGPU is postponed.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched.
+
+## Historical handovers
+
 ### Exact contact validation for adjacent triangles — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R117. Boundary checks now
@@ -26,8 +49,6 @@
   Preserve strict endpoint handling and first diagnostics.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched.
-
-## Historical handovers
 
 ### Solid triangle bounds and adjacency study — 2026-12-28
 

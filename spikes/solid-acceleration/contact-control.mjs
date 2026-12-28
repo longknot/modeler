@@ -2,18 +2,22 @@
 // No switch or alternative checking mode ships in the library.
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { sharedContact as original } from '../../src/geometry/solids/contacts.ts';
+import * as original from '../../src/geometry/solids/contacts.ts';
 
-let general = false;
+let control;
 export function sharedContact(a, b) {
-  return !general && original(a, b);
+  return control !== 'general' && original.sharedContact(a, b);
 }
-export function generalOnly(run) {
-  general = true;
+export function coplanarSeparated(a, b) {
+  return !control && original.coplanarSeparated(a, b);
+}
+export function withoutShortcut(mode, run) {
+  assert(mode === 'general' || mode === 'coplanar');
+  control = mode;
   try {
     return run();
   } finally {
-    general = false;
+    control = undefined;
   }
 }
 export function interceptContacts() {
@@ -28,6 +32,6 @@ export function interceptContacts() {
   });
   return () => {
     hook.deregister();
-    assert(linked, 'Cannot observe shared contacts');
+    assert(linked, 'Cannot observe contact tests');
   };
 }

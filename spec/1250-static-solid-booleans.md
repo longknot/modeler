@@ -56,6 +56,7 @@ source operands on the result.
 - **GEO-R113** (MUST) Conversion MUST defer blocked equal-position pairs and contract eligible edges in the deterministic order below, rejecting unresolved duplicates with GEO-E011.
 - **GEO-R116** (MUST) Boundary and cross-operand triangle scans MUST refine GEO-R109 candidates using the cached closed diagonal intervals below, preserving exact results, diagnostics and output order.
 - **GEO-R117** (MUST) Boundary pair validation MUST recognize contact confined to a shared indexed vertex or edge by the exact tests below and use the general pair check in all other cases.
+- **GEO-R118** (MUST) Within the general boundary check, coplanar pairs without shared indices MUST use the exact projected separating-edge test below before the existing containment and edge-crossing checks.
 
 ## Grammar and Interface
 
@@ -185,6 +186,31 @@ Only the pair predicate changes. Preserve candidate order, topology,
 winding, diagnostics including the first error, contraction and repair
 rules, exact results, source attribution and emitted buffers.
 
+### Coplanar pairs without shared indices
+
+This refines the general pair check of GEO-R117 on all boundary audits.
+Only after exact coplanarity is established, and only for two triangles
+with no common vertex index, test the six directed edges for strict
+separation. Shared vertices, noncoplanar pairs, and cross-operand
+intersection retain their existing handling.
+
+Choose any nonzero component of the first triangle's exact normal.
+Drop that coordinate from both faces, keeping the remaining two in cyclic
+order (drop X for YZ, Y for ZX, Z for XY). Projection is one-to-one on
+this plane. Preserve positive homogeneous weights. For each triangle use
+the sign of its own corresponding normal component as its interior sign.
+For each directed edge form the homogeneous line once from its projected
+endpoints. Evaluate the sign of its dot product with each projected
+opposite-face vertex. Use exact integer arithmetic with no division,
+rounding or tolerance. Keep line coefficients local to this pair.
+
+Accept the pair as disjoint as soon as all three signs for one edge are
+strictly opposite to the interior sign. A zero sign cannot prove separation
+on that edge. If no edge proves separation, run the existing vertex
+containment and proper edge-crossing checks in their original order.
+Preserve first diagnostics, source attribution, exact solids and rounded
+buffers, including repair retries.
+
 ### Exact intersection and boundary construction
 
 For a strict edge-plane crossing, weight each homogeneous endpoint
@@ -296,6 +322,17 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given disjoint coplanar triangles with overlapping coordinate boxes,
+  when tested in either winding and order on axial and oblique planes,
+  then a separating edge resolves the pair before containment checks.
+- Given a gap of 2⁻⁵⁰⁰, exact contact or an overlap of 2⁻⁵⁰⁰, when
+  validating coplanar triangles, then only the gap proves separation.
+  Containment, crossing and collinear contact retain their diagnostics.
+- Given pairs with shared indices or in different planes, when validating
+  then no projected separation can bypass their existing checks.
+- Given a sweep of coplanar triangles, when compared with the original
+  containment and crossing path, then all verdicts and diagnostics agree.
+
 - Given two incident faces, when sharing an edge in different planes
   or with coplanar opposite sides, then resolve the pair without the
   general intersection check even for reversed winding and narrow folds.
@@ -405,6 +442,10 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R117 | `solid-contacts.test.ts` — [GEO-R117] defers inconclusive and overlapping pairs to the general check |
 | GEO-R117 | `solid-contacts.test.ts` — [GEO-R117] matches the general checker around a shared vertex |
 | GEO-R117 | [GEO-R117] preserves exact, rounded and rejected boundaries |
+| GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] separates in either winding and order on all projections |
+| GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] distinguishes exact gaps, touches, overlaps and crossings |
+| GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] preserves shared and noncoplanar checks |
+| GEO-R118 | `solid-coplanar.test.ts` — [GEO-R118] matches the original checker on coplanar grids |
 
 ## Parity Notes
 
@@ -415,6 +456,16 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R118 with npm run check (1,411 passed,
+  21 skipped). All 400 placement operations matched the control with
+  projected separation disabled. All three fixture GLBs were identical.
+- 2026-12-28 — Implemented GEO-R118 using the planar line predicates.
+  Independent conformance review and all four targeted tests passed,
+  including 22,982 comparisons with the original checker.
+- 2026-12-28 — Approved GEO-R118 under ADR-0009 after self-review and
+  independent spec review. Strict separation in the common plane proves
+  disjointness without altering diagnostics for contact and overlap.
 
 - 2026-12-28 — Verified GEO-R117 after independent conformance review
   and npm run check (1,407 passed, 21 skipped). The comparison with the

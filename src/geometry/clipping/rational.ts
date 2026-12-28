@@ -68,7 +68,7 @@ export function midpoint(a: Point, b: Point): Point {
 
 // A cross product gives the line through two points. The dual construction
 // gives the point at which two nonparallel lines meet.
-function cross(a: Point, b: Point): Point {
+export function cross(a: Point, b: Point): Point {
   return { x: a.y * b.w - a.w * b.y, y: a.w * b.x - a.x * b.w, w: a.x * b.y - a.y * b.x };
 }
 // Error bound for the difference of two products of coordinate differences.
@@ -77,9 +77,11 @@ export function determinantError(x: number, y: number) {
   return 32 * (Number.EPSILON * (Math.abs(x) + Math.abs(y)) + Number.MIN_VALUE);
 }
 
-export function turn(a: Point, b: Point, c: Point) {
-  const line = cross(a, b);
+export function lineSide(line: Point, c: Point) {
   return sign(line.x * c.x + line.y * c.y + line.w * c.w);
+}
+export function turn(a: Point, b: Point, c: Point) {
+  return lineSide(cross(a, b), c);
 }
 export function intersection(a: Point, b: Point, c: Point, d: Point) {
   const { x, y, w } = cross(cross(a, b), cross(c, d));

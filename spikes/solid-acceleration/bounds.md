@@ -1,4 +1,4 @@
-# Diagonal bounds and shared triangles
+# Diagonal bounds and exact contact checks
 
 The engine now uses six extra projection directions after querying its
 axis-aligned bounding box (AABB) tree. This reduced the number of exact
@@ -140,8 +140,8 @@ boundary. All 3,627 common edges and 22,935 single-vertex contacts were
 resolved early. The remaining 7,316 pairs went through the general checker.
 Of those, 2,950 horizontal coplanar pairs without a shared vertex took
 about 0.75 seconds of the 1.03 seconds spent checking pairs in that audit.
-They are a useful target for further investigation. The rounded boundary
-resolved 27,213 of 34,037 pairs early and emitted the same 2,414 triangles.
+The rounded boundary resolved 27,213 of 34,037 pairs early and emitted
+the same 2,414 triangles.
 
 The `--compare-contacts` placement sweep compared exact solids, source
 attribution, buffers and diagnostics with the general checker alone.
@@ -150,6 +150,66 @@ rejections and 28 conversion rejections. All 280 available volume
 identities passed. The previous sweep at `5d7ab62` also matched for
 triangle counts, diagnostics and repair decisions, including 79 cases
 where diagonal replacement was attempted.
+
+## Coplanar pairs without shared vertices
+
+GEO-R118 addresses the remaining coplanar work after GEO-R117.
+For triangles in the same plane, dropping a coordinate with a nonzero
+normal component preserves intersection. Keeping the two other axes
+in cyclic order makes the corresponding normal component's sign the
+interior sign for each directed edge, even if the windings differ.
+
+The validator forms each projected line once per pair with the planar
+clipping predicates. Three strictly exterior vertices prove separation.
+It checks edges from both triangles and stops at the first proof. Contact
+or overlap still goes through the original diagnostic checks. This uses
+exact integers and positive homogeneous weights throughout, with no
+persistent cache. A gap of 2⁻⁵⁰⁰ remains distinguishable from contact
+even where binary64 rounds the vertices to the same point.
+
+The grid test compares 22,982 ordered pairs with overlapping coordinate
+bounds on four planes. The two paths agree on acceptance and the first
+error. The `--coplanar` benchmark and `--compare-coplanar` placement
+runner disable only the projected test in their controls. Both runs
+retain 18-DOP bounds and shared contact checks. The older `--contacts`
+and `--compare-contacts` controls disable both shortcuts.
+
+The 100 placements matched across all 400 operations, including exact
+solids, source data, emitted buffers and first diagnostics. The 351
+outputs, 21 construction rejections, 28 conversion rejections and 79
+diagonal repair attempts also match the sweep at `f4a0ca1`. All 280
+available volume identities passed.
+
+### Local timings
+
+For the isolated comparison, replay only final exact boundary pairs
+without shared indices that survive the spatial filter and are coplanar.
+Time the general checker, including coplanarity detection. All pairs
+in these three sets separated on a projected edge. Each time below is
+the mean of eight passes per mode, alternating the order.
+
+| Fixture | Pairs | Original (ms) | Projected (ms) |
+| --- | ---: | ---: | ---: |
+| Flange | 2,953 | 755.38 | 48.63 |
+| Manifold | 369 | 78.58 | 7.44 |
+| Sculpture | 28 | 6.74 | 0.62 |
+
+For complete builds, the first series had large timing swings (the
+flange control took 7.55 and 16.20 seconds). The figures below use two
+fresh series after the checks finished, four runs per mode in total.
+All three GLBs matched byte for byte in every series.
+
+| Fixture | Original mean (range), s | Projected mean (range), s |
+| --- | ---: | ---: |
+| Flange | 7.04 (5.95–7.83) | 5.23 (4.88–5.77) |
+| Manifold | 1.66 (1.51–2.05) | 1.60 (1.44–1.90) |
+| Sculpture | 0.302 (0.254–0.351) | 0.287 (0.253–0.319) |
+
+The flange took 26% less time on average. For the other two fixtures
+the differences are small relative to run-to-run variation. In one
+instrumented flange build, subdivision across the two cuts took 2.53 s
+and winding classification took 0.86 s. The 2,950 horizontal pairs in
+the final exact audit took 58 ms. Subdivision is the next area to profile.
 
 ## Replay
 
@@ -161,10 +221,13 @@ Run benchmarks sequentially.
 dir=$(mktemp -d)
 node --import tsx spikes/solid-acceleration/filter.mjs
 node --import tsx spikes/solid-acceleration/filter.mjs --contacts
+node --import tsx spikes/solid-acceleration/filter.mjs --coplanar
 node --import tsx spikes/solid-profile/run.mjs stages "$dir/stages" 1
 node --import tsx spikes/solid-acceleration/capture.mjs "$dir"
 node --import tsx spikes/solid-acceleration/candidates.mjs "$dir" flange manifold shadows
 node --import tsx spikes/solid-acceleration/adjacency.mjs "$dir"
+node --import tsx spikes/solid-acceleration/coplanar.mjs "$dir"
 node --import tsx spikes/solid-placements/run.mjs --compare > "$dir/placements.jsonl"
 node --import tsx spikes/solid-placements/run.mjs --compare-contacts > "$dir/contacts.jsonl"
+node --import tsx spikes/solid-placements/run.mjs --compare-coplanar > "$dir/coplanar.jsonl"
 ```
