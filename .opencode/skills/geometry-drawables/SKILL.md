@@ -85,6 +85,9 @@ before scanning for crossings.
 For GEO-R129, use indexedFaces for boundary and operand faces. Keep
 rounded XYZ reuse local to one build and compute diagonal projections
 from the original exact tuples.
+For GEO-R130, reuse only the barycentric factors for each exact local
+vertex and original corner triple within a single conversion. Continue
+interpolating attributes and transforming normals per occurrence.
 
 ## Model
 

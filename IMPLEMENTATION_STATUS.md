@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Conversion-local barycentric factors — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R130. Reuse factors for
+  identical source corner triples and local exact vertex references
+  within one conversion. Keep all attribute and normal handling per
+  occurrence. Ten focused tests and independent review passed.
+- npm run check passed (1,433 tests passed, 21 skipped). All 400
+  placement operations, 280 available volume checks and three GLBs
+  matched. See spikes/solid-acceleration/weights.md for timings.
+- Cached conversion medians fell 20–27% on the three cut models.
+  An uncut sphere had no clear change. Complete build measurements
+  varied with warmup. No fixed whole-build speedup established.
+- Next consider profiling spatial queries and exact plane distances.
+  No further changes selected. WebGPU stays deferred.
+- Local library only. Existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Updated solid CPU profile — 2026-12-28
 
 - Profiled a863c48 across 39 timed builds. No engine or spec changes.
@@ -23,8 +42,6 @@
   a speedup. Test overhead and identical outputs before adopting.
 - WebGPU remains deferred. Local measurements only. Existing unrelated
   untracked spikes and workspace traceability edit left untouched.
-
-## Historical handovers
 
 ### Indexed face coordinates — 2026-12-28
 

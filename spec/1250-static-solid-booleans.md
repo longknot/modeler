@@ -68,6 +68,7 @@ source operands on the result.
 - **GEO-R127** (MUST) Subdivision MUST filter open-segment membership and proper crossing candidates by both exact rank orders below before evaluating the remaining exact predicates.
 - **GEO-R128** (MUST) Subdivision MUST check surviving segment pairs in the existing-edge-first order below, preserving insertion order, ordered fragments and diagnostics.
 - **GEO-R129** (MUST) Each indexed solid face build MUST convert each referenced vertex index to binary64 XYZ at most once for axis-aligned bounds, preserving exact geometry and validation order.
+- **GEO-R130** (MUST) Within one solid buffer conversion, compute barycentric factors only once per original ordered source corner triple and exact output vertex identity pair, preserving all per-corner attributes and diagnostics.
 
 ## Grammar and Interface
 
@@ -417,6 +418,18 @@ away. Preserve legacy material IDs and remap nonlegacy materials by
 source mesh and ID in first-use order. Write non-indexed Float32 XYZ1,
 normals, colors and weights, Uint16 bone slot zero and no primitive ranges.
 
+For GEO-R130 use reference identity of the source corners tuple and
+the local exact vertex tuple selected by the surviving index. On
+first use compute the existing three factors in original corner order,
+checking nonnegative exact subareas before binary64 rounding. Keep
+only successful results and reuse them only for the same pair during
+this call. Never merge by position, rounded coordinates or face
+number alone. Discard all entries on return or failure. Continue to
+read each corner's own attribute streams and apply reversal, placement,
+normal fallback and material handling per occurrence. Preserve traversal
+order and the first GEO-E011 diagnostic, including Outside source
+triangle. Empty results require no factors.
+
 Convert Cartesian rational coordinates to nearest binary64 then Float32.
 Only when endpoints round to identical XYZ may an edge contract. Require
 two incident faces and precisely their two opposite vertices as common
@@ -492,6 +505,14 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given a cut with repeated vertex references within and across source
+  triangles, when converting twice, then evaluate one factor triple per
+  distinct pair in each call, preserving the original face-specific
+  colors and weights and identical buffers on repeat conversion.
+- Given a later source triangle excluding an already visited vertex,
+  when converting, then report GEO-E011 Outside source triangle
+  without emitting partial buffers or affecting another conversion.
 
 - Given adjacent indexed triangles with distinct exact coordinates
   rounding to the same binary64 value, when building faces twice,
@@ -703,6 +724,8 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R128 | `solid-subdivision.test.ts` — [GEO-R128] tests the newest blocking line first |
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] reuses Cartesian coordinates only within one indexed face build |
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] retains lazy conversion and first face errors |
+| GEO-R130 | [GEO-R130] reuses factors per source and vertex within one conversion |
+| GEO-R130 | [GEO-R130] preserves outside-source errors at shared vertices |
 
 ## Parity Notes
 
@@ -713,6 +736,23 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R130 with npm run check (1,433 passed,
+  21 skipped). The [comparison](../spikes/solid-acceleration/weights.md)
+  matched all 400 placement operations, three GLBs and all buffers
+  in four fixture replays against direct evaluation.
+
+- 2026-12-28 — Implemented GEO-R130 with a per-conversion table keyed
+  by source corner triple and vertex references. Ten focused tests
+  and independent conformance review passed.
+
+- 2026-12-28 — Approved GEO-R130 under ADR-0009 after self-review and
+  independent review. Exact factors depend only on the two immutable
+  inputs. Source attributes and placement remain occurrence-specific.
+
+- 2026-12-28 — Proposed GEO-R130 after replaying identical factor
+  requests from the three profiled models. Keep interpolation local
+  to protect source seams and conversion lifetime.
 
 - 2026-12-28 — Verified GEO-R129 with npm run check (1,431 tests
   passed, 21 skipped). The [face replay](../spikes/solid-acceleration/xyz.md)

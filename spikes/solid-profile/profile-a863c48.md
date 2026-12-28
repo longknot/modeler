@@ -74,6 +74,9 @@ of the short sculpture captures. Inlining can omit caller frames.
 
 ## Next experiment
 
+See the [completed barycentric reuse experiment](../solid-acceleration/weights.md)
+for timings and validation.
+
 In [buffer conversion](../../src/geometry/solids/buffers.ts), each output
 corner recomputes barycentric weights from an exact output vertex and
 its source triangle. A separate untimed run counted these pairs by

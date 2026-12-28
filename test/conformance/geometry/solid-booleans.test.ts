@@ -648,3 +648,61 @@ it('[GEO-R126] reduces retained Boolean endpoints only once', () => {
     reduction.mockRestore();
   }
 });
+
+it('[GEO-R130] reuses factors per source and vertex within one conversion', () => {
+  function marked(source: string) {
+    const m = capture(source);
+    const colors = m.indices.flatMap((id, i) => [
+      (exact.at(m.positions, id)[0] + 4) / 8,
+      Math.floor(i / 3) / 16,
+      0,
+      1,
+    ]);
+    const weights = m.indices.flatMap((id) => [...exact.at(m.positions, id), 1]);
+    return ok(prepareSolid({ ...m, colors, weights }));
+  }
+  const part = apply('difference', marked(box()), marked(box(-1, -1, -1, 2, 2, 4)));
+  const pairs = new Map<exact.Points, Set<number>>();
+  for (const [i, face] of part.faces.entries()) {
+    const t = exact.at(part.sources, i).corners;
+    const ids = pairs.get(t) ?? new Set<number>();
+    for (const id of face) ids.add(id);
+    pairs.set(t, ids);
+  }
+  const count = [...pairs.values()].reduce((sum, ids) => sum + ids.size, 0);
+  expect(count).toBeLessThan(part.faces.length * 3);
+  expect(count).toBeGreaterThan(part.vertices.length);
+  // Only the factor evaluation requests the exact normal of the original triple.
+  const normals = vi.spyOn(exact, 'normal');
+  try {
+    const first = ok(solidBuffers(part));
+    expect(ok(solidBuffers(part))).toEqual(first);
+    expect(normals.mock.calls.filter(([t]) => pairs.has(t))).toHaveLength(2 * count);
+    expect(first.positions.length).toBe(part.faces.length * 12);
+    for (let i = 0; i < first.positions.length; i += 4) {
+      const src = exact.at(part.sources, Math.floor(i / 12));
+      expect(first.colors[i]).toBe((Number(first.positions[i]) + 4) / 8);
+      expect(first.colors[i + 1]).toBe(src.face / 16);
+      expect(first.weights.slice(i, i + 4)).toEqual(first.positions.slice(i, i + 4));
+    }
+  } finally {
+    normals.mockRestore();
+  }
+});
+
+it('[GEO-R130] preserves outside-source errors at shared vertices', () => {
+  const part = from(box());
+  const outside: exact.Points = [
+    exact.exactPoint([100, 0, 0]),
+    exact.exactPoint([101, 0, 0]),
+    exact.exactPoint([100, 1, 0]),
+  ];
+  const sources = part.sources.map((src, i) =>
+    i === part.sources.length - 1 ? { ...src, corners: outside } : src,
+  );
+  expect(solidBuffers({ ...part, sources })).toEqual({
+    ok: false,
+    diagnostics: [{ code: 'GEO-E011', message: 'Outside source triangle' }],
+  });
+  expect(solidBuffers(part).ok).toBe(true);
+});

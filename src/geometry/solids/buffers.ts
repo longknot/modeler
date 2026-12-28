@@ -119,6 +119,24 @@ function barycentric(t: Points, p: Tuple) {
   return [...binary64({ x, y, w }), binary64({ x: z, y: 0n, w })[0]];
 }
 
+// Only factors are shared. A vertex at a seam has a different basis on each side.
+function factorLookup() {
+  const sources = new Map<Points, Map<Tuple, number[]>>();
+  return (t: Points, p: Tuple) => {
+    let vertices = sources.get(t);
+    if (!vertices) {
+      vertices = new Map();
+      sources.set(t, vertices);
+    }
+    let factors = vertices.get(p);
+    if (!factors) {
+      factors = barycentric(t, p);
+      vertices.set(p, factors);
+    }
+    return factors;
+  };
+}
+
 // Source corners and interpolation stay local. Only the boundary used
 // for orientation, diagonal selection and Float32 checks is placed.
 function placed(s: Solid, frame?: Frame): Surface {
@@ -152,6 +170,7 @@ export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
     const colors: number[] = [];
     const materialTable: SurfaceMaterial[] = [];
     const materialIds: number[] = [];
+    const lookup = factorLookup();
     const tables = new Map<IntermediateGeometry, Map<number, number>>();
     for (const i of sourceIds) {
       const f = at(input, i);
@@ -168,7 +187,7 @@ export function solidBuffers(s: Solid, frame?: Frame): Result<GeometryBuffers> {
       }
       const outward = direction(normal(corners(points, f)));
       for (const j of f) {
-        const factors = barycentric(src.corners, at(s.vertices, j));
+        const factors = lookup(src.corners, at(s.vertices, j));
         const interpolate = (values: readonly number[], size: number, k: number) =>
           factors.reduce((sum, w, h) => sum + w * at(values, (face * 3 + h) * size + k), 0);
         positions.push(...at(xyz, j), 1);

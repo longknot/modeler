@@ -65,6 +65,7 @@ export async function comparisonControl(prefix) {
     'subdivision',
     'ranks',
     'xyz',
+    'weights',
     'parity',
     'signs',
     'section',
@@ -73,6 +74,7 @@ export async function comparisonControl(prefix) {
   assert(flags.length <= 1, 'Select one comparison mode');
   const [mode] = flags;
   if (!mode) return;
+  if (mode === 'weights') return import('./weights-control.mjs');
   if (mode === 'xyz') return import('./xyz-control.mjs');
   if (mode === 'order') return import('./order-control.mjs');
   if (mode === 'signs') return signControl();
