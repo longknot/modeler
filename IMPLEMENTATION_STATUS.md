@@ -5,6 +5,22 @@
 
 ## Handover
 
+### Boolean gallery examples — 2026-12-28
+
+- Playground 83d7d58 adds Boolean Basics, Machined Flange, Pipe
+  Junction and The Shadow Sculptor under SPEC-0830. No engine changes.
+  Camera splines have matching start and end poses. A cyclic camera
+  with a target failed the retention check, so these use ordinary splines.
+- Verified both solid kernels and the four cards in Chromium WebGL2
+  with SwiftShader. The heart becomes a spade at eight seconds.
+  Both check suites passed (library 1,452 passed, 21 skipped,
+  playground 246 passed, 17 skipped and three tracer checks passed).
+  Workspace traceability passed and now includes GEO-R138.
+- Local only. Keep the existing tree-walk, gallery and spike edits
+  separate. Further examples such as a Steinmetz solid are optional.
+
+## Historical handovers
+
 ### Solid wall shading — 2026-12-28
 
 - Independent reviews and npm run check passed (1,452 passed,
@@ -23,8 +39,6 @@
   The tolerances cannot bound arbitrary ill-conditioned fragments.
 - Local library work only. Keep the existing workspace traceability,
   playground edits and untracked spikes separate. No release or push.
-
-## Historical handovers
 
 ### Playground solid kernels — 2026-12-28
 
