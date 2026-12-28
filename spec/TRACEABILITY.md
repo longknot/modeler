@@ -791,3 +791,6 @@
 | RND-R226 | 1140-scene-mdg-modules.md | Verified | webapp | External ownership; not audited |
 | RND-R227 | 1150-module-namespaces.md | Verified | webapp | External ownership; not audited |
 | RND-R228 | 1150-module-namespaces.md | Verified | webapp | External ownership; not audited |
+| RND-R229 | 1280-playground-solid-kernel.md | Verified | webapp | External ownership; not audited |
+| RND-R230 | 1280-playground-solid-kernel.md | Verified | webapp | External ownership; not audited |
+| RND-R231 | 1280-playground-solid-kernel.md | Verified | webapp | External ownership; not audited |

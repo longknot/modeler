@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Playground solid kernels — 2026-12-28
+
+- Integrated SPEC-1270 in the playground under SPEC-1280. Preview →
+  Solids offers Native by default and Manifold via ?solidKernel=manifold.
+  The playground serves pinned 3.4.1 assets from the sibling library
+  installation. Publish library changes first or pin a compatible revision.
+- Both npm run check suites passed (library 1,448 passed and 21 skipped,
+  playground 242 passed and 17 skipped plus 3 tracer checks). Nine selected
+  native Chrome tests and both Pages mounts passed. The first software
+  Pages run was interrupted. The Vite dev server compiled the flange.
+- Changed the library README recess radius to .47 because .5 can trigger
+  native GEO-E011. The comparison test checks that error remains visible.
+  Evaluate precision and performance before reconsidering the default.
+- Local changes only. Leave unrelated gallery, tree-walk, README,
+  traceability and untracked spike work intact. No deployment.
+
+## Historical handovers
+
 ### Selectable solidKernel and on-demand compilation — 2026-12-28
 
 - Implemented SPEC-1270 in the library. Default native, explicit manifold
@@ -26,8 +44,6 @@
   Actual embedded clients remain untested. No playground change, version
   bump or publication. Existing workspace traceability edit and unrelated
   untracked spikes left untouched.
-
-## Historical handovers
 
 ### On-demand Manifold browser experiment — 2026-12-28
 

@@ -207,7 +207,7 @@ rule PART = difference(solid(BLANK), solid(TOOL))
 rule BLANK { MOVETO {z -.22} LINETO(DISK) {z .44} }
 rule TOOL { MOVETO {z .09} LINETO(RIM) {z .32} }
 rule DISK {24*{rz 15} VERTEX {x 1} CLOSE CAP}
-rule RIM {16*{rz 22.5} VERTEX {x .5} CLOSE CAP}
+rule RIM {16*{rz 22.5} VERTEX {x .47} CLOSE CAP}
 ```
 
 Wrap a static, closed 3D rule in `solid(...)`. Use `union`, `intersect`
