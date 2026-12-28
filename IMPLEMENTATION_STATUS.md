@@ -5,6 +5,19 @@
 
 ## Handover
 
+### Mandala gallery cleanup — 2026-12-28
+
+- Playground 8196ba8 retains The Rose Engine unchanged as the sole
+  Mandala entry under SPEC-0830. Removed ten other cards and retired
+  sample assets, including three extra Astral Relief variants.
+- Verified the filter and deep link in Chromium. Playground check
+  passed (236 passed, 17 skipped and three tracer checks passed).
+  Workspace traceability passed. No library behavior changed.
+- Local only. Keep the pending Yggdrasil, tree-walk and spike work
+  separate. No further gallery cleanup scheduled.
+
+## Historical handovers
+
 ### Boolean gallery examples — 2026-12-28
 
 - Playground 51954ed updates The Shadow Sculptor to eight steps per
@@ -24,8 +37,6 @@
   Workspace traceability passed and now includes GEO-R138.
 - Local only. Keep the existing tree-walk, gallery and spike edits
   separate. Further examples such as a Steinmetz solid are optional.
-
-## Historical handovers
 
 ### Solid wall shading — 2026-12-28
 
