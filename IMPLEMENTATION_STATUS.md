@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Solid acceleration and triangulation study — 2026-12-28
+
+- Tested the ideas in the workspace acceleration note in a library-only
+  spike. See spikes/solid-acceleration/README.md for timings and replay.
+  No production, dependency or specification changes.
+- Retriangulating the 188-face blank changed peak incidence from 49
+  to 12 and reduced final AABB candidates from 90,926 to 46,836.
+  Rebuilding the drilled flange as 600 faces before the second cut
+  reduced the final exact candidates to 23,969. The two-cut benchmark
+  from prepared operands through checked Float32 output went from
+  15.15 s to 5.47 s median with both merging and diagonal bounds.
+- Flat-attribute experiments checked exact oriented region outlines,
+  materials, volumes, shell topology and Float32 conversion. Diagonal
+  filtering alone kept identical GLBs on three fixtures. npm run
+  check passed (1,397 passed, 21 skipped).
+- Next test alternative cap layout on eligible constant-attribute
+  convex solids against the placement sweep. Preserve source seams.
+  Arbitrary interpolation and full late triangulation remain open.
+  Local research only. Leave existing untracked spikes and the
+  workspace traceability edit untouched.
+
+## Historical handovers
+
 ### Flange validation cost experiment — 2026-12-27
 
 - Measured the counterbored flange at d280551 with four interleaved
@@ -26,8 +49,6 @@
   from identical exports on this one fixture.
 - Local measurement only. Leave unrelated workspace traceability
   edits and untracked spikes alone.
-
-## Historical handovers
 
 ### Counterbored flange CPU profile — 2026-12-27
 
