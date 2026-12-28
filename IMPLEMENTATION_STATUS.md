@@ -5,6 +5,22 @@
 
 ## Handover
 
+### Gallery category consolidation — 2026-12-28
+
+- Playground 642065b moves Knots and Tendrils from Legacy into Experimental
+  under SPEC-0830. The gallery retains all 164 models and original previews.
+  Test fixtures remain independent. Old playground query links resolve to
+  the new paths. Direct static asset URLs now use samples/experimental/.
+- Chromium verified both old links and both cards under Experimental
+  (13 entries). Both project checks passed with 1,452 library tests, 247
+  playground tests and three tracer checks. Workspace traceability passed.
+  Run playground checks separately on busy machines to avoid timing out
+  the gallery metadata check.
+- Local only. No library runtime changes, outstanding decisions or further
+  category changes planned. Preserve the unrelated untracked spike folders.
+
+## Historical handovers
+
 ### Showcase walkthrough and games — 2026-12-28
 
 - Playground bbc563b integrates the existing Yggdrasil walkthrough and adds
@@ -22,8 +38,6 @@
 - Local commits only. No library runtime changes or open decisions.
   Physical GPU and touch-device checks remain optional before release.
   Leave unrelated untracked spike directories alone.
-
-## Historical handovers
 
 ### Mandala gallery cleanup — 2026-12-28
 
