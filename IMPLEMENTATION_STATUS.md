@@ -7,6 +7,12 @@
 
 ### Boolean gallery examples — 2026-12-28
 
+- Playground 51954ed updates The Shadow Sculptor to eight steps per
+  BEZIERTO segment and refreshes the gallery assets. The isolated
+  solid-shadows.mdg fixture still uses the original polygons. Chromium
+  WebGL2 checks with both kernels confirmed the heart, intermediate
+  view and spade at 0, 4 and 8 seconds and an identical return at 16.
+  Both check suites and workspace traceability passed on rerun.
 - Playground 83d7d58 adds Boolean Basics, Machined Flange, Pipe
   Junction and The Shadow Sculptor under SPEC-0830. No engine changes.
   Camera splines have matching start and end poses. A cyclic camera
