@@ -13,7 +13,10 @@ export function lineSide(line, p) {
 }
 
 async function replay() {
-  assert(process.argv.includes('--ranks'), 'Pass --ranks to select the previous XYZ-only version');
+  assert(
+    process.argv.includes('--ranks') || process.argv.includes('--turns'),
+    'Pass --ranks or --turns',
+  );
   const count = process.argv.includes('--counts');
   const path = new URL('../../src/geometry/solids/subdivision.ts', import.meta.url).href;
   const hook =
@@ -67,7 +70,7 @@ async function replay() {
           name,
           group,
           inputs.length,
-          fn === original ? 'original' : 'ranks',
+          control.modes[fn === original ? 0 : 1],
           count ? turns : elapsed.toFixed(2),
         );
       }

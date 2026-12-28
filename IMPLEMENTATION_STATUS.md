@@ -5,6 +5,23 @@
 
 ## Handover
 
+### Face-local turn reuse — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R133. Store all six point
+  orders on a turn miss, reusing the existing table. Independent
+  review and seven focused tests passed.
+- npm run check passed (1,436 passed, 21 skipped). Ordered triangles,
+  all 400 placement operations, 280 available volume checks and three
+  GLBs matched. See spikes/solid-acceleration/turns.md.
+- Subdivision replay medians fell 22–25%. Complete builds varied
+  from −1.6% to +2.9%. No consistent overall speedup established.
+- Next consider measuring candidate rejection costs on the two
+  largest flange faces. They still account for 46.6% of fresh tests.
+- Local library only. Pre-existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Solid CPU profile after predicate changes — 2026-12-28
 
 - Profiled 93459a0 across 39 timed builds. Source and GLB hashes,
@@ -19,8 +36,6 @@
   Measure additional table writes before adopting this approach.
 - Local library only. Pre-existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Spatial queries and exact plane distances — 2026-12-28
 

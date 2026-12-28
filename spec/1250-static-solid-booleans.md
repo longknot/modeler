@@ -71,6 +71,7 @@ source operands on the result.
 - **GEO-R130** (MUST) Within one solid buffer conversion, compute barycentric factors only once per original ordered source corner triple and exact output vertex identity pair, preserving all per-corner attributes and diagnostics.
 - **GEO-R131** (MUST) Compare solid boxes with one bounds lookup per operand and an ordered scan ending at the first strictly disjoint interval.
 - **GEO-R132** (MUST) Omit zero-normal coordinate terms from exact plane distances while preserving the full signed integer result.
+- **GEO-R133** (MUST) Within one face subdivision, evaluate the exact turn at most once per unordered triple of distinct local point indices, preserving ordered fragments and diagnostics.
 
 ## Grammar and Interface
 
@@ -369,6 +370,14 @@ original 3D side test. Reuse each requested directed line within this
 face. Memoize exact turn signs, including zero, locally to the subdivision.
 Do not round coordinates for these decisions.
 
+For GEO-R133, if the winding-adjusted turn of (i, j, k) is s, reuse
+s for (j, k, i) and (k, i, j), and -s for (j, i, k), (i, k, j)
+and (k, j, i). A cached collinear result is zero in all orders and
+is distinct from a missing result. A repeated point gives zero.
+Keep this reuse within one subdivision, build directed lines only
+when required for a fresh test, and leave the order of constraints,
+diagonals, triangle emission and the first failure unchanged.
+
 Rank the unique points by exact lexicographic XYZ order, comparing
 positive-weight homogeneous coordinates by cross multiplication.
 Every strict interior point of a segment lies strictly between its
@@ -520,6 +529,12 @@ and parity classification to 64 deterministic ray directions per sample.
 A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
+
+- Given a split face with collinear and noncollinear triples visited
+  in different orders, when subdividing in each winding, then perform
+  one exact side evaluation per requested unordered distinct triple
+  within each call and return the same ordered original corners as
+  before. Crossing constraints still fail at the first blocker.
 
 - Given touching XYZ or diagonal intervals followed by a strict gap,
   when testing separation, then fetch each array once, detect the gap
@@ -743,13 +758,14 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R126 | `solid-booleans.test.ts` — [GEO-R126] reduces retained Boolean endpoints only once |
 | GEO-R127 | `solid-subdivision.test.ts` — [GEO-R127] preserves exact secondary ties and sub-ulp crossings |
 | GEO-R127, GEO-R128 | `solid-subdivision.test.ts` — [GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments |
-| GEO-R128 | `solid-subdivision.test.ts` — [GEO-R128] tests the newest blocking line first |
+| GEO-R128, GEO-R133 | `solid-subdivision.test.ts` — [GEO-R128] [GEO-R133] tests the newest blocking line first |
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] reuses Cartesian coordinates only within one indexed face build |
 | GEO-R129 | `solid-spatial.test.ts` — [GEO-R129] retains lazy conversion and first face errors |
 | GEO-R130 | [GEO-R130] reuses factors per source and vertex within one conversion |
 | GEO-R130 | [GEO-R130] preserves outside-source errors at shared vertices |
 | GEO-R131 | `solid-predicates.test.ts` — [GEO-R131] scans closed intervals once through the first gap |
 | GEO-R132 | `solid-predicates.test.ts` — [GEO-R132] skips inactive coordinates and keeps exact plane weights |
+| GEO-R133 | `solid-subdivision.test.ts` — [GEO-R133] evaluates each unordered triple once per subdivision |
 
 ## Parity Notes
 
@@ -760,6 +776,21 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R133 with npm run check (1,436 passed,
+  21 skipped). The [comparison](../spikes/solid-acceleration/turns.md)
+  matched ordered subdivisions, all 400 operations and three GLBs.
+
+- 2026-12-28 — Implemented GEO-R133 using the existing face-local
+  sign table. Independent conformance review and all seven focused
+  subdivision tests passed.
+
+- 2026-12-28 — Approved GEO-R133 under ADR-0009 after self-review and
+  independent review. Exact determinant symmetry applies to each
+  local projection and preserves the original winding and checks.
+
+- 2026-12-28 — Proposed GEO-R133 after a replay found that caching
+  equivalent orientations reduced subdivision time on three models.
 
 - 2026-12-28 — Verified GEO-R131 and GEO-R132 with npm run check
   (1,435 passed, 21 skipped). The [replay](../spikes/solid-acceleration/predicates.md)

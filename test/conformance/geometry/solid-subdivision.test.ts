@@ -171,7 +171,7 @@ it('[GEO-R127] [GEO-R128] prunes dense cuts without changing ordered fragments',
   }
 });
 
-it('[GEO-R128] tests the newest blocking line first', () => {
+it('[GEO-R128] [GEO-R133] tests the newest blocking line first', () => {
   const face = triangle([xy(0, 0), xy(20, 0), xy(0, 20)]);
   const cuts = [
     [xy(1, 2), xy(8, 2)],
@@ -189,6 +189,37 @@ it('[GEO-R128] tests the newest blocking line first', () => {
       [vertical, { x: 1n, y: 4n, w: 1n }],
       [vertical, { x: 8n, y: 4n, w: 1n }],
     ]);
+  } finally {
+    side.mockRestore();
+  }
+});
+
+it('[GEO-R133] evaluates each unordered triple once per subdivision', () => {
+  const a = xy(0, 0);
+  const b = xy(6, 0);
+  const c = xy(0, 6);
+  const r = xy(3, 0);
+  const side = vi.spyOn(planar, 'lineSide');
+  try {
+    for (const reverse of [false, true]) {
+      side.mockClear();
+      const face = triangle(reverse ? [a, c, b] : [a, b, c]);
+      const parts = subdivide(face, [], [r]);
+      expect(indices(parts, [a, b, c, r])).toEqual(
+        reverse
+          ? [
+              [0, 2, 3],
+              [2, 1, 3],
+            ]
+          : [
+              [0, 3, 2],
+              [1, 2, 3],
+            ],
+      );
+      // All four triples are visited. Only the split edge is collinear.
+      expect(side).toHaveBeenCalledTimes(4);
+      expect(side.mock.results.filter((r) => r.value === 0)).toHaveLength(1);
+    }
   } finally {
     side.mockRestore();
   }

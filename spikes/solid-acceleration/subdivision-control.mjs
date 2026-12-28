@@ -8,10 +8,13 @@ import { referenceModule } from './reference.mjs';
 
 const path = 'src/geometry/solids/subdivision.ts';
 const ranks = process.argv.some((arg) => arg === '--ranks' || arg === '--compare-ranks');
-const revision = ranks
-  ? '58ed6a3f04874b69843cf7b3dfb5fed4f4bdb30f'
-  : '2cb893d512890d7fe699f56d5534f879d2110e6a';
-export const modes = ['original', ranks ? 'ranks' : 'projected'];
+const turns = process.argv.some((arg) => arg === '--turns' || arg === '--compare-turns');
+const revision = turns
+  ? 'ab7d3271f2b34e5366b7a933d32035148a8a822d'
+  : ranks
+    ? '58ed6a3f04874b69843cf7b3dfb5fed4f4bdb30f'
+    : '2cb893d512890d7fe699f56d5534f879d2110e6a';
+export const modes = ['original', turns ? 'turns' : ranks ? 'ranks' : 'projected'];
 const { subdivide: original } = await referenceModule(revision, path);
 
 export let subdivide = projected;

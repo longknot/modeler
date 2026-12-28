@@ -39,7 +39,16 @@ export function subdivide(face: Face, hits: Tuple[][], rim: readonly Tuple[]): P
     if (known) return known - 2;
     lines[edge] ??= lineThrough(at(projected, i), at(projected, j));
     const result = winding * lineSide(lines[edge], at(projected, k));
-    directions[index] = 2 + result;
+    // Cyclic permutations preserve orientation. Swapping two points
+    // negates it. Bias both signs by 2 so a collinear hit is not a miss.
+    const forward = 2 + result;
+    const reverse = 2 - result;
+    directions[index] = forward;
+    directions[(j * n + k) * n + i] = forward;
+    directions[(k * n + i) * n + j] = forward;
+    directions[(j * n + i) * n + k] = reverse;
+    directions[(i * n + k) * n + j] = reverse;
+    directions[(k * n + j) * n + i] = reverse;
     return result;
   }
   // The first differing XYZ coordinate varies strictly along a segment.

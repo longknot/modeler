@@ -92,6 +92,9 @@ interpolating attributes and transforming normals per occurrence.
 For GEO-R131 and GEO-R132, scan closed bounds by index up to the
 first strict gap. Skip zero-normal coordinates in plane distances
 and keep the exact scale used for section interpolation.
+For GEO-R133, memoize the three cyclic orders of each face-local turn
+with the same sign and the three reversed orders with the opposite
+sign. Cache zero in every order and create projected lines lazily.
 
 ## Model
 
