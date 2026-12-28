@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Exact contact validation for adjacent triangles — 2026-12-28
+
+- Implemented and verified SPEC-1250 GEO-R117. Boundary checks now
+  prove legal shared-edge and shared-vertex contacts using exact signs
+  and use the general checker for all inconclusive pairs. Applied to
+  prepared, intermediate, rounded and retried boundaries. Cross-operand
+  intersection, spatial bounds, topology checks and APIs are unchanged.
+- See spikes/solid-acceleration/bounds.md for replay. Across two runs
+  per mode the mean compile time fell from 7.73 to 5.50 seconds for
+  the flange, 2.25 to 1.49 for the manifold and 0.345 to 0.237 for
+  the sculpture. All three GLBs matched byte for byte.
+- npm run check passed (1,407 passed, 21 skipped). The placement
+  runner's --compare-contacts mode matched all 400 operations, including
+  351 outputs and 49 failures. All 280 available volume checks passed.
+  The incident-pair experiment checked 6,972 cases with 1,068 rejections.
+- Next investigate exact coplanar checks for pairs without shared
+  vertices. The 2,950 horizontal pairs in the final exact flange audit
+  consumed about 0.75 seconds of its 1.03 seconds of pair checks.
+  Preserve strict endpoint handling and first diagnostics.
+- Local library work only. Unrelated spikes and the existing workspace
+  traceability edit remain untouched.
+
+## Historical handovers
+
 ### Solid triangle bounds and adjacency study — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R116. FaceIndex.pairs refines
@@ -26,8 +50,6 @@
   validation, including rounded conversion and retries.
 - Local library work only. Unrelated spikes and the existing workspace
   traceability edit remain untouched.
-
-## Historical handovers
 
 ### Checked Earcut for single-loop caps — 2026-12-28
 

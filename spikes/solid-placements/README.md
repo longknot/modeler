@@ -67,6 +67,11 @@ volumes, shells, output buffers and diagnostics directly. Reserve this
 mode for correctness checks since it reads lazy volumes for comparison
 and retains both runs in memory per placement.
 
+Use `--compare-contacts` instead to retain 18-DOP filtering in both runs
+and compare GEO-R117 against the full triangle check on every candidate.
+The comparison covers intermediate boundaries and rounded output, including
+unsuccessful conversions and repair retries.
+
 To print the two input grammars for a case, use the same fixture generator.
 
 ```sh

@@ -3,6 +3,8 @@ import * as rational from '../../../src/geometry/clipping/rational.js';
 import { prepareConvexProfile } from '../../../src/geometry/convex.js';
 import { buildIntermediateGeometry } from '../../../src/geometry/index.js';
 import { indexGeometry } from '../../../src/geometry/intermediate.js';
+import * as contacts from '../../../src/geometry/solids/contacts.js';
+import * as diagonals from '../../../src/geometry/solids/diagonals.js';
 import * as exact from '../../../src/geometry/solids/exact.js';
 import {
   type Result,
@@ -595,3 +597,39 @@ it('[GEO-R116] matches unrefined boundary and cross-operand scans', () => {
     pairs.mockRestore();
   }
 });
+
+it('[GEO-R117] preserves exact, rounded and rejected boundaries', () => {
+  const ball = (pose: string) => from(`startshape MAIN\nrule MAIN { BALL {${pose}} }`);
+  const repaired = apply('intersect', ball(''), ball('x .5'));
+  const check = vi.spyOn(contacts, 'sharedContact');
+  const retry = vi.spyOn(diagonals, 'repairDiagonals');
+  function run() {
+    const a = from(box());
+    const b = from(box(-1, -1, 1, 2, 2, 2));
+    const cut = apply('difference', a, b);
+    const gap = apply('union', a, from(box(2 + 2 ** -30)));
+    const invalid = prepareSolid(mesh([...cube.slice(0, 7), [0.5, -0.5, 2]], closed));
+    return {
+      cut,
+      volume: cut.volume,
+      output: solidBuffers(cut),
+      invalid,
+      unsafe: solidBuffers(gap),
+      repaired: solidBuffers(repaired),
+    };
+  }
+  try {
+    const filtered = run();
+    expect(filtered.output.ok).toBe(true);
+    expect(filtered.invalid).toMatchObject({ ok: false, diagnostics: [{ code: 'GEO-E010' }] });
+    expect(filtered.unsafe).toMatchObject({ ok: false, diagnostics: [{ code: 'GEO-E011' }] });
+    expect(filtered.repaired.ok).toBe(true);
+    expect(retry).toHaveBeenCalledWith(repaired, expect.anything(), expect.anything());
+    expect(check.mock.results.some((r) => r.value === true)).toBe(true);
+    check.mockReturnValue(false);
+    expect(run()).toEqual(filtered);
+  } finally {
+    check.mockRestore();
+    retry.mockRestore();
+  }
+}, 30000);

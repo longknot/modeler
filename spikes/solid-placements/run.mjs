@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { generalOnly, interceptContacts } from '../solid-acceleration/contact-control.mjs';
 import { measure } from '../solid-acceleration/diagonal.mjs';
 import { cases, source } from './cases.mjs';
 import * as observer from './observe.mjs';
 
+const contacts = process.argv.includes('--compare-contacts');
+const finish = contacts && interceptContacts();
 const buffers = new URL('../../src/geometry/solids/buffers.ts', import.meta.url).href;
 let linked = false;
 const hooks = registerHooks({
@@ -17,6 +20,7 @@ const { prepareSolid, combineSolids, solidBuffers } = await import(
   '../../src/geometry/solids/index.ts'
 );
 hooks.deregister();
+if (finish) finish();
 assert(linked, 'Cannot observe the library diagonal repair');
 const { buildIntermediateGeometry } = await import('../../src/geometry/index.ts');
 const { stream } = await import('../../test/conformance/geometry/linerule-helpers.ts');
@@ -105,8 +109,8 @@ function run({ id, a, b, pose }, evidence) {
   return { ...row, results, identities };
 }
 assert.equal(new Set(cases.map((c) => c.id)).size, 100);
-const compare = process.argv.includes('--compare');
-const filter = process.argv.slice(2).find((arg) => arg !== '--compare');
+const compare = contacts || process.argv.includes('--compare');
+const filter = process.argv.slice(2).find((arg) => !arg.startsWith('--compare'));
 const selected = cases.filter((c) => !filter || c.id === filter || c.id.startsWith(`${filter}/`));
 assert(selected.length, 'Expected a pair or a pair/placement ID');
 for (const c of selected) {
@@ -116,7 +120,8 @@ for (const c of selected) {
     // Compare values directly, including BigInts, source provenance and
     // typed arrays. V8 serialization can vary with internal array storage.
     const reference = [];
-    const baseline = measure('boxes', () => run(c, reference));
+    const replay = () => run(c, reference);
+    const baseline = contacts ? generalOnly(replay) : measure('boxes', replay);
     assert.deepEqual(row.preparation, baseline.preparation);
     assert.deepEqual(row.identities, baseline.identities);
     assert.deepEqual(evidence, reference, c.id);

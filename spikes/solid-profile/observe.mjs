@@ -70,6 +70,7 @@ function watch(name, fn) {
     };
   if (name === 'checkPair')
     return (a, b) => {
+      contact = 'shared'; // meet overwrites this on the general path.
       const start = performance.now();
       fn(a, b);
       const ms = performance.now() - start;

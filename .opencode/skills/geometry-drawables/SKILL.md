@@ -56,6 +56,9 @@ conversion. Keep ordinary builds independent of the Boolean path.
 Use FaceIndex.pairs for triangle checks (GEO-R116). Project exact
 numerators before rounding once and retain closed interval ties.
 Keep raw box, point and ray queries on the GEO-R109 coordinate tree.
+For GEO-R117, prove shared contacts only within one indexed boundary,
+including rounded audits. Use strict exact signs and fall back to the
+general pair check whenever the contact is inconclusive.
 
 ## Model
 

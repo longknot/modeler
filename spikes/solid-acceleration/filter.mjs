@@ -1,16 +1,25 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { compileGeometry, exportGLB } from '../../src/index.ts';
+import { generalOnly, interceptContacts } from './contact-control.mjs';
 import { measure } from './diagonal.mjs';
+const contacts = process.argv.includes('--contacts');
+const finish = contacts && interceptContacts();
+const { compileGeometry, exportGLB } = await import('../../src/index.ts');
+if (finish) finish();
 const sources = ['flange', 'manifold', 'shadows'].map((name) => [
   name,
   readFileSync(`test/fixtures/models/solid-${name}.mdg`, 'utf8'),
 ]);
 const references = new Map();
-const modes = ['boxes', 'boundary', 'both'];
+const modes = contacts ? ['general', 'shared'] : ['boxes', 'boundary', 'both'];
+function benchmark(mode, run) {
+  if (mode === 'general') return generalOnly(run);
+  if (mode === 'shared') return run();
+  return measure(mode, run);
+}
 for (const mode of [...modes, ...modes.toReversed()]) {
   for (const [name, source] of sources) {
-    measure(mode, () => {
+    benchmark(mode, () => {
       const start = performance.now();
       const result = compileGeometry(source);
       const ms = performance.now() - start;

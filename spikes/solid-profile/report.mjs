@@ -109,7 +109,7 @@ table(
 );
 console.log('## Same-boundary checks\n');
 console.log(
-  'Horizontal pairs lie on a common plane parallel to XY. Coplanar here groups the other common planes. The suffix counts shared indexed vertices. Values show pairs per compilation and mean milliseconds.\n',
+  'Shared pairs were resolved by adjacency. Of the remaining pairs, horizontal pairs lie on a common plane parallel to XY and coplanar groups the other common planes. The suffix counts shared indexed vertices. Values show pairs per compilation and mean milliseconds.\n',
 );
 const bins = [
   ...new Set(baseline.flatMap((s) => s.audits.flatMap((a) => Object.keys(a.pairs)))),
@@ -145,7 +145,7 @@ table(
   [
     ['All boundary checks', ms(boundary), pct(boundary, total)],
     ['All pair tests', ms(sum(pairTotals)), pct(sum(pairTotals), total)],
-    ['Horizontal coplanar pairs', ms(horizontal), pct(horizontal, total)],
+    ['Horizontal pairs on the general path', ms(horizontal), pct(horizontal, total)],
   ],
 );
 console.log('## Time per instrumented run (ms)\n');

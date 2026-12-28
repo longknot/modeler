@@ -1,53 +1,11 @@
-// Research only. Compare exact pair predicates on already validated boundaries.
-// Expose the private reference checker in this process without changing its code.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { deserialize } from 'node:v8';
-import { corners, distance, exactPoint, side, triangle } from '../../src/geometry/solids/exact.ts';
+import { checkGeneralPair, checkPair } from '../../src/geometry/solids/boundary.ts';
+import { sharedContact } from '../../src/geometry/solids/contacts.ts';
+import { corners, distance, exactPoint, triangle } from '../../src/geometry/solids/exact.ts';
 import { FaceIndex } from '../../src/geometry/solids/spatial.ts';
-
-const hook = registerHooks({
-  load(url, context, next) {
-    const result = next(url, context);
-    if (!url.endsWith('/solids/boundary.ts')) return result;
-    return { ...result, source: `${result.source}\nexport {checkPair};` };
-  },
-});
-const { checkPair } = await import('../../src/geometry/solids/boundary.ts');
-hook.deregister();
-
-// In the common plane, a directed edge of a has the triangle to its left.
-// Strictly exterior points cannot contribute another point of contact.
-function outside(a, p, q, r) {
-  const i = a.t.indexOf(p);
-  const next = a.t[(i + 1) % 3];
-  const prev = a.t[(i + 2) % 3];
-  return (
-    (side(a.n, p, next, q) < 0n && side(a.n, p, next, r) < 0n) ||
-    (side(a.n, prev, p, q) < 0n && side(a.n, prev, p, r) < 0n)
-  );
-}
-function certificate(a, b) {
-  const shared = a.t.filter((p) => b.t.includes(p));
-  if (shared.length === 2) {
-    const [p, q] = shared;
-    const r = b.t.find((x) => !a.t.includes(x));
-    if (distance(a, r)) return 'edge';
-    const s = a.t.find((x) => !b.t.includes(x));
-    return side(a.n, p, q, r) * side(a.n, p, q, s) < 0n ? 'flatEdge' : null;
-  }
-  if (shared.length !== 1) return null;
-  const [p] = shared;
-  const [q, r] = b.t.filter((x) => x !== p);
-  const u = distance(a, q);
-  const v = distance(a, r);
-  if (u * v > 0n) return 'vertex';
-  const [s, t] = a.t.filter((x) => x !== p);
-  if (u || v) return distance(b, s) * distance(b, t) > 0n ? 'vertex' : null;
-  return outside(a, p, q, r) || outside(b, p, s, t) ? 'flatVertex' : null;
-}
 
 // Negative controls share an edge on the same side, overlap in the
 // interior, cross away from the common vertex, or duplicate the face.
@@ -65,7 +23,7 @@ for (const other of [
     [base, other],
     [other, base],
   ]) {
-    assert.equal(certificate(a, b), null);
+    assert.equal(sharedContact(a, b), false);
     if (other !== base) assert.throws(() => checkPair(a, b));
   }
 }
@@ -92,8 +50,8 @@ function checkStar() {
   for (const a of faces)
     for (const b of faces) {
       if (a === b) continue;
-      if (certificate(a, b)) {
-        checkPair(a, b);
+      if (sharedContact(a, b)) {
+        checkGeneralPair(a, b);
         certified++;
       } else {
         try {
@@ -107,7 +65,8 @@ function checkStar() {
         }
       }
     }
-  assert(certified && invalid);
+  assert.equal(certified, 3840);
+  assert.equal(invalid, 1068);
   console.log('star', { pairs: faces.length * (faces.length - 1), certified, invalid });
 }
 checkStar();
@@ -123,12 +82,17 @@ function inspect(solid) {
       for (const j of ids) {
         const a = faces[i];
         const b = faces[j];
-        const reason = mode === 'reference' ? null : certificate(a, b);
         if (mode === 'verify') {
-          const key = reason ?? 'fallback';
+          let key = 'fallback';
+          if (sharedContact(a, b)) {
+            const edge = a.t.filter((p) => b.t.includes(p)).length === 2;
+            const flat = b.t.every((p) => !distance(a, p));
+            key = flat ? (edge ? 'flatEdge' : 'flatVertex') : edge ? 'edge' : 'vertex';
+          }
           counts[key] = (counts[key] ?? 0) + 1;
         }
-        if (!reason || mode !== 'fast') checkPair(a, b);
+        if (mode === 'fast') checkPair(a, b);
+        else checkGeneralPair(a, b);
       }
     return Math.round(performance.now() - start);
   }

@@ -25,6 +25,10 @@ This retains the GEO-R109 query contract. No public options were added.
 
 ## Results after the Earcut change
 
+The measurements in this section are from `5d7ab62`, before shared-contact
+validation. See [the complete build comparison](#shared-contacts-in-complete-builds)
+for the subsequent change.
+
 The [timing experiment](filter.mjs) compares the same code in three modes.
 It runs the modes in forward and reverse order using Node 24.24.0 on Linux
 x64. Each cell gives two local compile times in seconds. File reads, imports
@@ -75,9 +79,9 @@ Of the 33,878 surviving flange pairs, 28,572 share at least one vertex.
 Any conservative bounding volume includes that point. More projection
 directions cannot remove those pairs.
 
-[The adjacency experiment](adjacency.mjs) tests sufficient conditions for
-a legal contact on a boundary with unique indexed positions. It is isolated
-from production. All comparisons use exact signs.
+[The adjacency experiment](adjacency.mjs) now exercises the library's
+[shared-contact tests](../../src/geometry/solids/contacts.ts) on a boundary
+with unique indexed positions. All comparisons use exact signs.
 
 - For a shared edge, different planes intersect along the common line.
   Nondegenerate triangles meet that line only along their common edge.
@@ -107,10 +111,45 @@ on all of them. The original checker rejected 1,068 of the remaining pairs.
 
 These times cover the pair predicates on precomputed candidates only.
 The flange's 56% reduction applies to this part of boundary validation.
-Before adopting the shortcuts, test all intermediate and rounded boundaries
-against the original checker, including rejected inputs, exact collinear
-contacts, mirrored faces, narrow folds and Float32 retries. Preserve the
-first diagnostic for every invalid boundary.
+These original measurements used the isolated prototype at `5d7ab62`.
+
+## Shared contacts in complete builds
+
+GEO-R117 applies the exact shared-contact tests during input preparation,
+between cuts, and in the Float32 audits including repair retries. The
+original general checker still runs for every inconclusive pair. The
+cross-operand intersection scan never infers adjacency.
+
+The Node comparison harness intercepts the contact helper import only
+during the benchmark. In the control it always requests the full check.
+Both modes retain 18-DOP bounds and the same exact geometry. The harness
+times compilation with each mode twice, in forward then reverse order.
+Each GLB matched its control byte for byte.
+
+| Fixture | General check (s) | Shared contacts (s) | Mean time saved |
+| --- | ---: | ---: | ---: |
+| Flange | 7.896, 7.555 | 5.498, 5.503 | 29% |
+| Manifold | 2.266, 2.231 | 1.523, 1.461 | 34% |
+| Sculpture | 0.348, 0.341 | 0.240, 0.235 | 31% |
+
+These are local measurements with two runs per mode. The first general
+check includes cold execution. The benchmark excludes export and file I/O.
+
+The flange profiler counted the same 33,878 candidates in its final exact
+boundary. All 3,627 common edges and 22,935 single-vertex contacts were
+resolved early. The remaining 7,316 pairs went through the general checker.
+Of those, 2,950 horizontal coplanar pairs without a shared vertex took
+about 0.75 seconds of the 1.03 seconds spent checking pairs in that audit.
+They are a useful target for further investigation. The rounded boundary
+resolved 27,213 of 34,037 pairs early and emitted the same 2,414 triangles.
+
+The `--compare-contacts` placement sweep compared exact solids, source
+attribution, buffers and diagnostics with the general checker alone.
+All 400 operations matched. This includes 351 outputs, 21 construction
+rejections and 28 conversion rejections. All 280 available volume
+identities passed. The previous sweep at `5d7ab62` also matched for
+triangle counts, diagnostics and repair decisions, including 79 cases
+where diagonal replacement was attempted.
 
 ## Replay
 
@@ -121,9 +160,11 @@ Run benchmarks sequentially.
 ```sh
 dir=$(mktemp -d)
 node --import tsx spikes/solid-acceleration/filter.mjs
+node --import tsx spikes/solid-acceleration/filter.mjs --contacts
 node --import tsx spikes/solid-profile/run.mjs stages "$dir/stages" 1
 node --import tsx spikes/solid-acceleration/capture.mjs "$dir"
 node --import tsx spikes/solid-acceleration/candidates.mjs "$dir" flange manifold shadows
 node --import tsx spikes/solid-acceleration/adjacency.mjs "$dir"
 node --import tsx spikes/solid-placements/run.mjs --compare > "$dir/placements.jsonl"
+node --import tsx spikes/solid-placements/run.mjs --compare-contacts > "$dir/contacts.jsonl"
 ```

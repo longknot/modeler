@@ -11,7 +11,7 @@ on Linux x64. No library behavior or specifications changed. See the
 [earlier validation measurements](../solid-profile/validation.md).
 
 See [diagonal bounds and shared triangles](bounds.md) for the later
-GEO-R116 implementation, current timings and adjacency experiment.
+GEO-R116 and GEO-R117 implementations and complete build timings.
 
 ## Single-loop cap follow-up
 
@@ -193,8 +193,8 @@ fixtures cannot establish compatibility across the placement sweep.
 
 1. The [single-loop follow-up](#single-loop-cap-follow-up) covers
    convex caps, attribute compatibility and cylinder placements.
-2. The [bounds follow-up](bounds.md) covers diagonal rejection. Evaluate
-   the shared-contact predicates across complete builds next.
+2. The [bounds follow-up](bounds.md) covers diagonal rejection and
+   shared contacts. Investigate coplanar pairs without shared vertices next.
 3. For longer chains, investigate carrying planar outlines and their
    attribute seams through multiple operations. Keep original
    triangulation wherever interpolation would change. Compare against

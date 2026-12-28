@@ -55,6 +55,7 @@ source operands on the result.
 - **GEO-R112** (MUST) Diagonal repair MUST preserve source ownership, exact geometry, surviving face slots, vertex positions and corner interpolation, leaving the triangulation of successful first attempts unchanged.
 - **GEO-R113** (MUST) Conversion MUST defer blocked equal-position pairs and contract eligible edges in the deterministic order below, rejecting unresolved duplicates with GEO-E011.
 - **GEO-R116** (MUST) Boundary and cross-operand triangle scans MUST refine GEO-R109 candidates using the cached closed diagonal intervals below, preserving exact results, diagnostics and output order.
+- **GEO-R117** (MUST) Boundary pair validation MUST recognize contact confined to a shared indexed vertex or edge by the exact tests below and use the general pair check in all other cases.
 
 ## Grammar and Interface
 
@@ -151,9 +152,40 @@ Use each triangle's closed minimum and maximum on each direction.
 Keep ties, including equal infinities. No tolerance, intermediate coordinate
 rounding or normalization of directions is allowed. Cache projections by
 vertex tuple identity and intervals by face identity within one index only.
-No projected data survives into subsequent builds. For surviving pairs
-retain all existing exact contact, overlap and orientation tests, including
-pairs that share vertices. Empty queries produce no pairs.
+No projected data survives into subsequent builds. Empty queries produce no pairs.
+Retain exact contact, overlap and orientation validation for all surviving
+pairs, using GEO-R117 only within a single indexed boundary.
+
+### Exact shared contacts
+
+Apply the following rules after nondegeneracy and connectivity checks on
+prepared inputs, exact results and every rounded boundary audit including
+retries. Count shared vertices by index in this boundary (equivalently,
+identity of references into its unique position table). Never infer
+adjacency from rounded proximity or across operands. Use exact signs on
+the current boundary coordinates, with no epsilon.
+
+- With two common vertices, accept the contact if the triangles are in
+  distinct planes. The planes meet along the common edge line, and each
+  triangle meets that line only along the edge. For coplanar triangles
+  accept if the opposite vertices lie on strictly opposite sides of the
+  shared line in their plane.
+- With one common vertex, accept if both other vertices of either
+  triangle are strictly on the same side of the other's plane.
+  For coplanar triangles, test the two edges incident on the common
+  vertex of each triangle. Accept if both nonshared vertices of the other
+  triangle lie strictly across any such line from the triangle interior.
+  In each case only the common vertex can belong to both triangles.
+- For every remaining pair, including zero or three common indices,
+  use the existing general triangle intersection and coplanar overlap
+  checks. A zero sign does not establish a strict side. An inconclusive
+  direction may still be resolved by a different strict test above.
+
+Only the pair predicate changes. Preserve candidate order, topology,
+winding, diagnostics including the first error, contraction and repair
+rules, exact results, source attribution and emitted buffers.
+
+### Exact intersection and boundary construction
 
 For a strict edge-plane crossing, weight each homogeneous endpoint
 by the absolute plane evaluation at the opposite endpoint. This yields
@@ -264,6 +296,17 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given two incident faces, when sharing an edge in different planes
+  or with coplanar opposite sides, then resolve the pair without the
+  general intersection check even for reversed winding and narrow folds.
+- Given one common vertex, when strict plane or incident-edge separation
+  holds in either order, then resolve the pair without the general check.
+- Given insufficient strict separation, same-side overlap, crossing away
+  from a shared point, or zero or three common indices, then the general
+  check runs and retains its previous verdict and diagnostic.
+- Given exact and rounded boundaries including rejections, when comparing
+  to the general checker alone, then results and diagnostics agree.
+
 - Given overlapping coordinate boxes but strict separation on any one
   diagonal, when scanning pairs, then omit that pair in either order.
   Given shared contacts, rounded ties or an empty index, then retain
@@ -358,6 +401,10 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R116 | `solid-spatial.test.ts` — [GEO-R116] filters all six diagonals and keeps touching faces in order |
 | GEO-R116 | `solid-spatial.test.ts` — [GEO-R116] rounds projections once and caches by identity per index |
 | GEO-R116 | [GEO-R116] matches unrefined boundary and cross-operand scans |
+| GEO-R117 | `solid-contacts.test.ts` — [GEO-R117] proves edge and vertex contacts in either order |
+| GEO-R117 | `solid-contacts.test.ts` — [GEO-R117] defers inconclusive and overlapping pairs to the general check |
+| GEO-R117 | `solid-contacts.test.ts` — [GEO-R117] matches the general checker around a shared vertex |
+| GEO-R117 | [GEO-R117] preserves exact, rounded and rejected boundaries |
 
 ## Parity Notes
 
@@ -368,6 +415,19 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R117 after independent conformance review
+  and npm run check (1,407 passed, 21 skipped). The comparison with the
+  general checker matched all 400 operations and all three fixture GLBs.
+  See spikes/solid-acceleration/bounds.md.
+
+- 2026-12-28 — Implemented GEO-R117 in boundary validation. Tagged
+  tests cover exact separation, fallback, reversed winding, invalid
+  boundaries, Float32 contraction failures and a diagonal repair retry.
+
+- 2026-12-28 — Approved GEO-R117 under ADR-0009 after self-review and
+  independent topology_spec review. Strict exact separation proves legal
+  indexed contacts and retains general validation on all uncertain pairs.
 
 - 2026-12-28 — Verified GEO-R116 after independent conformance review,
   npm run check (1,403 passed, 21 skipped), 400 operations matching
