@@ -1,7 +1,7 @@
 # Profiling the counterbored flange
 
-See the [updated CPU profile at `836ed12`](profile-836ed12.md) for the
-flange, manifold and sculpture after the solid geometry optimizations.
+See the [current CPU profile at `a863c48`](profile-a863c48.md) and the
+[previous profile at `836ed12`](profile-836ed12.md) for all three fixtures.
 
 ## Original baseline at `6ebd102`
 

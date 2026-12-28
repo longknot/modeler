@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Updated solid CPU profile — 2026-12-28
+
+- Profiled a863c48 across 39 timed builds. No engine or spec changes.
+  See spikes/solid-profile/profile-a863c48.md and the ignored local
+  profile-a863c48.tgz with nine CPU captures and counter scripts.
+- Median elapsed times were 1,912 ms for flange, 702 ms for manifold
+  and 143 ms for sculpture. Source and GLB hashes and structural
+  counts matched the earlier profile. npm run check passed with
+  1,431 tests passed and 21 skipped.
+- Boundary validation led the flange at 34.9%. Fragment classification
+  took 16.8%, subdivision 15.9% and split planning 1.6%. Sampled time
+  in barycentric interpolation was 7.32% inclusive.
+- Suggested next experiment is reuse of barycentric weights within
+  one conversion. Key on source corners and exact output vertex
+  together to preserve seams. Repeat rates of 47–49% do not establish
+  a speedup. Test overhead and identical outputs before adopting.
+- WebGPU remains deferred. Local measurements only. Existing unrelated
+  untracked spikes and workspace traceability edit left untouched.
+
+## Historical handovers
+
 ### Indexed face coordinates — 2026-12-28
 
 - Implemented and verified SPEC-1250 GEO-R129. Cache Cartesian XYZ
@@ -20,8 +41,6 @@
   WebGPU remains deferred. No further changes selected.
 - Local library only. Existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Subdivision rank filters and crossing order — 2026-12-28
 
