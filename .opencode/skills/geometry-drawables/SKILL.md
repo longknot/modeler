@@ -97,6 +97,10 @@ For GEO-R133, memoize the three cyclic orders of each face-local turn
 with the same sign and the three reversed orders with the opposite
 sign. Cache zero in every order and create projected lines lazily.
 
+For GEO-R135, retain the least original face index in each spatial
+subtree. Test it against the exclusive cutoff before spatial overlap
+and still filter individual IDs in partially eligible leaves.
+
 ## Model
 
 - Draw commands operate on a **frame stack** (position, orientation quaternion,

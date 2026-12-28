@@ -199,3 +199,29 @@ it('[GEO-R129] retains lazy conversion and first face errors', () => {
     convert.mockRestore();
   }
 });
+
+it('[GEO-R135] skips ineligible subtrees before reading bounds', () => {
+  // Reverse the spatial order so the first eligible face is in the right branch.
+  const faces = Array.from({ length: 64 }, (_, i) => flat(63 - i));
+  const index = new FaceIndex(faces);
+  const bounds: Box['bounds'] = [
+    [0, 63],
+    [0, 1],
+    [0, 1],
+  ];
+  let reads = 0;
+  const all = {
+    get bounds() {
+      reads++;
+      return bounds;
+    },
+  };
+  expect(new FaceIndex([]).query(all)).toEqual([]);
+  expect(index.query(all, 0)).toEqual([]);
+  expect(reads).toBe(0);
+  expect(index.query(all, 1)).toEqual([0]);
+  // One root-to-leaf path in the median tree and a single eligible face.
+  expect(reads).toBe(5);
+  expect(index.query(all, 11)).toEqual([...Array(11).keys()]);
+  expect(index.query(all)).toEqual([...faces.keys()]);
+});

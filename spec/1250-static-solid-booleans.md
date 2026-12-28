@@ -73,6 +73,7 @@ source operands on the result.
 - **GEO-R132** (MUST) Omit zero-normal coordinate terms from exact plane distances while preserving the full signed integer result.
 - **GEO-R133** (MUST) Within one face subdivision, evaluate the exact turn at most once per unordered triple of distinct local point indices, preserving ordered fragments and diagnostics.
 - **GEO-R134** (MUST) For optional subdivision diagonals, start each face with the interior-point check first and thereafter prioritize the most recent rejection reason, preserving all required constraints, ordered fragments and diagnostics.
+- **GEO-R135** (MUST) Solid index queries MUST skip subtrees whose minimum face index reaches or exceeds the exclusive cutoff before comparing their spatial bounds, preserving GEO-R109 results and order.
 
 ## Grammar and Interface
 
@@ -187,6 +188,15 @@ is positive and equals the rounded origin otherwise. Keep all existing
 exact tests and retry rules after filtering. Empty sets have no hits.
 Do not reorder caller data or materialize all pairs. Dense overlap can
 still require all pairs.
+
+For GEO-R135, retain the least original index among each node's
+descendant faces, with positive infinity for an empty node. Indices
+refer to the input array of that specific index, independent of spatial
+sorting. Before any node overlap test, skip the node if its minimum is
+at least the query cutoff. A partially eligible leaf still checks each
+index against the exclusive cutoff. The default cutoff is the face
+count. This changes neither spatial splits nor diagonal refinement,
+point or ray semantics, or the order of subsequent contact checks.
 
 After a GEO-R109 query, refine only triangle pairs. For boundary validation
 (including prepared inputs, exact results and rounded output) apply the
@@ -541,6 +551,12 @@ A failure yields no value. Do not silently drop small triangles.
 
 ## Acceptance Criteria
 
+- Given a query covering all boxes, when the cutoff is zero, then no
+  spatial bounds are read. Given a cutoff excluding a complete branch,
+  when querying, then skip the bounds of that branch and return all
+  eligible overlapping indices in input order even for spatially
+  shuffled inputs.
+
 - Given a dense comb with repeated blocked diagonals, when subdividing,
   then use fewer than 4,500 fresh exact turns and preserve the original
   ordered 97 triangles. Given a 128-point face with 125 points on one
@@ -784,6 +800,7 @@ Library-owned `test/conformance/geometry/solid-booleans.test.ts` unless noted.
 | GEO-R132 | `solid-predicates.test.ts` — [GEO-R132] skips inactive coordinates and keeps exact plane weights |
 | GEO-R133 | `solid-subdivision.test.ts` — [GEO-R133] evaluates each unordered triple once per subdivision |
 | GEO-R134 | `solid-subdivision.test.ts` — [GEO-R134] keeps point rejection first on a full collinear rim |
+| GEO-R135 | `solid-spatial.test.ts` — [GEO-R135] skips ineligible subtrees before reading bounds |
 
 ## Parity Notes
 
@@ -794,6 +811,22 @@ New internal path. Existing grammar and legacy geometry behavior are unchanged.
 Public syntax, further acceleration and larger budgets require future decisions.
 
 ## Changelog
+
+- 2026-12-28 — Verified GEO-R135 with npm run check (1,438 passed,
+  21 skipped). The [comparison](../spikes/solid-profile/boundary-40c1ceb.md)
+  matched original and shuffled candidates, 400 placement operations
+  and three GLBs.
+
+- 2026-12-28 — Implemented GEO-R135 using leaf minima and the lesser
+  child index at internal nodes. Independent conformance review and
+  41 focused tests passed.
+
+- 2026-12-28 — Approved GEO-R135 under ADR-0009 after self-review
+  and independent review. An excluded subtree cannot contain an
+  eligible pair, regardless of spatial overlap or rounding.
+
+- 2026-12-28 — Proposed GEO-R135 after profiling boundary candidate
+  searches and comparing spatial and source-order trees.
 
 - 2026-12-28 — Verified GEO-R134 and revised GEO-R128 with npm run
   check (1,437 passed, 21 skipped). The [comparison](../spikes/solid-acceleration/diagonal-rejection.md)

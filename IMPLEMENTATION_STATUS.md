@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Boundary validation and subtree cutoffs — 2026-12-28
+
+- Profiled boundary work outside contact tests (17.13% of instrumented
+  flange compilation). Verified SPEC-1250 GEO-R135. Skip nodes whose
+  least input face index already reaches the query cutoff.
+- Independent reviews and npm run check passed (1,438 passed, 21 skipped).
+  All ordered XYZ candidates, 400 placement operations, 280 available
+  volume checks and three GLBs matched.
+- See spikes/solid-profile/boundary-40c1ceb.md. Use matched loaders
+  and exclude runs affected by the reported background process. Index
+  replay medians fell 7–11%. Whole-build changes were inconclusive.
+- Next consider profiling diagonal projection and interval filtering
+  separately. Keep spatial sorting for shuffled inputs.
+- Local library only. Pre-existing workspace traceability edit and
+  unrelated untracked spikes left untouched.
+
+## Historical handovers
+
 ### Adaptive diagonal rejection — 2026-12-28
 
 - Investigated candidate rejection and verified SPEC-1250 GEO-R134
@@ -20,8 +38,6 @@
   before adding more subdivision heuristics.
 - Local library only. Pre-existing workspace traceability edit and
   unrelated untracked spikes left untouched.
-
-## Historical handovers
 
 ### Face-local turn reuse — 2026-12-28
 

@@ -3,7 +3,7 @@ import { rounded } from '../clipping/rational.js';
 import type { Tuple } from '../convex.js';
 import { type Box, type Face, type V, at, separated } from './exact.js';
 
-type Node = Box & ({ ids: number[] } | { left: Node; right: Node });
+type Node = Box & { first: number } & ({ ids: number[] } | { left: Node; right: Node });
 
 // A triangle reaches its extrema at vertices. Project before rounding:
 // separately rounded coordinates can lose a small difference or invent a gap.
@@ -57,7 +57,8 @@ export class FaceIndex {
         }
         return [lo, hi] as const;
       });
-      if (ids.length <= 8) return { bounds, ids };
+      // Leaf IDs are in spatial order. The empty root has minimum +Infinity.
+      if (ids.length <= 8) return { bounds, ids, first: Math.min(...ids) };
       const span = (axis: number) => {
         const [lo, hi] = at(bounds, axis);
         return hi - lo;
@@ -70,7 +71,9 @@ export class FaceIndex {
       };
       ids.sort((i, j) => center(i) - center(j) || i - j);
       const mid = ids.length >>> 1;
-      return { bounds, left: build(ids.slice(0, mid)), right: build(ids.slice(mid)) };
+      const left = build(ids.slice(0, mid));
+      const right = build(ids.slice(mid));
+      return { bounds, left, right, first: Math.min(left.first, right.first) };
     };
     this.root = build([...faces.keys()]);
   }
@@ -78,7 +81,7 @@ export class FaceIndex {
   query(box: Box, before = this.faces.length): number[] {
     const hits: number[] = [];
     const visit = (node: Node) => {
-      if (separated(node, box)) return;
+      if (node.first >= before || separated(node, box)) return;
       if ('ids' in node) {
         for (const id of node.ids)
           if (id < before && !separated(at(this.faces, id), box)) hits.push(id);

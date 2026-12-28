@@ -66,6 +66,7 @@ export async function comparisonControl(prefix) {
     'ranks',
     'turns',
     'blocking',
+    'cutoff',
     'xyz',
     'weights',
     'predicates',
@@ -78,6 +79,7 @@ export async function comparisonControl(prefix) {
   const [mode] = flags;
   if (!mode) return;
   if (mode === 'weights') return import('./weights-control.mjs');
+  if (mode === 'cutoff') return import('./cutoff-control.mjs');
   if (mode === 'predicates') return import('./predicates.mjs');
   if (mode === 'xyz') return import('./xyz-control.mjs');
   if (mode === 'order') return import('./order-control.mjs');
