@@ -15,7 +15,7 @@ it('[API-R034] configures a public npm release with repository metadata and fres
     type: 'git',
     url: 'git+https://github.com/longknot/modeler.git',
   });
-  expect(pkg.homepage).toBe('https://longknot.github.io/modeler-docs/');
+  expect(pkg.homepage).toBe('https://docs.modelerjs.org/');
   expect(pkg.bugs).toEqual({ url: 'https://github.com/longknot/modeler/issues' });
   expect(pkg.scripts.prepack).toBe('npm run build');
 });

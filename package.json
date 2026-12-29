@@ -1,13 +1,13 @@
 {
   "name": "@longknot/modeler",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Specification-driven rebuild of the modeler.js 3D modeling language (TypeScript, WebGL2).",
   "license": "MPL-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/longknot/modeler.git"
   },
-  "homepage": "https://longknot.github.io/modeler-docs/",
+  "homepage": "https://docs.modelerjs.org/",
   "bugs": {
     "url": "https://github.com/longknot/modeler/issues"
   },

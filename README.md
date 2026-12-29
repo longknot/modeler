@@ -10,8 +10,8 @@ parameters, animation, and seeded randomness.
 Use it to build generative art, geometric patterns, procedural objects,
 animated mechanisms, typography, and interactive model configurators in the browser.
 
-[Try the playground](https://modeler.longknot.com/) ·
-[Read the documentation](https://longknot.github.io/modeler-docs/)
+[Try the playground](https://playground.modelerjs.org/) ·
+[Read the documentation](https://docs.modelerjs.org/)
 
 ## Small descriptions, expressive models
 

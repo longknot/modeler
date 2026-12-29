@@ -4,7 +4,7 @@ title: npm Release Package Preparation
 status: Verified
 owners: [core]
 created: 2026-12-10
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # npm Release Package Preparation
@@ -35,7 +35,7 @@ through project resolution. Test tooling may be supplied by this repository.
 
 ## Requirements
 
-- **API-R034** (MUST) The manifest MUST use the name `@longknot/modeler` and the owner-selected release version synchronized under API-R001, permit publication (private omitted or false), set publishConfig access public and registry https://registry.npmjs.org/, and declare library repository, documentation homepage and issue-tracker URLs. A prepack hook MUST build fresh distribution files. Preparation commands MUST NOT publish or authenticate.
+- **API-R034** (MUST) The manifest MUST use the name `@longknot/modeler` and the owner-selected release version synchronized under API-R001, permit publication (private omitted or false), set publishConfig access public and registry https://registry.npmjs.org/, and declare library repository, documentation homepage (https://docs.modelerjs.org/) and issue-tracker URLs. A prepack hook MUST build fresh distribution files. Preparation commands MUST NOT publish or authenticate.
 - **API-R035** (MUST) A library build MUST retain dist/modeler.umd.cjs and its map, ship dist/modeler.js as the preferred classic script and dist/modeler.umd.js for compatibility (both byte-identical to dist/modeler.umd.cjs and referencing modeler.umd.cjs.map), and generate dist/THIRD_PARTY_NOTICES.txt containing the installed bundled earcut and @fredli74/typr versions and full license texts. The library manifest, lockfile, built modules and notices MUST exclude polygon-clipping, robust-predicates and splaytree. The jsdelivr and unpkg fields MUST both equal ./dist/modeler.js. Package contents MUST include ESM chunks, declarations, maps, README and project LICENSE without source tests, tooling or node_modules.
 - **API-R036** (MUST) An explicit test:package command MUST create a tarball and install it as a copied dependency into an independent temporary npm project with lifecycle scripts disabled. It MUST verify public root and four subpath ESM imports, VERSION, malformed/valid parsing, and strict consumer TypeScript compilation (skipLibCheck false) in both NodeNext and Bundler resolution without relying on library dev types. It MUST inspect archive paths and metadata, check the installed CDN fields, compare both installed browser scripts byte for byte with the installed .cjs and check the map reference. For each .js UMD filename it MUST serve the installed file with JavaScript MIME to a fresh software browser page, compile an isolated model, observe geometry pixels distinct from clear color, and dispose the view. Failures MUST return nonzero; the tarball path and SHA256 MUST be reported for review. The verified artifact MUST be retained, and temporary servers/browser handles closed on success or failure.
 
@@ -72,8 +72,8 @@ Playwright Chromium installation. Publication remains an owner release operation
 
 ## Acceptance Criteria
 
-Given the owner-selected version 0.4.0, when preparing that release, then the
-manifest and packed package both identify `@longknot/modeler` at 0.4.0,
+Given the owner-selected version 0.5.0, when preparing that release, then the
+manifest and packed package both identify `@longknot/modeler` at 0.5.0,
 and the runtime and both root lockfile versions match under API-R001.
 
 Given a clean build, when npm pack runs, then it rebuilds and includes the browser
@@ -107,6 +107,21 @@ None blocking preparation. npm authentication, name/version availability and
 actual publication are confirmed at the subsequent owner release step.
 
 ## Changelog
+
+- 2026-12-29 — Verified 0.5.0 under API-R001 and API-R034 through API-R036.
+  The smoke test detected the old runtime before synchronization. Independent
+  conformance review, library checks, workspace traceability and installed
+  package verification passed. Both browser scripts rendered 63 colored pixels
+  without GL errors. The final archive matched the clean rehearsal byte for byte.
+
+- 2026-12-29 — Approved the 0.5.0 example under ADR-0009 after independent
+  and self-review. Existing version and consumer checks cover this change.
+
+- 2026-12-29 — The owner selected 0.5.0. Apply API-R001 and API-R034
+  through API-R036 to synchronize the manifest, lockfile and runtime
+  and verify the installed artifact before the separate npm publication.
+
+- 2026-12-29 — Approved after self-review of the owner’s domain migration. API-R034 uses https://docs.modelerjs.org/ as the documentation homepage. Keep the existing repository, registry and package identity.
 
 - 2026-12-28 — Verified by independent conformance review, npm run check
   and npm run test:package. Both installed browser scripts rendered 63

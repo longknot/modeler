@@ -5,6 +5,41 @@
 
 ## Handover
 
+### @longknot/modeler 0.5.0 — 2026-12-29
+
+- Synchronized the manifest, both root lockfile versions and runtime VERSION.
+  Independent reviews, npm run check (1,477 passed, 21 skipped),
+  npm run traceability:workspace and npm run test:package passed.
+- All five installed ESM imports, both strict TypeScript modes and both
+  UMD filenames passed. The archive matches the clean release rehearsal.
+  SHA256 `aae1dd9a26489b5c689938d06749250913fb1a3edc2ff1c0bafcbfb01bf2f994`.
+- Check npm for 0.5.0 and compare registry integrity against the verified
+  archive before considering any retry. Publication is separate from this
+  local commit. No git push or tag. Preserve the untracked spikes.
+- Both new sites serve HTTPS. The owner is arranging redirects for
+  modeler.longknot.com through Redirect.pizza.
+
+## Historical handovers
+
+### Public documentation and playground links — 2026-12-29
+
+- Updated RND-R151 and API-R034 for the owner’s domain migration. The
+  Documentation menu and npm homepage use https://docs.modelerjs.org/.
+  The playground and standalone UMD documentation use
+  https://playground.modelerjs.org/. No engine or API behavior changed.
+- Independent specification and conformance reviews passed. Library
+  npm run check passed (1,477 tests passed, 21 skipped). Combined workspace
+  traceability and playground npm run check passed. The playground Pages
+  browser suite verified 165 manifests and 574 URLs at both / and
+  /modeler-playground/. Keep MODELER_BROWSER=swiftshader scoped to the browser
+  checks because session tests exercise the default launcher.
+- Check custom domains, HTTPS and redirects before releasing the links.
+  Keep the old playground hostname on a separate redirect service to preserve
+  bookmarks. See ../notes/modelerjs-web-strategy.md for the redirect checks.
+  No npm release, remote settings change or push by the agent.
+- Preserve the existing untracked library spikes and the separate working
+  changes in sibling repositories.
+
 ### Prismwake first playable — 2026-12-29
 
 - Completed the owner-requested new game, Prismwake. SPEC-1330 is Verified;
@@ -45,8 +80,6 @@
   more rooms, audio or saved progress require separate scope/spec decisions.
   Unrelated untracked library spikes, legacy Pascal and parent control-plane
   files remain untouched. Existing showcases retain their behavior.
-
-## Historical handovers
 
 ### Halcyon anchor refactoring — 2026-12-29
 
