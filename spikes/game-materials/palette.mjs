@@ -2,12 +2,15 @@
 // snapshots and visibility tree. Change only the last step of submission.
 import { createWebGL2Backend } from '../../src/render/index.ts';
 
-export function pack(g, capacity) {
+export function pack(g, capacity, layout = 'byte') {
   const ids = g.materialIds;
   if (!ids?.length || !g.materials || ids.length * 3 !== g.bones.length) return;
   const slots = new Map();
   const data = new Float32Array(12 * capacity);
-  const indices = new Uint8Array(g.bones.length);
+  const n = g.bones.length;
+  const stride = layout === 'interleaved' ? 32 : 2;
+  const indices = layout === 'byte' ? new Uint8Array(n) : new Uint16Array(n * stride);
+  const floats = layout === 'interleaved' ? new Float32Array(indices.buffer) : null;
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i];
     let slot = slots.get(id);
@@ -30,7 +33,24 @@ export function pack(g, capacity) {
         slot * 12,
       );
     }
-    indices.fill(slot, 3 * i, 3 * i + 3);
+    for (let v = i * 3; v < i * 3 + 3; v++) {
+      if (layout === 'byte') {
+        indices[v] = slot;
+        continue;
+      }
+      const end = (v + 1) * stride;
+      indices[end - 2] = g.bones[v];
+      indices[end - 1] = slot;
+      if (floats) {
+        const base = v * 16;
+        for (let j = 0; j < 4; j++) {
+          floats[base + j] = g.positions[v * 4 + j];
+          floats[base + 4 + j] = g.colors[v * 4 + j];
+          floats[base + 8 + j] = g.weights[v * 4 + j];
+          if (j < 3) floats[base + 12 + j] = g.normals[v * 3 + j];
+        }
+      }
+    }
   }
   if (slots.size < 2) return;
   return { data, indices, size: slots.size };
@@ -50,7 +70,14 @@ export function submit(runs, draw) {
   if (end > start) draw(start, end - start);
 }
 
-function shaders(source, capacity) {
+function shaders(source, capacity, pair) {
+  if (pair && source.includes('in uint aBone;')) {
+    return shaders(source, capacity, false)
+      .replace('in uint aBone;', 'in uvec2 aBone;')
+      .replace('in uint aMaterialSlot;', '')
+      .replace('int(aBone)', 'int(aBone.x)')
+      .replace('int(aMaterialSlot)', 'int(aBone.y)');
+  }
   if (source.includes('in uint aBone;'))
     return source
       .replace(
@@ -80,7 +107,7 @@ function shaders(source, capacity) {
 
 // Single-part harness. Never install on raw or host shaders, image or
 // environment profiles. A fresh backend owns each benchmark condition.
-export function renderer(canvas, options, capacity) {
+export function renderer(canvas, options, capacity, layout = 'byte') {
   const gl = canvas.getContext('webgl2');
   const limits = {
     vectors: gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS),
@@ -104,19 +131,27 @@ export function renderer(canvas, options, capacity) {
     return { backend: createWebGL2Backend(canvas, options), limits };
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 256)
     throw Error('Invalid slot capacity');
+  const pair = layout === 'pair';
   const original = gl.shaderSource;
   let backend;
   try {
-    gl.shaderSource = (handle, s) => original.call(gl, handle, shaders(s, capacity));
+    gl.shaderSource = (handle, s) => original.call(gl, handle, shaders(s, capacity, pair));
     backend = createWebGL2Backend(canvas, options);
   } finally {
     gl.shaderSource = original;
   }
   const { program, vao, images } = backend;
-  const index = gl.getAttribLocation(program, 'aMaterialSlot');
+  const index = gl.getAttribLocation(program, pair ? 'aBone' : 'aMaterialSlot');
   const enabled = gl.getUniformLocation(program, 'uPaletteEnabled');
   const table = gl.getUniformLocation(program, 'uPalette[0]');
-  const buffer = gl.createBuffer();
+  const buffer = layout === 'byte' ? gl.createBuffer() : backend.geometry.bones;
+  // Packed trials replace the ordinary streams, never upload both layouts.
+  if (layout !== 'byte')
+    backend.uploadData = (g) => {
+      if (pair)
+        for (const key of ['positions', 'colors', 'normals', 'weights'])
+          backend.uploadBuffer(backend.geometry[key], g[key]);
+    };
   if (index < 0 || !enabled || !table || !buffer) throw Error('Missing palette resources');
   const upload = backend.upload.bind(backend);
   const dispose = backend.dispose.bind(backend);
@@ -124,7 +159,8 @@ export function renderer(canvas, options, capacity) {
   let palette;
   backend.upload = (g) => {
     upload(g);
-    palette = pack(g, capacity);
+    palette = pack(g, capacity, layout);
+    if (!palette && layout !== 'byte') throw Error('Packed trials require a palette');
     gl.useProgram(program);
     gl.bindVertexArray(vao);
     gl.uniform1i(enabled, Number(!!palette));
@@ -132,7 +168,16 @@ export function renderer(canvas, options, capacity) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, palette.indices, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(index);
-      gl.vertexAttribIPointer(index, 1, gl.UNSIGNED_BYTE, 0, 0);
+      if (pair) gl.vertexAttribIPointer(index, 2, gl.UNSIGNED_SHORT, 4, 0);
+      else if (layout === 'interleaved') {
+        const a = backend.locations.attributes;
+        gl.vertexAttribPointer(a.position, 4, gl.FLOAT, false, 64, 0);
+        gl.vertexAttribPointer(a.color, 4, gl.FLOAT, false, 64, 16);
+        gl.vertexAttribPointer(a.weight, 4, gl.FLOAT, false, 64, 32);
+        gl.vertexAttribPointer(a.normal, 3, gl.FLOAT, false, 64, 48);
+        gl.vertexAttribIPointer(a.bone, 1, gl.UNSIGNED_SHORT, 64, 60);
+        gl.vertexAttribIPointer(index, 1, gl.UNSIGNED_SHORT, 64, 62);
+      } else gl.vertexAttribIPointer(index, 1, gl.UNSIGNED_BYTE, 0, 0);
       gl.uniform4fv(table, palette.data);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
     } else {
@@ -153,7 +198,7 @@ export function renderer(canvas, options, capacity) {
     submit(runs, emit);
   };
   backend.dispose = () => {
-    gl.deleteBuffer(buffer);
+    if (layout === 'byte') gl.deleteBuffer(buffer);
     dispose();
   };
   return { backend, limits, slots: () => palette?.size ?? 0 };

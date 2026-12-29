@@ -63,6 +63,27 @@ await withBrowser(async ({ browser, url }) => {
       old.every((v, i) => sparse.weights[i] === v),
       'Changed UVs or weights',
     );
+    // Distinct high bone IDs catch truncation and swapped halfwords.
+    const fixture = { ...sparse, bones: Uint16Array.of(0, 1, 255, 256, 300, 65535, 11, 12, 13) };
+    const pair = pack(fixture, 16, 'pair').indices;
+    const interleaved = pack(fixture, 16, 'interleaved').indices;
+    const floats = new Float32Array(interleaved.buffer);
+    check(pair.byteLength === 9 * 4 && interleaved.byteLength === 9 * 64, 'Wrong packed size');
+    for (let i = 0; i < 9; i++) {
+      const expected = [fixture.bones[i], packed.indices[i]];
+      for (const [j, value] of expected.entries()) {
+        check(
+          pair[2 * i + j] === value && interleaved[32 * i + 30 + j] === value,
+          'Wrong packed index',
+        );
+      }
+      const fields = [fixture.positions, fixture.colors, fixture.weights, fixture.normals];
+      for (const [k, field] of fields.entries()) {
+        const width = k === 3 ? 3 : 4;
+        for (let j = 0; j < width; j++)
+          check(floats[16 * i + 4 * k + j] === field[width * i + j], 'Wrong float offset');
+      }
+    }
     const legacy = strips([0, 1]);
     legacy.materials = undefined;
     legacy.materialIds = undefined;

@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Foundry vertex layout benchmark — 2026-12-29
+
+- Added [layout trials](spikes/game-materials/layouts.md) to the WebGL2
+  palette spike. Run benchmark.mjs with LAYOUTS=1. The native GTX 1050 Ti
+  and SwiftShader matched reference RGBA and triangle order for all three
+  layouts at all six poses with reflection off and on. Both browsers
+  passed check.mjs including full-width index and offset checks.
+- npm run check passed with 1,461 tests passed and 21 skipped.
+- No consistent frame time winner. The hybrid Uint16 pair saved one
+  attribute and buffer with 0.9 ms median native packing versus 0.7 ms
+  for a separate byte and 6.4 ms for interleaving. The pair is attractive
+  when vertex attributes are scarce. Avoid full interleaving for now.
+- Research only. Packed variants require eligible single-part geometry.
+  Next evaluate integrated or mobile hardware and low-draw scenes before
+  proposing library behavior. No release or production changes.
+  Unrelated untracked spike directories remain local.
+
+## Historical handovers
+
 ### WebGL2 material palette experiment — 2026-12-28
 
 - [Foundry at game resolution](spikes/game-materials/palette.md) compares
@@ -24,8 +43,6 @@
   proposing automatic eligibility. A library spec would also need to
   address multipart retention, recovery and allocation failures.
   Unrelated untracked spike directories remain local.
-
-## Historical handovers
 
 ### Game rendering, camera queries and shader inputs — 2026-12-28
 

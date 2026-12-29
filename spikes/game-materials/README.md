@@ -1,5 +1,8 @@
 # Foundry material submission
 
+See the [vertex layout comparison](layouts.md) for the packed index pair
+and interleaved trials.
+
 See the [dedicated material index experiment](palette.md) for the follow-up
 with sustained frame timings and fallback checks.
 

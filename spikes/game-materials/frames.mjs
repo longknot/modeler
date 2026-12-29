@@ -1,5 +1,5 @@
 import { createModeler } from '../../src/index.ts';
-import { renderer } from './palette.mjs';
+import { pack, renderer } from './palette.mjs';
 
 const cameras = [
   [0, -13.15, 0, 0],
@@ -36,7 +36,7 @@ function pose(t) {
   return values;
 }
 
-function setup({ source, width, height }, reflective, capacity) {
+function setup({ source, width, height, layouts }, reflective, capacity, layout) {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -46,7 +46,7 @@ function setup({ source, width, height }, reflective, capacity) {
   const options = { materialPreview: true };
   if (reflective)
     options.planarReflection = { resolutionScale: 0.5, roughness: 0.27, strength: 0.46 };
-  const { backend, limits, slots } = renderer(canvas, options, capacity);
+  const { backend, limits, slots } = renderer(canvas, options, capacity, layout);
   const view = createModeler({ backend });
   view.resize(width, height);
   const result = view.compile(source);
@@ -68,12 +68,13 @@ function setup({ source, width, height }, reflective, capacity) {
       }),
     );
   }
-  return { gl, view, backend, capacity };
+  const timer = layouts ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+  return { gl, view, backend, capacity, layout, timer };
 }
 
 // Expand the actual draw commands into triangle addresses per pass. Compare
 // those and the final framebuffer before removing instrumentation for timing.
-function verify({ gl, view, backend, capacity }, refs, reflective) {
+function verify({ gl, view, backend, capacity, layout }, refs, reflective) {
   const { drawArrays, bufferData, uniform4fv } = gl;
   const draw = backend.images.draw;
   let passes;
@@ -133,12 +134,15 @@ function verify({ gl, view, backend, capacity }, refs, reflective) {
   }
   Object.assign(gl, { drawArrays, bufferData, uniform4fv });
   backend.images.draw = draw;
-  console.log(JSON.stringify({ reflective, capacity, draws: counts, triangles }));
+  console.log(JSON.stringify({ reflective, capacity, layout, draws: counts, triangles }));
 }
 
 const frame = () =>
   new Promise((resolve) => requestAnimationFrame(() => resolve(performance.now())));
-async function measure({ gl, view }, poses) {
+async function measure({ gl, view, timer }, poses) {
+  const queries = [];
+  const gpu = [];
+  if (timer) gl.getParameter(timer.GPU_DISJOINT_EXT);
   const queue = [];
   const cpu = [];
   const starts = [];
@@ -159,9 +163,15 @@ async function measure({ gl, view }, poses) {
   for (const patch of poses) {
     await frame();
     if (queue.length >= 2) await wait();
+    if (timer) {
+      const query = gl.createQuery();
+      queries.push(query);
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+    }
     const start = performance.now();
     view.setLiveParams(patch);
     cpu.push(performance.now() - start);
+    if (timer) gl.endQuery(timer.TIME_ELAPSED_EXT);
     starts.push(start);
     queue.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
     gl.flush();
@@ -170,7 +180,15 @@ async function measure({ gl, view }, poses) {
   while (queue.length) await wait();
   const elapsed = performance.now() - starts[0];
   if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw Error('GL error during timing');
-  return { cpu, elapsed, stalls, interval: starts.slice(1).map((s, i) => s - starts[i]) };
+  if (timer) {
+    const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT);
+    for (const q of queries) {
+      if (!disjoint && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE))
+        gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(q);
+    }
+  }
+  return { gpu, cpu, elapsed, stalls, interval: starts.slice(1).map((s, i) => s - starts[i]) };
 }
 function summary(rounds) {
   const stats = (key) => {
@@ -179,6 +197,8 @@ function summary(rounds) {
   };
   const fps = (r) => Number(((1000 * r.cpu.length) / r.elapsed).toFixed(1));
   return {
+    gpuSamples: rounds.flatMap((r) => r.gpu).length,
+    gpu: rounds.some((r) => r.gpu.length) ? stats('gpu') : null,
     cpu: stats('cpu'),
     interval: stats('interval'),
     fps: rounds.map(fps),
@@ -187,19 +207,30 @@ function summary(rounds) {
 }
 export async function benchmark(config) {
   const { software } = config;
-  const sizes = software ? [0, 16] : [0, 16, 64];
+  const sizes = config.layouts ? [0, 16, 16, 16] : software ? [0, 16] : [0, 16, 64];
   const patches = Array.from({ length: software ? 18 : 120 }, (_, i) =>
     pose(i / (software ? 18 : 120)),
   );
   const warm = patches.slice(-(software ? 3 : 15));
   for (const reflective of [false, true]) {
     const refs = [];
-    const variants = sizes.map((capacity) => {
-      const v = setup(config, reflective, capacity);
+    const variants = sizes.map((capacity, i) => {
+      const v = setup(
+        config,
+        reflective,
+        capacity,
+        config.layouts ? ['control', 'byte', 'pair', 'interleaved'][i] : 'byte',
+      );
       verify(v, refs, reflective);
       return { ...v, rounds: [] };
     });
     refs.length = 0;
+    if (config.layouts) {
+      const control = variants.shift();
+      if (!reflective) packing(control.backend.lastBuffers, variants);
+      control.view.dispose();
+      control.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
     // Rotate the starting variant so that each gets every position once.
     for (let r = 0; r < variants.length; r++) {
       for (const v of variants) {
@@ -207,7 +238,13 @@ export async function benchmark(config) {
         await measure(v, warm);
         v.rounds.push(await measure(v, patches));
         console.log(
-          JSON.stringify({ reflective, capacity: v.capacity, round: r + 1, ...summary(v.rounds) }),
+          JSON.stringify({
+            reflective,
+            capacity: v.capacity,
+            layout: v.layout,
+            round: r + 1,
+            ...summary(v.rounds),
+          }),
         );
       }
       variants.push(variants.shift());
@@ -216,5 +253,24 @@ export async function benchmark(config) {
       view.dispose();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
+  }
+}
+
+// Isolate allocation and packing from validation, upload and rendering.
+function packing(g, variants) {
+  const times = new Map(variants.map((v) => [v.layout, []]));
+  for (let i = 0; i < 36; i++) {
+    for (let j = 0; j < 3; j++) {
+      const { layout } = variants[(i + j) % 3];
+      const start = performance.now();
+      const p = pack(g, 16, layout);
+      const ms = performance.now() - start;
+      if (p.size !== 13) throw Error('Bad material count');
+      if (i >= 6) times.get(layout).push(ms);
+    }
+  }
+  for (const [layout, t] of times) {
+    t.sort((a, b) => a - b);
+    console.log(JSON.stringify({ layout, packMs: [t[14], t[28]] }));
   }
 }
