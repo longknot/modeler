@@ -90,6 +90,7 @@
 | ANIM-R083 | 1160-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/track-expressions.test.ts` |
 | ANIM-R084 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | ANIM-R085 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
+| ANIM-R086 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |
@@ -153,6 +154,9 @@
 | API-R061 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | API-R062 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | API-R063 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
+| API-R064 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| API-R065 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| API-R066 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -197,6 +201,9 @@
 | CAM-R042 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | CAM-R043 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
 | CAM-R044 | 1070-first-person-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/first-person.test.ts` |
+| CAM-R045 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| CAM-R046 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| CAM-R047 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | EVAL-R001 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/determinism.test.ts` |
 | EVAL-R002 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/selectors.test.ts` |
 | EVAL-R003 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/traversal.test.ts` |
@@ -229,6 +236,8 @@
 | EVAL-R030 | 1130-shared-geometry.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/shared.test.ts` |
 | EVAL-R031 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | EVAL-R032 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
+| EVAL-R033 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| EVAL-R034 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-normals.test.ts` |
 | EXP-R003 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/png.test.ts` |
@@ -451,6 +460,7 @@
 | IR-R045 | 1180-profile-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/profile-expressions.test.ts` |
 | IR-R046 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | IR-R047 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
+| IR-R048 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -503,6 +513,7 @@
 | LANG-R044 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | LANG-R045 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | LANG-R046 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
+| LANG-R047 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |
@@ -798,3 +809,10 @@
 | RND-R232 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/games.test.ts` |
 | RND-R233 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/games.test.ts` |
 | RND-R234 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/games.test.ts` |
+| RND-R235 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| RND-R236 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| RND-R237 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R238 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R239 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R240 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R241 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/lilytide-anchors.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |

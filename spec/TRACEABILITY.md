@@ -815,3 +815,4 @@
 | RND-R238 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
 | RND-R239 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
 | RND-R240 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R241 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |

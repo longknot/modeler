@@ -5,6 +5,35 @@
 
 ## Handover
 
+### Lilytide anchor refactoring — 2026-12-29
+
+- Completed the owner-requested anchor-based game refactoring. SPEC-1290
+  RND-R241 is Verified and playground-owned. Independent spec and conformance
+  reviews passed; approval preceded implementation.
+- The playground resolves lagoon lilies, gates, castle and bounds plus cavern
+  entrance/pearl positions from named MDG anchors via getAnchors. It snapshots
+  compile defaults before live animation and rejects missing, duplicate,
+  nonfinite or unordered placements. Game coordinates are [-10*world.x,
+  10*world.z]. JSON retains collision grids, cell size and area names.
+- Quests, map charts, tap navigation and effects share resolved placements.
+  Lagoon placement data loads before cavern starts; area transitions refresh
+  targets before play. Existing progression and pickup radii are preserved.
+- Evidence: both npm run check suites passed; library 1477 passed/21 skipped.
+  Four isolated tagged regressions plus live gallery anchor acceptance pass.
+  Workspace traceability and spec lint pass. Logs are
+  /tmp/lilytide-library-check.log and /tmp/lilytide-playground-final.log.
+- Chromium 148 SwiftShader passed all three launch areas, zero initial pickups,
+  cavern surface/return, charts and visible missing-anchor failure/navigation.
+  Gallery preview regeneration produced identical image bytes; only source
+  provenance changed. README describes the anchor contract.
+- No remaining work for this request. Collision grids and water shader artwork
+  remain separately authored; anchors are placement metadata, not collision.
+  No engine API, publication or deployment changes. Unrelated untracked library
+  spikes remain untouched. Local task commits record the verified changes in
+  the library and playground repositories; no push or history rewrite.
+
+## Historical handovers
+
 ### Named MDG invocations and spatial anchors — 2026-12-29
 
 - SPEC-1320 verified. Attach ["label"] to spatial invocations or use
@@ -21,8 +50,6 @@
   example projecting named placements into a game overlay. No publication,
   version change or edits to sibling repositories. Unrelated untracked
   spike directories remain local.
-
-## Historical handovers
 
 ### Automatic WebGL2 material batching — 2026-12-29
 
