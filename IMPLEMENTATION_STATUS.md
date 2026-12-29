@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Sunshift — 2026-12-29
+
+- Built First Light, the first playable Sunshift timing puzzle (SPEC-1340,
+  RND-R247–249). The editable scene, game, controls, previews and tagged
+  tests live in modeler-playground. The library runtime is unchanged.
+- The game uses an eight-second cycle with catches at two and six seconds.
+  Modeler samples eight pendulum phase offsets and applies the selected
+  rotation to the retained joint. The host checks real socket distances at
+  both beats. Rebuilding geometry on every dial change took about a second.
+- Both npm run check suites passed (library 1,477 passed, 21 skipped,
+  playground 275 passed, 17 skipped plus three tracer tests). All 166 gallery
+  samples compiled. Both independent reviews and workspace traceability passed.
+  Chromium verified all controls, mobile play, inspection, rewind, victory,
+  cached navigation, startup error handling and editor navigation. All 64
+  timing pairs are covered, with one winning pair. Pages passed both mounts
+  with 166 manifests and 577 built URLs each. The standalone HTML
+  export in the parent outputs folder also passed offline play and MDG download.
+- Local changes only. No release, publication or open spec questions.
+  Next decision is whether to expand beyond First Light after playtesting.
+  If the local editor reports outdated optimized dependencies, start Vite
+  with --force to refresh the dependency cache.
+
+## Historical handovers
+
 ### Showcase header — 2026-12-29
 
 - RND-R214 covers the docs cube in showcase amber, the modelerjs.org
@@ -20,8 +44,6 @@
   limits. Keep gallery checks separate from other expensive work.
 - Local changes only. The next playground build includes the header. No
   library runtime change, release or open design questions.
-
-## Historical handovers
 
 ### @longknot/modeler 0.5.0 — 2026-12-29
 

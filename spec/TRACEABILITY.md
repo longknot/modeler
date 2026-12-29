@@ -821,3 +821,6 @@
 | RND-R244 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
 | RND-R245 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
 | RND-R246 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
+| RND-R247 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
+| RND-R248 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
+| RND-R249 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |

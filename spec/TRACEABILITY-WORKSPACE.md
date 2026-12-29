@@ -821,3 +821,6 @@
 | RND-R244 | 1330-prismwake.md | Verified | webapp | `modeler-playground/test/conformance/deployment/prismwake.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R245 | 1330-prismwake.md | Verified | webapp | `modeler-playground/test/conformance/deployment/prismwake.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R246 | 1330-prismwake.md | Verified | webapp | `modeler-playground/test/conformance/deployment/prismwake.test.ts` |
+| RND-R247 | 1340-sunshift.md | Verified | webapp | `modeler-playground/test/conformance/deployment/sunshift.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R248 | 1340-sunshift.md | Verified | webapp | `modeler-playground/test/conformance/deployment/sunshift.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R249 | 1340-sunshift.md | Verified | webapp | `modeler-playground/test/conformance/deployment/sunshift.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
