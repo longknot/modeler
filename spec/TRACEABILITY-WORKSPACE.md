@@ -818,3 +818,6 @@
 | RND-R241 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/lilytide-anchors.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R242 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/foundry-anchors.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R243 | 1100-playground-showcase.md | Verified | webapp | `modeler-playground/test/conformance/deployment/halcyon-anchors.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R244 | 1330-prismwake.md | Verified | webapp | `modeler-playground/test/conformance/deployment/prismwake.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R245 | 1330-prismwake.md | Verified | webapp | `modeler-playground/test/conformance/deployment/prismwake.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R246 | 1330-prismwake.md | Verified | webapp | `modeler-playground/test/conformance/deployment/prismwake.test.ts` |

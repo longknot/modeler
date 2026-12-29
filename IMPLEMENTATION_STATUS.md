@@ -5,6 +5,49 @@
 
 ## Handover
 
+### Prismwake first playable — 2026-12-29
+
+- Completed the owner-requested new game, Prismwake. SPEC-1330 is Verified;
+  RND-R244–246 are playground-owned. Independent spec and conformance reviews
+  passed; approval preceded code. No library runtime/API changes or deployment.
+- Play at http://localhost:5174/showcase/prismwake/. Six authored MDG room
+  presets contain 1,2,2,3,3,4 mirrors. Each starts unsolved and has an exhaustively
+  verified solution. Rotate by 45 degrees with buttons or left/right, select
+  with 1–4, Z undo, R reset. Next is explicit after a win; room six offers replay.
+- World anchors supply emitter direction, mirror normals/positions, receiver
+  and bounds. Deterministic horizontal intersections choose nearest hits;
+  double-sided reflection caps loops at 64 bounces. Boundary and sub-epsilon
+  cases return finite paths. State snapshots support undo even after a win.
+- The original brass-and-porcelain observatory renders through Modeler with
+  live mirror poses and contact shading. Projected beam, optical feedback and
+  mirror buttons share the same world data. Phone layout, visible startup
+  errors/navigation, editable scene/gallery entry and local previews are present.
+  There is no timer, audio, saved progress, prism/color mechanic or physics engine.
+- Verification: npm run check passed in both repositories: library 1477 passed/
+  21 skipped; playground 267 passed/17 skipped. Four isolated tagged cases and
+  live six-room solvability acceptance pass. Workspace traceability/spec lint
+  pass. Logs: /tmp/prismwake-library-check.log,
+  /tmp/prismwake-playground-final.log, /tmp/prismwake-focused-final.log and
+  /tmp/prismwake-traceability.log.
+- Chromium 148 SwiftShader played every room through actual mirror buttons,
+  verified keyboard, undo/reset, replay, modified/editable key exclusions,
+  phone play and malformed-anchor failure/navigation. Log:
+  /tmp/prismwake-browser-final.log. Screenshots: /tmp/prismwake-desktop.png
+  and /tmp/prismwake-phone.png. The phone view was subsequently enlarged with
+  a 78-degree FOV and verified through production smoke.
+- Production Pages smoke passed / and /modeler-playground/, covering 165
+  manifests and 574 built URLs each, all seven showcases and Prismwake controls.
+  Log: /tmp/prismwake-pages.log. Include dist/lib UMD and map when reproducing
+  these checks, as documented in the Pages workflow; ordinary Vite build clears
+  that copied directory. Gallery generation/provenance and preview assets are
+  committed with the source. Local task commits record both repos; no push.
+- No remaining work for the agreed first playable. Future prisms, colored beams,
+  more rooms, audio or saved progress require separate scope/spec decisions.
+  Unrelated untracked library spikes, legacy Pascal and parent control-plane
+  files remain untouched. Existing showcases retain their behavior.
+
+## Historical handovers
+
 ### Halcyon anchor refactoring — 2026-12-29
 
 - Completed the owner-authorized next showcase refactoring, Halcyon.
@@ -39,8 +82,6 @@
   changed in this task. Local task commits record verified changes in both
   repositories; no push or history rewrite. Unrelated untracked library spikes,
   legacy Pascal code and parent control-plane files remain untouched.
-
-## Historical handovers
 
 ### Foundry anchor refactoring — 2026-12-29
 

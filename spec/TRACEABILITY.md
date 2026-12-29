@@ -818,3 +818,6 @@
 | RND-R241 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R242 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R243 | 1100-playground-showcase.md | Verified | webapp | External ownership; not audited |
+| RND-R244 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
+| RND-R245 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
+| RND-R246 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
