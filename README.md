@@ -345,6 +345,53 @@ Use `bindings` to map parameter names and `onMove` to update a HUD. Set
 `view.setFov(84)` overrides it until `resetCamera()` or successful compilation.
 `getCamera().fov` remains in radians. The default is 40 degrees.
 
+### Attach game data to a placement
+
+Put a quoted label after an invocation to expose its world pose. A label
+on a rule captures its entry frame, after the call's transforms and before
+the rule's own contents or iterators. Use `ANCHOR["name"]` for a point
+with no geometry. This example marks the foot of a door, two windows
+and a spawn point. The door panel extends upward from its marked origin.
+
+```mdg
+startshape HOUSE
+rule HOUSE {
+  DOOR["entrance"] { z 2 }
+  WINDOW["window"] { x -1 y 1.5 z 2 }
+  WINDOW["window"] { x  1 y 1.5 z 2 }
+  ANCHOR["spawn"] { z 3 }
+}
+rule DOOR {
+  VERTEX { x -.4 } VERTEX { x .4 } VERTEX { x .4 y 2 }
+  VERTEX { x -.4 } VERTEX { x .4 y 2 } VERTEX { x -.4 y 2 }
+}
+rule WINDOW { BALL { s .3 } }
+```
+
+```ts
+const entrance = view.getAnchor("entrance");
+if (entrance) console.log(entrance.position); // [0, 0, 2]
+
+const windows = view.getAnchors("window");
+const right = view.getAnchor("window", 1);
+if (right) console.log(view.project(right.position));
+```
+
+`getAnchors()` returns all occurrences in evaluation order. Names are
+case-sensitive and remain literal across import aliases. The zero-based
+index counts occurrences of the same name in this evaluation. Structural
+edits or a different traversal can change the order. A missing occurrence
+returns `null` from `getAnchor` or an empty list from a filtered `getAnchors`.
+
+Each detached `Anchor` snapshot contains `name`, `index`, `position`, XYZW
+quaternion `rotation`, signed scalar `scale` and a column-major 4×4
+`Float32Array` named `matrix`. Query again after animation or live updates
+to follow a moving attachment. Queries inside a batch see pending poses.
+Place labels in geometry rules. Auxiliary passes such as camera, light,
+track and profile construction do not publish anchors. For commands with
+arguments, put the label after the arguments, as in `MESH("Tree")["oak"] {}`
+or `LINETO(RIM)["tip"] { z 1 }`.
+
 ### Place a label or aim at a plane
 
 After compilation, use the same camera as the renderer for HUD labels

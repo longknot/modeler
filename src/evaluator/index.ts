@@ -14,6 +14,7 @@ import {
 import { glyphProfilePoints } from '../fonts/profile.js';
 import { createProfileClipper } from '../geometry/planar-booleans.js';
 import { warpProfile } from '../geometry/rail-warp.js';
+import { standaloneAnchor, withoutAnchors } from '../ir/anchors.js';
 import type {
   CameraPose,
   Command,
@@ -113,6 +114,7 @@ const TRACK_DEPTH_LIMIT = 1000;
 const MAX_LIGHTS = 4;
 
 interface Invocation {
+  readonly anchor?: string | undefined;
   readonly name: string;
   readonly frame: MutableFrame;
   readonly depth: number;
@@ -301,7 +303,7 @@ class EvalState {
   private readonly options: EvalOptions;
   private readonly mode: 'geometry' | 'light' | 'profile';
   private readonly limits: EvalLimits;
-  private readonly sweepEligibility = new Map<Rule, boolean>();
+  private readonly sweepEligibility = new Map<Rule, Rule | null>();
   private readonly groups = new Map<string, readonly Rule[]>();
   private readonly selectors = new Map<string, string>();
   private readonly isosurfaces = new Set<string>();
@@ -416,7 +418,7 @@ class EvalState {
       this.scene.settings.cameraTarget
     )
       return false;
-    const items = rule.body.items;
+    const items = withoutAnchors(rule.body.items);
     const frame = items.at(-1);
     return (
       frame?.kind === 'command' &&
@@ -449,6 +451,7 @@ class EvalState {
             );
           if (item.kind === 'repeat') shapes.push(item.body);
           if (item.kind === 'command') {
+            if (standaloneAnchor(item)) continue;
             if (
               this.mode !== 'profile' &&
               ['CONTOUR', 'GLYPHS', 'RAILWARP', 'UVRECT'].includes(item.name.toUpperCase()) &&
@@ -636,6 +639,12 @@ class EvalState {
       this.frontier--;
       return;
     }
+    if (item.kind === 'command' && standaloneAnchor(item)) {
+      this.commandTarget(item, task.frame);
+      task.index++;
+      tasks.push(task);
+      return;
+    }
     this.adoptContinuation(item, task.frame);
     if (item.kind === 'transform') {
       applyTransform(task.frame, item);
@@ -662,44 +671,11 @@ class EvalState {
       this.enterFrontier(item.name);
       tasks.push({
         kind: 'invoke',
-        invocation: { name: item.name, frame: target, depth: task.depth + 1 },
+        invocation: { name: item.name, frame: target, depth: task.depth + 1, anchor: item.anchor },
       });
       return;
     }
-    if (item.name === 'MATERIAL') {
-      applyMaterial(task.frame, item.material);
-      this.remember(task.frame);
-      task.index++;
-      tasks.push(task);
-      return;
-    }
-    if (this.profiles.solids?.has(item.name)) {
-      this.emitSolid(item.name, applyBody(item.body, task.frame));
-      this.remember(task.frame);
-      task.index++;
-      tasks.push(task);
-      return;
-    }
-    if (this.isosurfaces.has(item.name)) {
-      if (this.mode === 'geometry') {
-        const target = applyBody(item.body, task.frame);
-        this.commands.push({
-          kind: 'isosurface',
-          name: item.name,
-          frame: this.freeze(target),
-        });
-      }
-      this.remember(task.frame);
-      task.index++;
-      tasks.push(task);
-      return;
-    }
-
-    const name = item.name.toUpperCase();
-    if (!DRAWABLES.has(name)) {
-      fail('EVAL-E006', `Unknown command "${item.name}"`, item.name);
-    }
-    this.executeDrawable(name, item, task.frame, task.depth);
+    this.executeCommand(item, task.frame, task.depth);
     this.remember(task.frame);
     task.index++;
     tasks.push(task);
@@ -864,13 +840,14 @@ class EvalState {
       // Forward live constraints and plain resamplings without baking the
       // solved positions or losing the closing interval of a loop.
       const [driver] = selected.iterators;
-      const [item] = selected.body.items;
+      const trackItems = withoutAnchors(selected.body.items);
+      const [item] = trackItems;
       if (
         selected.iterators.length === 1 &&
         driver?.mode === 'iterate' &&
         (driver.connections ||
           (driver.intervals !== undefined && !driver.inverse && !driver.component)) &&
-        selected.body.items.length === 1 &&
+        trackItems.length === 1 &&
         item?.kind === 'command' &&
         !item.sample &&
         item.name.toUpperCase() === 'FRAME' &&
@@ -985,6 +962,7 @@ class EvalState {
     this.remember(frame);
     for (const item of shape.items) {
       if (output.frames.length >= this.maxiter) return frame;
+      if (item.kind === 'command' && standaloneAnchor(item)) continue;
       this.adoptContinuation(item, frame);
       if (item.kind === 'transform') {
         applyTransform(frame, item);
@@ -1142,10 +1120,19 @@ class EvalState {
   private executeShape(shape: Shape, input: MutableFrame, depth: number): MutableFrame {
     const frame = cloneFrame(input);
     this.remember(frame);
-    const sequential = shape.items.some((item) => item.kind !== 'transform' && item.continuation);
+    const sequential = shape.items.some(
+      (item) =>
+        item.kind !== 'transform' &&
+        item.continuation &&
+        (item.kind !== 'command' || !standaloneAnchor(item)),
+    );
     if (sequential) this.sequenceDepth++;
     try {
       for (const item of shape.items) {
+        if (item.kind === 'command' && standaloneAnchor(item)) {
+          this.commandTarget(item, frame);
+          continue;
+        }
         this.adoptContinuation(item, frame);
         if (item.kind === 'transform') {
           applyTransform(frame, item);
@@ -1203,12 +1190,28 @@ class EvalState {
     this.commands.push({ kind: 'solid', name, frame: this.freeze(frame) });
   }
 
+  private captureAnchor(name: string | undefined, frame: MutableFrame) {
+    if (name !== undefined && this.mode === 'geometry' && this.collectingTracks.size === 0)
+      this.recording?.anchor(name, frame);
+  }
+
+  private commandTarget(command: CommandInvocation, frame: MutableFrame) {
+    const target = applyBody(command.body, frame);
+    this.captureAnchor(command.anchor, target);
+    return target;
+  }
+
   private executeCommand(command: CommandInvocation, frame: MutableFrame, depth: number): void {
     const name = command.name.toUpperCase();
     if (command.sample || this.groups.has(command.name)) {
       const target = this.invocationFrame(command, frame);
       this.remember(target);
-      this.schedule({ name: command.name, frame: target, depth: depth + 1 });
+      this.schedule({
+        name: command.name,
+        frame: target,
+        depth: depth + 1,
+        anchor: command.anchor,
+      });
       return;
     }
     if (name === 'MATERIAL') {
@@ -1216,12 +1219,12 @@ class EvalState {
       return;
     }
     if (this.profiles.solids?.has(command.name)) {
-      this.emitSolid(command.name, applyBody(command.body, frame));
+      this.emitSolid(command.name, this.commandTarget(command, frame));
       return;
     }
     if (this.isosurfaces.has(command.name)) {
       if (this.mode === 'geometry') {
-        const target = applyBody(command.body, frame);
+        const target = this.commandTarget(command, frame);
         this.commands.push({
           kind: 'isosurface',
           name: command.name,
@@ -1300,7 +1303,7 @@ class EvalState {
       this.commands.push({
         kind: 'mesh',
         name: command.mesh,
-        frame: this.freeze(applyBody(command.body, frame)),
+        frame: this.freeze(this.commandTarget(command, frame)),
       });
       return;
     }
@@ -1427,7 +1430,7 @@ class EvalState {
         case 'VERTEX': {
           if (!this.inContour && (this.profileContours.length || this.hasGlyphs))
             fail('GEO-E005', 'Mixed profile points and contours');
-          const target = applyBody(command.body, frame);
+          const target = this.commandTarget(command, frame);
           if (
             !target.position.every((value) => Number.isFinite(value)) ||
             !target.color.every((value) => Number.isFinite(value)) ||
@@ -1462,10 +1465,10 @@ class EvalState {
           return;
         case 'MOVETO':
         case 'FRAME':
-          replaceFrame(frame, applyBody(command.body, frame));
+          replaceFrame(frame, this.commandTarget(command, frame));
           return;
         case 'PUSH': {
-          const target = applyBody(command.body, frame);
+          const target = this.commandTarget(command, frame);
           replaceFrame(frame, target);
           this.savedFrames.push(cloneFrame(target));
           return;
@@ -1489,7 +1492,7 @@ class EvalState {
     if (this.mode === 'light') {
       switch (name) {
         case 'LIGHT': {
-          const target = applyBody(command.body, frame);
+          const target = this.commandTarget(command, frame);
           if (this.lights.length >= MAX_LIGHTS) {
             fail('EVAL-E010', `More than ${MAX_LIGHTS} lights`, 'LIGHT');
           }
@@ -1503,10 +1506,10 @@ class EvalState {
         }
         case 'MOVETO':
         case 'FRAME':
-          replaceFrame(frame, applyBody(command.body, frame));
+          replaceFrame(frame, this.commandTarget(command, frame));
           return;
         case 'PUSH': {
-          const target = applyBody(command.body, frame);
+          const target = this.commandTarget(command, frame);
           replaceFrame(frame, target);
           this.savedFrames.push(cloneFrame(target));
           return;
@@ -1535,7 +1538,7 @@ class EvalState {
       const profile = command.profile ?? this.scene.settings.linerule;
       if (profile) this.profiles.rigidProfiles.add(profile);
     }
-    const target = applyBody(command.body, frame);
+    const target = this.commandTarget(command, frame);
     switch (name) {
       case 'BALL':
         this.commands.push({ kind: 'ball', frame: this.freeze(target) });
@@ -1647,10 +1650,10 @@ class EvalState {
     }
   }
 
-  private flatSweep(rule: Rule): boolean {
+  private flatSweep(rule: Rule): Rule | null {
     const known = this.sweepEligibility.get(rule);
     if (known !== undefined) return known;
-    const items = rule.body.items;
+    const items = withoutAnchors(rule.body.items);
     const line = items[1];
     const eligible =
       line?.kind === 'command' &&
@@ -1664,12 +1667,19 @@ class EvalState {
             ? item.name.toUpperCase() === 'MOVETO'
             : item.name.toUpperCase() === 'LINETO' && item.profile === line.profile),
       );
-    this.sweepEligibility.set(rule, eligible);
-    return eligible;
+    // The sweep template counts directly from its rule body.
+    const sweep = eligible
+      ? rule.body.items === items
+        ? rule
+        : { ...rule, body: { ...rule.body, items } }
+      : null;
+    this.sweepEligibility.set(rule, sweep);
+    return sweep;
   }
 
   private selectRule(invocation: Invocation): Rule | null {
     const rule = this.chooseRule(invocation);
+    if (rule && invocation.anchor) this.captureAnchor(invocation.anchor, invocation.frame);
     if (
       rule?.shared &&
       this.mode === 'geometry' &&
@@ -1677,8 +1687,8 @@ class EvalState {
       this.warpMode === null
     ) {
       invocation.frame.sharedRoot ??= rule.name;
-      if (this.recording && this.flatSweep(rule))
-        this.recording.sharedSweeps.set(this.commands.length, rule);
+      const sweep = this.recording && this.flatSweep(rule);
+      if (sweep) this.recording?.sharedSweeps.set(this.commands.length, sweep);
     }
     if (rule?.animationMode !== undefined) invocation.frame.animationMode = rule.animationMode;
     if (
@@ -1821,6 +1831,7 @@ function sceneUsesProfileSelectors(scene: SceneDef, groups: Map<string, readonly
         if (walkShape(item.body)) return true;
         continue;
       }
+      if (standaloneAnchor(item)) continue;
       if (item.profile !== undefined) return true;
       if (groups.has(item.name) && walkRule(item.name)) return true;
       if (item.body !== null && walkShape(item.body)) return true;

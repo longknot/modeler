@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # SPEC-0100 — Public API
@@ -270,6 +270,8 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+[SPEC-1320](1320-named-invocations.md) extends this contract. The exported Anchor type describes a detached world pose. Both view factories support getAnchor and getAnchors.
+
 Under SPEC-0970, ./language exports MaterialDeclaration as a TopLevel alternative. Material has an optional reference. Named materials lower to the existing anonymous patch representation.
 
 The render entry accepts `WebGPUBackendOptions.sampleCount?: 1 | 4` under
@@ -415,6 +417,8 @@ export interface ModelerView {
   zoom(delta: number): void;
   resetCamera(): void;
   resize(width: number, height: number, dpr?: number): void;
+  getAnchors(name?: string): readonly Anchor[];
+  getAnchor(name: string, index?: number): Anchor | null;
   getGeometry(): GeometryBuffers;
   exportGLB(): Uint8Array;
   exportSTL(): Uint8Array;
@@ -910,6 +914,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-29 — SPEC-1320 adds exported Anchor and named world pose queries.
 
 - 2026-12-28 — Added the SPEC-1300 camera query and shader input surface to the public contract.
 

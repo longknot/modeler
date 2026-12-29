@@ -1,6 +1,6 @@
 import { cameraFromSample, resolveCameraTarget, targetFromSample } from '../evaluator/camera.js';
 import { rootFrame } from '../evaluator/frame.js';
-import type { EvaluationRecording } from '../evaluator/recording.js';
+import type { EvaluationRecording, NamedFrame } from '../evaluator/recording.js';
 import type { GeometryBuffers, GeometryOptions } from '../geometry/index.js';
 import type { CameraPose, CommandStream, Frame, Light, SceneDef } from '../ir/index.js';
 import { ProgramAnalysis, finiteBounds, maxScale, minScale, trackBounds } from './analysis.js';
@@ -11,6 +11,7 @@ import { localizeRigidGroups } from './rigid-groups.js';
 import { sampleTrack } from './tracks.js';
 
 export interface PlanSample {
+  readonly anchors: readonly NamedFrame[];
   readonly parts?: readonly GeometryBuffers[];
   readonly bones: readonly Float32Array[];
   readonly lights: readonly Light[];
@@ -143,6 +144,16 @@ export function createAnimationPlan(
   if (cameraProgram && !finiteBounds(analysis.bounds(cameraProgram))) return null;
   const cameraIndex = outputs.length;
   if (cameraProgram) outputs.push(cameraProgram);
+  // Only varying poses need replay. Anchor programs never allocate bone slots.
+  const anchors = recording.anchors;
+  const moving: { index: number; output: number }[] = [];
+  for (const [index, anchor] of anchors.entries()) {
+    const program = recording.frames.get(anchor.frame);
+    if (program) {
+      moving.push({ index, output: outputs.length });
+      outputs.push(program);
+    }
+  }
   return {
     stream: { ...stream, commands },
     plan: {
@@ -166,13 +177,20 @@ export function createAnimationPlan(
             ? null
             : cameraFromSample(
                 cameraTrack.name,
-                frames[cameraIndex] ?? sampleTrack(cameraTrack.track, t),
+                cameraProgram ? (frames[cameraIndex] as Frame) : sampleTrack(cameraTrack.track, t),
               );
         const target =
           targetTrack === undefined
             ? null
             : targetFromSample(targetTrack.name, sampleTrack(targetTrack.track, t));
+        const poses = moving.length ? anchors.slice() : anchors;
+        for (const { index, output } of moving) {
+          const anchor = anchors[index];
+          const frame = frames[output];
+          if (anchor && frame) poses[index] = { ...anchor, frame };
+        }
         return {
+          anchors: poses,
           bones,
           lights,
           camera: camera === null || target === null ? camera : resolveCameraTarget(camera, target),

@@ -94,6 +94,19 @@ export type CompileGeometryResult =
   | { readonly ok: true; readonly geometry: GeometryBuffers; readonly diagnostics: [] }
   | { readonly ok: false; readonly geometry: null; readonly diagnostics: Diagnostic[] };
 
+/** Detached world pose of one named invocation in the current evaluation. */
+export interface Anchor {
+  readonly name: string;
+  /** Zero-based occurrence among placements with the same label. */
+  readonly index: number;
+  readonly position: Vec3;
+  /** Unit quaternion in XYZW order. */
+  readonly rotation: readonly [number, number, number, number];
+  readonly scale: number;
+  /** Column-major 4x4 transformation in model world space. */
+  readonly matrix: Float32Array;
+}
+
 export interface ModelerView {
   readonly solidKernel: SolidKernel;
   compileAsync(source: string): Promise<CompileResult>;
@@ -129,6 +142,10 @@ export interface ModelerView {
   zoom(delta: number): void;
   resetCamera(): void;
   resize(width: number, height: number, dpr?: number): void;
+  /** Detached occurrences in evaluation order, optionally filtered by exact name. */
+  getAnchors(name?: string): readonly Anchor[];
+  /** Look up one occurrence, defaulting to the first. */
+  getAnchor(name: string, index?: number): Anchor | null;
   /** Detached world-space triangles at the current pose. */
   getGeometry(): GeometryBuffers;
   /** Static binary glTF 2.0 at the current pose. */

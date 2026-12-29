@@ -1,3 +1,4 @@
+import { standaloneAnchor, withoutAnchors } from './anchors.js';
 import type { Rule, SceneDef, Shape, ShapeItem } from './types.js';
 
 const geometryCommands = new Set(['BALL', 'MESH', 'VERTEX', 'MOVETO', 'LINETO', 'NEWLINE']);
@@ -69,10 +70,14 @@ export function validateShared(
         invalid(name, 'expected one deterministic, untimed definition');
       const proof: Proof = { edges: [], capped: false, complete: false };
       const shapes: Shape[] = [rule.body];
-      for (const { items } of shapes) {
+      for (const { items: all } of shapes) {
+        const items = withoutAnchors(all);
+        let i = -1;
         let lineEnd = -1;
         let isolated = false;
-        for (const [i, item] of items.entries()) {
+        // Validate every argument, but count only structural items for caps.
+        for (const item of all) {
+          if (item.kind !== 'command' || !standaloneAnchor(item)) i++;
           if (item.kind === 'transform') {
             if (item.live) invalid(name, 'live transform');
             continue;
@@ -99,6 +104,7 @@ export function validateShared(
               continue;
             invalid(name, 'expected constant transforms or material in command arguments');
           }
+          if (standaloneAnchor(item)) continue;
           if (rules.has(item.name)) {
             proof.edges.push({ name: item.name, profile });
             continue;

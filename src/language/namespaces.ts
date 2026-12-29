@@ -1,3 +1,4 @@
+import { standaloneAnchor } from '../ir/anchors.js';
 import type {
   BooleanCall,
   Material,
@@ -163,7 +164,7 @@ export class ModuleScope {
                 : undefined;
           return {
             ...part,
-            name: builtin ? part.name : prefix + part.name,
+            name: builtin || standaloneAnchor(part) ? part.name : prefix + part.name,
             body: part.body && shape(part.body),
             ...(profile !== undefined && { profile }),
             ...(part.sample && {

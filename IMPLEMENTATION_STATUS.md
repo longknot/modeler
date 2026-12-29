@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Named MDG invocations and spatial anchors — 2026-12-29
+
+- SPEC-1320 verified. Attach ["label"] to spatial invocations or use
+  ANCHOR["label"] for standalone poses. ModelerView.getAnchor and
+  getAnchors expose detached world poses in evaluation order. Retained
+  poses use frame programs without additional bones or geometry uploads.
+- Six new requirements have 11 tagged tests. Independent spec and
+  conformance reviews passed after preserving capped sweep adjacency
+  and live camera recognition. npm run check passed with 1,477 tests
+  passed and 21 skipped. The README house example returned all four
+  expected poses from dist/modeler.js in Chromium 148 SwiftShader.
+- Occurrence indices are local to the current evaluation. No persistent
+  IDs, hierarchy or collision semantics. Next consider an interactive
+  example projecting named placements into a game overlay. No publication,
+  version change or edits to sibling repositories. Unrelated untracked
+  spike directories remain local.
+
+## Historical handovers
+
 ### Automatic WebGL2 material batching — 2026-12-29
 
 - SPEC-1310 verified. Eligible studio parts with at least 64 runs and
@@ -20,8 +39,6 @@
   at 720p. Both paths sustained about 60 fps. Next evaluate the conservative
   64-run threshold on mobile or integrated graphics. No new public option,
   version change or release. Unrelated untracked spikes remain local.
-
-## Historical handovers
 
 ### Foundry vertex layout benchmark — 2026-12-29
 

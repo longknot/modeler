@@ -4,7 +4,7 @@ title: Rule Evaluator
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-23
+updated: 2026-12-29
 ---
 
 # SPEC-0040 — Rule Evaluator
@@ -157,6 +157,8 @@ fallback/retained-animation semantics supplement the contracts below.
   sampling MUST be deterministic.
 
 ## Grammar and Interface
+
+[SPEC-1320](1320-named-invocations.md) extends this contract. Selected named calls record their entry frame in execution order. Standalone markers preserve the drawing frame and continuation.
 
 SPEC-0890. Solve each link in driver coordinates and apply the final guide pose once to the caller.
 
@@ -526,6 +528,8 @@ weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
 in reachable track/profile definitions is explicitly rejected.
 
 ## Changelog
+
+- 2026-12-29 — Cross-reference SPEC-1320 named spatial invocations.
 
 - 2026-12-23 — SPEC-1030. Resample by distance before iterator composition and suppress repeated closing placements.
 

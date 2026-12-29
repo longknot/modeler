@@ -6,6 +6,7 @@ export {
   createModelerAsync,
 } from './modeler.js';
 export type {
+  Anchor,
   AsyncModelerOptions,
   AsyncModelerView,
   CameraView,

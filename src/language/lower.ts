@@ -942,6 +942,7 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
   return {
     kind: 'command',
     name: command.name,
+    ...(command.anchor !== undefined && { anchor: command.anchor }),
     ...(command.sample && {
       sample: {
         offset: numericArgument(command.sample.offset, context.bindings, context.sourceId),

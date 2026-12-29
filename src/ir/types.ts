@@ -199,6 +199,7 @@ export interface CommandInvocation {
   readonly name: string;
   readonly body: Shape | null;
   readonly profile?: string;
+  readonly anchor?: string;
   readonly mesh?: string;
   readonly glyphs?: {
     readonly font: string;

@@ -4,8 +4,22 @@ import type { Frame, Rule } from '../ir/index.js';
 import { freezeFrame } from './frame.js';
 import type { MutableFrame } from './frame.js';
 
+export interface NamedFrame {
+  readonly name: string;
+  readonly index: number;
+  readonly frame: Frame;
+}
+
 /** One recording belongs to one evaluation, including its isolated passes. */
 export class EvaluationRecording {
+  readonly anchors: NamedFrame[] = [];
+  private readonly occurrences = new Map<string, number>();
+  anchor(name: string, frame: MutableFrame) {
+    const index = this.occurrences.get(name) ?? 0;
+    this.occurrences.set(name, index + 1);
+    this.anchors.push({ name, index, frame: this.freeze(frame) });
+  }
+
   eligible = true;
   hasDynamic = false;
   timeDependentGeometry = false;

@@ -681,6 +681,10 @@ function validateCommandInvocation(
   path: string,
   sources: Map<number, number>,
 ): void {
+  if (value.anchor !== undefined) {
+    const label = asString(value.anchor, `${path}.anchor`);
+    if (!label || label.length > 256) fail('IR-E002', path, 'Invalid anchor label');
+  }
   if (value.sample !== undefined) {
     const sample = asRecord(value.sample, `${path}.sample`);
     if (!asString(value.name, `${path}.name`) || !Number.isFinite(sample.offset))

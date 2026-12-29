@@ -4,6 +4,7 @@ import { evaluateForAnimation } from '../evaluator/index.js';
 import type { EvaluationRecording } from '../evaluator/recording.js';
 import { buildGeometry, joinGeometry } from '../geometry/index.js';
 import type { GeometryBuffers, GeometryOptions } from '../geometry/index.js';
+import { standaloneAnchor } from '../ir/anchors.js';
 import type { Command, CommandStream, SceneDef, Shape } from '../ir/index.js';
 import { ProgramAnalysis, finiteBounds, maxScale, minScale } from './analysis.js';
 import { type AnimationPlan, createAnimationPlan } from './plan.js';
@@ -39,6 +40,7 @@ function mixedDependencies(scene: SceneDef): { dynamic: boolean; stateful: boole
       if (item.kind === 'transform') continue;
       if (item.kind === 'repeat') shape(item.body, inherited);
       else {
+        if (standaloneAnchor(item)) continue;
         if (item.name === 'HASH') stateful = true;
         pending.push({ name: item.name, dynamic: inherited });
         if (item.body) shape(item.body, inherited);
@@ -271,6 +273,7 @@ export function compileAnimationGeometry(
           return part.buffers;
         });
         return {
+          anchors: sampled.recording.anchors,
           bones: retained.plan.sample(t).bones,
           lights: sampled.result.stream.lights ?? [],
           camera: sampled.result.stream.camera ?? null,

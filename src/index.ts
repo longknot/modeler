@@ -4,6 +4,7 @@ export {
   createModeler,
   createModelerAsync,
   ModelerError,
+  type Anchor,
   type AsyncModelerOptions,
   type AsyncModelerView,
   type CameraView,

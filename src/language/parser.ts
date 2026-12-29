@@ -1206,6 +1206,21 @@ class Parser {
     };
   }
 
+  private parseAnchor() {
+    if (!this.isPunctuation('[')) return;
+    this.advance();
+    const label = this.advance();
+    if (
+      label.kind !== 'string' ||
+      typeof label.value !== 'string' ||
+      !label.value.length ||
+      label.value.length > 256
+    )
+      fail('LANG-E009', 'Expected an anchor label of 1–256 characters', label.span);
+    const close = this.expectPunctuation(']');
+    return { name: label.value, end: close.span };
+  }
+
   private parseCommand(preserveName: boolean): Command {
     const nameToken = this.advance();
     if (nameToken.text === 'sample' && this.isPunctuation('(')) {
@@ -1216,13 +1231,15 @@ class Parser {
       if (reverse) this.advance();
       const offset = this.parseNumericArgument();
       const close = this.expectPunctuation(')');
+      const label = this.parseAnchor();
       const body = this.isPunctuation('{') ? this.parseShape() : null;
       return {
         kind: 'command',
+        ...(label && { anchor: label.name }),
         name: target.text,
         sample: { offset, reverse },
         body,
-        span: makeSpan(nameToken.span, body?.span ?? close.span),
+        span: makeSpan(nameToken.span, body?.span ?? label?.end ?? close.span),
       };
     }
     const name = preserveName ? nameToken.text : nameToken.text.toUpperCase();
@@ -1360,13 +1377,15 @@ class Parser {
       )
         fail('LANG-E009', 'MESH requires a nonempty resource name <=256 characters', resource.span);
       const close = this.expectPunctuation(')');
+      const label = this.parseAnchor();
       const body = this.isPunctuation('{') ? this.parseShape() : null;
       return {
         kind: 'command',
+        ...(label && { anchor: label.name }),
         name,
         mesh: resource.value,
         body,
-        span: makeSpan(nameToken.span, body?.span ?? close.span),
+        span: makeSpan(nameToken.span, body?.span ?? label?.end ?? close.span),
       };
     }
     if (!preserveName && name === 'GLYPHS') {
@@ -1424,6 +1443,25 @@ class Parser {
       end = close.span;
     }
 
+    const label = this.parseAnchor();
+    if (label) {
+      if (
+        !preserveName &&
+        ![
+          'BALL',
+          'VERTEX',
+          'FRAME',
+          'MOVETO',
+          'AMOVETO',
+          'SLINETO',
+          'BLENDTO',
+          'LINETO',
+          'ALINETO',
+        ].includes(name)
+      )
+        fail('LANG-E009', 'Expected a spatial invocation for this anchor', nameToken.span);
+      end = label.end;
+    }
     let body: Shape | null = null;
     if (this.isPunctuation('{')) {
       body = this.parseShape();
@@ -1437,6 +1475,7 @@ class Parser {
       name,
       body,
       ...(profile === undefined ? {} : { profile }),
+      ...(label && { anchor: label.name }),
       span: makeSpan(nameToken.span, end),
     };
   }

@@ -1,7 +1,7 @@
 import { bakePose, snapshotPose } from '../animation/bake.js';
 import { type Scheduler, type Timeline, createTimeline } from '../animation/index.js';
 import type { AnimationPlan } from '../animation/plan.js';
-import { IDENTITY_MATRIX } from '../animation/program.js';
+import { IDENTITY_MATRIX, poseMatrix } from '../animation/program.js';
 import { compileAnimationGeometry, whollyDynamic } from '../animation/strict.js';
 import {
   type CameraView,
@@ -17,6 +17,7 @@ import {
 import type { Vec3 } from '../camera/types.js';
 import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
+import type { NamedFrame } from '../evaluator/recording.js';
 import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
 import { BONE_CAP } from '../geometry/constants.js';
 import { buildGeometry, joinGeometry } from '../geometry/index.js';
@@ -41,6 +42,7 @@ import { tryWebGPUBackend, validateWebGPUOptions } from '../render/webgpu.js';
 import { ModelerError } from './errors.js';
 import { Projection, hitPlane } from './projection.js';
 import { createMulberry32 } from './rng.js';
+import type { Anchor } from './types.js';
 import type { ShaderUniforms, WorldPlane } from './types.js';
 import type {
   AsyncModelerOptions,
@@ -67,7 +69,19 @@ const BACKEND_METHODS = [
   'dispose',
 ] as const;
 
+function snapshotAnchor({ name, index, frame }: NamedFrame): Anchor {
+  return {
+    name,
+    index,
+    position: [...frame.position],
+    rotation: [...frame.orientation],
+    scale: frame.scale,
+    matrix: poseMatrix(frame),
+  };
+}
+
 interface CompiledState {
+  readonly anchors: readonly NamedFrame[];
   readonly liveValues: ReadonlyMap<string, number>;
   readonly time: number;
   readonly meshes: MeshResources;
@@ -346,6 +360,7 @@ class ModelerViewImpl implements ModelerView {
         scene: lowered.document.scene,
         buffers: geometry.buffers,
         geometryKey: plan === null ? geometryInputKey(evaluated.stream) : '',
+        anchors: recorded.recording.anchors,
         lights: evaluated.stream.lights ?? [],
         camera: evaluated.stream.camera ?? null,
         params: lowered.params,
@@ -604,6 +619,25 @@ class ModelerViewImpl implements ModelerView {
     this.renderCamera();
   }
 
+  private anchorFrames() {
+    this.assertActive();
+    this.resolvePose();
+    if (!this.compiled) failure('API-E004', 'No compiled scene is available for anchor queries');
+    return this.compiled.anchors;
+  }
+
+  getAnchors(name?: string): readonly Anchor[] {
+    const anchors = this.anchorFrames();
+    return (name === undefined ? anchors : anchors.filter((a) => a.name === name)).map(
+      snapshotAnchor,
+    );
+  }
+
+  getAnchor(name: string, index = 0): Anchor | null {
+    const anchor = this.anchorFrames().find((a) => a.name === name && a.index === index);
+    return anchor ? snapshotAnchor(anchor) : null;
+  }
+
   getGeometry(): GeometryBuffers {
     this.assertActive();
     this.resolvePose();
@@ -860,6 +894,7 @@ class ModelerViewImpl implements ModelerView {
         time: t,
         buffers,
         geometryKey,
+        anchors: recorded.recording.anchors,
         lights: evaluated.stream.lights ?? [],
         camera: evaluated.stream.camera ?? null,
       },

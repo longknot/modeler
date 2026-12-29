@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 # SPEC-0010 — Language Grammar
@@ -180,6 +180,8 @@ fallback/retained-animation semantics supplement the contracts below.
   scene directive. `COUNT` is an integer or `$name` reference.
 
 ## Grammar and Interface
+
+[SPEC-1320](1320-named-invocations.md) extends this contract. A spatial invocation can take a quoted label in square brackets before its transform body. Uppercase ANCHOR with a label is a standalone placement.
 
 SPEC-0970 extends the top-level and shape grammar. MATERIAL is case-insensitive.
 
@@ -680,6 +682,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-29 — Cross-reference SPEC-1320 named spatial invocations.
 
 - 2026-12-27 — SPEC-1190 adds contextual variadic planar operations to one-line profile bindings.
 
