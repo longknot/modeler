@@ -5,6 +5,43 @@
 
 ## Handover
 
+### Halcyon anchor refactoring — 2026-12-29
+
+- Completed the owner-authorized next showcase refactoring, Halcyon.
+  SPEC-1100 RND-R243 is Verified and playground-owned. ADR-0009 self-approval
+  preceded code; independent spec and conformance reviews passed without
+  blockers. No library runtime or public API changes.
+- Halcyon reads four-corner collision footprints attached to prop wrappers,
+  walk/map bounds and priority area regions from named MDG anchors. World
+  coordinates divide by .24. Removed the host collision JSON. Movement,
+  HUD/minimap, mask rasterization and shader mask UVs share one detached
+  compile-default snapshot; presets and controls remain unchanged.
+- The auxiliary mask is a renderer constructor input. Startup compiles the
+  identical source/images in a temporary view with an explicitly unavailable
+  backend, reads metadata and disposes it in finally before renderer creation.
+  Missing/duplicate/nonfinite/degenerate placements fail before controls attach.
+- Evidence: both npm run check suites passed: library 1477 passed/21 skipped;
+  playground 261 passed/17 skipped. Three new isolated tagged tests and live
+  scene acceptance pass. Workspace traceability and final spec lint pass.
+  Logs: /tmp/halcyon-library-check.log, /tmp/halcyon-playground-check.log,
+  /tmp/halcyon-focused-final.log and /tmp/halcyon-traceability.log.
+- Chromium 148 SwiftShader passed Promenade, Observatory and Transit launch,
+  movement/reset and all four HUD region labels. Missing walk metadata showed
+  visible startup error and editor navigation. Log: /tmp/halcyon-browser.log.
+- Geometry positions/normals/colors/weights/bones/material IDs and STL are
+  byte-identical to the previous source. All 31 collision rectangles match
+  within 1.7763568394002505e-15 metres. Log: /tmp/halcyon-parity.log.
+- Gallery generation refreshed source provenance, thumbnail and manifest.
+  Thumbnail bytes changed on rerender; geometry parity was independently
+  checked before accepting the generated artifacts. README documents anchors.
+- No remaining work for Halcyon. Yggdrasil remains the next suggested candidate;
+  its traversal/tour trail is still reconstructed in TypeScript. It was not
+  changed in this task. Local task commits record verified changes in both
+  repositories; no push or history rewrite. Unrelated untracked library spikes,
+  legacy Pascal code and parent control-plane files remain untouched.
+
+## Historical handovers
+
 ### Foundry anchor refactoring — 2026-12-29
 
 - Completed the owner-requested Foundry anchor refactoring. SPEC-1290 RND-R242
@@ -41,8 +78,6 @@
   refactoring of these other demos is authorized by that question.
 - Unrelated untracked library spikes are preserved. Legacy modeler and parent
   loop control-plane files remain untouched.
-
-## Historical handovers
 
 ### Lilytide anchor refactoring — 2026-12-29
 
