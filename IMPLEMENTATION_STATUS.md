@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Showcase header — 2026-12-29
+
+- RND-R214 covers the docs cube in showcase amber, the modelerjs.org
+  wordmark link and a moving underline for the current experience. The
+  separate Playground link still opens the editor at the current mount.
+  The implementation and browser checks live in modeler-playground.
+- The library check passed (1,477 passed, 21 skipped), as did workspace
+  traceability and independent reviews. Chromium verified the header at
+  both mounts with reduced motion, resizing, scrolling and link activation.
+- Playground build, test typecheck, traceability, all nine showcase tests,
+  all 165 gallery entries and the tracer adapter passed. Overlapping checks
+  hit timeouts on GOV-R010 and RND-R139. Both passed on reruns with original
+  limits. Keep gallery checks separate from other expensive work.
+- Local changes only. The next playground build includes the header. No
+  library runtime change, release or open design questions.
+
+## Historical handovers
+
 ### @longknot/modeler 0.5.0 — 2026-12-29
 
 - Synchronized the manifest, both root lockfile versions and runtime VERSION.
@@ -18,8 +36,6 @@
   local commit. No git push or tag. Preserve the untracked spikes.
 - Both new sites serve HTTPS. The owner is arranging redirects for
   modeler.longknot.com through Redirect.pizza.
-
-## Historical handovers
 
 ### Public documentation and playground links — 2026-12-29
 

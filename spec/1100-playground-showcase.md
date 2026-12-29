@@ -28,7 +28,7 @@ A showcase entry describes an independently built document, an editable sample a
 ## Requirements
 
 - **GOV-R013** (MUST) The Vite build MUST include the unchanged editor route, showcase and each registered experience in one dist, supporting direct nested navigation and refresh under both mounts without a fallback server.
-- **RND-R214** (MUST) The gallery MUST link to a responsive showcase, which MUST present each registered experience with preview imagery, a description, launch and editable sample links and keyboard-accessible viewpoint selection.
+- **RND-R214** (MUST) The gallery MUST link to a responsive showcase, which MUST present each registered experience with preview imagery, a description, launch and editable sample links and keyboard-accessible viewpoint selection. The showcase header MUST use the docs wordmark cube geometry in showcase amber and mark the current entry with a moving underline as defined below.
 - **RND-R215** (MUST) The walkthrough MUST load the same bundled manifest, source and images as its editable sample, apply a selected viewpoint and run the native first-person controls and effects with the lifecycle below.
 
 - **RND-R243** (MUST) Halcyon MUST derive collision footprints, walkable/map bounds and area-label regions from validated scene anchors, sharing the compile-default snapshot with movement, HUD and contact-mask generation.
@@ -39,7 +39,18 @@ The editor stays at ./ with existing ?sample= links. Add ./showcase/ and ./showc
 
 ## Semantics
 
-Use document-relative links. A gallery header link opens the showcase and a selected showcase sample exposes a direct launch link. Both pages link back to the editor. The landing page loads static previews without starting the renderer or loading scene resources. A walkthrough loads the library from the same source alias as the editor, without the editor UI or a duplicate embedded library. Viewpoint selection updates the preview and launch URL. Keep controls accessible at desktop and phone widths.
+The showcase wordmark uses the 28-unit cube and 1.5-unit stroke from the docs
+header and links to https://modelerjs.org. Keep the separate Playground link
+pointing to the editor at the current mount. Mark the entry at the vertical
+midpoint of the visible content below the header with `aria-current="location"`.
+On anchor navigation and scrolling,
+move a single 3 CSS pixel underline to fit the selected label in its text color,
+without shifting other labels or moving focus. Animate position and width unless
+reduced motion is requested. Keep the underline aligned after resizing and
+horizontal navigation scrolling. Reveal offscreen selections without disrupting
+keyboard navigation.
+
+Use document-relative links for local navigation. A gallery header link opens the showcase and a selected showcase sample exposes a direct launch link. Both pages link back to the editor. The landing page loads static previews without starting the renderer or loading scene resources. A walkthrough loads the library from the same source alias as the editor, without the editor UI or a duplicate embedded library. Viewpoint selection updates the preview and launch URL. Keep controls accessible at desktop and phone widths.
 
 Use the scene loader and named material image decoder relative to the fetched manifest. The orbital walkthrough uses a live camera, WebGL2 surface and post hooks, a planar deck reflection and a local contact mask. Support arrows/WASD, Q/E strafe, Shift, drag-look, collision sliding, on-screen movement buttons, a map and compass, R or Reset to restore the launch pose and H to toggle the HUD. Keep explicit navigation to the showcase and the sample. Resize the canvas on viewport changes. Clear movement on blur, release controls and renderer on final page exit and retain or resume on back-forward cache restore. Provide visible loading and error feedback with a route back on failure. Preserve default gallery provenance and the isolation rules of SPEC-0830.
 
@@ -82,6 +93,12 @@ HTTP failures, scene diagnostics, image failures, missing configured presets, re
 
 ## Acceptance Criteria
 
+- Given the showcase at desktop and phone widths, when following an entry link,
+  scrolling to another panel or resizing, then one underline tracks the current
+  label and reduced motion gives immediate placement.
+- Given either deployment mount, when inspecting the header links, then the
+  modeler.js wordmark targets the product website and Playground targets the local editor.
+
 - Given one build at either mount, when the visitor opens the showcase, launches an experience and refreshes, then the nested document and all assets resolve within that mount.
 - Given a keyboard or phone visitor, when selecting a preview and launching, then the matching camera starts and reset restores that pose.
 - Given the launched walkthrough, when the visitor opens the sample, then the editor loads the same source and textures. Failed startup leaves visible feedback and navigation.
@@ -98,7 +115,7 @@ Implement registry and build entries, shared scene loading, landing page, naviga
 | Requirement | Tagged case |
 | --- | --- |
 | GOV-R013 | multi-page build and nested mount resolution |
-| RND-R214 | registry, launch and gallery links |
+| RND-R214 | registry, launch and gallery links, wordmark and current-entry indicator in showcase.test.ts and scripts/check-pages.mjs |
 | RND-R215 | selection, movement and shared manifest loading with isolated inputs |
 
 RND-R243 plan: first add tagged isolated tests in playground
@@ -120,6 +137,18 @@ New webapp-only pages. Existing root editor and query semantics remain unchanged
 None.
 
 ## Changelog
+
+- 2026-12-29 — Implemented and verified RND-R214 header changes. Independent
+  conformance review and Chromium checks passed for both mounts, including
+  anchor jumps, scrolling, responsive overflow, motion preferences and
+  homepage and editor destinations.
+
+- 2026-12-29 — Approved the requested product homepage link after independent and self-review.
+  Keep the separate editor destination under RND-R214.
+
+- 2026-12-29 — Approved the requested RND-R214 refinement under ADR-0009
+  after self-review and independent review. Identify the current experience
+  without shifting labels, including when the header scrolls out of view.
 
 - 2026-12-25 — Drafted the shared static site and independent experience contracts.
 - 2026-12-25 — Approved under ADR-0009 after independent and self-review. The deployment paths, navigation, shared scene handling, controls, error behavior and isolated tests are defined.
