@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><title>Vingslag · Morning mist</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--pear:#deefaa;--dim:#a6bab2;--line:#31413f}
+body{margin:0;background:#0e1717;color:#f7f7e9;font:15px system-ui,sans-serif}
+main{width:min(94vw,1280px,calc((100vh - 238px)*1.778));min-width:min(94vw,680px);margin:3vh auto}
+header,footer,.row,label{display:flex;align-items:center;gap:14px}
+header,footer,label{justify-content:space-between}
+header{margin-bottom:16px}
+h1{font:normal clamp(26px,3vw,44px) Georgia,serif;letter-spacing:-.03em;margin:0}
+small{display:block;color:var(--pear);letter-spacing:.18em;font:11px monospace;margin:0 0 6px}
+button,input{cursor:pointer;accent-color:var(--pear)}
+button{border:1px solid #546760;padding:9px 16px;border-radius:20px;font:inherit;color:inherit;background:transparent}
+button:hover{border-color:var(--pear)}
+button[aria-pressed=true],#play{background:var(--pear);color:#182323;border-color:transparent}
+#play{min-width:90px}
+#stage{position:relative;background:#1a2b29;overflow:hidden;border-radius:6px}
+canvas{display:block;width:100%;height:auto}
+#status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:2em;white-space:pre-wrap;background:#192928}
+#line{position:absolute;top:0;bottom:0;left:50%;border-left:2px solid ivory;pointer-events:none}
+#divide{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize}
+#line span{position:absolute;top:50%;left:-20px;width:40px;height:40px;text-align:center;border-radius:50%;background:#10211ed9;line-height:38px;border:1px solid}
+#legend{position:absolute;inset:16px 16px auto;display:flex;justify-content:space-between;pointer-events:none}
+#legend span{font:12px monospace;background:#0d1919b8;padding:6px 12px;border-radius:16px}
+[hidden]{display:none!important}
+.row{padding:14px 0}
+input{min-width:0;margin:0}
+#timeline{flex:1}
+#time,output{font:13px monospace;color:var(--dim);font-variant-numeric:tabular-nums}
+footer{border-top:1px solid var(--line);padding-top:16px;gap:24px}
+label{flex:1}
+label input{flex:1;width:90px}
+output{color:var(--pear);width:4em;text-align:right}
+@media(max-width:740px){footer{flex-wrap:wrap;gap:14px}label{flex-basis:100%}button{padding:7px 10px;font-size:13px}.row{gap:7px}#play{min-width:62px}#time{font-size:11px}}
+</style>
+<main>
+<header><div><small>VINGSLAG &nbsp; / &nbsp; WEBGPU</small><h1>Flight by the Field Oak</h1></div>
+<button id="compare" aria-pressed="false">Compare</button></header>
+<div id="stage"><canvas width="1280" height="720"></canvas>
+<div id="line" hidden><span>↔</span></div>
+<div id="legend" hidden><span>Original</span><span>Lens</span></div>
+<input id="divide" type="range" min="0" max="100" value="50" hidden aria-label="Comparison divider">
+<div id="status">Preparing the pond and flight path…</div></div>
+<div class="row"><button id="play" disabled>Play</button>
+<input id="timeline" type="range" aria-label="Time in seconds" min="0" max="32" step=".001" value="0">
+<span id="time">0.00 / 32 s</span><button id="sound" aria-pressed="false">Sound</button></div>
+<footer>
+<label>Mist<input id="mist" type="range" min="0" max="200" value="100"><output id="density">100%</output></label>
+<label>Defocus<input id="blur" type="range" min="0" max="16" step=".5" value="11"><output id="radius">11 px</output></label>
+<button id="reset">Reset lens</button>
+</footer></main>
+<script>/*BUNDLE*/</script></html>

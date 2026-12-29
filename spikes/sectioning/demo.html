@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plane sections · Modeler.js</title>
+<style>
+:root{--ink:#172e37;--muted:#526874;--edge:#d7e0e0;--accent:#086b62;color:var(--ink);font:14px/1.45 system-ui,sans-serif;background:#f3f6f5}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}main{max-width:1390px;margin:auto;padding:21px 4vw 28px}
+header,.row,.toolbar,.panel-title,.group,.stats,.badge,.controls h2{display:flex;align-items:center;gap:10px}
+header,.panel-title,.toolbar,.stats,.row,.controls h2{justify-content:space-between}
+header,.toolbar,.row,.group,.stats,.panel-title{flex-wrap:wrap}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.15;letter-spacing:-.045em;font-weight:650}h2{font-size:15px;letter-spacing:-.02em}
+.badge{font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:700;color:var(--muted);gap:7px;margin-bottom:5px}
+button,input,select{font:inherit;accent-color:var(--accent);cursor:pointer}select,button{padding:8px 13px;background:white;color:var(--ink);border:1px solid #cdd8d8;border-radius:8px;font-size:13px;font-weight:550;min-height:36px}
+button:hover,select:hover{border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}
+.primary,[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.toolbar{margin:18px 0 12px}.group{gap:7px}
+.tabs{display:flex;gap:3px;padding:3px;background:#e1e9e7;border-radius:10px}
+.tabs button{border:0;min-height:32px;padding:4px 14px}
+.tabs button[aria-pressed=false]{background:transparent}.tabs button:hover{box-shadow:0 0 0 1px #8da49f}
+small,.hint,.toolbar label{font-size:12px;color:var(--muted);letter-spacing:0;font-weight:450}
+.panels,.controls{display:grid;grid-template-columns:1.23fr 1fr;gap:14px}
+section{min-width:0;background:white;overflow:hidden;border:1px solid var(--edge);border-radius:14px}
+.panel-title,.stats{padding:11px 16px;gap:6px;min-height:48px}.stats{font-size:12px;min-height:41px;font-variant-numeric:tabular-nums;color:var(--muted);border-top:1px solid var(--edge)}
+.stats b{font-size:14px;font-weight:650;color:var(--ink);margin-right:3px}
+.stage{height:clamp(284px,38vh,455px);position:relative}
+canvas{display:block;width:100%;height:100%}#solid{touch-action:none;cursor:grab}#solid:active{cursor:grabbing}#plan{background:#f9fbfc}
+.dark{background:#10232e;color:white;border-color:#10232e}.dark .stage{background:radial-gradient(ellipse at 50% 45%,#294552,#10232e 71%)}.dark .stats,.dark small{color:#bbced4;border-color:#29404c}.dark .stats b{color:#fff}
+#home{background:none;color:#dae6e9;border-color:#526872;font-size:12px;padding:3px 8px;min-height:24px}
+.empty{position:absolute;inset:30% 10%;display:grid;place-items:center;text-align:center;pointer-events:none}
+#strip{margin:12px 0;padding:9px 14px;display:flex;gap:16px;align-items:center}
+#strip h2{white-space:nowrap}#levels{display:flex;gap:5px;flex:1;min-width:0;overflow:auto}
+#levels button{flex:1;position:relative;display:grid;min-width:50px;justify-items:center;align-content:center;gap:2px;height:60px;padding:4px 3px;color:var(--muted);font:11px system-ui}
+#levels button[aria-pressed=true]{border:2px solid #137b72;background:#e9f8f3;color:#075c54;font-weight:700}
+#levels svg{width:100%;height:30px}
+#levels .warning{color:#a44920}
+.controls{grid-template-columns:1fr 1fr 1fr}
+.controls section{padding:12px 16px 14px}.controls h2{margin-bottom:10px}
+.slider{display:grid;align-items:center;gap:8px;grid-template-columns:69px 1fr 55px;font-size:12px;margin-top:7px}
+input[type=range]{width:100%;min-width:0;margin:0;height:20px}
+output{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+.check{font-size:12px;display:flex;align-items:center;gap:4px;font-weight:450;letter-spacing:0}
+.tip{font-size:12px;color:var(--muted);margin:10px 0 0}#note{margin:11px 1px;font-size:13px;color:var(--muted)}#note.warn{color:#95451c}
+details{padding:10px 16px;background:white;border:1px solid var(--edge);border-radius:12px;font-size:13px}
+summary{cursor:pointer;font-weight:600}details p{max-width:90ch;margin:10px 0;color:var(--muted)}
+pre{overflow:auto;max-height:230px;padding:12px;background:#f3f6f5;font-size:12px}
+@media(max-width:930px){main{padding:16px 2vw}.panels{grid-template-columns:1fr 1fr}.stage{height:295px}.slider{grid-template-columns:60px 1fr 43px}.controls section{padding:12px}.controls h2{flex-wrap:wrap}.controls{gap:8px}}
+@media(max-width:735px){.panels,.controls{grid-template-columns:1fr}main{padding:16px 12px}.stage{height:260px}.toolbar{margin-top:10px}.tabs button{padding:4px 9px}.group{gap:5px}.panel-title,.stats{padding:8px 12px;min-height:40px}header .group{width:100%}header button,header select{font-size:12px;padding:6px 8px}.primary{margin-left:auto}.stats{font-size:11px}#strip{display:block;padding:9px}#strip h2{display:inline;margin-right:8px}#levels{margin-top:8px}.panels{gap:8px}#levels button{min-width:39px}.hint{font-size:11px}}
+</style>
+<main>
+<header>
+<div><div class="badge"><svg width="26" height="19" viewBox="0 0 26 19" aria-hidden="true"><path fill="#18374a" d="M1 12 13 7 25 12 13 18Z"/><path fill="#eea333" d="M1 9 13 4 25 9 13 15Z"/><path fill="#11857b" d="M1 6 13 1 25 6 13 12Z"/></svg>Modeler.js &nbsp; / &nbsp; Geometry lab</div><h1>Plane sections</h1></div>
+<div class="group"><select id="model" aria-label="Source model"></select><button id="reset">Reset</button><button class="primary" id="save">↓ Download ribs</button></div>
+</header>
+<div class="toolbar">
+<div class="tabs" id="modes" role="group" aria-label="3D view"><button>Cutaway</button><button>Model</button><button>Ribs</button></div>
+<div class="group"><label>Plane</label><div class="tabs" id="angles" role="group" aria-label="Plane orientation"><button>Horizontal</button><button>Oblique</button><button>Vertical</button></div></div>
+</div>
+<div class="panels">
+<section class="dark">
+<div class="panel-title"><h2 id="title"></h2><div class="group"><small>Drag to orbit</small><button id="home">Reset view</button></div></div>
+<div class="stage"><canvas id="solid" aria-label="Model, cutting plane and highlighted section"></canvas><div class="empty" id="solidEmpty"></div></div>
+<div class="stats" id="meshStats"></div>
+</section>
+<section>
+<div class="panel-title"><h2 id="sliceTitle">Section</h2><label class="check"><input id="axes" type="checkbox" checked>Local axes</label></div>
+<div class="stage"><canvas id="plan" aria-label="Plane-local section with arc-length samples and tangent frames"></canvas><div class="empty" id="empty" role="status"></div></div>
+<div class="stats" id="planStats"></div>
+</section>
+</div>
+<section id="strip"><div><h2>Parallel cuts</h2><small>Select a section</small></div><div id="levels"></div></section>
+<div class="controls">
+<section><h2>Cutting plane <label class="check"><input id="plane" type="checkbox" checked>Show plane</label></h2>
+<div id="rotation"></div></section>
+<section><h2>Slice stack <small>Parallel planes</small></h2><div id="stack"></div></section>
+<section><h2>Frame samples <small id="total"></small></h2><div id="site"></div>
+<p class="tip">Each gold point starts a frame. Orange follows the contour. Blue points into the material.</p>
+</section>
+</div>
+<p id="note" role="status"></p>
+<details><summary>Inspect section data and MDG</summary>
+<p>Offset moves the center of the stack from the lowest to highest projection of the mesh. Spacing is a percentage of that span. Tilt starts at horizontal. Yaw rotates around world Y. The preview shows the selected slice in gold. Model view shows the remaining cuts as pale outlines.</p>
+<p>The 2D view fits each section independently. Frames are sampled at equal distances around each loop. Ribs use the original contour vertices. Download includes all nonempty sections in their original world positions and a separate frame track for each loop of the selected section. Uncomment the MARKERS call to draw those samples.</p>
+<h3>Selected section · coordinates relative to the model center</h3><pre id="info"></pre>
+<h3>Reconstructed ribs · ordinary MDG</h3><pre id="code"></pre>
+<h3>Input MDG</h3><pre id="input"></pre>
+</details>
+</main>
+<script>/* BUNDLE */</script>
+<!-- Notices -->
+</html>

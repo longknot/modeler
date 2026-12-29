@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profile intersection · Modeler.js</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e37;--muted:#526874;--edge:#d7e0e0;--accent:#086b62;--a:#1063bb;--b:#bd4a26;--gold:#ffbf48;color:var(--ink);font:14px/1.45 system-ui,sans-serif;background:#f3f6f5}
+body{margin:0}main{max-width:1340px;margin:auto;padding:22px 4vw 28px}
+header,.row,.toolbar,.panel-title,.group,.stats,.settings,.badge{display:flex;align-items:center;gap:12px}
+header,.panel-title,.toolbar,.stats,.row{justify-content:space-between}
+header{margin-bottom:20px}h1,h2,p{margin:0}h1{font-size:clamp(23px,3vw,34px);line-height:1.15;letter-spacing:-.045em;font-weight:650}h2{font-size:15px;letter-spacing:-.02em}
+.badge{font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:700;color:var(--muted);gap:7px;margin-bottom:6px}
+button,input,select{font:inherit;accent-color:var(--accent);cursor:pointer}select,button{padding:8px 12px;background:white;color:var(--ink);border:1px solid #cdd8d8;border-radius:8px;font-size:13px;font-weight:550;min-height:36px}
+button:hover,select:hover{border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}
+.primary,[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.toolbar{margin-bottom:14px;flex-wrap:wrap}.group{gap:7px;flex-wrap:wrap}
+#ops{display:flex;gap:3px;padding:3px;background:#e2eae8;border-radius:10px}
+#ops button{display:flex;align-items:center;gap:8px;border:0}
+#ops button[aria-pressed=false]{background:transparent}#ops button:hover{box-shadow:0 0 0 1px #8da49f}
+#ops svg{width:26px;height:20px}small,.hint,.toolbar label{font-size:12px;color:var(--muted)}
+.panels,.controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+section{min-width:0;background:white;overflow:hidden;border:1px solid var(--edge);border-radius:14px}
+.panel-title,.stats{padding:12px 16px;flex-wrap:wrap;gap:6px}.stats{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);border-top:1px solid var(--edge)}
+.stats b{font-size:14px;font-weight:650;color:var(--ink);margin-right:3px}
+.stage{height:clamp(290px,40vh,470px);position:relative}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#plan{background:#f9fbfc}
+.dark{background:#10232e;color:white;border-color:#10232e}.dark .stage{background:radial-gradient(ellipse at 50% 45%,#294552,#10232e 71%)}.dark .stats,.dark small{color:#bbced4;border-color:#29404c}.dark .stats b{color:#fff}
+#empty{position:absolute;inset:30% 10%;display:grid;place-items:center;text-align:center;color:#e0ecef;pointer-events:none}
+#home{background:none;color:#dae6e9;border-color:#526872;font-size:12px;padding:3px 8px;min-height:24px}
+.controls{margin:14px 0;grid-template-columns:1fr 1fr 1fr}
+.controls section{padding:13px 15px 15px}.controls .row{margin-bottom:10px}
+.profile{--tone:var(--a)}#B{--tone:var(--b)}
+.profile h2{color:var(--tone)}.profile select{padding:4px 8px;min-height:29px}
+.slider{display:grid;align-items:center;gap:8px;grid-template-columns:74px 1fr 46px;font-size:12px;margin-top:6px}
+input[type=range]{width:100%;min-width:0;accent-color:var(--tone,var(--accent));margin:0;height:20px}
+output{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+.settings select{min-height:28px;padding:4px 6px}.settings{gap:10px;flex-wrap:wrap;font-size:12px;margin-top:12px}.settings label{display:flex;align-items:center;gap:4px}
+details{padding:12px 16px;background:white;border:1px solid var(--edge);border-radius:12px;font-size:13px}
+summary{cursor:pointer;font-weight:600}details p{max-width:85ch;margin-top:10px;color:var(--muted)}
+pre{overflow:auto;max-height:230px;padding:12px;background:#f3f6f5;font-size:12px}
+#note{margin:10px 0 0;color:var(--muted);font-size:13px}
+@media(max-width:900px){.controls{grid-template-columns:1fr 1fr}.controls section:last-child{grid-column:span 2}.stage{height:310px}main{padding:16px 2vw}}
+@media(max-width:680px){.panels,.controls{grid-template-columns:1fr}.controls section:last-child{grid-column:auto}main{padding:16px 12px}header{flex-wrap:wrap;margin-bottom:12px}.stage{height:275px}.toolbar{gap:10px}#ops{width:100%}#ops button{justify-content:center;flex:1;padding:6px 3px;gap:4px;font-size:12px}#ops svg{width:20px}.panel-title,.stats{padding:10px 12px}header .group{width:100%}.primary{margin-left:auto}.stats{font-size:11px}}
+</style>
+<main>
+<header>
+<div><div class="badge"><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#1063bb"/><circle cx="17" cy="9" r="8" fill="#f07d4f"/><path d="M13 2.07a8 8 0 0 1 0 13.86 8 8 0 0 1 0-13.86" fill="#073c48"/></svg>Modeler.js &nbsp; / &nbsp; Geometry lab</div><h1>Profile intersection</h1></div>
+<div class="group"><button id="reset">Reset</button><button id="swap" title="Exchange the two inputs and their local frames">Swap A ↔ B</button><button class="primary" id="save">↓ Download MDG</button></div>
+</header>
+<div class="toolbar">
+<div id="ops" role="group" aria-label="Region operation"></div>
+<div class="group"><label for="preset">Example</label><select id="preset"></select></div>
+</div>
+<div class="panels">
+<section>
+<div class="panel-title"><h2>Planar profiles</h2><small>Drag A or B to move</small></div>
+<div class="stage"><canvas id="plan" aria-label="Plan view of both inputs, their boundary contacts and the filled result"></canvas></div>
+<div class="stats" id="planStats"></div>
+</section>
+<section class="dark">
+<div class="panel-title"><h2>Extrusion</h2><div class="group"><small>Drag to orbit</small><button id="home">Reset view</button></div></div>
+<div class="stage"><canvas id="solid" aria-label="Rotatable preview of extruded contours and sampled sites"></canvas><div id="empty" role="status"></div></div>
+<div class="stats" id="meshStats"></div>
+</section>
+</div>
+<p id="note" role="status"></p>
+<div class="controls">
+<section class="profile" id="A"></section>
+<section class="profile" id="B"></section>
+<section><div class="row"><h2>Result</h2><small id="formula"></small></div>
+<div id="settings"></div>
+<div class="settings"><label><input id="axes" type="checkbox" checked>Contact axes</label><select id="beads" aria-label="Marker placement"><option value="rim">Rim sites</option><option value="hits">Contacts only</option><option value="none">No markers</option></select></div>
+</section>
+</div>
+<details><summary>Inspect the frames and generated MDG</summary>
+<p>Blue A and orange B are closed polygonal profiles. Teal shows the selected region. A contact uses the outgoing tangent of A for local X and its left normal for Y. Swap A and B to change this frame. Purple lines mark shared edges.</p>
+<p>Rim sites divide each output loop into equal arc lengths from its leftmost vertex. Choose Contacts only to place markers directly at isolated intersections. The MDG stores the loops separately in SECTION. SITES and CONTACTS are independent placements. Only ordinary Modeler syntax is exported.</p>
+<pre id="contacts"></pre><pre id="code"></pre></details>
+</main>
+<script>/* BUNDLE */</script>
+<!-- Notices -->
+</html>

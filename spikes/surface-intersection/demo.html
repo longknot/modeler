@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Surface intersections · Modeler.js</title>
+<style>
+:root{--ink:#172e37;--muted:#526874;--edge:#d7e0e0;--accent:#086b62;color:var(--ink);font:14px/1.45 system-ui,sans-serif;background:#f3f6f5}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}main{max-width:1390px;margin:auto;padding:21px 4vw 28px}
+header,.row,.toolbar,.panel-title,.group,.stats,.badge,.controls h2,.playbar{display:flex;align-items:center;gap:10px}
+header,.panel-title,.toolbar,.stats,.row,.controls h2{justify-content:space-between}
+header,.toolbar,.row,.group,.stats,.panel-title{flex-wrap:wrap}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.15;letter-spacing:-.045em;font-weight:650}h2{font-size:15px;letter-spacing:-.02em}
+.badge{font-size:11px;letter-spacing:.11em;text-transform:uppercase;font-weight:700;color:var(--muted);gap:7px;margin-bottom:5px}
+button,input,select{font:inherit;accent-color:var(--accent);cursor:pointer}select,button{padding:8px 13px;background:white;color:var(--ink);border:1px solid #cdd8d8;border-radius:8px;font-size:13px;font-weight:550;min-height:36px}
+button:hover,select:hover{border-color:var(--accent)}button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
+.primary,[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.toolbar{margin:18px 0 12px}.group{gap:7px}
+.tabs{display:flex;gap:3px;padding:3px;background:#e1e9e7;border-radius:10px}
+.tabs button{border:0;min-height:32px;padding:4px 14px;flex:1}
+.tabs button[aria-pressed=false]{background:transparent}.tabs button:hover{box-shadow:0 0 0 1px #8da49f}
+small,.hint,.toolbar label{font-size:12px;color:var(--muted);letter-spacing:0;font-weight:450}
+.panels,.controls{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(330px,1fr);gap:14px}
+section{min-width:0;background:white;overflow:hidden;border:1px solid var(--edge);border-radius:14px}
+.panel-title,.stats{padding:11px 16px;gap:6px;min-height:46px}.stats{font-size:12px;min-height:41px;font-variant-numeric:tabular-nums;color:var(--muted);border-top:1px solid var(--edge)}
+.stats b{font-size:14px;font-weight:650;color:var(--ink);margin-right:3px}
+.stage{min-height:clamp(300px,38vh,510px);position:relative;flex:1}
+canvas{display:block;width:100%;height:100%}.stage canvas{position:absolute;inset:0}#solid{touch-action:none;cursor:grab}#solid:active{cursor:grabbing}#rider{pointer-events:none}
+.dark{display:flex;flex-direction:column;background:#10232e;color:white;border-color:#10232e}.dark .stage{background:radial-gradient(ellipse at 50% 45%,#294552,#10232e 71%)}.dark .stats,.dark small{color:#bbced4;border-color:#29404c}.dark .stats b{color:#fff}
+.dark button{background:none;color:#dae6e9;border-color:#526872;font-size:12px;padding:3px 8px;min-height:24px}
+.legend{font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.legend:before{content:'';border-radius:50%;width:9px;height:9px;background:var(--tone)}
+.a{--tone:#42cec8}.b{--tone:#fb907d}.gold{--tone:#ffc451}
+.playbar{font-variant-numeric:tabular-nums;padding:6px 15px 10px;font-size:12px}.playbar input{accent-color:#ffc451;flex:1}.playbar button{width:33px;height:30px}
+#elapsed{min-width:45px}
+#opacity{width:110px}
+.side{padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.side select{max-width:63%;font-size:12px}
+.side .tabs button{font-size:12px;padding:4px}
+.side .tabs{margin:7px 0}
+#explanation{color:var(--muted);font-size:12px;min-height:36px}
+.chart{padding-top:12px;border-top:1px solid var(--edge)}
+#plot{height:56px;background:#f4f8f7;border-radius:7px;margin:6px 0}
+#roll{font-weight:550;font-size:12px}
+.check{font-size:12px;display:flex;align-items:center;gap:4px;font-weight:450;letter-spacing:0}
+.slider{display:grid;align-items:center;gap:7px;grid-template-columns:66px 1fr 50px;font-size:12px;margin:7px 0}
+input[type=range]{width:100%;min-width:0;margin:0;height:20px}
+output{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+#note{margin:10px 1px;font-size:13px;color:var(--muted)}#note.warn{color:#95451c}
+.controls{grid-template-columns:1fr 1fr;margin-bottom:13px}
+.controls section{padding:12px 16px}.controls h2{margin-bottom:5px}
+.controls .fields{display:grid;grid-template-columns:1fr 1fr;gap:0 21px}
+.fields .slider{grid-template-columns:27px 1fr 42px;margin:4px 0}
+.controls .slider input{accent-color:var(--tint)}#A{--tint:#087c80}#B{--tint:#c34e38}
+.controls .legend{color:var(--tint);font-size:15px}
+.controls h2 button{min-height:23px;padding:3px 7px;font-size:12px}
+details{padding:10px 16px;background:white;border:1px solid var(--edge);border-radius:12px;font-size:13px}
+summary{cursor:pointer;font-weight:600}details p{max-width:90ch;margin:10px 0;color:var(--muted)}
+pre{overflow:auto;max-height:230px;padding:12px;background:#f3f6f5;font-size:12px}
+@media(max-width:980px){main{padding:16px 2vw}.controls .fields{gap:0 12px}.controls section{padding:12px}.panels,.controls{gap:9px}.dark .group small{display:none}.side{padding:12px}}
+@media(max-width:800px){.panels,.controls{grid-template-columns:1fr}.stage{min-height:320px}header{gap:13px}header .group{width:100%}.primary{margin-left:auto}.side{gap:9px}#explanation{min-height:0}}
+@media(max-width:500px){main{padding:15px 12px}.stage{min-height:265px}header button,header select{font-size:12px;padding:6px 7px}header select{max-width:145px}.tabs button{padding:4px 10px}.panel-title,.stats{padding:8px 10px}.group{gap:5px}.legend,.stats{font-size:11px}.controls .fields{gap:0 8px}.fields .slider{gap:4px;grid-template-columns:22px 1fr 36px}.toolbar{margin:11px 0}.toolbar>.group{width:100%;justify-content:space-between}#opacity{width:32vw}.panel-title .group{gap:8px}.stats b{font-size:12px}}
+</style>
+<main>
+<header>
+<div><div class="badge"><svg width="26" height="21" viewBox="0 0 26 21" aria-hidden="true" fill="none" stroke-width="3"><ellipse transform="rotate(32 13 10)" cx="13" cy="10" rx="12" ry="5.6" stroke="#168882"/><ellipse transform="rotate(-32 13 10)" cx="13" cy="10" rx="12" ry="5.6" stroke="#d76b49"/></svg>Modeler.js &nbsp; / &nbsp; Geometry lab</div><h1>Surface intersections</h1></div>
+<div class="group"><select id="example" aria-label="Example"></select><button id="reset">Reset</button><button class="primary" id="save">↓ Download MDG</button></div>
+</header>
+<div class="toolbar">
+<div class="group"><div class="tabs" id="types" role="group" aria-label="Reconstruction"><button>Weld</button><button>Tube</button><button>Rivets</button></div><button id="swap">Swap A ↔ B</button></div>
+<div class="group"><label for="opacity">Opacity</label><input id="opacity" type="range" min="0" max="100" value="65"><label class="check"><input id="isolate" type="checkbox">Isolate seam</label></div>
+</div>
+<div class="panels">
+<section class="dark">
+<div class="panel-title"><div class="group"><span class="legend a" id="nameA"></span><span class="legend b" id="nameB"></span><span class="legend gold">Selected</span></div><div class="group"><small>Drag to orbit</small><button id="home">Reset view</button></div></div>
+<div class="stage"><canvas id="solid" aria-label="Orbitable input surfaces with highlighted intersection"></canvas><canvas id="rider" aria-hidden="true"></canvas></div>
+<div class="playbar"><button id="play" aria-label="Play">▶</button><input id="progress" type="range" min="0" max="1" step=".001" value="0" aria-label="Playback position"><span id="elapsed"></span></div>
+<div class="stats" id="stats"></div>
+</section>
+<section class="side">
+<div class="row"><h2>Curve</h2><select id="curve" aria-label="Selected curve"></select></div>
+<div><div class="row"><h2>Frame orientation</h2><label class="check"><input type="checkbox" id="axes" checked>Show axes</label></div>
+<div class="tabs" id="modes" role="group" aria-label="Orientation"><button data-mode="surface">A normal</button><button data-mode="bisector">Bisector</button><button data-mode="transport">Min. twist</button></div><p id="explanation"></p></div>
+<div id="sampling"></div>
+<div class="chart"><div class="row"><h2>Roll per step</h2><span id="roll"></span></div><canvas id="plot" aria-label="Signed roll between consecutive frames"></canvas>
+<small id="correction"></small></div>
+</section>
+</div>
+<p id="note" role="status"></p>
+<div class="controls"><section id="A"></section><section id="B"></section></div>
+<details><summary>Inspect frames and generated MDG</summary>
+<p>Blue Z follows the selected path. Green Y is the chosen up direction projected perpendicular to Z. Red X completes the frame. The direction follows the cross product of the two surface normals. Swap A and B to reverse it on a regular loop.</p>
+<p>The chart measures signed rotation about the tangent after carrying the previous frame through the bend. The gold cursor follows a four-second ride. Download includes the selected reconstruction and rider. Uncomment FIRST and SECOND inside DISPLAY to see the original inputs.</p>
+<pre id="info"></pre><pre id="code"></pre></details>
+</main>
+<script>/* BUNDLE */</script>
+<!-- Notices -->
+</html>
