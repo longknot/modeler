@@ -5,6 +5,45 @@
 
 ## Handover
 
+### Foundry anchor refactoring — 2026-12-29
+
+- Completed the owner-requested Foundry anchor refactoring. SPEC-1290 RND-R242
+  is Verified and playground-owned. Independent spec and conformance reviews
+  passed; approval preceded code. No library runtime API changes.
+- Foundry snapshots named arena/exit bounds, cores, player/sentinel spawns and
+  menu positions at compile defaults. World positions divide by .27. Each
+  obstacle prop authors four repeated corner labels; transformed horizontal
+  AABBs drive collision, shot occlusion, routing and radar. The duplicated
+  host map JSON is removed. Objectives and HUD use resolved placements.
+- Renderer replacement validates the new snapshot before publishing it with
+  its renderer; reflection toggles preserve the simulation and paused state.
+  Combat, timings, progression and existing audio assets remain unchanged.
+- Evidence: both npm run check suites passed (library 1477 passed/21 skipped;
+  playground 257 passed/17 skipped). Four tagged isolated cases plus live
+  scene acceptance pass; the additional 45-degree obstacle assertion passed
+  in the final focused rerun. Workspace traceability and final spec lint pass.
+  Logs: /tmp/foundry-library-check.log, /tmp/foundry-playground-check.log,
+  /tmp/foundry-focused-final.log and /tmp/foundry-traceability.log.
+- Chromium 148 SwiftShader checks passed Standard/Reflective launch, anchored
+  session/menu spawns, all core activations, exit and exact paused simulation
+  preservation across reflection toggles. These host-state checks used a
+  temporary browser instrumentation hook with pointer lock disabled. Missing
+  core metadata showed visible failure/navigation and kept play disabled.
+  Logs: /tmp/foundry-browser-verified.log and /tmp/foundry-errors.log.
+- Gallery regeneration produced identical image bytes; only source provenance
+  changed. README documents placement authoring. Local task commits record
+  verified playground and spec/handover changes; no push or history rewrite.
+- No remaining work for Foundry. Owner also asked which other showcases would
+  benefit. Inspected candidates: Halcyon duplicates collision JSON, bounds and
+  zone labels; Yggdrasil rebuilds bridge/stair trail geometry in TypeScript;
+  Vingslag extracts LOOK tracks for focus; Vesper uses the shared player and
+  has less placement duplication. Recommended Halcyon, then Yggdrasil. No
+  refactoring of these other demos is authorized by that question.
+- Unrelated untracked library spikes are preserved. Legacy modeler and parent
+  loop control-plane files remain untouched.
+
+## Historical handovers
+
 ### Lilytide anchor refactoring — 2026-12-29
 
 - Completed the owner-requested anchor-based game refactoring. SPEC-1290
@@ -31,8 +70,6 @@
   No engine API, publication or deployment changes. Unrelated untracked library
   spikes remain untouched. Local task commits record the verified changes in
   the library and playground repositories; no push or history rewrite.
-
-## Historical handovers
 
 ### Named MDG invocations and spatial anchors — 2026-12-29
 

@@ -816,3 +816,4 @@
 | RND-R239 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
 | RND-R240 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
 | RND-R241 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/lilytide-anchors.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R242 | 1290-showcase-games.md | Verified | webapp | `modeler-playground/test/conformance/deployment/foundry-anchors.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
