@@ -1,5 +1,30 @@
 # Foundry material submission
 
+## Production comparison
+
+Run from the library root with the Foundry arena available as described below.
+
+```sh
+PRODUCTION=1 node spikes/game-materials/benchmark.mjs
+PRODUCTION=1 VERIFY_ONLY=1 MODELER_BROWSER=swiftshader node spikes/game-materials/benchmark.mjs
+node scripts/palette-browser.mjs
+```
+
+PRODUCTION=1 compares the automatic library path with the ordinary studio
+shader. An empty image table selects the ordinary path for controls and
+historical prototypes. VERIFY_ONLY=1 skips timing. The standalone
+palette-browser check needs no game assets.
+
+On 2026-12-29 Chrome 159 on GTX 1050 Ti Max-Q at 1280 × 720 sustained
+59.9–60 fps for both paths. Over two rounds of 120 measured frames each,
+median submission fell from 2.2 to 1.4 ms without reflections and from
+2.9 to 1.4 ms with reflections. Median draws over the six reference poses
+fell from 763.5 to 36 and from 1,477.5 to 80.5 respectively. All 12 RGBA
+and ordered triangle comparisons passed on both NVIDIA and SwiftShader.
+See [method](palette.md) for pose generation and timing limitations.
+
+## Historical experiments
+
 See the [vertex layout comparison](layouts.md) for the packed index pair
 and interleaved trials.
 

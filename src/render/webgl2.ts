@@ -20,6 +20,7 @@ import { snapshotFrame, snapshotGeometry, validateOptions } from './validation.j
 import { WebGL2Effects } from './webgl2-effects.js';
 import { WebGL2Environment, locateEnvironment } from './webgl2-environment.js';
 import { type ImageUniforms, WebGL2Images } from './webgl2-images.js';
+import { drawPalette, packPalette } from './webgl2-palette.js';
 import { WebGLShadows } from './webgl2-shadows.js';
 import { validateMappedFrame, validateMappedGeometry } from './webgpu-environment.js';
 
@@ -75,6 +76,18 @@ class WebGL2Backend implements DescribedRenderBackend {
   private readonly environment: WebGL2Environment | undefined;
   private readonly images: WebGL2Images | undefined;
   private visible: Visibility<TextureRun> = () => [];
+  private readonly paletteShaders: (() => ShaderSources) | undefined;
+  private paletteProgram:
+    | {
+        program: WebGLProgram;
+        locations: ProgramLocations;
+        table: WebGLUniformLocation;
+        mode: WebGLUniformLocation;
+      }
+    | null
+    | undefined;
+  private packed = false;
+  private lastRunCount = 0;
   private readonly maxBones: number;
   private readonly boneWidth: number;
   private boneTexture: WebGLTexture | null = null;
@@ -138,6 +151,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     sharedShadows?: WebGLShadows,
     sharedEffects?: WebGL2Effects,
     private readonly cull = options?.shaders === undefined,
+    partPalette?: () => ShaderSources,
   ) {
     const shaders = validateOptions(options);
     const effects = rasterEffects(options);
@@ -186,6 +200,18 @@ class WebGL2Backend implements DescribedRenderBackend {
             : this.images
               ? IMAGE_SHADERS
               : shaders;
+    this.paletteShaders = isPart
+      ? partPalette
+      : preview &&
+          !this.environment &&
+          !this.shadows &&
+          options.images === undefined &&
+          !options.shaders &&
+          options.surfaceShader === undefined &&
+          !effects?.post &&
+          options.auxiliaryImages === undefined
+        ? () => phongShaders(false, true, false, undefined, undefined, effects, true)
+        : undefined;
     const textureLimit = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
     if (!Number.isInteger(textureLimit) || textureLimit < 4)
       throw new RenderError('RND-E003', 'Invalid bone texture limit');
@@ -293,7 +319,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       : [{ first: 0, count: snapshot.bones.length, texture: '', key: '' }];
     const visible = this.cull ? visibility(snapshot, runs) : () => runs;
     try {
-      this.uploadData(snapshot);
+      this.uploadData(snapshot, runs.length);
       this.checkError('RND-E008');
     } catch (error) {
       if (this.lastBuffers !== null)
@@ -302,6 +328,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
     this.clearParts();
     this.visible = visible;
+    this.lastRunCount = runs.length;
     this.lastBuffers = snapshot;
     this.vertexCount = snapshot.positions.length / 4;
     this.geometryBoneCount = requiredBones(snapshot.bones);
@@ -325,6 +352,7 @@ class WebGL2Backend implements DescribedRenderBackend {
             this.shadows,
             this.effects,
             this.cull,
+            this.paletteShaders,
           );
           next.set(source, part);
           part.upload(source);
@@ -543,10 +571,11 @@ class WebGL2Backend implements DescribedRenderBackend {
       for (const part of this.parts) part.drawScene(frame, part.packBones(frame.bones));
       return;
     }
-    const locations = this.locations;
-    if (locations === null || this.program === null || this.vao === null) return;
-
-    gl.useProgram(this.program);
+    const active = this.packed ? this.paletteProgram : null;
+    const locations = active?.locations ?? this.locations;
+    const program = active?.program ?? this.program;
+    if (!locations || !program || !this.vao) return;
+    gl.useProgram(program);
     gl.bindVertexArray(this.vao);
 
     if (locations.uniforms.environment) this.environment?.bind(gl, locations.uniforms.environment);
@@ -555,8 +584,8 @@ class WebGL2Backend implements DescribedRenderBackend {
       ? frame.viewProjection.map((v) => v / magnitude)
       : frame.viewProjection;
     gl.uniformMatrix4fv(locations.uniforms.projection, false, projection);
-    this.shadows?.bind(this.program);
-    this.effects?.bindScene(this.program);
+    this.shadows?.bind(program);
+    this.effects?.bindScene(program);
     if (!this.shadows || this.isPart) this.uploadBones(packedBones);
     gl.uniform1i(locations.uniforms.bones, 0);
 
@@ -578,7 +607,8 @@ class WebGL2Backend implements DescribedRenderBackend {
     if (frame.shaderInputs && locations.uniforms.inputs !== null)
       gl.uniform4fv(locations.uniforms.inputs, frame.shaderInputs);
     const runs = this.visible(projection, frame.bones);
-    if (this.images && locations.uniforms.images)
+    if (active) drawPalette(gl, runs);
+    else if (this.images && locations.uniforms.images)
       this.images.draw(gl, locations.uniforms.images, runs);
     else for (const run of runs) gl.drawArrays(gl.TRIANGLES, run.first, run.count);
   }
@@ -622,7 +652,11 @@ class WebGL2Backend implements DescribedRenderBackend {
     gl.depthFunc(gl.LEQUAL);
   }
 
-  private linkProgram(vertexSource: string, fragmentSource: string): WebGLProgram {
+  private linkProgram(
+    vertexSource: string,
+    fragmentSource: string,
+    shared?: AttributeLocations,
+  ): WebGLProgram {
     const gl = this.gl;
     const vertex = this.compileShader(gl.VERTEX_SHADER, vertexSource);
     let fragment: WebGLShader;
@@ -641,6 +675,14 @@ class WebGL2Backend implements DescribedRenderBackend {
       }
       gl.attachShader(program, vertex);
       gl.attachShader(program, fragment);
+      if (shared) {
+        // Share the ordinary VAO. Only the integer component count changes.
+        gl.bindAttribLocation(program, shared.position, 'aPosition');
+        gl.bindAttribLocation(program, shared.normal, 'aNormal');
+        gl.bindAttribLocation(program, shared.color, 'aColor');
+        gl.bindAttribLocation(program, shared.weight, 'aWeight');
+        gl.bindAttribLocation(program, shared.bone, 'aBone');
+      }
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
         const log = gl.getProgramInfoLog(program) ?? '';
@@ -676,7 +718,7 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
   }
 
-  private locateContract(program: WebGLProgram): ProgramLocations {
+  private locateContract(program: WebGLProgram, palette = false): ProgramLocations {
     const gl = this.gl;
     const attribute = (name: string): number => {
       const location = gl.getAttribLocation(program, name);
@@ -713,7 +755,7 @@ class WebGL2Backend implements DescribedRenderBackend {
       },
       uniforms: {
         ...(this.environment ? { environment: locateEnvironment(uniform) } : {}),
-        ...(this.images
+        ...(this.images && !palette
           ? {
               images: {
                 ...(this.images.preview
@@ -798,12 +840,60 @@ class WebGL2Backend implements DescribedRenderBackend {
     }
   }
 
-  private uploadData(buffers: GeometryBuffers): void {
+  private preparePalette() {
+    if (this.paletteProgram !== undefined) return this.paletteProgram;
+    if (!this.paletteShaders || !this.locations) return null;
+    const gl = this.gl;
+    // Isolate only errors from the optional attempt.
+    this.checkError('RND-E008');
+    let program: WebGLProgram | undefined;
+    try {
+      const source = this.paletteShaders();
+      program = this.linkProgram(source.vertex, source.fragment, this.locations.attributes);
+      const locations = this.locateContract(program, true);
+      const table = gl.getUniformLocation(program, 'uPalette');
+      const mode = gl.getUniformLocation(program, 'uMaterialMode');
+      if (!table || !mode) throw new RenderError('RND-E003', 'Missing palette uniforms');
+      this.checkError('RND-E003');
+      this.paletteProgram = { program, locations, table, mode };
+    } catch {
+      if (program) gl.deleteProgram(program);
+      this.drainErrors();
+      this.paletteProgram = null;
+    }
+    return this.paletteProgram;
+  }
+
+  private uploadData(buffers: GeometryBuffers, runCount = this.lastRunCount): void {
+    const data =
+      this.paletteShaders && this.paletteProgram !== null
+        ? packPalette(buffers, runCount)
+        : undefined;
+    const variant = data ? this.preparePalette() : null;
+
     this.uploadBuffer(this.geometry.positions, buffers.positions);
     this.uploadBuffer(this.geometry.normals, buffers.normals);
     this.uploadBuffer(this.geometry.colors, buffers.colors);
     this.uploadBuffer(this.geometry.weights, buffers.weights);
-    this.uploadBuffer(this.geometry.bones, buffers.bones);
+    const gl = this.gl;
+    this.uploadBuffer(this.geometry.bones, variant && data ? data.pairs : buffers.bones);
+    if (this.packed !== !!variant && this.locations) {
+      gl.bindVertexArray(this.vao);
+      gl.vertexAttribIPointer(
+        this.locations.attributes.bone,
+        variant ? 2 : 1,
+        gl.UNSIGNED_SHORT,
+        variant ? 4 : 0,
+        0,
+      );
+      gl.bindVertexArray(null);
+      this.packed = !!variant;
+    }
+    if (variant && data) {
+      gl.useProgram(variant.program);
+      gl.uniform1i(variant.mode, 1);
+      gl.uniform4fv(variant.table, data.table);
+    }
   }
 
   private uploadBuffer(buffer: WebGLBuffer | null, data: ArrayBufferView): void {
@@ -853,12 +943,15 @@ class WebGL2Backend implements DescribedRenderBackend {
     this.releaseResources();
     // An incomplete shadow framebuffer can throw before checkError consumes
     // the allocation error. The next backend can reuse this same context.
-    if (this.shadows || this.effects)
-      safely(() => {
-        for (let i = 0; i < 8; i++) {
-          if (this.gl.getError() === this.gl.NO_ERROR) break;
-        }
-      });
+    if (this.shadows || this.effects) this.drainErrors();
+  }
+
+  private drainErrors(): void {
+    safely(() => {
+      for (let i = 0; i < 8; i++) {
+        if (this.gl.getError() === this.gl.NO_ERROR) break;
+      }
+    });
   }
 
   private releaseResources(): void {
@@ -866,6 +959,10 @@ class WebGL2Backend implements DescribedRenderBackend {
     const geometry = this.geometry;
     const program = this.program;
     const vao = this.vao;
+    const palette = this.paletteProgram;
+    this.paletteProgram = undefined;
+    this.packed = false;
+    if (palette) safely(() => gl.deleteProgram(palette.program));
     this.geometry = NO_GEOMETRY;
     this.program = null;
     this.vao = null;

@@ -805,3 +805,7 @@
 | RND-R234 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R235 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | RND-R236 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| RND-R237 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R238 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R239 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |
+| RND-R240 | 1310-webgl2-material-palette.md | Verified | modeler-v2 | `modeler-v2/test/conformance/render/material-palette.test.ts` |

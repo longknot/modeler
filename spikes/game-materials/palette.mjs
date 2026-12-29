@@ -116,6 +116,7 @@ export function renderer(canvas, options, capacity, layout = 'byte') {
   };
   if (
     !capacity ||
+    layout === 'production' ||
     !options.materialPreview ||
     options.surfaceShader ||
     options.postShader ||
@@ -136,7 +137,7 @@ export function renderer(canvas, options, capacity, layout = 'byte') {
   let backend;
   try {
     gl.shaderSource = (handle, s) => original.call(gl, handle, shaders(s, capacity, pair));
-    backend = createWebGL2Backend(canvas, options);
+    backend = createWebGL2Backend(canvas, { ...options, images: {} });
   } finally {
     gl.shaderSource = original;
   }

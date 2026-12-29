@@ -5,6 +5,24 @@
 
 ## Handover
 
+### Automatic WebGL2 material batching — 2026-12-29
+
+- SPEC-1310 verified. Eligible studio parts with at least 64 runs and
+  2–16 explicit untextured materials use a packed Uint16 bone/slot pair.
+  Culling and public geometry remain unchanged. The lazy optional program
+  falls back to ordinary draws on creation failure.
+- Five new tagged tests cover RND-R237–240. Independent spec and
+  conformance reviews passed. npm run check passed with 1,466 tests
+  passed and 21 skipped. Surface and effects browser checks passed on
+  native Chrome. Native and SwiftShader passed scripts/palette-browser.mjs
+  and all 12 Foundry comparisons each. See spikes/game-materials/README.md.
+- Median reflected CPU submission fell from 2.9 to 1.4 ms on GTX 1050 Ti
+  at 720p. Both paths sustained about 60 fps. Next evaluate the conservative
+  64-run threshold on mobile or integrated graphics. No new public option,
+  version change or release. Unrelated untracked spikes remain local.
+
+## Historical handovers
+
 ### Foundry vertex layout benchmark — 2026-12-29
 
 - Added [layout trials](spikes/game-materials/layouts.md) to the WebGL2
@@ -21,8 +39,6 @@
   Next evaluate integrated or mobile hardware and low-draw scenes before
   proposing library behavior. No release or production changes.
   Unrelated untracked spike directories remain local.
-
-## Historical handovers
 
 ### WebGL2 material palette experiment — 2026-12-28
 

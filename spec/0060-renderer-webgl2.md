@@ -4,7 +4,7 @@ title: WebGL2 Renderer
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # SPEC-0060 — WebGL2 Renderer
@@ -176,6 +176,12 @@ Fixed shader contract:
   (`base * 0.15`) keeps unlit geometry visible when no lights are supplied.
 
 ## Semantics
+
+SPEC-1310 supersedes SPEC-0060 scalar bone binding and one draw per run
+and SPEC-1120 RND-R221 within-run-only coalescing solely for eligible
+WebGL2 palette submission. Bind a two-component unsigned short attribute
+with stride four and offset zero. Preserve the visibility hierarchy,
+within-run coalescing and split budget before final adjacent range merging.
 
 SPEC-1000 extends the built-in mapped profile to WebGL2. Library-created views accept optional environmentMap alongside images. A map replaces studio lighting and survives automatic fallback.
 
@@ -379,6 +385,8 @@ divergence.
 - Whether instancing is ever needed for repeated drawables.
 
 ## Changelog
+
+- 2026-12-29 — Document the SPEC-1310 packed studio submission exception.
 
 - 2026-12-26 — SPEC-1120 permits skipping offscreen ranges in built-in draws while preserving triangle and material order.
 

@@ -485,6 +485,13 @@ and WebGPU keeps the mapped shader. For HDR lighting on either raster backend us
 `{ images, environmentMap }`. Custom shaders and the path tracer cannot use
 these image bindings.
 
+WebGL2 studio preview automatically batches adjacent visible draws for
+untextured parts with at least 64 material runs and 2–16 referenced
+materials. The renderer packs a material slot alongside each bone index
+during upload. Public geometry buffers and triangle order stay unchanged.
+Planar reflections can use the same path. Parts with unassigned triangles,
+image tables, HDR, shadows or shader hooks use ordinary draws.
+
 ### Customize textured surfaces
 
 Pass a trusted fragment function to keep native material sampling, camera

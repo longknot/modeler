@@ -43,7 +43,7 @@ function setup({ source, width, height, layouts }, reflective, capacity, layout)
     antialias: true,
     powerPreference: 'high-performance',
   });
-  const options = { materialPreview: true };
+  const options = { materialPreview: true, ...(!capacity ? { images: {} } : {}) };
   if (reflective)
     options.planarReflection = { resolutionScale: 0.5, roughness: 0.27, strength: 0.46 };
   const { backend, limits, slots } = renderer(canvas, options, capacity, layout);
@@ -52,7 +52,9 @@ function setup({ source, width, height, layouts }, reflective, capacity, layout)
   const result = view.compile(source);
   if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
   view.setFov(62);
-  if (capacity && slots?.() !== 13)
+  if (layout === 'production' && capacity && !backend.packed)
+    throw Error('Production palette inactive');
+  if (capacity && layout !== 'production' && slots?.() !== 13)
     throw Error(`Expected 13 slots, got ${slots?.()} with ${JSON.stringify(limits)}`);
   if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height)
     throw Error('Wrong resolution');
@@ -76,7 +78,7 @@ function setup({ source, width, height, layouts }, reflective, capacity, layout)
 // those and the final framebuffer before removing instrumentation for timing.
 function verify({ gl, view, backend, capacity, layout }, refs, reflective) {
   const { drawArrays, bufferData, uniform4fv } = gl;
-  const draw = backend.images.draw;
+  const visible = backend.visible;
   let passes;
   let draws;
   gl.drawArrays = (mode, first, count) => {
@@ -86,9 +88,9 @@ function verify({ gl, view, backend, capacity, layout }, refs, reflective) {
     for (let i = first; i < first + count; i += 3) pass.push(i);
     drawArrays.call(gl, mode, first, count);
   };
-  backend.images.draw = (...args) => {
+  backend.visible = (...args) => {
     passes.push([]);
-    draw.apply(backend.images, args);
+    return visible(...args);
   };
   gl.bufferData = () => {
     throw Error('Unexpected buffer upload during pose update');
@@ -133,7 +135,7 @@ function verify({ gl, view, backend, capacity, layout }, refs, reflective) {
     triangles.push(passes.reduce((n, p) => n + p.length, 0));
   }
   Object.assign(gl, { drawArrays, bufferData, uniform4fv });
-  backend.images.draw = draw;
+  backend.visible = visible;
   console.log(JSON.stringify({ reflective, capacity, layout, draws: counts, triangles }));
 }
 
@@ -207,7 +209,13 @@ function summary(rounds) {
 }
 export async function benchmark(config) {
   const { software } = config;
-  const sizes = config.layouts ? [0, 16, 16, 16] : software ? [0, 16] : [0, 16, 64];
+  const sizes = config.production
+    ? [0, 16]
+    : config.layouts
+      ? [0, 16, 16, 16]
+      : software
+        ? [0, 16]
+        : [0, 16, 64];
   const patches = Array.from({ length: software ? 18 : 120 }, (_, i) =>
     pose(i / (software ? 18 : 120)),
   );
@@ -219,20 +227,24 @@ export async function benchmark(config) {
         config,
         reflective,
         capacity,
-        config.layouts ? ['control', 'byte', 'pair', 'interleaved'][i] : 'byte',
+        config.production
+          ? 'production'
+          : config.layouts
+            ? ['control', 'byte', 'pair', 'interleaved'][i]
+            : 'byte',
       );
       verify(v, refs, reflective);
       return { ...v, rounds: [] };
     });
     refs.length = 0;
-    if (config.layouts) {
+    if (config.layouts && !config.production) {
       const control = variants.shift();
       if (!reflective) packing(control.backend.lastBuffers, variants);
       control.view.dispose();
       control.gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
     // Rotate the starting variant so that each gets every position once.
-    for (let r = 0; r < variants.length; r++) {
+    for (let r = 0; r < variants.length && !config.verifyOnly; r++) {
       for (const v of variants) {
         document.body.replaceChildren(v.gl.canvas);
         await measure(v, warm);

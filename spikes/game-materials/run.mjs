@@ -82,6 +82,7 @@ await withBrowser(async ({ browser, url }) => {
         }
         const backend = createWebGL2Backend(canvas, {
           materialPreview: true,
+          images: {},
           ...(reflective
             ? { planarReflection: { resolutionScale: 0.5, roughness: 0.27, strength: 0.46 } }
             : {}),

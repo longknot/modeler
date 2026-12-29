@@ -26,9 +26,9 @@ fn preview(vertex:Vertex,n:vec3<f32>,eye:vec3<f32>,base:vec3<f32>)->vec3<f32>{
  return sqrt(vec3<f32>(1)-exp(-max(color,vec3<f32>(0))));
 }`;
 
-export const STUDIO_GLSL = (pcss: boolean) => `
-uniform vec4 uEmissionMetal;
-uniform vec4 uSurface;
+export const STUDIO_GLSL = (pcss: boolean, palette = false) => `
+${palette ? 'flat in' : 'uniform'} vec4 uEmissionMetal;
+${palette ? 'flat in' : 'uniform'} vec4 uSurface;
 vec3 studio(vec3 direction,float gloss){
  vec3 sky=mix(vec3(.13,.11,.10),vec3(.64,.74,.92),direction.y*.5+.5);
  float box=max(dot(direction,normalize(vec3(-.55,.74,.4))),0.);

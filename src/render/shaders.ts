@@ -5,6 +5,7 @@ import { receiveGLSL } from './shadow-glsl.js';
 import type { ShadowMode } from './shadows.js';
 import { STUDIO_GLSL } from './studio.js';
 import type { ShaderSources } from './types.js';
+import { PALETTE_SIZE } from './webgl2-palette.js';
 
 import { HDR_GLSL } from './webgl2-environment-shader.js';
 
@@ -15,6 +16,7 @@ export function phongShaders(
   mode?: ShadowMode,
   surfaceShader?: string,
   effects?: RasterEffects,
+  palette = false,
 ): ShaderSources {
   const contact = mode === 'contact' ? 'contactFactor(vWorldPosition)*' : '';
   const pcss = mode === 'pcss';
@@ -27,7 +29,15 @@ ${mode ? 'layout(location=0) ' : ''}in vec4 aPosition;
 in vec3 aNormal;
 in vec4 aWeight;
 in vec4 aColor;
-${mode ? 'layout(location=4) ' : ''}in uint aBone;
+${mode ? 'layout(location=4) ' : ''}in ${palette ? 'uvec2' : 'uint'} aBone;
+${
+  palette
+    ? `uniform vec4 uPalette[${3 * PALETTE_SIZE}];
+flat out vec3 uBaseColor;
+flat out vec4 uEmissionMetal;
+flat out vec4 uSurface;`
+    : ''
+}
 
 uniform mat4 uPMatrix;
 uniform highp sampler2D uBoneTexture;
@@ -40,7 +50,15 @@ out vec4 vWeight;
 out vec3 vCameraPos;
 
 void main() {
-  int offset=int(aBone)*4;
+  int offset=int(aBone${palette ? '.x' : ''})*4;
+  ${
+    palette
+      ? `int surfaceOffset=int(aBone.y)*3;
+  uBaseColor=uPalette[surfaceOffset].xyz;
+  uEmissionMetal=uPalette[surfaceOffset+1];
+  uSurface=uPalette[surfaceOffset+2];`
+      : ''
+  }
   int width=textureSize(uBoneTexture,0).x;
   ivec2 p=ivec2(offset%width,offset/width);
   mat4 bone=mat4(texelFetch(uBoneTexture,p,0),texelFetch(uBoneTexture,p+ivec2(1,0),0),texelFetch(uBoneTexture,p+ivec2(2,0),0),texelFetch(uBoneTexture,p+ivec2(3,0),0));
@@ -68,6 +86,7 @@ uniform vec3 uLightColor[4];
 uniform int uLightCount;
 
 out vec4 outColor;
+${palette ? 'flat in vec3 uBaseColor; uniform int uMaterialMode;' : ''}
 ${
   images
     ? `
@@ -85,7 +104,7 @@ vec3 encodeSRGB(vec3 rgb) {
 
 ${NATIVE_TINT_GLSL}
 ${receiveGLSL(mode)}
-${mapped ? HDR_GLSL(pcss) : preview ? STUDIO_GLSL(pcss) : ''}
+${mapped ? HDR_GLSL(pcss) : preview ? STUDIO_GLSL(pcss, palette) : ''}
 
 ${
   surfaceShader || effects?.mirror
@@ -112,6 +131,7 @@ void main() {
     normal = -normal;
   }
   vec3 base = nativeTint(vColor.rgb, vWeight.zw);
+  ${palette ? 'if (uMaterialMode != 0) base = uBaseColor;' : ''}
   ${
     images
       ? `

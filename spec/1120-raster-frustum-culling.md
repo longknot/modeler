@@ -4,7 +4,7 @@ title: Conservative raster frustum culling
 status: Verified
 owners: [core]
 created: 2026-12-26
-updated: 2026-12-26
+updated: 2026-12-29
 ---
 
 # Conservative raster frustum culling
@@ -43,6 +43,12 @@ the fixed draw count in SPEC-0060 only for eligible parts. Keep RND-R008
 non-indexed drawing and existing material and texture admission limits.
 
 ## Semantics
+
+SPEC-1310 supersedes SPEC-0060 scalar bone binding and one draw per run
+and SPEC-1120 RND-R221 within-run-only coalescing solely for eligible
+WebGL2 palette submission. Bind a two-component unsigned short attribute
+with stride four and offset zero. Preserve the visibility hierarchy,
+within-run coalescing and split budget before final adjacent range merging.
 
 On accepted upload of a part of at least 256 complete triangles with no
 trailing vertices, partition each run from its start in blocks of 256 triangles
@@ -160,6 +166,8 @@ New raster scheduling only. No legacy dependency.
 None.
 
 ## Changelog
+
+- 2026-12-29 — Document the SPEC-1310 packed studio submission exception.
 
 - 2026-12-26 — Proposed bounded, ordered subdivision to preserve existing buffers and materials.
 - 2026-12-26 — Approved under ADR-0009 after independent and self-review. Conservative fallback, split limits and pass isolation preserve pixel semantics with independently testable draw counts.

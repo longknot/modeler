@@ -25,7 +25,15 @@ await withBrowser(async ({ browser, url }) => {
       const { benchmark } = await import('/spikes/game-materials/frames.mjs');
       await benchmark(config);
     },
-    { source, width, height, software, layouts: process.env.LAYOUTS === '1' },
+    {
+      source,
+      width,
+      height,
+      software,
+      layouts: process.env.LAYOUTS === '1',
+      production: process.env.PRODUCTION === '1',
+      verifyOnly: process.env.VERIFY_ONLY === '1',
+    },
   );
   await page.close();
 });
