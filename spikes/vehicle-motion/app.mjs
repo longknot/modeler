@@ -1,20 +1,8 @@
 import { createModeler } from '../../dist/modeler.es.js';
 import { followCamera, updateView, waypoint } from './camera.mjs';
 import { vehicle } from './car.mjs';
-import {
-  DT,
-  advance,
-  course,
-  dot,
-  drive,
-  gates,
-  ground,
-  len,
-  recover,
-  rotate,
-  route,
-  spawn,
-} from './physics.mjs';
+import { advance, compileGates, course, recover } from './course.mjs';
+import { DT, dot, drive, ground, len, rotate, route, yaw } from './physics.mjs';
 import { renderer } from './render.mjs';
 import { landscape } from './world.mjs';
 
@@ -24,7 +12,7 @@ function time(t) {
   return `${pad(Math.floor(t / 60))}:${pad(Math.floor(t % 60))}.${pad(Math.floor(t * 100) % 100)}`;
 }
 const { sin, cos, atan2, PI } = Math;
-function map(position, yaw, next) {
+function map(position, direction, { next, gates }) {
   const ctx = $('#map').getContext('2d');
   const [x, , z] = position;
   ctx.setTransform(2, 0, 0, 2, 230, 230);
@@ -64,7 +52,7 @@ function map(position, yaw, next) {
   ctx.lineWidth = 5;
   ctx.stroke();
   for (let i = 0; i < gates.length; i++) {
-    const [a, , b] = gates[i];
+    const [a, , b] = gates[i].checkpoint.position;
     ctx.beginPath();
     ctx.arc(xp(a), yp(b), i === next ? 7.5 : 3.65, 0, PI * 2);
     ctx.fillStyle = i <= next ? '#ffbf2e' : '#f9eee1';
@@ -80,7 +68,7 @@ function map(position, yaw, next) {
   const k = Math.min(1, 101 / Math.hypot(u, v));
   ctx.save();
   ctx.translate(u * k, v * k);
-  ctx.rotate(yaw);
+  ctx.rotate(direction);
   ctx.beginPath();
   ctx.moveTo(0, -14);
   ctx.lineTo(10, 11);
@@ -125,7 +113,8 @@ function sound() {
 }
 function main() {
   const canvas = $('#scene');
-  const world = landscape();
+  const gates = compileGates();
+  const world = landscape(gates);
   const { obstacles } = world;
   const backend = renderer(canvas, world);
   const view = createModeler({ backend });
@@ -138,10 +127,10 @@ function main() {
   const segments = Array.from({ length: 22 }, () =>
     $('#rev').appendChild(document.createElement('i')),
   );
-  let s = spawn();
-  let lap = course();
+  let lap = course(gates);
+  let s = recover(lap);
   let camera = 0;
-  let heading = 0;
+  let heading = yaw(s.q);
   let along = 0;
   let camY = s.p[1];
   let air = 0;
@@ -161,15 +150,16 @@ function main() {
   let viewport;
   function draw(resize) {
     const forward = rotate(s.q, [0, 0, -1]);
-    const yaw = atan2(forward[0], -forward[2]);
+    const direction = atan2(forward[0], -forward[2]);
     const speed = Math.hypot(s.v[0], s.v[2]);
     const pose = followCamera(s.p, heading, camY, camera);
-    backend.setEffects(s.p, yaw, brake || gas < 0, new Float32Array(dust.flat()));
+    backend.setEffects(s.p, direction, brake || gas < 0, new Float32Array(dust.flat()));
     updateView(view, s, pose, resize);
-    map(s.p, yaw, lap.next);
-    const [x, y, z] = gates[lap.next % gates.length];
+    map(s.p, direction, lap);
+    const gate = gates[lap.next % gates.length];
+    const [x, , z] = gate.checkpoint.position;
     const dist = Math.hypot(x - s.p[0], z - s.p[2]);
-    const { left, top, angle } = waypoint(view, pose, [x, y + 5.5, z], viewport);
+    const { left, top, angle } = waypoint(view, pose, gate.waypoint.position, viewport);
     const marker = $('#waypoint');
     marker.style.left = `${left}%`;
     marker.style.top = `${top}%`;
@@ -210,8 +200,7 @@ function main() {
       }
       notify(`Checkpoint ${pad(lap.next)}`, 1);
     }
-    const f = rotate(s.q, [0, 0, -1]);
-    const delta = atan2(f[0], -f[2]) - heading;
+    const delta = yaw(s.q) - heading;
     heading += atan2(sin(delta), cos(delta)) * (1 - Math.exp(-7 * DT));
     camY += (s.p[1] - camY) * (1 - Math.exp(-12 * DT));
     const speed = len(s.v);
@@ -277,12 +266,12 @@ function main() {
   }
   function reset(full) {
     if (full) {
-      lap = course();
+      lap = course(gates);
       camera = 0;
       along = 0;
     }
     s = recover(lap);
-    heading = gates[lap.next - 1]?.[3] ?? 0;
+    heading = yaw(s.q);
     camY = s.p[1];
     dust = [];
     until = 0;

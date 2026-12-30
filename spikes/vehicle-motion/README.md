@@ -26,8 +26,8 @@ and reverses. The pause menu includes recovery and restart.
 
 ## Reproduce from the library root
 
-Use a local build with live quaternions (SPEC-1060), camera poses
-(SPEC-1360), projection controls (SPEC-1370), displacement (SPEC-1390)
+Use a local build with live quaternions (SPEC-1060), anchors (SPEC-1320),
+camera poses (SPEC-1360), projection controls (SPEC-1370), displacement (SPEC-1390)
 and surface queries (SPEC-1410). After installing dependencies, run the
 following commands.
 
@@ -42,6 +42,36 @@ The browser test uses the repository's native Chrome harness on WSL. It
 serves the generated HTML from memory at an intercepted test origin. For
 Playwright Chromium on Linux, set `MODELER_BROWSER=swiftshader` to exercise
 the file URL. Software rasterization can be very slow during motion.
+
+## Experiment with gate anchors
+
+The road supplies 14 placements in lap order. In [course.mjs](course.mjs),
+each `GATE["checkpoint"]` call labels its own entry pose. Detection, the
+minimap and the distance readout use that center. Four child anchors
+specify the other locations in the gate's local frame.
+
+```mdg
+rule GATE {
+  ANCHOR["left"] { x -5.85 }
+  ANCHOR["right"] { x 5.85 }
+  ANCHOR["waypoint"] { y 5.5 }
+  ANCHOR["recovery"] {}
+}
+```
+
+Try `ANCHOR["waypoint"] { x 4 y 5.5 }` and rebuild the HTML. The arrow
+moves right while the car still starts 32 m from the first checkpoint.
+With `ANCHOR["recovery"] { z 3 }` the car starts 3 m farther back and
+the distance reads 35 m. Forward is local −Z. Yaw uses radians. The
+flags and car sample the ground at their own XZ locations. Only the
+waypoint uses the full XYZ position. Keep the gate frames upright at
+unit scale.
+
+The layout emits no triangles. At startup a temporary Modeler view with
+a no-op backend compiles it, reads `getAnchors()` once and disposes the
+view. Depth-first traversal groups each checkpoint with its four roles.
+Missing or duplicate roles stop startup. The detached poses remain
+available across restarts without adding work to the car's pose updates.
 
 ## How it works
 

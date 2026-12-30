@@ -128,7 +128,36 @@ arcade handling experiment, with no claim of engineering accuracy.
   the full oriented render mesh to f37cad5 at CAR-S012 tolerances and
   require identical obstacle positions and final random seed. Run the
   complete CPU suite and browser.mjs and compare desktop and phone views.
-  Gameplay anchors and new library features are separate experiments.
+  CAR-S017–019 add a separate gameplay anchor experiment.
+
+- CAR-S017. Compile one geometry-free MDG course with SPEC-1320 at
+  startup. Each of the 14 ordered route placements MUST name its GATE
+  invocation "checkpoint" and supply one standalone "left", "right",
+  "waypoint" and "recovery" anchor. Use depth-first order to group the
+  detached world poses by gate. Reject a failed compile, incorrect gate
+  count or missing, duplicate or unrecognized role within a gate through
+  the startup error path. Dispose the temporary view even on failure.
+  No recompiles or anchor queries during driving, recovery or restart.
+  In check.mjs verify all roles and poses on the route and malformed
+  layouts. No changes to the library API, renderer or vehicle grammar.
+- CAR-S018. Gate detection, distance and minimap markers MUST use the
+  checkpoint XZ. Retain the inclusive 7.8 m horizontal radius, sequence
+  and lap timing. Project the waypoint world position for the HUD.
+  Use the left and right anchor XZ and yaw for the mirrored flags,
+  sampling terrain independently. Local defaults are X = ±5.85 m
+  for flags and Y = 5.5 m for the waypoint. In check.mjs exercise a
+  changed layout, boundary distances, projection and CAR-S013. Compare
+  the packed world and opening views to 8446faf and run browser.mjs.
+- CAR-S019. Initial spawn, restart and recovery MUST use the previous
+  gate's recovery XZ and yaw, using the finish gate before checkpoint
+  one. The default local pose is identity. Follow local forward -Z for
+  the car and initial camera heading. Fit the chassis to the terrain at
+  the resulting XZ with the existing 0.81 m clearance. Support local
+  horizontal offsets and yaw on turned gates. Preserve lap progress on
+  recovery. In check.mjs verify default poses, a shifted and rotated
+  recovery, reset, and the full no-recovery lap. Keep gate, recovery and
+  flag transforms upright with unit scale. Arbitrary tilt and scaling
+  are outside this experiment.
 
 Keep the terrain and course boundary response. The host renders the
 landscape and Modeler bone palette on a custom WebGL2 backend.
@@ -262,3 +291,23 @@ emulated phone size of 390 × 844. The offline HTML grew by 1,507 bytes.
 and npm run check. Instrumentation recorded ten distinct compilations
 per landscape, one for the terrain and nine for scenery. The final
 rebuild matched the browser-tested HTML byte for byte.
+
+2026-12-30 — Proposed CAR-S017–019 to exercise spatial anchors for
+checkpoint gameplay and flag placement in one static course layout.
+
+2026-12-30 — Approved CAR-S017–019 after independent and self-review
+under ADR-0009. A separate static layout keeps course anchors out of the
+live car pose. Validate roles per gate so errors cannot shift another
+gate's associations. Preserve the existing recovery location by default.
+
+2026-12-30 — Implemented CAR-S017–019 using one static 70-anchor layout.
+The packed render data and all 296 tile bounds matched 8446faf. Native
+NVIDIA Chrome reproduced the desktop and emulated phone opening screenshots
+byte for byte and passed keyboard, camera, touch, second-gate recovery
+and restart checks. In separate in-memory edits, moving the waypoint 4 m
+right changed its screen position from 50% to 56.1392% while keeping the
+distance at 32 m. Moving recovery 3 m back changed the distance to 35 m.
+
+2026-12-30 — Verified CAR-S017–019 after independent conformance review.
+All 21 CPU checks and npm run check passed. The final offline rebuild
+matched the browser-tested HTML byte for byte.

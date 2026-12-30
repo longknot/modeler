@@ -1,9 +1,9 @@
 import { createSurfaceIndex } from '../../dist/modeler.es.js';
-import { distance, gates, ground, route } from './physics.mjs';
+import { distance, ground, route, yaw } from './physics.mjs';
 import { cactusModel, courseMarkers, grassModel, rockModel, shadowModel } from './scenery.mjs';
 import { emitTerrain } from './terrain.mjs';
 const { sin, cos, PI } = Math;
-export function landscape() {
+export function landscape(gates) {
   let seed = 38525;
   const rand = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -112,9 +112,15 @@ export function landscape() {
     rock(x + 0.67, z + 0.4, r * 0.56, r * 0.42);
   }
   const { post, checkpoint, finish } = courseMarkers();
-  gates.forEach(([x, , z, a], i) => {
+  gates.forEach(({ left, right }, i) => {
     const banner = i === gates.length - 1 ? finish : checkpoint;
-    for (const j of [-1, 1]) banner(tri, x + j * cos(a) * 5.85, z + j * sin(a) * 5.85, a, j);
+    for (const [anchor, side] of [
+      [left, -1],
+      [right, 1],
+    ]) {
+      const [x, , z] = anchor.position;
+      banner(tri, x, z, yaw(anchor.rotation), side);
+    }
   });
   for (let i = 0; i < route.length; i += 4) {
     const [x, z] = route[i];

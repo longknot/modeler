@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Dustline gameplay anchors — 2026-12-30
+
+- CAR-S017–019 in spikes/vehicle-motion use one static MDG layout for
+  14 named checkpoints and 56 child anchors. The road supplies gate frames.
+  Detection, minimap, HUD, flags and recovery use detached poses from
+  course.mjs. Only the waypoint uses full XYZ. Flags and recovery take
+  XZ and yaw from their upright poses and sample the terrain independently.
+- Independent reviews, npm run check (1,533 passed, 21 skipped), 21 CPU
+  checks, native Chrome driving and touch checks passed. The packed world
+  and both opening views matched 8446faf. In-memory edits demonstrated
+  separate waypoint and spawn changes. Rebuilt ../outputs/dustline.html
+  byte for byte and exported ../outputs/dustline-course.mdg for inspection.
+- No open issues for this experiment. A possible follow-up is headless
+  anchor access. Currently getAnchors requires a temporary view with a
+  no-op backend. No library or playground changes. Preserve unrelated
+  untracked surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### Dustline static scenery complete — 2026-12-30
 
 - CAR-S013–016 in spikes/vehicle-motion move posts, flags, grass and both
@@ -21,8 +40,6 @@
   separate possible experiment. No changes to the library API, package
   or playground. Preserve unrelated untracked surface-displacement and
   transform-preparation spikes.
-
-## Historical handovers
 
 ### Dustline scenery migration — 2026-12-30
 

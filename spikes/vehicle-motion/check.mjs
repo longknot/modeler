@@ -3,22 +3,20 @@ import test from 'node:test';
 import * as engine from '../../dist/modeler.es.js';
 import { followCamera, updateView, waypoint } from './camera.mjs';
 import { patch, vehicle } from './car.mjs';
+import { advance, compileGates, course, courseSource, recover } from './course.mjs';
 import {
   DT,
   add,
-  advance,
   clamp,
-  course,
   cross,
   dot,
   drive,
-  gates,
+  gateFrames,
   ground,
   heights,
   len,
   ox,
   oz,
-  recover,
   roads,
   rotate,
   route,
@@ -27,13 +25,15 @@ import {
   step,
   sub,
   unit,
+  yaw,
 } from './physics.mjs';
 import { tileVisibility } from './render.mjs';
 import { landscape } from './world.mjs';
 function tint(code, k = 1) {
   return [0, 2, 4].map((i) => k * (Number.parseInt(code.slice(i, i + 2), 16) / 255));
 }
-const world = landscape();
+const gates = compileGates();
+const world = landscape(gates);
 const { obstacles } = world;
 const run = (s, n, g = 1, t = 0) => {
   for (let i = 0; i < n; i++) drive(s, g, t);
@@ -127,22 +127,25 @@ test('[CAR-S002] single upload and offset anchor track integrated pose', () => {
   }
   view.dispose();
 });
-test('[CAR-S003] gate order, recovery, timing and restart', () => {
-  const lap = course();
-  const pass = (i) => advance(lap, gates[i], true);
+test('[CAR-S003] [CAR-S018] gate order, detection radius, recovery, timing and restart', () => {
+  const boundary = course(gates);
+  assert.equal(advance(boundary, [7.801, 100, 32], true), false);
+  assert.equal(advance(boundary, [7.8, 100, 32], true), true);
+  const lap = course(gates);
+  const pass = (i) => advance(lap, gateFrames[i], true);
   pass(2);
   assert.equal(lap.next, 0);
   assert.deepEqual(recover(lap), spawn());
   pass(0);
   assert.equal(lap.next, 1);
-  assert.ok(len(sub(recover(lap).p, gates[0])) < 2);
+  assert.ok(len(sub(recover(lap).p, gateFrames[0])) < 2);
   for (let i = 1; i < gates.length; i++) pass(i);
   assert.ok(lap.finished && lap.time > 0);
-  assert.equal(course().time, 0);
+  assert.equal(course(gates).time, 0);
 });
 test('[CAR-S003] [CAR-S009] drive all gates in order by following the road without resets', () => {
   const s = spawn();
-  const lap = course();
+  const lap = course(gates);
   let min = 1;
   let mDist = 0;
   for (let i = 0; i < 120 * 140; i++) {
@@ -213,7 +216,7 @@ test('[CAR-S005] [CAR-S013] roadside shafts and reflectors meet at one edge on b
   assert.equal(shafts.size + reflectors.size, 0);
 });
 
-test('[CAR-S006] one frame for the camera, vehicle and resize with matching gate projection', () => {
+test('[CAR-S006] [CAR-S018] one frame for the camera, vehicle and resize with matching gate projection', () => {
   let uploads = 0;
   let renders = 0;
   let frame;
@@ -244,7 +247,7 @@ test('[CAR-S006] one frame for the camera, vehicle and resize with matching gate
     const aspect = width / height;
     const sy = Math.max(0.48, 0.44 / aspect);
     let checked = 0;
-    for (const [i, [x, , z, heading]] of gates.entries()) {
+    for (const [i, [x, , z, heading]] of gateFrames.entries()) {
       const s = spawn(x, z, heading);
       for (const mode of [0, 1, 2]) {
         const pose = followCamera(s.p, heading, s.p[1], mode);
@@ -261,8 +264,10 @@ test('[CAR-S006] one frame for the camera, vehicle and resize with matching gate
         const f = unit(sub(pose.target, pose.position));
         const r = unit(cross(f, [0, 1, 0]));
         const u = cross(r, f);
-        const [gx, gy, gz] = gates[(i + 1) % gates.length];
-        const gate = [gx, gy + 5.5, gz];
+        const next = (i + 1) % gates.length;
+        const [gx, gy, gz] = gateFrames[next];
+        const gate = gates[next].waypoint.position;
+        assert.ok(len(sub(gate, [gx, gy + 5.5, gz])) < 1e-10);
         const delta = sub(gate, pose.position);
         const d = dot(delta, f);
         const nx = dot(delta, r) / (d * sy * aspect);
@@ -359,7 +364,7 @@ test('[CAR-S008] obstacles follow rock surfaces and cactus trunks, excluding the
   assert.ok(down(8.3, 53), 'trunk');
   assert.equal(down(-5.73, 56.6), null, 'small stone');
   assert.equal(down(0, 64), null);
-  for (const [x, y, z, angle] of gates) {
+  for (const [x, y, z, angle] of gateFrames) {
     assert.equal(obstacles.closestPoint([x, y + 0.8, z], { maxDistance: 2.4 }), null);
     assert.equal(
       obstacles.closestPoint([x + 5.85 * Math.cos(angle), y + 0.8, z + 5.85 * Math.sin(angle)], {
@@ -580,7 +585,7 @@ test('[CAR-S011] the stone and mesa sweeps preserve seeded layers, lighting and 
   }
 });
 
-test('[CAR-S013] [CAR-S016] each gate carries grounded, mirrored flags with raised markings', () => {
+test('[CAR-S013] [CAR-S016] [CAR-S018] each gate carries grounded, mirrored flags with raised markings', () => {
   const palette = ['372831', 'ffca25', '221e2c', '272330', '251e2b', 'ffaf20', 'fff4d8'];
   const keys = new Map(palette.map((code) => [tint(code).map(Math.fround).join(), code]));
   const { data } = world;
@@ -591,7 +596,7 @@ test('[CAR-S013] [CAR-S016] each gate carries grounded, mirrored flags with rais
     if (code) faces.push({ code, points: [0, 8, 16].map((k) => data.subarray(i + k, i + k + 3)) });
   }
   assert.equal(faces.length, 2 * (13 * 24 + 56));
-  for (const [index, [cx, , cz, a]] of gates.entries()) {
+  for (const [index, [cx, , cz, a]] of gateFrames.entries()) {
     const c = Math.cos(a);
     const s = Math.sin(a);
     for (const side of [-1, 1]) {
@@ -682,4 +687,81 @@ test('[CAR-S015] shadow footprints follow the terrain at each corner', async () 
         expected.add(corner);
     assert.deepEqual(footprint, expected);
   }
+});
+
+test('[CAR-S017] [CAR-S019] the static layout supplies all 14 gate frames and recovery headings', () => {
+  assert.equal(gates.length, 14);
+  const lap = course(gates);
+  for (const [i, [x, y, z, angle]] of gateFrames.entries()) {
+    const { checkpoint, waypoint, recovery, left, right } = gates[i];
+    for (const pose of [checkpoint, waypoint, recovery, left, right]) {
+      assert.equal(pose.index, i);
+      assert.ok(Math.abs(yaw(pose.rotation) - angle) < 1e-10);
+    }
+    assert.ok(len(sub(checkpoint.position, [x, y, z])) < 1e-10);
+    assert.ok(len(sub(waypoint.position, [x, y + 5.5, z])) < 1e-10);
+    for (const [offset, flag] of [
+      [-5.85, left],
+      [5.85, right],
+    ])
+      assert.ok(
+        len(sub(flag.position, [x + Math.cos(angle) * offset, y, z + Math.sin(angle) * offset])) <
+          1e-10,
+      );
+    assert.ok(len(sub(recovery.position, [x, y, z])) < 1e-10);
+    assert.equal(advance(lap, [x, y, z], true), true);
+    const s = recover(lap);
+    assert.ok(len(sub(s.p, spawn(x, z, angle).p)) < 1e-10);
+    assert.ok(Math.abs(yaw(s.q) - angle) < 1e-10);
+  }
+});
+
+test('[CAR-S017] malformed layouts cannot associate roles with a different gate', () => {
+  assert.throws(() => compileGates('startshape MISSING'), /course/i);
+  assert.throws(
+    () => compileGates(courseSource.replace('ANCHOR["left"]', 'ANCHOR["wrong"]')),
+    /wrong/,
+  );
+  assert.throws(
+    () => compileGates(courseSource.replace('ANCHOR["left"]', 'ANCHOR["right"]')),
+    /right/,
+  );
+  assert.throws(() => compileGates(courseSource.replace('ANCHOR["recovery"] {}', '')), /recovery/);
+  const common = 'ANCHOR["left"] {} ANCHOR["right"] {} ANCHOR["waypoint"] {}';
+  const misplaced = `startshape S
+evalmode dfs
+rule S { EXTRA["checkpoint"] {} MISSING["checkpoint"] {} 12*{} OK["checkpoint"] {} }
+rule EXTRA { ${common} ANCHOR["recovery"] {} ANCHOR["recovery"] {} }
+rule MISSING { ${common} }
+rule OK { ${common} ANCHOR["recovery"] {} }`;
+  assert.throws(() => compileGates(misplaced), /recovery/);
+  assert.throws(
+    () => compileGates(misplaced.replace('EXTRA["checkpoint"] {} MISSING["checkpoint"] {}', '')),
+    /14/,
+  );
+});
+
+test('[CAR-S018] [CAR-S019] edited anchors move detection, HUD and recovery independently on a bend', () => {
+  const edited = compileGates(`angle radians
+evalmode dfs
+startshape CIRCUIT
+rule CIRCUIT { 14*{} TURN["checkpoint"] { x 20 z 40 ry -1.5707963267948966 } }
+rule TURN {
+  ANCHOR["left"] { x -4 }
+  ANCHOR["right"] { x 6 }
+  ANCHOR["waypoint"] { x 1 y 8 }
+  ANCHOR["recovery"] { x 2 z 3 ry .4 }
+}`);
+  const lap = course(edited);
+  assert.ok(len(sub(edited[0].waypoint.position, [20, 8, 41])) < 1e-10);
+  assert.ok(len(sub(edited[0].left.position, [20, 0, 36])) < 1e-10);
+  assert.ok(len(sub(edited[0].right.position, [20, 0, 46])) < 1e-10);
+  assert.equal(advance(lap, [20, 0, 47.801], true), false);
+  assert.equal(advance(lap, [20, 200, 47.8], true), true);
+  const before = structuredClone(lap);
+  const state = recover(lap);
+  assert.deepEqual(lap, before);
+  assert.ok(len(sub(state.p, [17, ground(17, 42) + 0.81, 42])) < 1e-10);
+  assert.ok(len(sub(rotate(state.q, [0, 0, -1]), [Math.cos(0.4), 0, -Math.sin(0.4)])) < 1e-10);
+  assert.deepEqual(recover(course(edited)), state);
 });

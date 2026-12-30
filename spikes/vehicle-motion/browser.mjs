@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { launchTestBrowser } from '../../scripts/browser-session.mjs';
-test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] offline desktop and touch controls', async (t) => {
+test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] [CAR-S018] [CAR-S019] offline desktop and touch controls', async (t) => {
   const session = await launchTestBrowser();
   const browser = session.browser;
   const html = await readFile(new URL('../../../outputs/dustline.html', import.meta.url), 'utf8');
@@ -77,7 +77,12 @@ test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] offline desktop and
   await photo('flight');
   await page.waitForFunction(() => document.querySelector('#score').textContent.startsWith('02'));
   await page.keyboard.up('ArrowUp');
+  await page.keyboard.press('f');
+  await page.waitForFunction(() => document.querySelector('#waypoint span').textContent === '48 M');
+  assert.ok((await page.locator('#score').textContent()).startsWith('02'));
   await page.keyboard.press('r');
+  await page.waitForFunction(() => document.querySelector('#waypoint span').textContent === '32 M');
+  assert.equal(await marker(), chase);
   await page.waitForFunction(() => Number(document.querySelector('#speed').innerText) === 0);
   assert.equal(await speed(), 0);
   const phone = await browser.newPage({

@@ -105,28 +105,15 @@ export function ground(x, z) {
   const d = heights[idx + side + 1];
   return f + g <= 1 ? a + (b - a) * f + (c - a) * g : d + (c - d) * (1 - f) + (b - d) * (1 - g);
 }
-export const gates = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0].map((i) => {
+export const gateFrames = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0].map((i) => {
   const [x, z] = knots[i];
   const a = route[(i * 20 + route.length - 1) % route.length];
   const b = route[i * 20 + 1];
   return [x, ground(x, z), z, Math.atan2(b[0] - a[0], a[1] - b[1])];
 });
-export function course() {
-  return { next: 0, time: 0, started: false, finished: false };
-}
-export function advance(lap, p, input) {
-  if (lap.finished) return false;
-  if (input) lap.started = true;
-  if (!lap.started) return false;
-  lap.time += DT;
-  const [x, , z] = gates[lap.next];
-  if (Math.hypot(p[0] - x, p[2] - z) > 7.8) return false;
-  lap.finished = ++lap.next === gates.length;
-  return true;
-}
-export function recover(lap) {
-  const [x, , z, angle] = gates[lap.next - 1] ?? gates.at(-1);
-  return spawn(x, z, angle);
+export function yaw(q) {
+  const forward = rotate(q, [0, 0, -1]);
+  return Math.atan2(forward[0], -forward[2]);
 }
 export const wheels = [
   [-0.94, 0, -1.34],
@@ -134,7 +121,7 @@ export const wheels = [
   [-0.94, 0, 1.3],
   [0.94, 0, 1.3],
 ];
-export function spawn(x = 0, z = 64, angle = 0) {
+export function spawn(x = knots[0][0], z = knots[0][1], angle = 0) {
   return {
     p: [x, ground(x, z) + 0.81, z],
     v: [0, 0, 0],
