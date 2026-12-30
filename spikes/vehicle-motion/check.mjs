@@ -437,3 +437,142 @@ test('[CAR-S007] course grammar compiles through native displacement with the si
   assert.equal(result.geometry.positions.length, 89888 * 12);
   assert.ok(result.geometry.materials.some((m) => m.displacement?.image === 'Course'));
 });
+
+test('[CAR-S010] one MDG cactus supplies the trunk, both arms and three tips', async () => {
+  const { cactusModel } = await import('./scenery.mjs');
+  const plant = cactusModel();
+  const faces = [];
+  plant((a, b, c, color, solid) => faces.push({ corners: [a, b, c], color, solid }), 0, 0, 0, 1);
+  assert.equal(faces.length, 62);
+  const trunk = faces.filter((f) => f.solid);
+  assert.equal(trunk.length, 18);
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  for (const [x, y, r] of [
+    [0, 1, 0.058],
+    [-0.173, 0.79, 0.041],
+    [0.173, 0.63, 0.041],
+  ]) {
+    const tip = faces.filter((f) =>
+      f.corners.some(([px, py, pz]) => near(px, x) && near(py, y + 0.7 * r) && near(pz, 0)),
+    );
+    assert.equal(tip.length, 6);
+    for (const f of tip) {
+      assert.equal(f.solid, x === 0);
+      assert.ok(f.color.every((v, i) => near(v, tint('8c9951')[i])));
+      for (const [px, py, pz] of f.corners.filter((p) => near(p[1], y)))
+        assert.ok(near(Math.hypot(px - x, pz), r));
+    }
+  }
+  for (const color of ['597454', '385b4c', '254944', '42715c', '719555', '9da858']) {
+    assert.equal(trunk.filter((f) => f.color.every((v, i) => near(v, tint(color)[i]))).length, 2);
+  }
+  // The actual tall cactus near the start has solid bark only at its center.
+  const y = ground(-8.6, 52) - 0.1 + 3.8 * 0.55;
+  assert.ok(obstacles.closestPoint([-8.6 + 3.8 * 0.058, y, 52], { maxDistance: 1e-4 }));
+  assert.equal(obstacles.closestPoint([-8.6 - 3.8 * 0.173, y, 52], { maxDistance: 0.2 }), null);
+});
+
+test('[CAR-S012] seeded scenery preserves tile and triangle counts and the last scattered cactus', () => {
+  assert.equal(world.bounds.length, 296);
+  assert.equal(world.data.length / 24, 230074);
+  const x = 72.18047386407852;
+  const z = 173.47537889983505;
+  const h = 2.353263587038964;
+  const tip = [x, ground(x, z) - 0.1 + h * 1.0406, z];
+  assert.ok(obstacles.closestPoint(tip, { maxDistance: 1e-5 }));
+});
+
+test('[CAR-S011] the stone and mesa sweeps preserve seeded layers, lighting and closed tops', async () => {
+  const { rockModel } = await import('./scenery.mjs');
+  for (const [mesa, count, layers] of [
+    [
+      false,
+      6,
+      [
+        [-0.62, 1],
+        [0.35, 1, '914633'],
+        [0.84, 0.61, 'bb6240'],
+        [1, 0.34, 'e48a59'],
+      ],
+    ],
+    [
+      true,
+      12,
+      [
+        [-0.52, 1.48],
+        [0.16, 1.13, 'b95235'],
+        [0.26, 0.88, 'ce633a'],
+        [0.29, 0.87, 'ff9c5e'],
+        [0.32, 0.83, 'e77e46'],
+        [0.56, 0.74, 'c65937'],
+        [0.63, 0.69, 'ee8550'],
+        [0.66, 0.68, 'ffad6e'],
+        [0.69, 0.67, 'c85d44'],
+        [0.73, 0.72, 'a94738'],
+        [0.91, 0.68, 'd56743'],
+        [0.99, 0.61, 'ed8b52'],
+        [1, 0.51, 'ffbf74'],
+      ],
+    ],
+  ]) {
+    const place = rockModel(mesa);
+    const faces = [];
+    const capture = (a, b, c, color, solid) => {
+      assert.equal(solid, true);
+      faces.push({ corners: [a, b, c], color });
+    };
+    let draws = 0;
+    // Remove jitter to check the original meridian directly.
+    place(capture, 0, 0, 0, 1, 1, true, () =>
+      ++draws <= count * 3 ? [0, (1 - 0.82) / 0.28, 0.5][(draws - 1) % 3] : 0.5,
+    );
+    assert.equal(draws, count * (3 + layers.length - 1));
+    assert.equal(faces.length, mesa ? 298 : 40);
+    const rim = (ring, k) => {
+      const [y, r] = layers[ring];
+      const a = (2 * Math.PI * k) / count;
+      return [Math.cos(a) * r, y, Math.sin(a) * r * (mesa ? 0.76 : 0.93)];
+    };
+    const close = (p, q) => assert.ok(len(sub(p, q)) < 1e-6);
+    let at = 0;
+    for (let n = 1; n < layers.length; n++)
+      for (let k = 0; k < count; k++) {
+        const a = rim(n - 1, k);
+        const b = rim(n - 1, k + 1);
+        const c = rim(n, k + 1);
+        const d = rim(n, k);
+        const [dx, , dz] = sub(c, d);
+        const sun = (dz * 0.75 + dx * 0.7) / Math.hypot(dx, dz);
+        for (const expected of [
+          [a, b, c],
+          [a, c, d],
+        ]) {
+          const face = faces[at++];
+          face.corners.forEach((v, i) => close(v, expected[i]));
+          close(face.color, tint(layers[n][2], 0.73 + 0.38 * sun + 0.13 * 0.5));
+        }
+      }
+    for (let i = 1; i < count - 1; i++) {
+      const face = faces[at++];
+      face.corners.forEach((v, j) => close(v, rim(layers.length - 1, [0, i, i + 1][j])));
+      close(face.color, tint(mesa ? 'ffa76a' : 'df8551'));
+    }
+    // A jittered model has exactly one site per meridian station and sector,
+    // including the final wrap and the cap shared with the last layer.
+    const sites = new Set();
+    let seed = 0;
+    place(
+      (a, b, c) => {
+        for (const v of [a, b, c]) sites.add(v.join());
+      },
+      13,
+      3,
+      7,
+      9,
+      15,
+      false,
+      () => ((++seed * 17) % 47) / 47,
+    );
+    assert.equal(sites.size, count * layers.length);
+  }
+});

@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Dustline scenery migration — 2026-12-30
+
+- CAR-S010–012 in spikes/vehicle-motion move cacti, stones and mesas
+  into three reusable MDG models. Compile each once per landscape.
+  Keep the custom renderer, seeded placement, rock variation and contact
+  policy. The rock adapter expects distinct, ascending profile heights
+  and paired side triangles. See the spike README for the U/V conventions.
+- Independent reviews, npm run check (1,533 passed, 21 skipped), 15 CPU
+  checks and native Chrome desktop and touch checks passed. All 230,074
+  rendered and 40,808 collision faces matched within tolerance. The impact
+  replay reproduced all sampled speeds. Rebuilt ../outputs/dustline.html
+  byte for byte after the library check and refreshed the preview.
+- Flags and posts are candidates for the next increment. Grass and
+  shadows still use JavaScript. No open questions for this stage. No
+  changes to library APIs or package versions. Preserve the unrelated
+  untracked surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### Dustline terrain and obstacle response — 2026-12-30
 
 - CAR-S007–009 in spikes/vehicle-motion use native displacement and
@@ -23,8 +42,6 @@
   No open questions for these stages. No changes to the library API,
   version or npm. Preserve unrelated untracked surface-displacement
   and transform-preparation spikes.
-
-## Historical handovers
 
 ### Static ray and closest-point queries — 2026-12-30
 

@@ -70,8 +70,18 @@ the file URL. Software rasterization can be very slow during motion.
   vertical field of view on narrow screens. The HUD uses `view.project()`
   for checkpoint coordinates and forward distance in metres to decide
   when to show a direction arrow.
-- `world.mjs` generates deterministic scenery. It also collects the
-  rendered faces of rocks with a width parameter of at least 0.5 m and
+- `scenery.mjs` compiles three reusable MDG models once per landscape.
+  The cactus sweeps a hexagonal profile along each stalk and marks the
+  trunk with V = 1 for collision. Stones and mesas sweep a vertical
+  profile around Y. U identifies the sector, and V = 1 marks the lid.
+  Keep the rock profile heights distinct and increasing. The adapter
+  joins vertices by sector and height so the rim and lid stay together
+  when the seeded variation changes each sector. It restores layer order
+  and draws one shade per pair of side triangles to preserve the random
+  sequence for the rest of the course.
+- `world.mjs` places the models and builds the grass, flags, posts and
+  ground shadows in JavaScript. It collects the rendered faces of
+  rocks with a width parameter of at least 0.5 m and
   the main cactus stalks into one static `createSurfaceIndex`. Visibility
   and camera changes never alter this index. The distant horizon, small
   stones, grass, shadows, cactus arms, posts and gate flags are passable.

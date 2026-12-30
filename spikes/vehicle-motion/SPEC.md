@@ -79,6 +79,29 @@ arcade handling experiment, with no claim of engineering accuracy.
   launch and a full lap without recovery. No sphere sweep, general
   containment solver or guarantee against all tunneling.
 
+- CAR-S010. Replace the JavaScript cactus geometry builder with a reusable
+  MDG model of the main six-sided stalk, pointed top, two arms and their
+  connectors. Compile the unit model once per landscape, place it with
+  the existing height, position and shadow logic, and distinguish the
+  trunk for CAR-S008 without relying on triangle order. In check.mjs
+  verify 62 triangles, including 18 solid trunk faces, the three tips,
+  arm positions, trunk dimensions, flat facet colors and a passable arm.
+- CAR-S011. Replace JavaScript rock ring construction with two reusable
+  MDG models for six-sided stones and twelve-sided mesas. MDG defines
+  the swept layers, taper, top fan and base colors. Compile each once
+  per landscape. JavaScript retains seeded per-instance radial and height
+  variation, flat lighting and placement. In check.mjs verify 40 and 298
+  triangles respectively, ring heights, radii, colors, top closure and
+  shared seams. Use the same warped faces for rendering and CAR-S008.
+- CAR-S012. Both stages MUST preserve the seeded layout and random draw
+  order, existing shaders, controls, terrain and obstacle selection. Keep
+  compilation outside simulation and drawing. In check.mjs check scene
+  counts, seeded placement and existing CAR-S001–009 scenarios. Before
+  verification compare the packed world against the pre-migration version
+  (same oriented faces within 0.0001 m and RGB within 0.00001 per channel,
+  allowing face reordering). Check native desktop and phone captures and
+  report startup cost. Leave grass, flags, posts and shadows in JavaScript.
+
 Keep the terrain and course boundary response. The host renders the
 landscape and Modeler bone palette on a custom WebGL2 backend.
 
@@ -163,3 +186,30 @@ steering replay reached 48 km/h at 1.69 s in both builds. At 1.89 s
 the original reached 53 km/h and the new vehicle rebounded at 3 km/h.
 The library check passed with four workers. The final offline rebuild
 matched the replayed HTML byte for byte.
+
+2026-12-30 — Proposed CAR-S010–012 for incremental MDG scenery migration.
+Preserve seeded scattering and the renderer. Use only existing library APIs.
+
+2026-12-30 — Approved CAR-S010–012 after independent and self-review
+under ADR-0009. Reuse local meshes across placements. Compare oriented
+faces with their colors and keep one seeded shade draw per rock side quad.
+
+2026-12-30 — Implemented CAR-S010–012. Compared the cactus stage first,
+then the complete migration against the original. All placements and the
+final random seed matched. Across the 230,074 rendered and 40,808 solid
+triangles, maximum coordinate differences were 0.00003052 m for rendering
+and 0.00001526 m for collisions. Maximum RGB difference was below 1.2e-7.
+All 15 CPU tests passed, including a 61.69 s lap without recovery.
+
+Native NVIDIA Chrome passed the desktop and emulated touch checks. Two
+pixels changed at 1360 × 800 and one at 390 × 844 in the starting views.
+The timed impact replay matched all nine speed readings. Time to ready
+before and after was 2325 and 1419 ms on desktop, 1322 and 1160 ms in the
+phone viewport. Each pair is a single observation with the old build
+first, so warm-up could explain the difference. The HTML grew 2304 bytes.
+
+2026-12-30 — Verified CAR-S010–012 after independent conformance review.
+After one warm-up per version, six alternating Node runs per version gave
+median landscape construction times of 913 ms before and 919 ms after.
+The ranges overlapped (882–1002 and 902–1007 ms). The full library check
+passed. The rebuilt HTML matched the browser-tested file byte for byte.

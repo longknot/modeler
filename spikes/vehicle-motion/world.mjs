@@ -1,5 +1,6 @@
 import { createSurfaceIndex } from '../../dist/modeler.es.js';
 import { distance, gates, ground, route } from './physics.mjs';
+import { cactusModel, rockModel } from './scenery.mjs';
 import { emitTerrain } from './terrain.mjs';
 const { sin, cos, PI } = Math;
 const shades = new Map();
@@ -41,58 +42,12 @@ export function landscape() {
     const col = tint('954935', 0.93);
     quad(pt(-w, -h), pt(w, -h), pt(0.35 * w, h), pt(-1.65 * w, h), col);
   }
-  // Irregular rings keep the strata continuous across sharp facets.
+  const stone = rockModel(false);
+  const mesa = rockModel(true);
   function rock(x, z, w, h, type = 0, solid = w >= 0.5) {
-    const count = type ? 12 : 6;
-    const p = Array.from({ length: count }, (_, i) => {
-      const a = (2 * PI * (i + rand() * 0.32)) / count;
-      const r = 0.82 + rand() * 0.28;
-      return [cos(a) * r, sin(a) * r * (type ? 0.76 : 0.93), rand()];
-    });
-    let last;
-    const y = ground(x, z);
     if (!type && w > 0.23) shadow(x - w * 0.3, z + w * 0.33, w, w * 0.75);
-    const layers = type
-      ? [
-          [-0.52, 1.48, 'b55536'],
-          [0.16, 1.13, 'b95235'],
-          [0.26, 0.88, 'ce633a'],
-          [0.29, 0.87, 'ff9c5e'],
-          [0.32, 0.83, 'e77e46'],
-          [0.56, 0.74, 'c65937'],
-          [0.63, 0.69, 'ee8550'],
-          [0.66, 0.68, 'ffad6e'],
-          [0.69, 0.67, 'c85d44'],
-          [0.73, 0.72, 'a94738'],
-          [0.91, 0.68, 'd56743'],
-          [0.99, 0.61, 'ed8b52'],
-          [1, 0.51, 'ffbf74'],
-        ]
-      : [
-          [-0.62, 1, '703b31'],
-          [0.35, 1, '914633'],
-          [0.84, 0.61, 'bb6240'],
-          [1, 0.34, 'e48a59'],
-        ];
-    for (const [t, r, c] of layers) {
-      const ring = p.map(([dx, dz, b]) => [
-        x + dx * r * w,
-        y + (t + (b - 0.5) * (type ? 0.045 : 0.26)) * h,
-        z + dz * r * w,
-      ]);
-      if (last)
-        for (let i = 0; i < count; i++) {
-          const j = (i + 1) % count;
-          const dx = ring[j][0] - ring[i][0];
-          const dz = ring[j][2] - ring[i][2];
-          const sun = (dz * 0.75 + dx * 0.7) / Math.hypot(dx, dz);
-          const col = tint(c, 0.73 + 0.38 * sun + 0.13 * rand());
-          quad(last[i], last[j], ring[j], ring[i], col, solid);
-        }
-      last = ring;
-    }
-    for (let i = 1; i < count - 1; i++)
-      tri(last[0], last[i], last[i + 1], tint(type ? 'ffa76a' : 'df8551'), solid);
+    const place = type ? mesa : stone;
+    place(tri, x, ground(x, z), z, w, h, solid, rand);
   }
   // Layered horizon and the sculpted outcrops beside the circuit.
   for (let i = 0; i < 68; i++) {
@@ -121,24 +76,7 @@ export function landscape() {
     [120, -49, 17, 26],
   ])
     rock(x, z, r, h, 1);
-  function stalk(x, y, z, r, h, solid = false) {
-    const pt = (i, t) => [
-      x + cos((i * PI) / 3) * r * (t > 1 ? 0.53 : 1),
-      y + h * t,
-      z + sin((i * PI) / 3) * r * (t > 1 ? 0.53 : 1),
-    ];
-    for (let i = 0; i < 6; i++) {
-      quad(
-        pt(i, 0),
-        pt(i + 1, 0),
-        pt(i + 1, 1),
-        pt(i, 1),
-        tint(['597454', '385b4c', '254944', '42715c', '719555', '9da858'][i]),
-        solid,
-      );
-      tri(pt(i, 1), pt(i + 1, 1), [x, y + h + r * 0.7, z], tint('8c9951'), solid);
-    }
-  }
+  const plant = cactusModel();
   function cactus(x, z, h) {
     const y = ground(x, z) - 0.1;
     shadow(x, z, 0.12 * h, 0.08 * h);
@@ -150,27 +88,7 @@ export function landscape() {
       };
       quad(p(k, -0.062), p(k, 0.062), p(k + 1, 0.062), p(k + 1, -0.062), tint('934633'));
     }
-    stalk(x, y, z, h * 0.058, h, true);
-    for (const j of [-1, 1]) {
-      const u = h * (j < 0 ? 0.45 : 0.31);
-      const w = h * 0.173;
-      const b = x + w * j;
-      stalk(b, y + u, z, h * 0.041, h * (j < 0 ? 0.34 : 0.32));
-      quad(
-        [x, y + u - 0.07 * h, z],
-        [b, y + u - 0.03 * h, z],
-        [b, y + u + 0.06 * h, z],
-        [x, y + u + 0.03 * h, z],
-        tint('395949'),
-      );
-      quad(
-        [x, y + u + 0.03 * h, z],
-        [b, y + u + 0.06 * h, z],
-        [b, y + u + 0.085 * h, z],
-        [x, y + u + 0.06 * h, z],
-        tint('839354'),
-      );
-    }
+    plant(tri, x, y, z, h);
   }
   for (const e of [
     [-8.6, 52, 3.8],
