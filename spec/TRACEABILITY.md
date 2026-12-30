@@ -167,6 +167,11 @@
 | API-R068 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
 | API-R069 | 1400-scene-height-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/height-maps.test.ts` |
 | API-R070 | 1400-scene-height-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/height-maps.test.ts` |
+| API-R071 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
+| API-R072 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
+| API-R073 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
+| API-R074 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
+| API-R075 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |

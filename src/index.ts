@@ -66,3 +66,12 @@ export {
   attachFirstPersonControls,
   type FirstPersonControlsOptions,
 } from './camera/first-person.js';
+
+export {
+  createSurfaceIndex,
+  type SurfaceIndex,
+  type SurfaceHit,
+  type RaycastHit,
+  type RaycastOptions,
+  type ClosestPointOptions,
+} from './api/surface.js';

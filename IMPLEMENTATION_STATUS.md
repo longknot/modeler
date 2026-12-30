@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Static ray and closest-point queries — 2026-12-30
+
+- SPEC-1410 adds createSurfaceIndex(snapshot) for two-sided raycast and
+  unsigned closestPoint queries. Both reuse the path tracer's CPU BVH
+  builder. The index owns its static positions. Rebuild for a new pose.
+  Sphere casting is deferred. No changes to the game, renderer or DSL.
+- Independent specification and conformance reviews passed. Seven new
+  tests cover API-R071–075. npm run check passed (1,533 tests passed,
+  21 skipped). Chromium checked the UMD bundle with camera
+  and headless geometry after view disposal. The ESM build matched
+  direct Three.js triangle scans on 6,000 queries within 2.2e-14 units.
+  Both queries matched the terrain at all 44,944 Dustline cell centers.
+- A horizontal ray through the separate Dustline scenery found a back
+  face at 4.245 m. The closest point confirmed the same triangle. For
+  future obstacle response, select actual obstacle faces and account
+  for winding. Keep suspension normals separate from face normals.
+- No open questions for the static API. Changes are local to the library.
+  No version or npm change. Preserve unrelated untracked surface-displacement
+  and transform-preparation spikes.
+
+## Historical handovers
+
 ### Scene height maps — 2026-12-30
 
 - SPEC-1400 verified. The scene entry point decodes heightmap assets
@@ -23,8 +45,6 @@
   and smooth LINETO displacement remain open. No version or npm change.
   Changes are local to library and playground. Preserve unrelated untracked
   surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### CPU displacement on existing surfaces — 2026-12-30
 

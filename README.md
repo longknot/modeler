@@ -511,6 +511,44 @@ plane to 1 at the far plane. Screen rays start at the eye. Plane hits
 satisfy `dot(normal, point) + offset = 0`. Parallel or backward hits return
 null. Camera queries include pending live poses without drawing.
 
+### Pick a surface or measure clearance
+
+Build a CPU index once for a fixed pose. Use a camera ray for picking,
+a world ray for a directional probe, or `closestPoint` to search in all
+directions. All three examples return `null` on a miss.
+
+```ts
+import { createSurfaceIndex } from '@longknot/modeler';
+
+const surface = createSurfaceIndex(view.getGeometry());
+const pick = surface.raycast(view.screenRay(x, y));
+const floor = surface.raycast(
+  { origin: [0, 3, 0], direction: [0, -1, 0] },
+  { minDistance: 0, maxDistance: 5 },
+);
+const nearby = surface.closestPoint([0, 3, 0], { maxDistance: 0.5 });
+if (floor) console.log(floor.position, floor.geometricNormal);
+```
+
+For headless use, pass `result.geometry` from a successful
+`compileGeometry` or `compileGeometryAsync`. The index copies the posed
+triangle positions, including CPU displacement. Camera changes need no
+rebuild. Recreate it to query a different pose. A separate index for
+the course lets a moving vehicle probe the ground without hitting itself.
+
+Distances are unsigned world units. The inclusive limits default to zero
+and infinity. Rays accept any finite nonzero direction and hit both sides.
+A positive minimum can exclude the starting surface. Each hit contains
+`position`, `distance`, `geometricNormal` (unit winding normal),
+`triangleIndex` (zero-based snapshot order) and `barycentric` (three
+corner weights). Ray hits also include `frontFacing`. Degenerate triangles
+are skipped. The lower triangle index wins exact ties. Invalid input
+throws `ModelerError` with code `API-E004`.
+
+Queries use triangle surfaces, including tessellated balls. Shader effects,
+visibility and anchor labels do not affect the results. A point inside a
+closed mesh measures distance to its boundary.
+
 ### Update a view once per frame
 
 When the camera and animation change together, group their updates. Both

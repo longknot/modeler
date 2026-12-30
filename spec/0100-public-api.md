@@ -11,6 +11,10 @@ updated: 2026-12-30
 
 ## Summary
 
+[SPEC-1410](1410-surface-queries.md) adds createSurfaceIndex and root
+types SurfaceIndex, SurfaceHit, RaycastHit, RaycastOptions and ClosestPointOptions
+for static world-space triangle queries using SPEC-0920 snapshots.
+
 SPEC-1400 adds the heightmap resource kind and optional LoadedScene.heightMaps
 to the scene entry point. The root API continues to accept decoded maps.
 
@@ -943,6 +947,10 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Approved the SPEC-1410 root additions under ADR-0009 after independent and self-review. The index needs no view lifecycle changes.
+
+- 2026-12-30 — SPEC-1410 adds a standalone surface index for picking and proximity queries.
 
 - 2026-12-30 — Approved SPEC-1400 after independent and self-review under ADR-0009 to reuse the existing HeightMaps type.
 
