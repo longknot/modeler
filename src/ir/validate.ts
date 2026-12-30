@@ -307,10 +307,26 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
   if (rule.animationMode !== undefined)
     validateEnum(rule.animationMode, ['rigid', 'dynamic'], `${path}.animationMode`);
   asFiniteNumber(rule.weight, `${path}.weight`);
-  asArray(rule.iterators, `${path}.iterators`).forEach((iterator, index) => {
+  const iterators = asArray(rule.iterators, `${path}.iterators`);
+  iterators.forEach((iterator, index) => {
     const iteratorPath = `${path}.iterators[${index}]`;
     const record = asRecord(iterator, iteratorPath);
     validateTrackInput(record, iteratorPath);
+    if (record.projection !== undefined) {
+      const field = `${iteratorPath}.projection`;
+      const projection = asRecord(record.projection, field);
+      if (
+        record.mode !== 'iterate' ||
+        iterators.length !== 1 ||
+        !asString(projection.target, `${field}.target`)
+      )
+        fail('IR-E002', field, 'Expected one indexed iterator with a projection target');
+      if (
+        projection.direction !== undefined &&
+        asVec3(projection.direction, `${field}.direction`).every((x) => x === 0)
+      )
+        fail('IR-E002', field, 'Expected a nonzero projection direction');
+    }
     if (record.connections !== undefined) {
       const links = asArray(record.connections, `${iteratorPath}.connections`);
       if (!links.length)

@@ -662,6 +662,23 @@ class Parser {
     return { operand: { ...driver, links: [...(driver.links ?? []), link] }, end };
   }
 
+  private parseProjection(): { projection: NonNullable<RuleIterator['projection']>; end: Token } {
+    this.advance(); // colon
+    this.advance(); // project
+    this.expectPunctuation('(');
+    const target = this.expectIdentifier().text;
+    if (this.isPunctuation(')')) return { projection: { target }, end: this.advance() };
+    const component = () => {
+      this.expectPunctuation(',');
+      return this.parseSignedNumber().value;
+    };
+    const direction = [component(), component(), component()] as const;
+    const end = this.expectPunctuation(')');
+    if (!direction.every(Number.isFinite) || direction.every((x) => x === 0))
+      fail('LANG-E013', 'Projection requires a finite nonzero direction', end.span);
+    return { projection: { target, direction }, end };
+  }
+
   private parseRule():
     | Rule
     | TrackExpression
@@ -724,8 +741,21 @@ class Parser {
           span: makeSpan(colon.span, end.span),
         });
       }
+      let projection: RuleIterator['projection'];
+      if (
+        this.isPunctuation(':') &&
+        this.peekAhead(1)?.text === 'project' &&
+        this.peekAhead(2)?.text === '('
+      ) {
+        if (iterators.length || modeToken.text !== '*')
+          fail('LANG-E014', 'Projection requires one indexed iterator', this.peek().span);
+        ({ projection, end } = this.parseProjection());
+        if (this.isPunctuation(':') || this.isPunctuation('*'))
+          fail('LANG-E014', 'Projection must end the iterator list', this.peek().span);
+      }
       iterators.push({
         name: iteratorName.text,
+        ...(projection && { projection }),
         ...(intervals && { intervals }),
         ...(component ? { component } : {}),
         ...(inverse ? { inverse: true } : {}),

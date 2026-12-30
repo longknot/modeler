@@ -19,6 +19,7 @@ import {
 import type { Vec3 } from '../camera/types.js';
 import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
+import { ProjectionTargets } from '../evaluator/projection.js';
 import type { NamedFrame } from '../evaluator/recording.js';
 import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
 import { BONE_CAP } from '../geometry/constants.js';
@@ -91,6 +92,7 @@ function snapshotAnchor({ name, index, frame }: NamedFrame): Anchor {
 }
 
 interface CompiledState {
+  readonly projections?: ProjectionTargets;
   readonly anchors: readonly NamedFrame[];
   readonly liveValues: ReadonlyMap<string, LiveValue>;
   readonly time: number;
@@ -319,20 +321,26 @@ class ModelerViewImpl implements ModelerView {
       };
     }
     const fonts = { ...this.fonts };
-    const recorded = evaluateForAnimation(lowered.document.scene, {
-      params: this.params,
-      seed: 0,
-      t: 0,
-      rng: this.rng,
-      fonts,
-    });
-    const evaluated = recorded.result;
-    if (!evaluated.ok) {
-      this.clearCompiled();
-      return { ok: false, diagnostics: toDiagnostics(evaluated.diagnostics) };
-    }
-
+    const geometryOptions = {
+      ...this.solidOptions,
+      isosurfaces: lowered.document.scene.settings.isosurfaces,
+      meshes,
+      ...(heightMaps && { heightMaps }),
+    };
+    const projections = new ProjectionTargets(geometryOptions);
+    const evaluation = { params: this.params, seed: 0, t: 0, rng: this.rng, fonts, projections };
+    const evaluate = () => evaluateForAnimation(lowered.document.scene, evaluation);
+    const initial = evaluate();
+    // A solid projection target can demand a cold kernel before the outer
+    // stream exists. Only that interrupted evaluation needs a replay.
+    const interrupted = !initial.result.ok && initial.result.diagnostics[0]?.code === 'API-E008';
     const finish = (): CompileResult => {
+      const recorded = interrupted ? evaluate() : initial;
+      const evaluated = recorded.result;
+      if (!evaluated.ok) {
+        this.clearCompiled();
+        return { ok: false, diagnostics: toDiagnostics(evaluated.diagnostics) };
+      }
       let maxBones: number;
       try {
         maxBones = this.backend ? boneCapacity(this.backend.getCapabilities?.()) : BONE_CAP;
@@ -352,13 +360,8 @@ class ModelerViewImpl implements ModelerView {
           lowered.document.scene,
           evaluated.stream,
           recorded.recording,
-          {
-            ...this.solidOptions,
-            isosurfaces: lowered.document.scene.settings.isosurfaces,
-            meshes,
-            ...(heightMaps && { heightMaps }),
-          },
-          { params: this.params, seed: 0, t: 0, rng: this.rng, fonts },
+          geometryOptions,
+          evaluation,
           maxBones,
           !this.backend || typeof this.backend.uploadParts === 'function',
         );
@@ -378,6 +381,7 @@ class ModelerViewImpl implements ModelerView {
       this.posePending = false;
       this.compiled = {
         liveValues: new Map(),
+        ...(plan === null && { projections }),
         time: 0,
         meshes,
         ...(heightMaps && { heightMaps }),
@@ -399,7 +403,11 @@ class ModelerViewImpl implements ModelerView {
       return { ok: true, diagnostics: [] };
     };
     const loader = this.solidOptions.loadManifold;
-    if (loader && evaluated.stream.solidSources?.length && !initialized(loader))
+    if (
+      loader &&
+      (interrupted || initial.result.stream?.solidSources?.length) &&
+      !initialized(loader)
+    )
       return { loader, revision, finish };
     return finish();
   }
@@ -945,6 +953,7 @@ class ModelerViewImpl implements ModelerView {
       t,
       rng: this.rng,
       fonts: compiled.fonts,
+      ...(compiled.projections && { projections: compiled.projections }),
     });
     const evaluated = recorded.result;
     if (!evaluated.ok) {

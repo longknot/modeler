@@ -1383,6 +1383,43 @@ follows the chords of the sampled circle. Increase the driver's sample
 density for smoother motion. A curved guide can switch branches abruptly
 where two different points are equally close.
 
+### Projecting placements onto geometry
+
+Use `: project(TARGET, dx, dy, dz)` after a single indexed iterator to
+place objects on a surface. Here each marker starts above a sphere and
+lands on the first triangle below it.
+
+```mdg
+startshape WORLD
+rule WORLD { DOME {} MARKERS {} }
+rule DOME { BALL {s 2 R .2 G .4 B .6} }
+rule CANDIDATES {
+  SITE {x -1.5} SITE {x -.75} SITE {} SITE {x .75} SITE {x 1.5}
+}
+rule SITE { FRAME {y 3} }
+rule MARKERS * CANDIDATES : project(DOME, 0, -1, 0) {
+  BALL["marker"] {s .1 R 1 G .6 B .1}
+}
+```
+
+- The direction uses world axes, so a rotated or scaled candidate still
+  projects straight down. Either side of a triangle can be hit, including
+  at distance zero. A miss skips the body for that site.
+- Use `: project(DOME)` to snap to the nearest point in any direction.
+  This can move a site sideways or onto an underside. Use `connect(GUIDE)`
+  for a point on a path.
+- Only the origin changes. The body keeps the composed rotation, scale,
+  color, weights and material. A label inside the body records each hit.
+  You can also use `* resample(PATH, 30) : project(DOME, 0, -1, 0)`.
+- The target is a separate time-zero evaluation of the named rule, with
+  its own seed state. Put world transforms inside that definition and
+  invoke it separately to draw it. The query follows CPU triangles,
+  including imported meshes and displacement. It ignores shader-only
+  changes. Each target index is shared until recompilation.
+- A moving parent requires a `dynamic` placement to query each sample.
+  The target stays fixed. Animated children can move after placement.
+  Keep projection out of targets, track definitions, lights and profiles.
+
 ### Timed camera paths
 
 Use a spline for a camera that should move through a few specific poses.

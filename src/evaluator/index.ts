@@ -11,6 +11,7 @@ import {
   trackVaries,
   validateLiveConnections,
 } from '../animation/tracks.js';
+import { createMulberry32 } from '../api/rng.js';
 import { glyphProfilePoints } from '../fonts/profile.js';
 import { createProfileClipper } from '../geometry/planar-booleans.js';
 import { warpProfile } from '../geometry/rail-warp.js';
@@ -51,6 +52,7 @@ import {
   rootFrame,
 } from './frame.js';
 import type { MutableFrame } from './frame.js';
+import { ProjectionTargets, projectSite } from './projection.js';
 import { EvaluationRecording } from './recording.js';
 import { DEFAULT_LIMITS, type EvalLimits, type EvalOptions, type EvalResult } from './types.js';
 
@@ -218,6 +220,27 @@ function evaluateScene(
   }
 }
 
+function isolatedGeometry(scene: SceneDef, name: string, options: EvalOptions): CommandStream {
+  const result = evaluateScene(
+    {
+      ...scene,
+      settings: {
+        ...scene.settings,
+        startshape: name,
+        lightRule: null,
+        camerarule: null,
+        cameraTarget: null,
+      },
+    },
+    options,
+  );
+  if (!result.ok)
+    throw new EvalFailure(
+      result.diagnostics[0] ?? { code: 'EVAL-E006', message: 'Invalid geometry source' },
+    );
+  return result.stream;
+}
+
 // Only materialize reachable leaves. A separate evaluation gives each
 // source its own turtle, paths, seeded selectors and profile scope.
 function solidInputs(scene: SceneDef, commands: readonly Command[], options: EvalOptions) {
@@ -234,25 +257,8 @@ function solidInputs(scene: SceneDef, commands: readonly Command[], options: Eva
   }
   const sources: { name: string; stream: CommandStream }[] = [];
   for (const name of needed) {
-    const result = evaluateScene(
-      {
-        ...scene,
-        solidOperations: [],
-        settings: {
-          ...scene.settings,
-          startshape: name,
-          lightRule: null,
-          camerarule: null,
-          cameraTarget: null,
-        },
-      },
-      options,
-    );
-    if (!result.ok)
-      throw new EvalFailure(
-        result.diagnostics[0] ?? { code: 'EVAL-E006', message: 'Invalid solid source' },
-      );
-    sources.push({ name, stream: result.stream });
+    const stream = isolatedGeometry({ ...scene, solidOperations: [] }, name, options);
+    sources.push({ name, stream });
   }
   return { solidOperations: operations.reverse(), solidSources: sources };
 }
@@ -301,6 +307,7 @@ class ProfileContext {
 class EvalState {
   private readonly scene: SceneDef;
   private readonly options: EvalOptions;
+  private projectionTargets?: ProjectionTargets;
   private readonly mode: 'geometry' | 'light' | 'profile';
   private readonly limits: EvalLimits;
   private readonly sweepEligibility = new Map<Rule, Rule | null>();
@@ -712,6 +719,8 @@ class EvalState {
       return;
     }
 
+    const projection = clause.projection;
+    const surface = projection && this.projectionSurface(projection.target, frame);
     const track = this.clauseTrack(clause);
     for (let i = 0; i < track.frames.length; i++) {
       const sampled = indexedFrame(track, i);
@@ -721,8 +730,25 @@ class EvalState {
         next,
         clause.inverse && !clause.connections ? inverseFrame(sampled) : sampled,
       );
+      if (projection && surface && !projectSite(next, surface, projection)) continue;
       this.expandIteratorClauses(rule, index + 1, next, depth, i);
     }
+  }
+
+  private projectionSurface(target: string, frame: MutableFrame) {
+    if (frame.program && frame.animationMode !== 'dynamic')
+      fail('ANIM-E005', 'Moving projection sites require dynamic geometry', target);
+    this.projectionTargets ??=
+      this.options.projections ??
+      new ProjectionTargets({ isosurfaces: this.scene.settings.isosurfaces });
+    return this.projectionTargets.resolve(target, () =>
+      isolatedGeometry(this.scene, target, {
+        ...this.options,
+        t: 0,
+        rng: createMulberry32(),
+        projections: null,
+      }),
+    );
   }
 
   private executeRepeat(repeat: Repeat, input: MutableFrame, depth: number): MutableFrame {
@@ -1679,6 +1705,17 @@ class EvalState {
 
   private selectRule(invocation: Invocation): Rule | null {
     const rule = this.chooseRule(invocation);
+    if (
+      rule?.iterators[0]?.projection &&
+      (this.options.projections === null ||
+        this.mode !== 'geometry' ||
+        this.collectingTracks.size > 0)
+    )
+      fail(
+        'EVAL-E013',
+        'Projection requires a geometry placement outside target definitions',
+        rule.name,
+      );
     if (rule && invocation.anchor) this.captureAnchor(invocation.anchor, invocation.frame);
     if (
       rule?.shared &&

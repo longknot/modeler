@@ -4,12 +4,14 @@ title: Selectable solid kernel and demand-driven compilation
 status: Verified
 owners: [core]
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # SPEC-1270 — Selectable solid kernel and demand-driven compilation
 
 ## Summary
+
+SPEC-1420 extends solid demand to isolated projection targets. When a cold target interrupts evaluation, async compilation may replay the interrupted outer evaluation after initialization using the same lowered snapshot. No repeated parsing or module resolution is allowed.
 
 Expose an optional approximate Manifold kernel through a host loader.
 Retain the synchronous exact native path and separate rendering choices.
@@ -52,7 +54,10 @@ as compileGeometry and Promise<CompileGeometryResult>. No MDG syntax.
 
 Validate and snapshot kernel selection and loader before renderer creation. Explicit manifold requires
 a loader. Parse, resolve, snapshot and evaluate at time zero once, then
-await initialization if evaluated solidSources is nonempty. Use one
+await initialization if evaluated solidSources is nonempty. The only
+exception is a demanded SPEC-1420 target that needs a cold kernel before
+evaluation can finish. Initialize and replay the interrupted outer
+evaluation once with the same resolved snapshot and seed. Use one
 successful module per loader identity per library instance, including
 concurrent requests. Call setup once per successful initialization.
 Discard failed loads for retry. Sync calls on cold demanded Manifold
@@ -126,6 +131,7 @@ None for this opt-in API. A future default requires separate review.
 
 ## Changelog
 
+- 2026-12-30 — Recorded SPEC-1420 projection target semantics for compilation.
 - 2026-12-28 — Verified all six IDs after independent conformance review, ten focused tests, library checks, packed-consumer verification and a WebGL2 UMD smoke test with real Manifold 3.4.1 assets.
 
 - 2026-12-28 — Clarified the loader snapshot before renderer startup and empty live patch no-op after conformance review.

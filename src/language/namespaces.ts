@@ -186,6 +186,9 @@ export class ModuleScope {
       iterators: item.iterators.map((track) => ({
         ...track,
         name: prefix + track.name,
+        ...(track.projection && {
+          projection: { ...track.projection, target: prefix + track.projection.target },
+        }),
         ...(track.intervals && { intervals: this.numeric(track.intervals) }),
         ...(track.connections && {
           connections: track.connections.map((link) => ({

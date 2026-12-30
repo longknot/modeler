@@ -1,6 +1,8 @@
 # Projecting MDG placements onto triangle surfaces
 
-A static experiment. The production parser does not accept these headers.
+This experiment predates [SPEC-1420](../../spec/1420-surface-projection.md).
+The library now supports both forms directly. The original measurements
+below use the isolated experimental compiler.
 The commands below generate the interactive example locally.
 
 ```mdg
@@ -109,7 +111,7 @@ including displacement, with no shader-only deformation or analytic
 sphere intersection. The hit includes the face normal for inspection.
 Normal alignment is a separate design choice.
 
-For production, specify target dependencies and cycles, coordinate space,
+The original recommendation was to specify target dependencies and cycles, coordinate space,
 seed isolation, snapshot lifetime and invalidation on input changes first.
 Then add a typed iterator operation and pass a prepared surface resolver
 into evaluation. Keep the compiler out of the per-site loop. The synchronous

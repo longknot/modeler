@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Indexed surface projection — 2026-12-30
+
+- SPEC-1420 adds terminal project(TARGET) and project(TARGET, dx, dy, dz)
+  to indexed MDG geometry placement. See README.md for a working example.
+  Position changes only on a hit. Misses skip the body. Targets use
+  isolated time-zero triangle snapshots with one index per target name
+  per compilation. Reuse across dynamic seeks is covered. A moving parent
+  requires dynamic placement. No nested target projections.
+- SPEC-0100 and SPEC-1270 cover demand for an isolated solid target.
+  Cold asynchronous compilation may replay an interrupted outer evaluation
+  once after initialization, without re-resolving modules.
+- Independent reviews, 14 focused tests and npm run check passed
+  (1,548 passed, 21 skipped). Built ESM matched all 202 Dustline base
+  heights within 1e-10 m. Native Chrome verified the browser bundle,
+  five README markers, layered counts 7/6/11 and GLB export.
+- No open verification issues. Consider using the production feature for
+  Dustline next. The index is internal to placement. Explicitly rendered
+  targets and host gameplay queries still build separately. No version
+  bump or publication. Preserve unrelated surface-displacement and
+  transform-preparation spikes. Commit locally only.
+
+## Historical handovers
+
 ### Static surface projection spike — 2026-12-30
 
 - Investigated project(TARGET) and project(TARGET, dx, dy, dz) in
@@ -23,8 +46,6 @@
   The production parser, API, package and Dustline are unchanged.
   Preserve the unrelated surface-displacement and transform-preparation
   directories. This work is local only.
-
-## Historical handovers
 
 ### Headless anchors — 2026-12-30
 

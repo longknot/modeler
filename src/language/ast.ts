@@ -1,4 +1,4 @@
-import type { ProfileOperator, TrackComponent } from '../ir/types.js';
+import type { ProfileOperator, SurfaceProjection, TrackComponent } from '../ir/types.js';
 import type { ExprNode } from './expression.js';
 import type { Span } from './token.js';
 
@@ -110,6 +110,7 @@ export interface Rule {
 }
 
 export interface RuleIterator {
+  readonly projection?: SurfaceProjection;
   readonly intervals?: NumberLiteral | ParamReference;
   readonly component?: TrackComponent;
   readonly connections?: readonly (TrackModifiers & {

@@ -264,6 +264,12 @@
 | EVAL-R032 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
 | EVAL-R033 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | EVAL-R034 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| EVAL-R035 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| EVAL-R036 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| EVAL-R037 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| EVAL-R038 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| EVAL-R039 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| EVAL-R040 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-normals.test.ts` |
 | EXP-R003 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/png.test.ts` |
@@ -493,6 +499,7 @@
 | IR-R047 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
 | IR-R048 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | IR-R049 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
+| IR-R050 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -546,6 +553,7 @@
 | LANG-R045 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | LANG-R046 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
 | LANG-R047 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| LANG-R048 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
 | LIGHT-R001 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/declaration.test.ts` |
 | LIGHT-R002 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/commands.test.ts` |
 | LIGHT-R003 | 0115-rule-defined-lights.md | Verified | modeler-v2 | `modeler-v2/test/conformance/lighting/frames.test.ts` |

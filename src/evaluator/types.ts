@@ -1,5 +1,6 @@
 import type { FontResources } from '../fonts/types.js';
 import type { CommandStream, ParamValue } from '../ir/index.js';
+import type { ProjectionTargets } from './projection.js';
 
 export interface Rng {
   reset(seed: number): void;
@@ -12,6 +13,8 @@ export interface EvalLimits {
 }
 
 export interface EvalOptions {
+  /** Internal compile scope. Null inside an isolated projection target. */
+  readonly projections?: ProjectionTargets | null;
   readonly fonts?: FontResources;
   readonly params?: Readonly<Record<string, ParamValue>>;
   readonly seed: number;

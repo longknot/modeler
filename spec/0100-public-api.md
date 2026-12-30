@@ -11,6 +11,8 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1420 adds indexed surface projection to MDG compilation. It uses existing geometry resources and adds no JavaScript methods.
+
 [SPEC-1410](1410-surface-queries.md) adds createSurfaceIndex and root
 types SurfaceIndex, SurfaceHit, RaycastHit, RaycastOptions and ClosestPointOptions
 for static world-space triangle queries using SPEC-0920 snapshots.
@@ -953,6 +955,7 @@ Glossiness and transmission shading remain postponed; factory options are unchan
 
 ## Changelog
 
+- 2026-12-30 — Recorded SPEC-1420 projection target semantics for compilation.
 - 2026-12-30 — Verified headless anchors with npm run check and npm run test:package, including installed ESM, strict TypeScript and both browser scripts.
 
 - 2026-12-30 — Implemented API-R076 and API-R077 in the shared sampler and public result type. Independent conformance review and targeted tests passed.

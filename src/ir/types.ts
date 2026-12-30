@@ -77,7 +77,13 @@ interface TrackInput {
   readonly name: string;
 }
 
+export interface SurfaceProjection {
+  readonly target: string;
+  readonly direction?: Vec3;
+}
+
 export interface RuleIterator extends TrackInput {
+  readonly projection?: SurfaceProjection;
   readonly connections?: readonly (TrackInput & { readonly radius?: number })[];
   readonly mode: 'attach' | 'iterate';
 }
