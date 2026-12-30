@@ -1,0 +1,1365 @@
+{
+  "results": {
+    "barriers": {
+      "commands": 24,
+      "triangles": 8,
+      "bones": 1,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 56,
+          "trigPairs": 21,
+          "divisions": 28
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 10,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 56,
+          "trigPairs": 21,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 10,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 385,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 165,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 8,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 56,
+          "trigPairs": 1,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 385,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 165,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 8,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 48,
+          "trigPairs": 1,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 385,
+          "changed": 59,
+          "maxAbs": 8.881784197001252e-16,
+          "maxScaled": 8.881784197001252e-16
+        },
+        "buffers": {
+          "total": 384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 165,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 8,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 29,
+          "trigPairs": 1,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 385,
+          "changed": 58,
+          "maxAbs": 6.661338147750939e-16,
+          "maxScaled": 6.661338147750939e-16
+        },
+        "buffers": {
+          "total": 384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 165,
+          "changed": 14,
+          "maxAbs": 4.440892098500626e-16,
+          "maxScaled": 2.7755575615628914e-16
+        },
+        "reversed": []
+      }
+    },
+    "tree": {
+      "commands": 49149,
+      "triangles": 16383,
+      "bones": 1,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 245745,
+          "trigPairs": 98298,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 245745,
+          "trigPairs": 98298,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 786385,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 786384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 80,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 6,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 245745,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 786385,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 786384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 80,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 6,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 180213,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 786385,
+          "changed": 251946,
+          "maxAbs": 9.992007221626409e-16,
+          "maxScaled": 9.992007221626409e-16
+        },
+        "buffers": {
+          "total": 786384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 80,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 6,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 81915,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 786385,
+          "changed": 292032,
+          "maxAbs": 1.3322676295501878e-15,
+          "maxScaled": 9.992007221626409e-16
+        },
+        "buffers": {
+          "total": 786384,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 80,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      }
+    },
+    "knots": {
+      "commands": 4001,
+      "triangles": 40010,
+      "bones": 1,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 16042,
+          "trigPairs": 12010,
+          "divisions": 12000
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 16042,
+          "trigPairs": 12010,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 132128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 1920480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 16042,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 132128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 1920480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 16042,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 132128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 1920480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 16030,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 132128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 1920480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      }
+    },
+    "shortKnots": {
+      "commands": 2001,
+      "triangles": 20010,
+      "bones": 1,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 8042,
+          "trigPairs": 6010,
+          "divisions": 6000
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 8042,
+          "trigPairs": 6010,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 66128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 960480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 8042,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 66128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 960480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 8042,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 66128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 960480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 8030,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 66128,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 960480,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 200,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      }
+    },
+    "kustvind": {
+      "commands": 3974,
+      "triangles": 91988,
+      "bones": 86,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 33968,
+          "trigPairs": 6461,
+          "divisions": 1060
+        },
+        "build": {
+          "dispatch": 20823,
+          "trigPairs": 4277,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 50,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 33968,
+          "trigPairs": 6461,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 20823,
+          "trigPairs": 4277,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 50,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 136889,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 4415424,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 7035,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 118,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 33968,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 20823,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 136889,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 4415424,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 7035,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 118,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 33962,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 20823,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 136889,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 4415424,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 7035,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 118,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 25947,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 14891,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 136889,
+          "changed": 2912,
+          "maxAbs": 1.7763568394002505e-15,
+          "maxScaled": 7.494005416219807e-16
+        },
+        "buffers": {
+          "total": 4415424,
+          "changed": 430,
+          "maxAbs": 0.08268118277192116,
+          "maxScaled": 0.08268118277192116
+        },
+        "shots": {
+          "total": 7035,
+          "changed": 16,
+          "maxAbs": 1.232595164407831e-32,
+          "maxScaled": 1.232595164407831e-32
+        },
+        "reversed": [
+          73733, 73734, 73735, 73736, 73737, 73738, 74959, 74960, 74961, 74962, 74963, 74964, 75071,
+          75072, 75073, 75074, 75075, 75076, 76185, 76186, 76187, 76188, 76189, 76190, 76297, 76298,
+          76299, 76300, 76301, 76302, 77411, 77412, 77413, 77414, 77415, 77416, 77523, 77524, 77525,
+          77526, 77527, 77528, 78637, 78638, 78639, 78640, 78641, 78642, 78749, 78750, 78751, 78752,
+          78753, 78754, 79863, 79864, 79865, 79866, 79867, 79868, 79975, 79976, 79977, 79978, 79979,
+          79980, 81089, 81090, 81091, 81092, 81093, 81094, 81651, 81652, 82315, 82316, 82317, 82318,
+          82319, 82320, 83541, 83542, 83543, 83544, 83545, 83546
+        ]
+      }
+    },
+    "vehicle": {
+      "commands": 5,
+      "triangles": 4800,
+      "bones": 6,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 170,
+          "trigPairs": 91,
+          "divisions": 24
+        },
+        "build": {
+          "dispatch": 6,
+          "trigPairs": 21,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 455,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 170,
+          "trigPairs": 91,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 6,
+          "trigPairs": 21,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 455,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 81,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 230475,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 3370,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 170,
+          "trigPairs": 9,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 6,
+          "trigPairs": 21,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 45,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 81,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 230475,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 3370,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 141,
+          "trigPairs": 9,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 6,
+          "trigPairs": 21,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 45,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 81,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 230475,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 3370,
+          "changed": 266,
+          "maxAbs": 4.440892098500626e-16,
+          "maxScaled": 4.440892098500626e-16
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 5,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 78,
+          "trigPairs": 9,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 4,
+          "trigPairs": 21,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 45,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 81,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 230475,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 3370,
+          "changed": 456,
+          "maxAbs": 1.7763568394002505e-15,
+          "maxScaled": 4.440892098500626e-16
+        },
+        "reversed": []
+      }
+    },
+    "oak": {
+      "commands": 170478,
+      "triangles": 408870,
+      "bones": 1,
+      "stock": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 974611,
+          "trigPairs": 263264,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        }
+      },
+      "step": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 974611,
+          "trigPairs": 263264,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 5627878,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 19625760,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 235,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "A": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 252,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 974611,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 5627878,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "buffers": {
+          "total": 19625760,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "shots": {
+          "total": 235,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "B": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 252,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 924935,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 5627878,
+          "changed": 2051560,
+          "maxAbs": 1.5987211554602254e-14,
+          "maxScaled": 9.880984919163893e-15
+        },
+        "buffers": {
+          "total": 19625760,
+          "changed": 4950,
+          "maxAbs": 7.771561172376096e-16,
+          "maxScaled": 7.771561172376096e-16
+        },
+        "shots": {
+          "total": 235,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      },
+      "C": {
+        "preparation": {
+          "dispatch": 0,
+          "trigPairs": 252,
+          "divisions": 0
+        },
+        "evaluation": {
+          "dispatch": 460921,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "build": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "playback": {
+          "dispatch": 0,
+          "trigPairs": 0,
+          "divisions": 0
+        },
+        "stream": {
+          "total": 5627878,
+          "changed": 2153662,
+          "maxAbs": 1.5987211554602254e-14,
+          "maxScaled": 9.769962616701378e-15
+        },
+        "buffers": {
+          "total": 19625760,
+          "changed": 7112,
+          "maxAbs": 6.800116025829084e-16,
+          "maxScaled": 6.800116025829084e-16
+        },
+        "shots": {
+          "total": 235,
+          "changed": 0,
+          "maxAbs": 0,
+          "maxScaled": 0
+        },
+        "reversed": []
+      }
+    }
+  },
+  "cancellation": {
+    "stock": 0,
+    "step": 0,
+    "A": 0,
+    "B": 0,
+    "C": 1
+  },
+  "failures": [
+    {
+      "name": "kustvind",
+      "key": "C",
+      "field": "buffers",
+      "maxScaled": 0.08268118277192116,
+      "reversed": 86
+    }
+  ]
+}

@@ -1,0 +1,274 @@
+{
+  "version": "v24.24.0",
+  "platform": "linux",
+  "cpu": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
+  "repeats": 5,
+  "rows": [
+    {
+      "key": "island",
+      "mode": "linear",
+      "filter": "bilinear",
+      "points": 16641,
+      "triangles": 32768,
+      "meshBytes": 3145728,
+      "peakRssKiB": 172516,
+      "medianMs": {
+        "prepare": 19.44,
+        "displace": 14.65,
+        "normals": 16.75,
+        "expand": 6.99,
+        "total": 58.83
+      }
+    },
+    {
+      "key": "island",
+      "mode": "linear",
+      "filter": "spline",
+      "points": 16641,
+      "triangles": 32768,
+      "meshBytes": 3145728,
+      "peakRssKiB": 177164,
+      "medianMs": {
+        "prepare": 18.44,
+        "displace": 20.23,
+        "normals": 18.23,
+        "expand": 7.08,
+        "total": 67.65
+      }
+    },
+    {
+      "key": "moon",
+      "mode": "linear",
+      "filter": "bilinear",
+      "points": 30722,
+      "triangles": 61440,
+      "meshBytes": 5898240,
+      "peakRssKiB": 204332,
+      "medianMs": {
+        "prepare": 29.44,
+        "displace": 14.44,
+        "normals": 26.8,
+        "expand": 12.08,
+        "total": 83.65
+      },
+      "maxRadiusError": 0.009560791811208502
+    },
+    {
+      "key": "moon",
+      "mode": "linear",
+      "filter": "spline",
+      "points": 30722,
+      "triangles": 61440,
+      "meshBytes": 5898240,
+      "peakRssKiB": 203188,
+      "medianMs": {
+        "prepare": 29.5,
+        "displace": 22.09,
+        "normals": 27.29,
+        "expand": 11.86,
+        "total": 89.09
+      },
+      "maxRadiusError": 0.009560791811208502
+    },
+    {
+      "key": "moon",
+      "mode": "pn",
+      "filter": "bilinear",
+      "points": 30722,
+      "triangles": 61440,
+      "meshBytes": 5898240,
+      "peakRssKiB": 222816,
+      "medianMs": {
+        "prepare": 56.89,
+        "displace": 14.39,
+        "normals": 25.56,
+        "expand": 11.96,
+        "total": 116.93
+      },
+      "maxRadiusError": 0.0001367047065097271
+    },
+    {
+      "key": "moon",
+      "mode": "pn",
+      "filter": "spline",
+      "points": 30722,
+      "triangles": 61440,
+      "meshBytes": 5898240,
+      "peakRssKiB": 221084,
+      "medianMs": {
+        "prepare": 50.55,
+        "displace": 19.21,
+        "normals": 28.8,
+        "expand": 9,
+        "total": 109.8
+      },
+      "maxRadiusError": 0.0001367047065097271
+    },
+    {
+      "key": "moon",
+      "mode": "sphere",
+      "filter": "bilinear",
+      "points": 30722,
+      "triangles": 61440,
+      "meshBytes": 5898240,
+      "peakRssKiB": 201500,
+      "medianMs": {
+        "prepare": 27.21,
+        "displace": 13.92,
+        "normals": 25.79,
+        "expand": 11.6,
+        "total": 80.95
+      },
+      "maxRadiusError": 4.440892098500626e-16
+    },
+    {
+      "key": "moon",
+      "mode": "sphere",
+      "filter": "spline",
+      "points": 30722,
+      "triangles": 61440,
+      "meshBytes": 5898240,
+      "peakRssKiB": 209884,
+      "medianMs": {
+        "prepare": 25.99,
+        "displace": 20.15,
+        "normals": 24.28,
+        "expand": 11.64,
+        "total": 80.44
+      },
+      "maxRadiusError": 4.440892098500626e-16
+    },
+    {
+      "key": "vase",
+      "mode": "linear",
+      "filter": "bilinear",
+      "points": 49408,
+      "triangles": 98304,
+      "meshBytes": 9437184,
+      "peakRssKiB": 232996,
+      "medianMs": {
+        "prepare": 57.68,
+        "displace": 15.82,
+        "normals": 29.89,
+        "expand": 22.17,
+        "total": 127.23
+      }
+    },
+    {
+      "key": "vase",
+      "mode": "linear",
+      "filter": "spline",
+      "points": 49408,
+      "triangles": 98304,
+      "meshBytes": 9437184,
+      "peakRssKiB": 228552,
+      "medianMs": {
+        "prepare": 59.98,
+        "displace": 24.57,
+        "normals": 31.06,
+        "expand": 22.73,
+        "total": 140.99
+      }
+    },
+    {
+      "key": "vase",
+      "mode": "pn",
+      "filter": "bilinear",
+      "points": 49408,
+      "triangles": 98304,
+      "meshBytes": 9437184,
+      "peakRssKiB": 239328,
+      "medianMs": {
+        "prepare": 90.43,
+        "displace": 17.79,
+        "normals": 29.34,
+        "expand": 29.26,
+        "total": 180.62
+      }
+    },
+    {
+      "key": "vase",
+      "mode": "pn",
+      "filter": "spline",
+      "points": 49408,
+      "triangles": 98304,
+      "meshBytes": 9437184,
+      "peakRssKiB": 237264,
+      "medianMs": {
+        "prepare": 88.36,
+        "displace": 33.3,
+        "normals": 20.84,
+        "expand": 23.6,
+        "total": 165.46
+      }
+    },
+    {
+      "key": "tube",
+      "mode": "linear",
+      "filter": "bilinear",
+      "points": 24832,
+      "triangles": 49152,
+      "meshBytes": 4718592,
+      "peakRssKiB": 211068,
+      "medianMs": {
+        "prepare": 32.56,
+        "displace": 14.61,
+        "normals": 26.81,
+        "expand": 13.78,
+        "total": 100.84
+      },
+      "maxRadiusError": 0.0031299464914329445
+    },
+    {
+      "key": "tube",
+      "mode": "linear",
+      "filter": "spline",
+      "points": 24832,
+      "triangles": 49152,
+      "meshBytes": 4718592,
+      "peakRssKiB": 203124,
+      "medianMs": {
+        "prepare": 31.64,
+        "displace": 20.71,
+        "normals": 23.66,
+        "expand": 13.16,
+        "total": 89.76
+      },
+      "maxRadiusError": 0.0031299464914329445
+    },
+    {
+      "key": "tube",
+      "mode": "pn",
+      "filter": "bilinear",
+      "points": 24832,
+      "triangles": 49152,
+      "meshBytes": 4718592,
+      "peakRssKiB": 219776,
+      "medianMs": {
+        "prepare": 48.22,
+        "displace": 11.04,
+        "normals": 18.1,
+        "expand": 13.46,
+        "total": 104.97
+      },
+      "maxRadiusError": 0.000022589880448120603
+    },
+    {
+      "key": "tube",
+      "mode": "pn",
+      "filter": "spline",
+      "points": 24832,
+      "triangles": 49152,
+      "meshBytes": 4718592,
+      "peakRssKiB": 220084,
+      "medianMs": {
+        "prepare": 53.25,
+        "displace": 18.03,
+        "normals": 18.24,
+        "expand": 13.56,
+        "total": 105.95
+      },
+      "maxRadiusError": 0.000022589880448120603
+    }
+  ]
+}

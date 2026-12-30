@@ -1,0 +1,728 @@
+{
+  "report": {
+    "flipped": 86,
+    "profiles": {
+      "BLADE": 86
+    },
+    "largestAbsoluteDot": 8.824052599720744e-13,
+    "first": {
+      "index": 73733,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": -1.0014211682118912e-13,
+      "after": 2.1516122217235534e-13,
+      "swapped": true
+    }
+  },
+  "events": [
+    {
+      "index": 73733,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": -1.0014211682118912e-13,
+      "after": 2.1516122217235534e-13,
+      "swapped": true
+    },
+    {
+      "index": 73734,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 73735,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 73736,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 73737,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": -1.5509815654013437e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 73738,
+      "profile": "BLADE",
+      "command": 2910,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0480505352461478e-13,
+      "swapped": true
+    },
+    {
+      "index": 74959,
+      "profile": "BLADE",
+      "command": 2984,
+      "before": -1.021405182655144e-13,
+      "after": 2.1294077612310502e-13,
+      "swapped": true
+    },
+    {
+      "index": 74960,
+      "profile": "BLADE",
+      "command": 2984,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 74961,
+      "profile": "BLADE",
+      "command": 2984,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 74962,
+      "profile": "BLADE",
+      "command": 2984,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 74963,
+      "profile": "BLADE",
+      "command": 2984,
+      "before": -1.5498713423767185e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 74964,
+      "profile": "BLADE",
+      "command": 2984,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0458300891968975e-13,
+      "swapped": true
+    },
+    {
+      "index": 75071,
+      "profile": "BLADE",
+      "command": 2991,
+      "before": 2.985389713217046e-13,
+      "after": -1.071365218763276e-13,
+      "swapped": true
+    },
+    {
+      "index": 75072,
+      "profile": "BLADE",
+      "command": 2991,
+      "before": 2.325917236589703e-13,
+      "after": -8.293365993949919e-14,
+      "swapped": true
+    },
+    {
+      "index": 75073,
+      "profile": "BLADE",
+      "command": 2991,
+      "before": 2.327027459614328e-13,
+      "after": -8.626432901337466e-14,
+      "swapped": true
+    },
+    {
+      "index": 75074,
+      "profile": "BLADE",
+      "command": 2991,
+      "before": -1.8252066524837574e-13,
+      "after": 6.505906924303417e-14,
+      "swapped": true
+    },
+    {
+      "index": 75075,
+      "profile": "BLADE",
+      "command": 2991,
+      "before": -1.821875983409882e-13,
+      "after": 6.261657858885883e-14,
+      "swapped": true
+    },
+    {
+      "index": 75076,
+      "profile": "BLADE",
+      "command": 2991,
+      "before": -3.071987109137808e-13,
+      "after": 1.0969003483296547e-13,
+      "swapped": true
+    },
+    {
+      "index": 76185,
+      "profile": "BLADE",
+      "command": 3058,
+      "before": -1.021405182655144e-13,
+      "after": 2.1294077612310502e-13,
+      "swapped": true
+    },
+    {
+      "index": 76186,
+      "profile": "BLADE",
+      "command": 3058,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 76187,
+      "profile": "BLADE",
+      "command": 3058,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 76188,
+      "profile": "BLADE",
+      "command": 3058,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 76189,
+      "profile": "BLADE",
+      "command": 3058,
+      "before": -1.5498713423767185e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 76190,
+      "profile": "BLADE",
+      "command": 3058,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0458300891968975e-13,
+      "swapped": true
+    },
+    {
+      "index": 76297,
+      "profile": "BLADE",
+      "command": 3065,
+      "before": 2.985389713217046e-13,
+      "after": -1.071365218763276e-13,
+      "swapped": true
+    },
+    {
+      "index": 76298,
+      "profile": "BLADE",
+      "command": 3065,
+      "before": 2.325917236589703e-13,
+      "after": -8.293365993949919e-14,
+      "swapped": true
+    },
+    {
+      "index": 76299,
+      "profile": "BLADE",
+      "command": 3065,
+      "before": 2.327027459614328e-13,
+      "after": -8.626432901337466e-14,
+      "swapped": true
+    },
+    {
+      "index": 76300,
+      "profile": "BLADE",
+      "command": 3065,
+      "before": -1.8252066524837574e-13,
+      "after": 6.505906924303417e-14,
+      "swapped": true
+    },
+    {
+      "index": 76301,
+      "profile": "BLADE",
+      "command": 3065,
+      "before": -1.821875983409882e-13,
+      "after": 6.261657858885883e-14,
+      "swapped": true
+    },
+    {
+      "index": 76302,
+      "profile": "BLADE",
+      "command": 3065,
+      "before": -3.071987109137808e-13,
+      "after": 1.0969003483296547e-13,
+      "swapped": true
+    },
+    {
+      "index": 77411,
+      "profile": "BLADE",
+      "command": 3132,
+      "before": -1.0236256287043943e-13,
+      "after": 2.1294077612310502e-13,
+      "swapped": true
+    },
+    {
+      "index": 77412,
+      "profile": "BLADE",
+      "command": 3132,
+      "before": -8.737455203799982e-14,
+      "after": 1.8118839761882555e-13,
+      "swapped": true
+    },
+    {
+      "index": 77413,
+      "profile": "BLADE",
+      "command": 3132,
+      "before": 1.8052226380405045e-13,
+      "after": -9.059419880941277e-14,
+      "swapped": true
+    },
+    {
+      "index": 77414,
+      "profile": "BLADE",
+      "command": 3132,
+      "before": -1.5520917884259688e-13,
+      "after": 7.482903185973555e-14,
+      "swapped": true
+    },
+    {
+      "index": 77415,
+      "profile": "BLADE",
+      "command": 3132,
+      "before": -1.5509815654013437e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 77416,
+      "profile": "BLADE",
+      "command": 3132,
+      "before": -2.1738166822160565e-13,
+      "after": 1.0480505352461478e-13,
+      "swapped": true
+    },
+    {
+      "index": 77523,
+      "profile": "BLADE",
+      "command": 3139,
+      "before": 1.8751666885918894e-13,
+      "after": -2.1826984664130578e-13,
+      "swapped": true
+    },
+    {
+      "index": 77524,
+      "profile": "BLADE",
+      "command": 3139,
+      "before": 1.4499512701604544e-13,
+      "after": -1.7030821197749901e-13,
+      "swapped": true
+    },
+    {
+      "index": 77525,
+      "profile": "BLADE",
+      "command": 3139,
+      "before": 1.4854784069484595e-13,
+      "after": -1.7030821197749901e-13,
+      "swapped": true
+    },
+    {
+      "index": 77526,
+      "profile": "BLADE",
+      "command": 3139,
+      "before": -1.1390888232654106e-13,
+      "after": 1.3355982986240633e-13,
+      "swapped": true
+    },
+    {
+      "index": 77527,
+      "profile": "BLADE",
+      "command": 3139,
+      "before": -1.142419492339286e-13,
+      "after": 1.3034018309099338e-13,
+      "swapped": true
+    },
+    {
+      "index": 77528,
+      "profile": "BLADE",
+      "command": 3139,
+      "before": -1.9184653865522705e-13,
+      "after": 2.2515322939398175e-13,
+      "swapped": true
+    },
+    {
+      "index": 78637,
+      "profile": "BLADE",
+      "command": 3206,
+      "before": -1.0014211682118912e-13,
+      "after": 2.1516122217235534e-13,
+      "swapped": true
+    },
+    {
+      "index": 78638,
+      "profile": "BLADE",
+      "command": 3206,
+      "before": -8.737455203799982e-14,
+      "after": 1.8118839761882555e-13,
+      "swapped": true
+    },
+    {
+      "index": 78639,
+      "profile": "BLADE",
+      "command": 3206,
+      "before": 1.8052226380405045e-13,
+      "after": -9.059419880941277e-14,
+      "swapped": true
+    },
+    {
+      "index": 78640,
+      "profile": "BLADE",
+      "command": 3206,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 78641,
+      "profile": "BLADE",
+      "command": 3206,
+      "before": -1.5498713423767185e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 78642,
+      "profile": "BLADE",
+      "command": 3206,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0458300891968975e-13,
+      "swapped": true
+    },
+    {
+      "index": 78749,
+      "profile": "BLADE",
+      "command": 3213,
+      "before": 7.360778653264788e-14,
+      "after": -3.318456620604593e-13,
+      "swapped": true
+    },
+    {
+      "index": 78750,
+      "profile": "BLADE",
+      "command": 3213,
+      "before": 5.762057497804562e-14,
+      "after": -2.5779378631796135e-13,
+      "swapped": true
+    },
+    {
+      "index": 78751,
+      "profile": "BLADE",
+      "command": 3213,
+      "before": 2.348121697082206e-13,
+      "after": -8.404388296412435e-14,
+      "swapped": true
+    },
+    {
+      "index": 78752,
+      "profile": "BLADE",
+      "command": 3213,
+      "before": -1.8252066524837574e-13,
+      "after": 6.505906924303417e-14,
+      "swapped": true
+    },
+    {
+      "index": 78753,
+      "profile": "BLADE",
+      "command": 3213,
+      "before": -4.440892098500626e-14,
+      "after": 2.0017321133991572e-13,
+      "swapped": true
+    },
+    {
+      "index": 78754,
+      "profile": "BLADE",
+      "command": 3213,
+      "before": -7.616129948928574e-14,
+      "after": 3.4083846855992306e-13,
+      "swapped": true
+    },
+    {
+      "index": 79863,
+      "profile": "BLADE",
+      "command": 3280,
+      "before": -1.021405182655144e-13,
+      "after": 2.1294077612310502e-13,
+      "swapped": true
+    },
+    {
+      "index": 79864,
+      "profile": "BLADE",
+      "command": 3280,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 79865,
+      "profile": "BLADE",
+      "command": 3280,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 79866,
+      "profile": "BLADE",
+      "command": 3280,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 79867,
+      "profile": "BLADE",
+      "command": 3280,
+      "before": -1.5498713423767185e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 79868,
+      "profile": "BLADE",
+      "command": 3280,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0458300891968975e-13,
+      "swapped": true
+    },
+    {
+      "index": 79975,
+      "profile": "BLADE",
+      "command": 3287,
+      "before": 2.985389713217046e-13,
+      "after": -1.071365218763276e-13,
+      "swapped": true
+    },
+    {
+      "index": 79976,
+      "profile": "BLADE",
+      "command": 3287,
+      "before": 2.325917236589703e-13,
+      "after": -8.293365993949919e-14,
+      "swapped": true
+    },
+    {
+      "index": 79977,
+      "profile": "BLADE",
+      "command": 3287,
+      "before": 2.327027459614328e-13,
+      "after": -8.626432901337466e-14,
+      "swapped": true
+    },
+    {
+      "index": 79978,
+      "profile": "BLADE",
+      "command": 3287,
+      "before": -1.8252066524837574e-13,
+      "after": 6.505906924303417e-14,
+      "swapped": true
+    },
+    {
+      "index": 79979,
+      "profile": "BLADE",
+      "command": 3287,
+      "before": -1.821875983409882e-13,
+      "after": 6.261657858885883e-14,
+      "swapped": true
+    },
+    {
+      "index": 79980,
+      "profile": "BLADE",
+      "command": 3287,
+      "before": -3.071987109137808e-13,
+      "after": 1.0969003483296547e-13,
+      "swapped": true
+    },
+    {
+      "index": 81089,
+      "profile": "BLADE",
+      "command": 3354,
+      "before": -1.0014211682118912e-13,
+      "after": 2.1516122217235534e-13,
+      "swapped": true
+    },
+    {
+      "index": 81090,
+      "profile": "BLADE",
+      "command": 3354,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 81091,
+      "profile": "BLADE",
+      "command": 3354,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 81092,
+      "profile": "BLADE",
+      "command": 3354,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 81093,
+      "profile": "BLADE",
+      "command": 3354,
+      "before": -1.5509815654013437e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 81094,
+      "profile": "BLADE",
+      "command": 3354,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0480505352461478e-13,
+      "swapped": true
+    },
+    {
+      "index": 81651,
+      "profile": "BLADE",
+      "command": 3389,
+      "before": -4.177769241664464e-13,
+      "after": 8.824052599720744e-13,
+      "swapped": true
+    },
+    {
+      "index": 81652,
+      "profile": "BLADE",
+      "command": 3389,
+      "before": 3.576028362317629e-13,
+      "after": -7.569500581894317e-13,
+      "swapped": true
+    },
+    {
+      "index": 82315,
+      "profile": "BLADE",
+      "command": 3428,
+      "before": -1.0014211682118912e-13,
+      "after": 2.1516122217235534e-13,
+      "swapped": true
+    },
+    {
+      "index": 82316,
+      "profile": "BLADE",
+      "command": 3428,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 82317,
+      "profile": "BLADE",
+      "command": 3428,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 82318,
+      "profile": "BLADE",
+      "command": 3428,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 82319,
+      "profile": "BLADE",
+      "command": 3428,
+      "before": -1.5509815654013437e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 82320,
+      "profile": "BLADE",
+      "command": 3428,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0480505352461478e-13,
+      "swapped": true
+    },
+    {
+      "index": 83541,
+      "profile": "BLADE",
+      "command": 3502,
+      "before": -1.0014211682118912e-13,
+      "after": 2.1516122217235534e-13,
+      "swapped": true
+    },
+    {
+      "index": 83542,
+      "profile": "BLADE",
+      "command": 3502,
+      "before": -8.737455203799982e-14,
+      "after": 1.8096635301390052e-13,
+      "swapped": true
+    },
+    {
+      "index": 83543,
+      "profile": "BLADE",
+      "command": 3502,
+      "before": 1.8240964294591322e-13,
+      "after": -8.870681966755001e-14,
+      "swapped": true
+    },
+    {
+      "index": 83544,
+      "profile": "BLADE",
+      "command": 3502,
+      "before": -1.5509815654013437e-13,
+      "after": 7.494005416219807e-14,
+      "swapped": true
+    },
+    {
+      "index": 83545,
+      "profile": "BLADE",
+      "command": 3502,
+      "before": -1.5509815654013437e-13,
+      "after": 7.105427357601002e-14,
+      "swapped": true
+    },
+    {
+      "index": 83546,
+      "profile": "BLADE",
+      "command": 3502,
+      "before": -2.1760371282653068e-13,
+      "after": 1.0480505352461478e-13,
+      "swapped": true
+    }
+  ],
+  "counterexample": {
+    "text": "startshape ROOT\nrule ROOT { PART {ry 17} }\nrule PART { STEM {ry 1 rz -29} }\nrule STEM { MOVETO {} LINETO(SECTION) {z .005} }\nrule SECTION { VERTEX {x -.009} VERTEX {x .012} VERTEX {y .155} CLOSE }",
+    "samples": [
+      {
+        "index": 1,
+        "profile": "SECTION",
+        "command": 0,
+        "before": 9.992007221626409e-16,
+        "after": -4.996003610813204e-16,
+        "swapped": true
+      },
+      {
+        "index": 5,
+        "profile": "SECTION",
+        "command": 0,
+        "before": 3.552713678800501e-15,
+        "after": -2.4424906541753444e-15,
+        "swapped": true
+      }
+    ]
+  }
+}

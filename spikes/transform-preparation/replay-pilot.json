@@ -1,0 +1,356 @@
+{
+  "vehicle": {
+    "counts": {
+      "ordered": {
+        "nodes": 165,
+        "clones": 165,
+        "outputs": 39
+      },
+      "reuse": {
+        "nodes": 165,
+        "clones": 58,
+        "outputs": 39
+      }
+    },
+    "samples": 384,
+    "rows": [
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 387.18587239583377
+        },
+        "ordered": {
+          "setupUs": 188.28400000029433,
+          "sampleUs": 353.8829635416671
+        },
+        "reuse": {
+          "setupUs": 105.73300000032759,
+          "sampleUs": 219.02489322916688
+        }
+      },
+      {
+        "reuse": {
+          "setupUs": 88.83299999979499,
+          "sampleUs": 229.9126744791664
+        },
+        "ordered": {
+          "setupUs": 91.21699999968769,
+          "sampleUs": 362.03927864583346
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 402.6177291666677
+        }
+      },
+      {
+        "ordered": {
+          "setupUs": 151.882999999998,
+          "sampleUs": 357.86592708333364
+        },
+        "reuse": {
+          "setupUs": 95.20000000020445,
+          "sampleUs": 208.086973958333
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 356.62681510416763
+        }
+      },
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 348.9117109375002
+        },
+        "reuse": {
+          "setupUs": 92.90000000009968,
+          "sampleUs": 200.1427031249996
+        },
+        "ordered": {
+          "setupUs": 85.0999999997839,
+          "sampleUs": 312.04035677083294
+        }
+      },
+      {
+        "reuse": {
+          "setupUs": 98.39999999985594,
+          "sampleUs": 245.13801562500012
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 515.7880078124997
+        },
+        "ordered": {
+          "setupUs": 134.10000000021682,
+          "sampleUs": 394.9411380208332
+        }
+      },
+      {
+        "ordered": {
+          "setupUs": 161.90000000005966,
+          "sampleUs": 349.8088463541672
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 358.1520755208321
+        },
+        "reuse": {
+          "setupUs": 168.99999999986903,
+          "sampleUs": 211.99035937499863
+        }
+      },
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 362.62889843749946
+        },
+        "ordered": {
+          "setupUs": 51.40000000028522,
+          "sampleUs": 319.82629427083253
+        },
+        "reuse": {
+          "setupUs": 61.09999999989668,
+          "sampleUs": 211.58124479166676
+        }
+      },
+      {
+        "reuse": {
+          "setupUs": 58.299999999690044,
+          "sampleUs": 228.5460911458325
+        },
+        "ordered": {
+          "setupUs": 62.10000000010041,
+          "sampleUs": 353.11275260416625
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 410.5135312499992
+        }
+      },
+      {
+        "ordered": {
+          "setupUs": 91.00000000034925,
+          "sampleUs": 401.50598177083197
+        },
+        "reuse": {
+          "setupUs": 61.20000000009895,
+          "sampleUs": 242.49765104166696
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 399.88488802083333
+        }
+      },
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 391.4432890624985
+        },
+        "reuse": {
+          "setupUs": 57.41599999964819,
+          "sampleUs": 232.59194791666718
+        },
+        "ordered": {
+          "setupUs": 60.88300000010349,
+          "sampleUs": 350.3968307291672
+        }
+      }
+    ],
+    "summary": {
+      "stock": {
+        "setupUs": 0,
+        "sampleUs": 389.3145807291661,
+        "pairedChange": 0,
+        "wins": 0
+      },
+      "ordered": {
+        "setupUs": 91.10850000001847,
+        "sampleUs": 353.49785807291664,
+        "pairedChange": -0.10282290931429838,
+        "wins": 8
+      },
+      "reuse": {
+        "setupUs": 90.86649999994734,
+        "sampleUs": 223.7854921874997,
+        "pairedChange": -0.4214575816481627,
+        "wins": 10
+      }
+    }
+  },
+  "kustvind": {
+    "counts": {
+      "ordered": {
+        "nodes": 197,
+        "clones": 197,
+        "outputs": 88
+      },
+      "reuse": {
+        "nodes": 197,
+        "clones": 109,
+        "outputs": 88
+      }
+    },
+    "samples": 96,
+    "rows": [
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1611.9156249999949
+        },
+        "ordered": {
+          "setupUs": 112.69999999967695,
+          "sampleUs": 1586.6156249999979
+        },
+        "reuse": {
+          "setupUs": 119.30000000029395,
+          "sampleUs": 1497.7531249999931
+        }
+      },
+      {
+        "reuse": {
+          "setupUs": 106.20000000017171,
+          "sampleUs": 1612.8791666666682
+        },
+        "ordered": {
+          "setupUs": 111.89999999987776,
+          "sampleUs": 1627.691666666673
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1639.9083333333238
+        }
+      },
+      {
+        "ordered": {
+          "setupUs": 108.7999999999738,
+          "sampleUs": 1595.9229166666657
+        },
+        "reuse": {
+          "setupUs": 119.80000000039581,
+          "sampleUs": 1492.5145833333506
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1622.0926979166659
+        }
+      },
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1602.072916666657
+        },
+        "reuse": {
+          "setupUs": 125.69999999868742,
+          "sampleUs": 1562.1393229166642
+        },
+        "ordered": {
+          "setupUs": 117.00000000018917,
+          "sampleUs": 1678.6114583333263
+        }
+      },
+      {
+        "reuse": {
+          "setupUs": 128.26599999971222,
+          "sampleUs": 1585.697562500002
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1733.4179687499993
+        },
+        "ordered": {
+          "setupUs": 121.00899999859394,
+          "sampleUs": 1720.2453124999884
+        }
+      },
+      {
+        "ordered": {
+          "setupUs": 102.91599999982282,
+          "sampleUs": 1708.3647604166763
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1729.331770833331
+        },
+        "reuse": {
+          "setupUs": 605.0410000007105,
+          "sampleUs": 1657.0429687499957
+        }
+      },
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1959.352770833334
+        },
+        "ordered": {
+          "setupUs": 127.39999999939755,
+          "sampleUs": 1870.781250000012
+        },
+        "reuse": {
+          "setupUs": 131.94999999905122,
+          "sampleUs": 1655.5770833333365
+        }
+      },
+      {
+        "reuse": {
+          "setupUs": 117.21700000089186,
+          "sampleUs": 1642.307374999992
+        },
+        "ordered": {
+          "setupUs": 129.7839999988355,
+          "sampleUs": 1707.54661458335
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1766.4686562499885
+        }
+      },
+      {
+        "ordered": {
+          "setupUs": 276.35799999916344,
+          "sampleUs": 2031.579510416653
+        },
+        "reuse": {
+          "setupUs": 253.8249999997788,
+          "sampleUs": 1906.2423645833253
+        },
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 2117.197833333345
+        }
+      },
+      {
+        "stock": {
+          "setupUs": 0,
+          "sampleUs": 1928.8388958333371
+        },
+        "reuse": {
+          "setupUs": 249.81599999955506,
+          "sampleUs": 1681.9246458333434
+        },
+        "ordered": {
+          "setupUs": 202.2579999975278,
+          "sampleUs": 1758.6889791666636
+        }
+      }
+    ],
+    "summary": {
+      "stock": {
+        "setupUs": 0,
+        "sampleUs": 1731.374869791665,
+        "pairedChange": 0,
+        "wins": 0
+      },
+      "ordered": {
+        "setupUs": 119.00449999939156,
+        "sampleUs": 1707.955687500013,
+        "pairedChange": -0.015914477850138997,
+        "wins": 9
+      },
+      "reuse": {
+        "setupUs": 126.98299999919982,
+        "sampleUs": 1627.59327083333,
+        "pairedChange": -0.07535370731126745,
+        "wins": 10
+      }
+    }
+  }
+}
