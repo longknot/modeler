@@ -5,7 +5,13 @@ import { buildGeometry } from '../geometry/index.js';
 import type { Command, CommandStream, Frame, LineProfile, Settings, Vec3 } from '../ir/index.js';
 import { normalizeQuat } from '../math/quaternions.js';
 import { cross, dot, length, subtract } from '../math/vectors.js';
-import { type ProgramAnalysis, finiteBounds, maxScale, minScale } from './analysis.js';
+import {
+  type ProgramAnalysis,
+  finiteBounds,
+  maxScale,
+  minScale,
+  positionSafe,
+} from './analysis.js';
 import { preparePrograms, samplePrograms } from './program.js';
 import type { FrameProgram } from './program.js';
 import { poseRange } from './tracks.js';
@@ -82,8 +88,7 @@ class Groups {
       bounds.attributesVary ||
       bounds.scaleMin <= 0 ||
       minScale(bounds) < 1e-8 ||
-      maxScale(bounds) > 1e8 ||
-      !floatSafe(bounds.position)
+      maxScale(bounds) > 1e8
     )
       return null;
     let anchor = this.anchors.get(root);
@@ -123,10 +128,6 @@ class Groups {
     this.locals.set(frame, result);
     return result;
   }
-}
-
-function floatSafe(absoluteTerms: number, error = 0): boolean {
-  return Number.isFinite(absoluteTerms) && 8 * 2 ** -24 * (absoluteTerms + 1) + error <= 1e-5;
 }
 
 function normalSafe(error: number): boolean {
@@ -169,7 +170,7 @@ function conditioned(
     );
   }
   const error = inputError * (1 + extent);
-  if (!floatSafe(anchorBound + extent, error) || !normalSafe(normalError)) return false;
+  if (!positionSafe(anchorBound, extent, error) || !normalSafe(normalError)) return false;
   // Relaxed mode only waives individual face margins, never the sweep or group bounds.
   if (rigidchecks === 'relaxed') return true;
   for (let i = 0; i < positions.length; i += 12) {
@@ -270,7 +271,7 @@ export function localizeRigidGroups(
       if (bone === null) return null;
       const anchor = analysis.bounds(local.root).position;
       if (
-        !floatSafe(anchor + length(local.frame.position), local.error) ||
+        !positionSafe(anchor, length(local.frame.position), local.error) ||
         !normalSafe(local.normalError)
       )
         return null;
@@ -293,6 +294,12 @@ export function localizeRigidGroups(
       const profile =
         command.profile === undefined ? stream.lineProfile : stream.lineProfiles?.[command.profile];
       if (command.command !== 'LINETO' || !profile || !safeSweep(from, to, profile)) return null;
+      const anchor = analysis.bounds(from.root).position;
+      if (
+        !positionSafe(anchor, length(from.frame.position), from.error) ||
+        !positionSafe(anchor, length(to.frame.position), to.error)
+      )
+        return null;
       const bone = binding(from.root);
       if (bone === null) return null;
       const localized: Command = {
@@ -342,7 +349,7 @@ export function localizeRigidGroups(
           }
         }
         if (
-          !floatSafe(analysis.bounds(local.root).position + extent, local.error * (extent + 1)) ||
+          !positionSafe(analysis.bounds(local.root).position, extent, local.error * (extent + 1)) ||
           !normalSafe(local.normalError)
         )
           return null;

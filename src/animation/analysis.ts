@@ -101,6 +101,18 @@ export function finiteBounds(bounds: FrameBounds): boolean {
   );
 }
 
+/**
+ * SPEC-0580 ANIM-R092. For each axis, M = max(1, |reference component|).
+ * Translation on that axis is bounded by extent + 2*M, including rounding.
+ * Dividing the usual absolute budget by M therefore leaves at most
+ * 8u*(2*extent + 3) + error. Keep whichever proof is tighter.
+ */
+export function positionSafe(translation: number, extent: number, error = 0): boolean {
+  if (!Number.isFinite(translation) || translation < 0 || extent < 0 || error < 0) return false;
+  const terms = Math.min(translation + extent + 1, 2 * extent + 3);
+  return 8 * 2 ** -24 * terms + error <= 1e-5;
+}
+
 /** Shared memoized, iterative DAG analysis; compile-time only. */
 export class ProgramAnalysis {
   private readonly programs = new Map<FrameProgram, FrameBounds>();

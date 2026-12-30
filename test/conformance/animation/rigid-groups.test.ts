@@ -329,8 +329,9 @@ it('[ANIM-R040] closes the authored rigid-motion cycle with exact initial poses 
 });
 
 it('[ANIM-R039] includes reassociation roundoff at the Float32 admission boundary', () => {
-  // The Float32-only budget still passes for .07152; the added double-error
-  // budget must reject it rather than silently relying on that older bound.
+  // At .07152 the double-error term exhausts the absolute budget.
+  // ANIM-R092 can still admit the rigid pose. Here we request explicit
+  // dynamic playback for that size to verify the reference path.
   expect(8 * 2 ** -24 * (19.9 + 0.07152 + 1)).toBeLessThanOrEqual(1e-5);
   for (const size of [0.07151, 0.07152]) {
     const text = `startshape S\nduration 1\nrule S {OBJECT {x 19.9}}\nrule OBJECT : T {VERTEX {} VERTEX {x ${size}} VERTEX {y ${size}}}\nrule T fps 1 {FRAME {} FRAME {rz 90}}`;

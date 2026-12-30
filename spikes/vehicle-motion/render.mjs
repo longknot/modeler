@@ -64,7 +64,7 @@ out vec3 world;
 out vec3 paint;
 out float kind;
 void main(){
- world=road< -1.5?(bones[int(bone)]*vec4(position,1.)).xyz*100.:position;
+ world=road< -1.5?(bones[int(bone)]*vec4(position,1.)).xyz:position;
  paint=color;
  kind=road;
  gl_Position=project(world-eye);

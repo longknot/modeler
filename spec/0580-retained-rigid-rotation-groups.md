@@ -4,7 +4,7 @@ title: Retained Rigid Rotation Groups
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-15
+updated: 2026-12-30
 ---
 
 # SPEC-0580 — Retained Rigid Rotation Groups
@@ -71,6 +71,12 @@ All geometry/animation semantics and non-capacity safeguards remain unchanged.
   rigid-motion fixture MUST exercise nested triangle/beveled-extrusion rotation.
   Path tracing retains its existing shader poses and CPU BVH refit/cache work.
 
+- **ANIM-R092** (MUST) For otherwise eligible groups and full-pose leaves,
+  the compiler MUST admit either proof under Numeric admission, using complete
+  track and declared live bounds in both rigidchecks modes. Preserve
+  ANIM-E005 when neither position proof succeeds. Keep SPEC-0160 component
+  tolerances, fixed topology, deterministic exports and immutable uploads.
+
 ## Grammar and Interface
 
 No syntax, public API/IR signatures or backend ABI change. Keep 32 palette slots:
@@ -102,28 +108,56 @@ keys already satisfy SPEC0570's normalization/SLERP validity checks.
 
 ### Numeric admission
 
-Retain the conservative Float32 guard 8*2^-24*(absoluteTerms+1)<=1e-5.
-For explicit vertices, absoluteTerms includes root position bound plus Euclidean
-local-position extent, bounding rotated dot-product absolute sums. For generated
-profile meshes use root position bound plus generated vertex L1 extent, including
-all bevel/miter vertices. Intermediate operation position sums remain bounded by
-ProgramAnalysis, preventing large-coordinate cancellation from being hidden.
+ANIM-R092 supersedes the absolute-only position gate in SPEC-0560, this
+spec and SPEC-0820. All numbers below are conservative upper bounds. Use
+T for the root translation magnitude bound or full-pose translation bound,
+E for the local spatial extent including scale, D for the existing double
+roundoff allowance and K = 8 * 2^-24. Require finite nonnegative inputs.
+Accept either sufficient test, with no change to rendering or storage.
+
+1. Absolute test: K * (T + E + 1) + D <= 1e-5.
+2. Component-relative test: K * (2 * E + 3) + D <= 1e-5.
+
+The second test follows from SPEC-0160. For a single output axis, write
+the position as t + r, where t is the palette translation and r the
+rotated local offset before Float32 rounding. The absolute dot-product
+sum is bounded by E because the rotation row has unit length. Let
+M = max(1, abs(reference Float32 component)). Then abs(t) <= E + 2*M,
+allowing for reference rounding and D (at most 1e-5 on admission).
+The existing absolute error budget for that component is therefore at
+most K * (2*E + 2*M + 1) + D, bounded by the second test times M.
+Use the same axis for both terms. A large X cannot hide cancellation
+on Y. This argument bounds every pose, including crossings of zero.
+
+Use Euclidean local position norm for explicit vertices and sweep
+endpoints, generated maximum vertex L1 norm for sweeps and baked assets
+(including bevels and miters), and local center norm plus sqrt(3) times
+absolute scale for grouped BALLs. For independently sampled BALL and
+isosurface leaves use sqrt(3) times maximum absolute scale times the
+larger of 1 and all absolute axis endpoints, with D=0 as before (no
+local suffix replay). Keep intermediate position sums in ProgramAnalysis
+for finite checks and the double error budget. These double intermediates
+are not individually rounded into the Float32 palette. Do not separately
+apply the old absolute Float32 gate to their accumulated magnitude.
 
 Keep the original double roundoff budget
 256*Number.EPSILON*(programDepth+1)*(positionBound+1) for endpoint guards.
-For profile conditioning enlarge this by (1+generatedL1Extent), accounting for
+For grouped primitives and assets multiply the local frame's position
+error below by (1+E). For profile conditioning multiply the largest
+endpoint position error by (1+generatedL1Extent), accounting for
 quaternion composition and rotated generated vertex coordinates. Bound transported
 normal perturbation N by 256*Number.EPSILON*(maxProgramDepth+1), in addition to
 existing Float32 inspection-normal uncertainty. For every explicit vertex as
-well as sweep endpoint, require the Float32 absolute-term budget plus double
-position error N*(positionBound+localPositionNorm+1) <=1e-5, and require
+well as sweep endpoint, use D = N*(positionBound+localPositionNorm+1)
+in the position tests above, and require
 8*sqrt(3)*2^-24+8*N <=1e-5 for transported unit normals. Thus raw triangles also
 reject excessive composition depth/roundoff. For conditioned faces add
 8*N/|summedStoredNormals| to the existing normal-direction uncertainty. The winding projection margin
 MUST include this perturbation in the existing 1024*doubleCrossError +
 8*floatCrossError + 8*area*normalQuantizationError predicate budget. Keep minimum
 edge/area/alignment and safe axial/depth margins; ambiguous cases fall back.
-These are compile-time inspections only. Runtime work scales with the animation
+Component accuracy does not imply resolution of details below one Float32
+spacing at extreme world coordinates. These are compile-time inspections only. Runtime work scales with the animation
 DAG and bindings; no generated mesh is captured by the pose sampler.
 
 ## IR Mapping
@@ -143,6 +177,13 @@ must not lose uniform retention solely because of extension boundary checks.
 
 ## Acceptance Criteria
 
+Given independent XYZ live ranges spanning hundreds of units or a timed
+track travelling kilometres with a compact rigid payload, when the
+motion crosses zero or reaches its extremes, then the payload stays
+retained and agrees with the reference per component. Given large
+opposing palette and local offsets without a safe proof, compilation
+must fail even when the initial pose looks valid.
+
 Given a rotating assembly with many helper triangles, fractional SLERP seeks
 match reference geometry with one binding. Given a translated rotating parent
 and independently rotating child, both match noncommuting world poses without
@@ -156,6 +197,7 @@ browsers show the demo, preserve current-pose exports and make no extra uploads.
 
 | Requirement | Test |
 | --- | --- |
+| ANIM-R092 | test/conformance/animation/world-position.test.ts — live and timed motion, reference comparisons, binding reuse, exports and unsafe cancellation |
 | ANIM-R038 | test/conformance/animation/rigid-groups.test.ts and ../modeler-playground/test/conformance/animation/rigid-groups.test.ts — hierarchy, many triangles, helpers, indexed placement, sweeps/bevels and mixed leaves |
 | ANIM-R039 | same file and groups.test.ts — scale/attribute/pruning/cross-scope/precision/palette/dynamic safeguards |
 | ANIM-R040 | same file — reference/exports/no-work playback; wrapper browser.test.mjs — rigid-motion both raster backends and upload counters |
@@ -170,6 +212,19 @@ This extends SPEC0560 eligibility; it does not change authored motion.
 Positive uniform-scale group admission and larger palettes remain future tasks.
 
 ## Changelog
+
+- 2026-12-30 — Implemented and verified ANIM-R092 after independent
+  conformance review. Five tagged cases passed, including live and timed
+  motion, cancellation and the absolute boundary. Library checks and
+  workspace traceability passed.
+
+- 2026-12-30 — Approved ANIM-R092 and companion amendments under ADR-0009
+  after independent and self-review. The existing per-component tolerance
+  permits long travel while still bounding cancellation on every axis.
+
+- 2026-12-30 — Proposed a component-relative alternative for translated
+  assemblies and independent poses. The previous absolute-only condition
+  rejected ordinary travel even for compact local meshes.
 
 - 2026-12-15 — Implemented and verified the relaxed default with ANIM-R050, independent conformance review, Node 24 library checks and WebGL2 PNG comparisons.
 

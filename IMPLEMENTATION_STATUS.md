@@ -5,6 +5,34 @@
 
 ## Handover
 
+### World-space rigid motion — 2026-12-30
+
+- SPEC-0580 ANIM-R092 supersedes absolute-only position admission in
+  SPEC-0560 and SPEC-0820. At compile time, take the tighter of the
+  absolute and per-component error bounds for each rigid group or
+  independent leaf. Keep topology, double roundoff, sweep conditioning,
+  scale and capacity guards. No API, palette, render loop or package change.
+- Dustline now uses metres for the host, MDG poses, anchors and WebGL2.
+  Rectangular profiles use outward corner normals for stable wall winding.
+  Rebuild with `node spikes/vehicle-motion/build.mjs` after the library
+  build. The local demo is `../outputs/dustline.html`.
+- Independent specification and conformance reviews passed. npm run check
+  passed (1,497 passed, 21 skipped) and workspace traceability passed.
+  Five ANIM-R092 cases cover full-range live poses in both modes, timed
+  groups and leaves, cancellation, exports and the absolute boundary.
+  The four CPU checks and native NVIDIA Chrome test passed. The full
+  vehicle retained one upload and six poses agreed with static builds to
+  within 0.031 mm per coordinate. An additional compact triangle check
+  covered 2,000 rotations with one axis near zero and long travel on others.
+- Float32 resolution still limits detail far from zero. The full car uses
+  relaxed face checks. Strict checks still reject some thin trim at the
+  declared range. Investigate tighter face error bounds if strict support
+  for those details becomes a goal. No unresolved API decisions.
+  Changes are local to the library checkout. Keep the two unrelated,
+  untracked surface-displacement and transform-preparation spikes intact.
+
+## Historical handovers
+
 ### Dustline vehicle motion experiment — 2026-12-30
 
 - `spikes/vehicle-motion` is an isolated SPA using the existing SPEC-1060
@@ -25,8 +53,6 @@
   approximate. No open binding decisions. Evaluate camera occlusion and
   obstacle collisions before considering a gallery or showcase version.
   Leave the two previously untracked spikes alone.
-
-## Historical handovers
 
 ### Live quaternion poses — 2026-12-30
 

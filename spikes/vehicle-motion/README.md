@@ -51,9 +51,11 @@ the file URL. Software rasterization can be very slow during motion.
 - `car.mjs` builds an editable MDG hierarchy using extruded profiles and
   custom panels. The body gets an XYZW live quaternion. Wheel roots add
   travel, front steering and spin. A single patch updates the retained
-  model each draw. At full scale the course exceeds Modeler's conservative
-  rigid precision bound, so the root applies a scale of 0.01. The WebGL2
-  vertex shader and anchor check convert back to metres.
+  model each draw. One MDG unit is one metre throughout the simulation,
+  anchors and WebGL2 renderer. Build the library with ANIM-R092 support
+  before running this example. The car uses the default `rigidchecks relaxed`.
+  Opting into strict face checks rejects some of the thin trim pieces at
+  the declared travel range.
 - `world.mjs` generates deterministic scenery. `render.mjs` is a host
   WebGL2 backend. It applies the Modeler bone palette to the uploaded car
   and draws the visible terrain tiles, sky, contact shadows and dust.
@@ -66,5 +68,4 @@ the file URL. Software rasterization can be very slow during motion.
 This is an arcade handling experiment. Wheel travel, grip and angular
 damping are approximations. The rocks, flags and plants are passable
 scenery. Terrain and the course boundary provide collision response.
-The generated height field lives in the app. No Modeler material
-displacement implementation or production changes are required.
+The app generates the height field independently of Modeler materials.

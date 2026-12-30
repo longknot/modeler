@@ -96,6 +96,7 @@
 | ANIM-R089 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
 | ANIM-R090 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
 | ANIM-R091 | 1060-live-pose-parameters.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/scene/modules.test.ts` |
+| ANIM-R092 | 0580-retained-rigid-rotation-groups.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/world-position.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |

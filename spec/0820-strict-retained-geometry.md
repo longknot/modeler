@@ -4,7 +4,7 @@ title: Strict retained geometry and explicit dynamic partitions
 status: Verified
 owners: [core]
 created: 2026-12-13
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # SPEC-0820 — Strict retained geometry and explicit dynamic partitions
@@ -65,6 +65,11 @@ submission capability. Profiles cannot be made dynamic merely by tagging the
 profile declaration instead of its consuming construction.
 
 ## Semantics
+
+SPEC-0580 ANIM-R092 extends the aggregate position check with a
+component-relative proof, including local and generated extents. It
+supersedes absolute-only Float32 position guards below. Keep all other
+admission checks.
 
 Relaxed faces retain their generated vertices and normals without repair or dynamic fallback. Near collapsed poles may flicker or shade differently from reference evaluation. Only generated sweep faces admitted under relaxed checks lose the strict numeric equivalence guarantee. Retained playback and deterministic seeks remain required.
 
@@ -150,6 +155,18 @@ Partition support on non-raster backends is an explicit capability diagnostic,
 not an implicit full-mesh fallback. Public library release remains separate.
 
 ## Changelog
+
+- 2026-12-30 — Implemented and verified ANIM-R092 after independent
+  conformance review. Five tagged cases passed, including live and timed
+  motion, cancellation and the absolute boundary. Library checks and
+  workspace traceability passed.
+
+- 2026-12-30 — Approved ANIM-R092 and companion amendments under ADR-0009
+  after independent and self-review. The existing per-component tolerance
+  permits long travel while still bounding cancellation on every axis.
+
+- 2026-12-30 — Refer aggregate position admission to SPEC-0580 ANIM-R092
+  so compact rigid assemblies can translate across larger worlds.
 
 - 2026-12-25 — SPEC-1060. Include live transforms as motion roots and require a wholly retained scene for live controls.
 

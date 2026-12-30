@@ -77,17 +77,18 @@ export function posed(buffers: GeometryBuffers, frame: RenderFrame): GeometryBuf
 }
 
 export function expectReference(actual: GeometryBuffers, expected: GeometryBuffers): void {
-  expect(actual.positions.length).toBe(expected.positions.length);
   expect(actual.colors).toEqual(expected.colors);
   expect(actual.weights).toEqual(expected.weights);
   for (const key of ['positions', 'normals'] as const) {
     const values = actual[key];
     const oracle = expected[key];
+    expect(values.length).toBe(oracle.length);
     for (let i = 0; i < values.length; i++) {
       const target = oracle[i] ?? 0;
-      expect(Math.abs((values[i] ?? 0) - target), `${key}[${i}]`).toBeLessThanOrEqual(
-        1e-5 * (key === 'positions' ? Math.max(1, Math.abs(target)) : 1),
-      );
+      const error = Math.abs((values[i] ?? 0) - target);
+      const limit = 1e-5 * (key === 'positions' ? Math.max(1, Math.abs(target)) : 1);
+      // Avoid constructing a matcher for every component of a dense mesh.
+      if (!(error <= limit)) expect(error, `${key}[${i}]`).toBeLessThanOrEqual(limit);
     }
   }
 }

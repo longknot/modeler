@@ -4,7 +4,7 @@ title: Retained Translation Groups
 status: Verified
 owners: [core]
 created: 2026-12-04
-updated: 2026-12-13
+updated: 2026-12-30
 ---
 
 # SPEC-0560 — Retained Translation Groups
@@ -78,6 +78,11 @@ No new syntax, public API, IR layout, shaders or palette format. Authoring remai
 Public evaluate/buildGeometry continue returning world-space reference geometry.
 
 ## Semantics
+
+SPEC-0580 ANIM-R092 extends the aggregate position check with a
+component-relative proof, including local and generated extents. It
+supersedes absolute-only Float32 position guards below. Keep all other
+admission checks.
 
 The compiler finds the latest time-track node by identity along each recorded
 frame program. Each concrete attachment occurrence has its own identity, even
@@ -177,6 +182,18 @@ SPEC0570, but requires a separate retained-group proof. Uniform-scale group
 proof and larger palettes remain follow-up work.
 
 ## Changelog
+
+- 2026-12-30 — Implemented and verified ANIM-R092 after independent
+  conformance review. Five tagged cases passed, including live and timed
+  motion, cancellation and the absolute boundary. Library checks and
+  workspace traceability passed.
+
+- 2026-12-30 — Approved ANIM-R092 and companion amendments under ADR-0009
+  after independent and self-review. The existing per-component tolerance
+  permits long travel while still bounding cancellation on every axis.
+
+- 2026-12-30 — Refer aggregate position admission to SPEC-0580 ANIM-R092
+  so compact rigid assemblies can translate across larger worlds.
 
 - 2026-12-04 — Drafted before implementation; independent specification and
   conformance design review requested. Bounded translation-only subset avoids

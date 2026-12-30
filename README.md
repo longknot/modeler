@@ -806,6 +806,16 @@ uncapped profile. Other accepted rules use ordinary expansion. Rendering and
 export still receive expanded triangles. See [SPEC-1130](spec/1130-shared-geometry.md)
 for the supported subset.
 
+### Rigid motion over long distances
+
+Keep moving parts close to their own pivots and put travel on the parent
+transform. A vehicle modelled in metres can then drive hundreds of metres
+with the same mesh. There is no fixed travel limit for rigid motion.
+The compiler checks position accuracy on each axis over the declared
+range. Large opposing offsets can still fail with `ANIM-E005` when their
+difference would lose precision. At extreme distances, Float32 coordinates
+can also lose fine detail. See [SPEC-0580](spec/0580-retained-rigid-rotation-groups.md#numeric-admission).
+
 ### Animated sweeps
 
 By default, animated `LINETO` sweeps use `rigidchecks relaxed`. This lets

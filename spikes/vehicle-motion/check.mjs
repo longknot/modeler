@@ -12,7 +12,6 @@ import {
   drive,
   gates,
   len,
-  mul,
   recover,
   rotate,
   route,
@@ -83,13 +82,32 @@ test('[CAR-S002] single upload and offset anchor track integrated pose', () => {
     drive(s, 1, 0);
     if (i % 10) continue;
     view.setLiveParams(patch(s));
-    assert.ok(
-      len(sub(mul(view.getAnchor('nose').position, 100), add(s.p, rotate(s.q, [0, 0, -2])))) < 1e-5,
-    );
+    assert.ok(len(sub(view.getAnchor('nose').position, add(s.p, rotate(s.q, [0, 0, -2])))) < 1e-5);
   }
   view.setLiveParams(patch(spawn()));
   assert.equal(uploads, 1);
   assert.equal(renders, 72);
+  // Compare every vertex in order to a freshly built static MDG pose.
+  const degrees = 37;
+  const pose = patch(spawn(320, -320, (-degrees * Math.PI) / 180));
+  pose.Y = 80;
+  view.setLiveParams(pose);
+  assert.equal(uploads, 1);
+  const source = vehicle()
+    .replace(/^param .*$/gm, '')
+    .replace('q $Orientation', `ry ${degrees}`)
+    .replace(/\$(\w+)/g, (_, key) => String(pose[key]));
+  const reference = engine.compileGeometry(source);
+  assert.ok(reference.ok, JSON.stringify(reference.diagnostics));
+  const retained = view.getGeometry();
+  for (const key of ['positions', 'normals']) {
+    const expected = reference.geometry[key];
+    assert.equal(retained[key].length, expected.length);
+    for (let i = 0; i < expected.length; i++) {
+      const bound = key === 'positions' ? Math.max(1, Math.abs(expected[i])) : 1;
+      assert.ok(Math.abs(retained[key][i] - expected[i]) <= 1e-5 * bound, `${key}[${i}]`);
+    }
+  }
   view.dispose();
 });
 test('[CAR-S003] gate order, recovery, timing and restart', () => {

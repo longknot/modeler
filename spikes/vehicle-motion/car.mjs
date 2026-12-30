@@ -25,15 +25,18 @@ export function vehicle() {
     if (!sections.has(key)) {
       const id = `RECT${sections.size}`;
       const corners = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
+        // Outward corner normals keep the wall winding stable under rotation.
+        [-1, -1, -135],
+        [1, -1, -45],
+        [1, 1, 45],
+        [-1, 1, 135],
       ];
       sections.set(key, [
         id,
         `rule ${id} { ${corners
-          .map(([x, y]) => `VERTEX {x ${n((x * w) / 2)} y ${n((y * h) / 2)}}`)
+          .map(
+            ([x, y, angle]) => `VERTEX {x ${n((x * w) / 2)} y ${n((y * h) / 2)} rz ${angle} ry 90}`,
+          )
           .join(' ')} CLOSE CAP }`,
       ]);
     }
@@ -156,7 +159,7 @@ param live quaternion Orientation
 param live float Steer = 0 [-45,45]
 param live float Spin = 0 [-361,361]
 ${wheels.map((_, i) => `param live float Drop${i} = -.32 [-.6,0]`).join('\n')}
-rule SCENE { RALLY {s .01 x $X y $Y z $Z q $Orientation} }
+rule SCENE { RALLY {x $X y $Y z $Z q $Orientation} }
 rule RALLY {
  ANCHOR["nose"] {z -2}
  BODY {}

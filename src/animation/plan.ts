@@ -3,7 +3,14 @@ import { rootFrame } from '../evaluator/frame.js';
 import type { EvaluationRecording, NamedFrame } from '../evaluator/recording.js';
 import type { GeometryBuffers, GeometryOptions } from '../geometry/index.js';
 import type { CameraPose, CommandStream, Frame, Light, LiveValue, SceneDef } from '../ir/index.js';
-import { ProgramAnalysis, finiteBounds, maxScale, minScale, trackBounds } from './analysis.js';
+import {
+  ProgramAnalysis,
+  finiteBounds,
+  maxScale,
+  minScale,
+  positionSafe,
+  trackBounds,
+} from './analysis.js';
 import { cameraTargetIsSafe } from './camera-proof.js';
 import { IDENTITY_MATRIX, poseMatrix, preparePrograms, samplePrograms } from './program.js';
 import type { FrameProgram } from './program.js';
@@ -91,12 +98,7 @@ export function createAnimationPlan(
         property.kind === 'axis-range' ? [Math.abs(property.min), Math.abs(property.max)] : [],
       ) ?? []),
     );
-    // Float32 palette/local storage followed by cancellation can exceed the
-    // reference's absolute tolerance even when all values are finite. Bound
-    // the sum of absolute terms, with headroom for coefficient, dot-product
-    // and final-output rounding. Large-coordinate cases stay on the oracle.
-    const absoluteTerms = bounds.position + maxScale(bounds) * extent * Math.sqrt(3);
-    if (8 * 2 ** -24 * (absoluteTerms + 1) > 1e-5) return null;
+    if (!positionSafe(bounds.position, maxScale(bounds) * extent * Math.sqrt(3))) return null;
     let bone = bindings.get(program);
     if (bone === undefined) {
       bone = outputs.length + 1;
