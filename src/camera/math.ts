@@ -85,7 +85,11 @@ export function eyePosition(camera: CameraView): Vec3 {
 }
 
 export function lookAt(eye: Vec3, target: Vec3, up: Vec3): Float32Array {
-  const forward = normalize(subtract(target, eye)) ?? [0, 0, 0];
+  return lookAlong(eye, subtract(target, eye), up);
+}
+
+function lookAlong(eye: Vec3, direction: Vec3, up: Vec3): Float32Array {
+  const forward = normalize(direction) ?? [0, 0, 0];
   const side = normalize(cross(forward, up)) ?? [0, 0, 0];
   const correctedUp = cross(side, forward);
   return Float32Array.from([
@@ -196,6 +200,20 @@ export function cameraPoseFrame(
   };
 }
 
+/** Direct host poses are already normalized. Avoid adding a unit step to a distant eye. */
+export function worldCameraFrame(pose: CameraPose, camera: CameraView, aspect: number) {
+  const view = lookAlong(
+    pose.position,
+    rotateVector(pose.orientation, [0, 0, 1]),
+    rotateVector(pose.orientation, [0, 1, 0]),
+  );
+  const projection = perspective(camera.fov, aspect, camera.near, camera.far);
+  return {
+    viewProjection: multiplyMat4(projection, view),
+    cameraPosition: [...pose.position] as Vec3,
+  };
+}
+
 export function sceneCameraFrame(
   pose: CameraPose,
   camera: CameraView,
@@ -249,8 +267,9 @@ function orbitRotation(camera: CameraView): Quat {
   return rotation;
 }
 
-function composeCameraPose(pose: CameraPose, camera: CameraView): CameraPose {
+export function composeCameraPose(base: CameraPose | null, camera: CameraView): CameraPose {
   const pan = storedPan(camera);
+  const pose = base ?? hostPose(camera);
   const pivot = pose.target ?? camera.target;
   if (!pivot.every(Number.isFinite)) {
     throw new CameraError('CAM-E002', 'Camera orbit pivot has a non-finite position');

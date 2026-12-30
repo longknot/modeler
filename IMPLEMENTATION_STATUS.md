@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Programmatic camera — 2026-12-30
+
+- SPEC-1360 and SPEC-0100 add setCamera, clearCamera and getCameraPose
+  on both view factories. Use a world position with target and optional
+  up, or with an XYZW orientation (+Z forward, +Y up). The package root
+  exports CameraInput and CameraPose. See the JavaScript camera section
+  in README.md for a batched chase camera.
+- The absolute override persists across compile and suspends orbit, pan
+  and zoom. Clear restores the current underlying pose and saved offsets.
+  Reset also clears offsets and FOV. getCamera still reports controls and
+  lens. All main frame paths, queries and PNG use the same camera.
+- Independent reviews passed. npm run check (1,504 passed, 21 skipped)
+  and workspace traceability passed. Native Chrome verified synchronous
+  and async WebGL2 and WebGPU raster via scripts/interactive-browser.mjs.
+  Separate smoke checks verified path-traced PNG, TypeScript consumers,
+  2,048 look-at round trips and 700 batched Dustline updates with a single
+  mesh upload. The demo itself still owns its custom camera and renderer.
+- No package release, shader ABI or MDG changes. No open API decisions.
+  Consider the projection settings separately before migrating Dustline.
+  Preserve the two unrelated untracked spikes.
+
+## Historical handovers
+
 ### Dustline roadside reflectors — 2026-12-30
 
 - CAR-S005 fixes z-fighting in the vehicle spike. The shaft and reflector
@@ -18,8 +41,6 @@
   build. The local demo and comparison captures are in `../outputs`.
   No further post changes pending. The two unrelated untracked spikes
   remain untouched.
-
-## Historical handovers
 
 ### World-space rigid motion — 2026-12-30
 

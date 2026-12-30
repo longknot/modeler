@@ -7,11 +7,13 @@ import {
   type CameraView,
   DEFAULT_FOV,
   cameraFrame,
+  composeCameraPose,
   copyCamera,
   createDefaultCamera,
   orbitCamera,
   panCamera,
   sceneCameraFrame,
+  worldCameraFrame,
   zoomCamera,
 } from '../camera/index.js';
 import type { Vec3 } from '../camera/types.js';
@@ -24,7 +26,7 @@ import { buildGeometry, joinGeometry } from '../geometry/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
 import { initialize, initialized } from '../geometry/solids/manifold.js';
-import type { CameraPose, CommandStream, SceneDef } from '../ir/index.js';
+import type { CommandStream, CameraPose as SceneCameraPose, SceneDef } from '../ir/index.js';
 import {
   type ModuleResolver,
   type ParamDef,
@@ -33,13 +35,14 @@ import {
   lowerProgram,
   parse,
 } from '../language/index.js';
-import { readQuaternion } from '../math/quaternions.js';
+import { normalizeQuat, readQuaternion } from '../math/quaternions.js';
 import { MeshError, type MeshResources, snapshotMeshResources } from '../meshes/index.js';
 import { boneCapacity } from '../render/bones.js';
 import { createWebGL2Backend } from '../render/index.js';
 import type { RenderBackend, RenderFrame, RenderLight } from '../render/index.js';
 import { assertMaterialSupport } from '../render/validation.js';
 import { tryWebGPUBackend, validateWebGPUOptions } from '../render/webgpu.js';
+import { readCamera } from './camera.js';
 import { ModelerError } from './errors.js';
 import { Projection, hitPlane } from './projection.js';
 import { createMulberry32 } from './rng.js';
@@ -48,6 +51,8 @@ import type { ShaderUniforms, WorldPlane } from './types.js';
 import type {
   AsyncModelerOptions,
   AsyncModelerView,
+  CameraInput,
+  CameraPose,
   CompileGeometryOptions,
   CompileGeometryResult,
   CompileResult,
@@ -96,7 +101,7 @@ interface CompiledState {
   readonly buffers: GeometryBuffers;
   readonly geometryKey: string;
   readonly lights: readonly RenderLight[];
-  readonly camera: CameraPose | null;
+  readonly camera: SceneCameraPose | null;
   readonly params: readonly ParamDef[];
   readonly presets: readonly PresetDef[];
 }
@@ -209,6 +214,7 @@ class ModelerViewImpl implements ModelerView {
   private readonly scheduler: Scheduler;
   private readonly progressCallbacks = new Set<(current: number, total: number) => void>();
   private fovOverride: number | undefined;
+  private cameraOverride: CameraPose | null = null;
   private camera: CameraView = createDefaultCamera();
   private viewport: readonly [number, number] = [1, 1];
   private params: Params;
@@ -595,6 +601,47 @@ class ModelerViewImpl implements ModelerView {
     return hitPlane(this.screenRay(x, y), plane);
   }
 
+  setCamera(input: CameraInput): void {
+    this.assertActive();
+    this.changeCamera(readCamera(input));
+  }
+
+  clearCamera(): void {
+    this.assertActive();
+    if (this.cameraOverride) this.changeCamera(null);
+  }
+
+  private changeCamera(pose: CameraPose | null, reset = false): void {
+    const previous = this.cameraOverride;
+    const controls = this.camera;
+    const lens = this.fovOverride;
+    this.cameraOverride = pose;
+    if (reset) {
+      this.camera = createDefaultCamera();
+      this.fovOverride = undefined;
+    }
+    try {
+      this.renderCamera();
+    } catch (error) {
+      this.cameraOverride = previous;
+      this.camera = controls;
+      this.fovOverride = lens;
+      throw error;
+    }
+  }
+
+  getCameraPose(): CameraPose {
+    this.assertActive();
+    const pose = this.cameraOverride;
+    if (pose) return { position: [...pose.position], orientation: [...pose.orientation] };
+    this.resolvePose();
+    const { position, orientation } = composeCameraPose(this.compiled?.camera ?? null, this.camera);
+    return {
+      position: [...position],
+      orientation: normalizeQuat(orientation) ?? failure('API-E004', 'Invalid camera orientation'),
+    };
+  }
+
   getCamera(): CameraView {
     this.assertActive();
     return copyCamera(this.effectiveCamera());
@@ -602,12 +649,14 @@ class ModelerViewImpl implements ModelerView {
 
   orbit(dx: number, dy: number): void {
     this.assertActive();
+    if (this.cameraOverride) return;
     this.camera = orbitCamera(this.camera, dx, dy);
     this.renderCamera();
   }
 
   pan(dx: number, dy: number): void {
     this.assertActive();
+    if (this.cameraOverride) return;
     this.resolvePose();
     this.camera = panCamera(
       this.effectiveCamera(),
@@ -621,15 +670,14 @@ class ModelerViewImpl implements ModelerView {
 
   zoom(delta: number): void {
     this.assertActive();
+    if (this.cameraOverride) return;
     this.camera = zoomCamera(this.camera, delta);
     this.renderCamera();
   }
 
   resetCamera(): void {
     this.assertActive();
-    this.fovOverride = undefined;
-    this.camera = createDefaultCamera();
-    this.renderCamera();
+    this.changeCamera(null, true);
   }
 
   resize(width: number, height: number, dpr = 1): void {
@@ -735,10 +783,12 @@ class ModelerViewImpl implements ModelerView {
   }
 
   private cameraForFrame(aspect: number, compiled: CompiledState | null) {
+    const lens = this.effectiveCamera(compiled);
+    if (this.cameraOverride) return worldCameraFrame(this.cameraOverride, lens, aspect);
     const sceneCamera = compiled?.camera ?? null;
     return sceneCamera === null
-      ? cameraFrame(this.effectiveCamera(compiled), aspect)
-      : sceneCameraFrame(sceneCamera, this.effectiveCamera(compiled), aspect);
+      ? cameraFrame(lens, aspect)
+      : sceneCameraFrame(sceneCamera, lens, aspect);
   }
 
   private frame(aspect = this.aspect(), compiled = this.compiled): RenderFrame {

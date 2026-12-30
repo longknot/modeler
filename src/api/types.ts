@@ -3,7 +3,7 @@ import type { CameraView, Vec3 } from '../camera/types.js';
 import type { FontResources } from '../fonts/types.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
-import type { LiveValue, ParamValue } from '../ir/types.js';
+import type { LiveValue, ParamValue, Quat } from '../ir/types.js';
 import type { ModuleResolver } from '../language/index.js';
 import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
@@ -31,6 +31,20 @@ export type AsyncModelerOptions = Omit<
 export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
 
 export type ShaderUniforms = Readonly<Record<string, number | boolean | readonly number[]>>;
+/** Absolute world pose. Local +Z is forward and +Y is up. */
+export interface CameraPose {
+  readonly position: Vec3;
+  readonly orientation: Quat;
+}
+export type CameraInput =
+  | {
+      readonly position: Vec3;
+      readonly target: Vec3;
+      readonly up?: Vec3;
+      readonly orientation?: never;
+    }
+  | (CameraPose & { readonly target?: never; readonly up?: never });
+
 export interface ScreenPoint {
   readonly x: number;
   readonly y: number;
@@ -136,6 +150,13 @@ export interface ModelerView {
   screenRay(x: number, y: number): ScreenRay;
   /** Intersect a forward ray with dot(normal, world) + offset = 0. */
   unprojectToPlane(x: number, y: number, plane: WorldPlane): Vec3 | null;
+  /** Absolute pose override. Suspends orbit, pan and zoom until cleared or reset. */
+  setCamera(input: CameraInput): void;
+  /** Resume the current scene camera and saved interaction offsets. */
+  clearCamera(): void;
+  /** Detached resolved world pose, including any pending live edits. */
+  getCameraPose(): CameraPose;
+  /** Orbit interaction state and current lens. */
   getCamera(): CameraView;
   orbit(dx: number, dy: number): void;
   /** Pan by fractional viewport extents, positive right/down. */

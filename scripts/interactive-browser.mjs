@@ -68,6 +68,16 @@ await withBrowser(async ({ browser, url }) => {
         view.setUniforms({ clock: 0.25, dark: false });
       });
       const after = await read([191, 64, 0]);
+      // [CAM-R051] Aim away, then recover the authored framing from an offset eye.
+      view.setCamera({ position: [0, 1, -4], orientation: [0, 1, 0, 0] });
+      if (view.project([0, 1, 0]) !== null) throw Error('Point behind eye projected');
+      view.setCamera({ position: [2, 1, -4], target: [0, 1, 0] });
+      const ray = view.screenRay(160, 80);
+      if (ray.origin[0] !== 2 || Math.abs(ray.direction[0] + 1 / Math.sqrt(5)) > 1e-6)
+        throw Error('Override ray mismatch');
+      await read([191, 64, 0]);
+      view.clearCamera();
+      if (view.getCameraPose().position[0] !== 0) throw Error('Camera override persisted');
       view.dispose();
       element.remove();
       return { before, after };

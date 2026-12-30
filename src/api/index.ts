@@ -9,6 +9,8 @@ export type {
   Anchor,
   AsyncModelerOptions,
   AsyncModelerView,
+  CameraInput,
+  CameraPose,
   CameraView,
   CompileGeometryOptions,
   CompileGeometryResult,

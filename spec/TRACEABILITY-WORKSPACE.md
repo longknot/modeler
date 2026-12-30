@@ -211,6 +211,11 @@
 | CAM-R045 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | CAM-R046 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | CAM-R047 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
+| CAM-R048 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
+| CAM-R049 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
+| CAM-R050 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
+| CAM-R051 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
+| CAM-R052 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
 | EVAL-R001 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/determinism.test.ts` |
 | EVAL-R002 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/selectors.test.ts` |
 | EVAL-R003 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/traversal.test.ts` |

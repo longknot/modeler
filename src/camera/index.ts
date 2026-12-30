@@ -12,6 +12,8 @@ export {
   PITCH_LIMIT,
   cameraFrame,
   cameraPoseFrame,
+  composeCameraPose,
+  worldCameraFrame,
   sceneCameraFrame,
   clamp,
   copyCamera,

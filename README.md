@@ -373,6 +373,47 @@ Use `bindings` to map parameter names and `onMove` to update a HUD. Set
 `view.setFov(84)` overrides it until `resetCamera()` or successful compilation.
 `getCamera().fov` remains in radians. The default is 40 degrees.
 
+### Control the camera from JavaScript
+
+Both `createModeler()` and `createModelerAsync()` views accept a world-space
+camera through `setCamera()`. No MDG camera declaration is required. This
+example follows a vehicle along a straight road heading toward −Z. It
+updates the vehicle and camera together in a single draw.
+
+```ts
+view.batch(() => {
+  view.setLiveParams(vehiclePose);
+  view.setCamera({
+    position: [x, y + 3, z + 8],
+    target: [x, y + 1, z - 5],
+  });
+});
+```
+
+The optional `up` hint defaults to +Y. When looking straight up or down,
+the default switches to +Z. For a banked view, provide a nonparallel
+`up` vector or use a world-space XYZW quaternion instead of a target.
+
+```ts
+// Local +Z points forward and +Y points up. This rotation faces world −Z.
+view.setCamera({ position: [0, 2, 8], orientation: [0, 1, 0, 0] });
+const saved = view.getCameraPose();
+view.clearCamera();  // Resume the current scene camera and saved controls.
+view.setCamera(saved);
+```
+
+`getCameraPose()` returns a copy of the effective position and unit
+orientation, including authored motion and any active interaction.
+`getCamera()` still reports orbit controls and the lens. The package exports
+`CameraInput` and `CameraPose` for TypeScript consumers.
+
+The override persists across compilation, playback and resizing. Orbit, pan
+and zoom are ignored while it is active. The scene keeps advancing underneath.
+`clearCamera()` preserves the field of view and prior controls. `resetCamera()`
+also resets the controls and lens. Projection, picking and PNG capture all
+use the active camera. Invalid inputs such as a coincident eye and target
+or a zero quaternion raise `API-E004` and leave the previous pose in place.
+
 ### Attach game data to a placement
 
 Put a quoted label after an invocation to expose its world pose. A label

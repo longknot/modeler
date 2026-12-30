@@ -11,6 +11,10 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1360 adds CameraInput and CameraPose to root exports. It extends
+API-R018 and API-R021 with a per-view absolute camera override, including
+interaction precedence, reset and the effective world pose query.
+
 SPEC-1300 extends ModelerView with project, screenRay, unprojectToPlane and
 setUniforms. ModelerOptions and AsyncModelerOptions accept uniforms. Export
 ScreenPoint, ScreenRay, WorldPlane and ShaderUniforms under that contract.
@@ -414,6 +418,9 @@ export interface ModelerView {
   getLiveParams(): Readonly<Record<string, LiveValue>>;
   setFov(degrees: number): void;
   getCamera(): CameraView;
+  setCamera(input: CameraInput): void;
+  clearCamera(): void;
+  getCameraPose(): CameraPose;
   project(point: Vec3): ScreenPoint | null;
   screenRay(x: number, y: number): ScreenRay;
   unprojectToPlane(x: number, y: number, plane: WorldPlane): Vec3 | null;
@@ -925,6 +932,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Approved programmatic camera methods and root types under SPEC-1360 after independent and self-review under ADR-0009 to support direct host control.
 
 - 2026-12-30 — Align with SPEC-1060 live quaternion parameters for externally driven rigid rotations.
 

@@ -7,6 +7,8 @@ export {
   type Anchor,
   type AsyncModelerOptions,
   type AsyncModelerView,
+  type CameraInput,
+  type CameraPose,
   type CameraView,
   type CompileGeometryOptions,
   type CompileGeometryResult,
