@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dustline • Red Mesa Circuit</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#35262d;color:#fff9e9;font:700 14px Arial,Helvetica,sans-serif;user-select:none;touch-action:none}
+main{position:fixed;inset:0;overflow:hidden;--edge:clamp(22px,3.3vw,60px);--gold:#ffcb3d}
+#scene,.shade{position:absolute;width:100%;height:100%;inset:0}
+.shade{pointer-events:none;background:linear-gradient(#1b182953,transparent 19%,transparent 68%,#180f1a99),radial-gradient(ellipse at center,transparent 50%,#210c2429)}
+svg{width:1.55em;height:1.55em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+header{position:absolute;top:clamp(20px,4.7vh,46px);left:var(--edge);right:var(--edge);display:flex;align-items:center;justify-content:space-between}
+.brand{filter:drop-shadow(0 2px 6px #42263f48)}
+h1{font:bold  clamp(25px,2.7vw,46px)/.91 Arial,sans-serif;letter-spacing:-.055em;transform:skew(-13deg);margin:0;display:flex;gap:.03em;align-items:center;-webkit-text-stroke:.052em}
+h1 i{width:.18em;height:.73em;background:#fa602c;margin-right:.05em}
+h1 i:nth-child(2){background:#ff953a}h1 i:nth-child(3){background:var(--gold);margin-right:.16em}
+.brand small{display:block;font-size:clamp(9px,.83vw,14px);letter-spacing:.31em;margin-top:8px;color:#fff7d9}
+nav,.stats,.readout,.keys,.keys span,.stats>div,.row,.pad{display:flex;align-items:center}
+nav{gap:10px}
+button{color:inherit;cursor:pointer;background:#201c28a8;border:1px solid #fff4d756;padding:0;display:grid;place-items:center;width:45px;height:45px;border-radius:50%;font:inherit;touch-action:none}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(hover:hover){button:hover{background:#27202beb;border-color:#fff}}
+button:active,button.held{background:var(--gold);color:#322122}
+.stats{position:absolute;left:50%;transform:translateX(-50%);gap:clamp(16px,2.1vw,38px);text-shadow:0 1px 5px #34233180}
+.stats>div{gap:12px}
+.stats svg{font-size:17px;color:var(--gold);filter:drop-shadow(0 1px 3px #4e253573)}
+.stats>i{height:34px;width:1px;background:#ffffff69}
+.stats small{display:block;text-transform:uppercase;font-size:10px;letter-spacing:.18em;line-height:1.4;margin-bottom:3px}
+.stats strong{font:bold italic clamp(20px,1.8vw,30px)/1 Arial;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats em{font-size:.77em;opacity:.77}
+#waypoint{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);filter:drop-shadow(0 2px 4px #52262577);pointer-events:none}
+#waypoint b{font:bold italic 19px Arial;display:flex;align-items:center;gap:6px;letter-spacing:-.03em}
+#waypoint b svg{width:19px;color:var(--gold)}
+#waypoint i{display:block;background:var(--gold);width:24px;height:14px;clip-path:polygon(0 0,50% 40%,100% 0,100% 42%,50% 100%,0 42%)}
+#dash{position:absolute;bottom:6%;left:var(--edge);filter:drop-shadow(0 2px 5px #441c2c52)}
+.readout{align-items:flex-end;gap:13px;margin:0 0 12px 5px}
+#speed{font:bold clamp(66px,6.6vw,120px)/.78 Arial;letter-spacing:-.065em;transform:skew(-12deg);-webkit-text-stroke:.041em}
+#speed i{opacity:.42;font:inherit}
+.gearbox{font-style:italic;display:grid;justify-items:center;gap:6px;letter-spacing:.05em;font-size:13px}
+#gear{background:var(--gold);color:#352231;transform:skew(-12deg);font:900 20px/1.26 Arial;border-radius:3px;padding:0 8px}
+#rev{height:9px;display:flex;gap:3px;transform:skew(-19deg)}
+#rev i{flex:1;background:#fff2dd55}#rev .on{background:var(--gold)}#rev i:nth-last-child(-n+3){background:#ff693caa}#rev .on:nth-last-child(-n+3){background:#ff5424}
+#map{position:absolute;right:var(--edge);bottom:5%;width:clamp(136px,min(15.7vw,24vh),238px);aspect-ratio:1;border-radius:50%;box-shadow:0 2px 20px #2e122e33}
+.keys{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);gap:24px;font-size:11px;letter-spacing:.11em;text-shadow:0 1px 4px #421c22;white-space:nowrap;transition:opacity .45s}
+.keys span{gap:4px}kbd{font:700 12px Arial;letter-spacing:normal;padding:5px 7px;min-width:25px;border:1px solid #fff7e794;border-bottom-width:2px;background:#2c1f2c77;border-radius:5px;text-align:center}kbd:last-child{margin-right:5px}
+#toast{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);text-align:center;text-transform:uppercase;color:#fff6dc;font-size:19px;font-style:italic;text-shadow:0 2px 6px #39172a;letter-spacing:.07em}
+#touch{display:none;position:absolute;left:4%;right:4%;bottom:max(4%,env(safe-area-inset-bottom));justify-content:space-between;align-items:end}
+.pad{gap:8px}.pad button{width:clamp(54px,8vw,78px);height:clamp(54px,8vw,78px);border-radius:20px;font-size:18px}
+.pad button[data-key=w]{height:clamp(78px,11vw,100px);color:var(--gold)}
+.pad button.held{color:#29212d}
+.pad button[data-key=w].held{color:#29212d}
+dialog{background:#241c28ee;border:1px solid #fff2d13d;border-radius:18px;box-shadow:0 20px 70px #10071f55;color:inherit;width:min(380px,92vw);text-align:center;padding:32px}
+dialog::backdrop{background:#24172673;backdrop-filter:blur(5px)}
+dialog h2{font:bold italic 36px Arial;letter-spacing:-.04em;margin:12px 0}
+dialog p{line-height:1.6;color:#e3cfc6;font-weight:400;margin:12px 0 22px}
+dialog button{width:100%;border-radius:8px;margin:9px 0 0}
+dialog small{letter-spacing:.22em;color:var(--gold)}
+dialog button.primary{background:var(--gold);color:#301e25;border:0}
+dialog button.primary:hover{background:#ffe58a}
+#error:not(:empty){position:absolute;top:40%;left:10%;width:80%;background:#281c28;padding:20px;white-space:pre-wrap}
+[hidden]{display:none!important}
+@media(max-width:850px){nav{gap:6px}nav button{width:39px;height:39px}.stats>div{gap:7px}.stats{gap:12px}.stats svg{font-size:14px}.keys{gap:11px;font-size:10px}.keys kbd{padding:4px;min-width:20px}.keys .optional{display:none}}
+@media(pointer:coarse),(max-width:680px){
+ #touch{display:flex}.keys{display:none}#dash{bottom:calc(6% + 84px)}#map{bottom:calc(6% + 84px);width:116px}#speed{font-size:54px}.gearbox{font-size:10px}#gear{font-size:15px}
+}
+@media(max-width:680px){
+ main{--edge:17px}header{top:max(20px,env(safe-area-inset-top))}h1{font-size:23px}
+ .brand small{font-size:8px;margin-top:6px;letter-spacing:.275em}
+ .stats{top:60px;justify-content:space-between;width:100%}.stats>i{display:none}
+ .stats strong{font-size:19px}.stats small{font-size:9px}
+ #toast{bottom:19%;font-size:14px}#waypoint b{font-size:16px}
+}
+@media(max-height:520px){
+ header{top:12px}.brand small{display:none}#touch{bottom:11px}.pad button{width:49px;height:49px}.pad button[data-key=w]{height:58px}
+ #toast{bottom:6%;font-size:14px}#map{width:86px;bottom:80px}#dash{bottom:80px}#speed{font-size:42px}
+ .readout{margin-bottom:6px}#rev{height:5px}
+ dialog{padding:12px 24px}dialog p{margin:5px 0}dialog h2{font-size:24px;margin:6px}
+}
+</style>
+<main>
+<canvas id="scene" aria-label="Red Mesa rally circuit"></canvas><div class="shade"></div>
+<header>
+<div class="brand"><h1><i></i><i></i><i></i>DUSTLINE</h1><small>RED MESA CIRCUIT</small></div>
+<div class="stats">
+<div><svg viewBox="0 0 24 24"><path d="M4 21V4l5-1 6 2 6-1v11l-6 1-6-2-5 1"/><path fill="currentColor" stroke="none" d="M4 4l5-1v5.5l-5 1zM9 8.5l6 2V16l-6-2zM15 5l6-1v5.5l-6 1z"/></svg><div><small>Checkpoint</small><strong id="score"></strong></div></div><i></i>
+<div><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m-2 0v4m0 8 3-4m3-2 2-2"/></svg><div><small>Lap time</small><strong id="timer">00:00.00</strong></div></div>
+</div>
+<nav>
+<button id="sound" title="Sound (M)" aria-label="Toggle sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="camera" title="Change camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="pause" title="Pause (Esc)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" stroke-linecap="butt"/></svg></button>
+</nav>
+</header>
+<div id="waypoint"><b><svg viewBox="0 0 24 24"><path d="M5 22V3l6-1 4 2 6-1v11l-6 1-4-2-6 1" fill="currentColor"/></svg><span></span></b><i></i></div>
+<div id="dash"><div class="readout"><strong id="speed">0</strong><div class="gearbox"><b id="gear">N</b>KM/H</div></div><div id="rev"></div></div>
+<canvas id="map" width="460" height="460" aria-label="Route map"></canvas>
+<div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> DRIVE</span><span><kbd>SPACE</kbd> BRAKE</span><span class="optional"><kbd>R</kbd> RESET</span></div>
+<div id="touch">
+<div class="pad"><button data-key="a" aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button><button data-key="d" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button></div>
+<div class="pad"><button data-key="s" aria-label="Brake or reverse"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 10v4m4-4v4m4-4v4"/></svg></button><button data-key="w" aria-label="Throttle"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 6v12m4-12v12"/></svg></button></div>
+</div>
+<div id="toast" role="status"></div><div id="error" role="alert"></div>
+<dialog><small>RED MESA CIRCUIT</small><h2>PAUSED</h2><p></p><button id="resume" class="primary">Resume drive</button><button id="recover">Return to last checkpoint</button><button id="restart">Restart lap</button></dialog>
+</main>
+<script>/* bundle */</script>
+</html>

@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Dustline vehicle motion experiment — 2026-12-30
+
+- `spikes/vehicle-motion` is an isolated SPA using the existing SPEC-1060
+  API. Build with `node spikes/vehicle-motion/build.mjs` after the library
+  build. The standalone file is `../outputs/dustline.html`.
+- Four wheel contacts sample the rendered height grid at 120 Hz. The
+  simulator feeds a live quaternion and scalar pose patch to one retained
+  MDG vehicle. The host WebGL2 backend renders the car and landscape.
+  Use the 0.01 root scale for the course extent and convert anchor positions
+  and GPU positions back to metres. Metre-sized bounds fail strict retention.
+- Four CPU checks and native Chrome passed. A straight launch gave 1.98 s
+  of continuous flight, a driven lap hit all 14 gates and the anchor matched
+  through landing with one upload. A separate offline Chromium check loaded
+  only the local file. Independent spec and conformance reviews passed.
+  npm run check passed (1,492 passed, 21 skipped). The rebuilt HTML
+  matched the tested standalone file byte for byte.
+- No production API or package changes. Scenery is passable and grip is
+  approximate. No open binding decisions. Evaluate camera occlusion and
+  obstacle collisions before considering a gallery or showcase version.
+  Leave the two previously untracked spikes alone.
+
+## Historical handovers
+
 ### Live quaternion poses — 2026-12-30
 
 - SPEC-1060 adds programmatic rigid rotations. Declare
@@ -26,8 +49,6 @@
 - No open decisions on the binding. A possible next experiment is to
   feed a vehicle simulation's position and orientation into one live patch
   and compare grounded, airborne and landing poses against its anchors.
-
-## Historical handovers
 
 ### Prepared animation replay — 2026-12-30
 
