@@ -5,6 +5,26 @@
 
 ## Handover
 
+### npm release 0.6.0 — 2026-12-30
+
+- Synchronized the manifest, both root lockfile entries and exported
+  VERSION under API-R001 and SPEC-0810. No dependency or spike changes.
+- Independent spec and conformance reviews passed. On Node 24, npm run
+  check passed (1,552 passed, 21 skipped). npm run test:package verified
+  the installed archive, five ESM imports, both strict consumer type
+  checks, and both browser scripts in Chromium with SwiftShader. A
+  displaced surface returned the same position for a projected anchor,
+  raycast and closestPoint in the installed 0.6.0 package.
+- Verified archive SHA256
+  `ffda8f577c167a728722914077f573622942953a7066b7831693aaa55095a037`.
+- Published 0.6.0 to npm as latest. The registry integrity and downloaded
+  archive matched. Local release commit only. Next work is the Dustline
+  showcase and shared playground model.
+- Keep geometry buffer emission and generalized anchor capture deferred.
+  Consumers handling scalar live parameters should narrow quaternion values.
+
+## Historical handovers
+
 ### Static scene startup — 2026-12-30
 
 - SPEC-1430 adds headless captureProjectionTargets and optional success
@@ -25,8 +45,6 @@
   further, profile geometry emission and allocations on a quiet machine.
   No open verification issues. Keep unrelated surface-displacement and
   transform-preparation spikes intact. Local commit only.
-
-## Historical handovers
 
 ### Dustline MDG edition — 2026-12-30
 

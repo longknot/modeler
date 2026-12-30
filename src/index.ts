@@ -42,7 +42,7 @@ export {
 export { ExportError, exportGLB } from './export/index.js';
 export { RenderError } from './render/index.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 export type { GeometryBuffers, AnalyticPrimitive, BallPrimitive } from './geometry/index.js';
 
