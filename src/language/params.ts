@@ -1,13 +1,14 @@
-import type { SourceRef } from '../ir/index.js';
+import type { ParamValue, SourceRef } from '../ir/index.js';
+import { readQuaternion } from '../math/quaternions.js';
 import type { Param, ParamLiteral, Preset } from './ast.js';
 import type { Span } from './token.js';
 
-export type ParamValue = number | boolean | string;
+export type { ParamValue } from '../ir/types.js';
 
 export interface ParamDef {
   readonly live?: true;
   readonly name: string;
-  readonly type: 'int' | 'float' | 'bool' | 'enum';
+  readonly type: 'int' | 'float' | 'bool' | 'enum' | 'quaternion';
   readonly defaultValue: ParamValue;
   readonly min: number | null;
   readonly max: number | null;
@@ -39,7 +40,7 @@ type Checked<T> =
   | { readonly ok: true; readonly value: T; readonly diagnostic: null }
   | { readonly ok: false; readonly value: null; readonly diagnostic: ParamDiagnostic };
 
-const PARAM_TYPES = new Set(['int', 'float', 'bool', 'enum']);
+const PARAM_TYPES = new Set(['int', 'float', 'bool', 'enum', 'quaternion']);
 
 function ok<T>(value: T): Checked<T> {
   return { ok: true, value, diagnostic: null };
@@ -70,6 +71,12 @@ function checkTypedValue(
   span: Span | undefined,
   unknownCode: string,
 ): Checked<ParamValue> {
+  if (type === 'quaternion') {
+    const rotation = readQuaternion(value);
+    return rotation
+      ? ok(rotation)
+      : fail(unknownCode, 'Expected a nondegenerate XYZW quaternion', span);
+  }
   if (type === 'int') {
     if (!isFiniteNumber(value) || !Number.isInteger(value)) {
       return fail(unknownCode, 'Expected an integer parameter value', span);
@@ -114,6 +121,26 @@ export function validateParamDeclaration(decl: Param): Checked<ParamDef> {
     return fail('PARAM-E001', `Unknown parameter type "${decl.paramType}"`, decl.span);
   }
   const type = decl.paramType as ParamDef['type'];
+  if (type === 'quaternion') {
+    if (
+      !decl.live ||
+      decl.defaultValue !== null ||
+      decl.min !== null ||
+      decl.max !== null ||
+      decl.items !== null
+    )
+      return fail('PARAM-E001', 'Expected param live quaternion NAME', decl.span);
+    return ok({
+      name: decl.name,
+      type,
+      live: true,
+      defaultValue: [0, 0, 0, 1],
+      min: null,
+      max: null,
+      items: null,
+    });
+  }
+  if (!decl.defaultValue) return fail('PARAM-E001', 'Missing parameter default', decl.span);
   if (decl.live && ((type !== 'int' && type !== 'float') || decl.min === null || decl.max === null))
     return fail(
       'PARAM-E001',

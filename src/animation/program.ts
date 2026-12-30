@@ -1,11 +1,12 @@
 import {
+  applyRotation,
   applyTrackFrame,
   applyTransformValue,
   cloneFrame,
   unitOrientation,
 } from '../evaluator/frame.js';
 import type { MutableFrame } from '../evaluator/frame.js';
-import type { Frame, Transform } from '../ir/index.js';
+import { type Frame, type LiveValue, type Transform, isQuaternionTransform } from '../ir/types.js';
 import { toRadians } from '../language/units.js';
 import { normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { sampleTrack } from './tracks.js';
@@ -68,7 +69,7 @@ export function samplePrograms(
   { steps, outputs }: PreparedPrograms,
   t: number,
   connections?: ReadonlySet<Track>,
-  liveValues?: ReadonlyMap<string, number>,
+  liveValues?: ReadonlyMap<string, LiveValue>,
 ): readonly MutableFrame[] {
   // A missed link must also fail when its body emitted no geometry. Reuse
   // these checks across all retained outputs belonging to this sample.
@@ -89,15 +90,20 @@ export function samplePrograms(
     // Keep cloneFrame's normalization boundary even for a no-op track.
     if (reuse) frame.orientation = unitOrientation(frame.orientation);
     if (node.kind === 'transform') {
-      const { key, value, live } = node.transform;
-      const supplied = live && liveValues?.get(live.name);
-      const scalar =
-        supplied === undefined
-          ? value
-          : live?.angleMode
-            ? toRadians(supplied, null, live.angleMode)
-            : supplied;
-      applyTransformValue(frame, key, scalar);
+      if (isQuaternionTransform(node.transform)) {
+        const supplied = liveValues?.get(node.transform.live.name);
+        applyRotation(frame, typeof supplied === 'object' ? supplied : node.transform.value);
+      } else {
+        const { key, value, live } = node.transform;
+        const supplied = live && liveValues?.get(live.name);
+        const scalar =
+          typeof supplied !== 'number'
+            ? value
+            : live?.angleMode
+              ? toRadians(supplied, null, live.angleMode)
+              : supplied;
+        applyTransformValue(frame, key, scalar);
+      }
     } else {
       const track =
         node.kind === 'track'

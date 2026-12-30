@@ -19,6 +19,8 @@ export type {
   ManifoldLoader,
   ModelerView,
   ModuleResolver,
+  LiveValue,
+  Quaternion,
   ParamMetadata,
   ParamValue,
   Params,

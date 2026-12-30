@@ -1,6 +1,14 @@
 import type { FrameProgram } from '../animation/program.js';
 import { type SampleClock, type Track, trackVaries } from '../animation/tracks.js';
-import type { Frame, Quat, Shape, Transform, Vec3, Vec4 } from '../ir/index.js';
+import {
+  type Frame,
+  type Quat,
+  type Shape,
+  type Transform,
+  type Vec3,
+  type Vec4,
+  isQuaternionTransform,
+} from '../ir/types.js';
 import { type MaterialPatch, mergeMaterials, validateMaterialPatch } from '../materials/index.js';
 import { axisAngle, multiply, normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { fail } from './errors.js';
@@ -70,7 +78,13 @@ export function applyTransform(frame: MutableFrame, transform: Transform): void 
       transform,
     };
   }
-  applyTransformValue(frame, transform.key, transform.value);
+  if (isQuaternionTransform(transform)) applyRotation(frame, transform.value);
+  else applyTransformValue(frame, transform.key, transform.value);
+}
+
+/** Quaternion operands are normalized at binding and live patch boundaries. */
+export function applyRotation(frame: MutableFrame, rotation: Quat): void {
+  frame.orientation = unitOrientation(multiply(unitOrientation(frame.orientation), rotation));
 }
 
 export function applyTransformValue(frame: MutableFrame, key: string, value: number): void {
@@ -153,6 +167,7 @@ export function applyRepeatTransform(
     applyTransform(frame, transform);
     return;
   }
+  if (isQuaternionTransform(transform)) fail('PARAM-E005', 'Quaternion repeat increment');
   const value = transform.key === 's' ? transform.value ** (1 / total) : transform.value / total;
   applyTransform(frame, { ...transform, value });
 }

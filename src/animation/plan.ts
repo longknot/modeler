@@ -2,7 +2,7 @@ import { cameraFromSample, resolveCameraTarget, targetFromSample } from '../eval
 import { rootFrame } from '../evaluator/frame.js';
 import type { EvaluationRecording, NamedFrame } from '../evaluator/recording.js';
 import type { GeometryBuffers, GeometryOptions } from '../geometry/index.js';
-import type { CameraPose, CommandStream, Frame, Light, SceneDef } from '../ir/index.js';
+import type { CameraPose, CommandStream, Frame, Light, LiveValue, SceneDef } from '../ir/index.js';
 import { ProgramAnalysis, finiteBounds, maxScale, minScale, trackBounds } from './analysis.js';
 import { cameraTargetIsSafe } from './camera-proof.js';
 import { IDENTITY_MATRIX, poseMatrix, preparePrograms, samplePrograms } from './program.js';
@@ -21,7 +21,7 @@ export interface PlanSample {
 /** Private retained compiler output shared by all backends. Failure is diagnosed by the strict compiler. */
 export interface AnimationPlan {
   readonly kind: 'uniform' | 'bones';
-  sample(t: number, liveValues?: ReadonlyMap<string, number>): PlanSample;
+  sample(t: number, liveValues?: ReadonlyMap<string, LiveValue>): PlanSample;
 }
 
 export function createAnimationPlan(

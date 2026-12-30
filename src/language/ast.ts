@@ -302,7 +302,7 @@ export interface Param {
   readonly kind: 'param';
   readonly name: string;
   readonly paramType: string;
-  readonly defaultValue: ParamLiteral;
+  readonly defaultValue: ParamLiteral | null;
   readonly min: number | null;
   readonly max: number | null;
   readonly items: readonly string[] | null;

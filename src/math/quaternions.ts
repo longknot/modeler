@@ -53,6 +53,13 @@ export function fromBasis(right: Vec3, up: Vec3, forward: Vec3): [number, number
 
 export const ORIENTATION_EPSILON = 1e-12;
 
+/** Snapshot host tuples before normalization. Sparse arrays are invalid. */
+export function readQuaternion(value: unknown): [number, number, number, number] | null {
+  if (!Array.isArray(value) || value.length !== 4) return null;
+  for (let i = 0; i < 4; i++) if (!Object.hasOwn(value, i)) return null;
+  return normalizeQuat([value[0], value[1], value[2], value[3]]);
+}
+
 /** Normalize on use; magnitude carries no scale. Safe even for huge finite tuples. */
 export function normalizeQuat(q: Quat): [number, number, number, number] | null {
   if (!q.every(Number.isFinite)) return null;

@@ -4,7 +4,7 @@ title: Language Grammar
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # SPEC-0010 — Language Grammar
@@ -180,6 +180,9 @@ fallback/retained-animation semantics supplement the contracts below.
   scene directive. `COUNT` is an integer or `$name` reference.
 
 ## Grammar and Interface
+
+SPEC-1060 adds the complete single-line declaration `param live quaternion Name`
+and contextual shape transform `q $Name`. Existing rule calls named q remain valid.
 
 [SPEC-1320](1320-named-invocations.md) extends this contract. A spatial invocation can take a quoted label in square brackets before its transform body. Uppercase ANCHOR with a label is a standalone placement.
 
@@ -682,6 +685,8 @@ properties and numeric parameter references. Its grammar, MAT diagnostics and
 context rules are defined there; RGBA/weight transforms are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Align with SPEC-1060 live quaternion parameters for externally driven rigid rotations.
 
 - 2026-12-29 — Cross-reference SPEC-1320 named spatial invocations.
 

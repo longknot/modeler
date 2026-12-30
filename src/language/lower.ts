@@ -12,6 +12,7 @@ import type {
   Transform as IrTransform,
   IsoProperty,
   IsosurfaceDef,
+  ScalarTransform,
   SceneDef,
   Settings,
   SourceRef,
@@ -666,7 +667,7 @@ function collectParams(
           sourceId: id,
           message: `Module "${uri}": ${checked.diagnostic.message}`,
         });
-      for (const [name, value] of Object.entries(settings)) defaults.set(name, value);
+      for (const [name, value] of Object.entries(checked.value.values)) defaults.set(name, value);
     }
     for (const [i, def] of defs.entries()) {
       const value = defaults.get(def.name);
@@ -981,10 +982,40 @@ function lowerTransform(
   context: LowerContext,
   increment = false,
 ): IrTransform {
-  let live: IrTransform['live'];
+  let live: ScalarTransform['live'];
   let value = transform.value;
   if (transform.param !== undefined) {
     const def = context.bindings.live.get(transform.param);
+    if (transform.key === 'q' || def?.type === 'quaternion') {
+      const rotation = context.bindings.values[transform.param];
+      if (rotation === undefined)
+        failAt(
+          'PARAM-E003',
+          `Unknown parameter "${transform.param}"`,
+          transform.span,
+          context.sourceId,
+        );
+      if (
+        increment ||
+        transform.key !== 'q' ||
+        def?.type !== 'quaternion' ||
+        typeof rotation !== 'object'
+      )
+        failAt(
+          'PARAM-E005',
+          'Expected q followed by a live quaternion parameter',
+          transform.span,
+          context.sourceId,
+        );
+      return {
+        kind: 'transform',
+        key: 'q',
+        unit: null,
+        value: rotation,
+        live: { name: def.name },
+        source: toSourceRef(transform.span, context.sourceId),
+      };
+    }
     if (def && def.min !== null && def.max !== null) {
       const angleMode = ROTATION_KEYS.has(transform.key)
         ? (transform.unit ?? transform.paramAngleMode ?? 'degrees')

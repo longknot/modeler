@@ -33,6 +33,7 @@ import {
   lowerProgram,
   parse,
 } from '../language/index.js';
+import { readQuaternion } from '../math/quaternions.js';
 import { MeshError, type MeshResources, snapshotMeshResources } from '../meshes/index.js';
 import { boneCapacity } from '../render/bones.js';
 import { createWebGL2Backend } from '../render/index.js';
@@ -51,9 +52,11 @@ import type {
   CompileGeometryResult,
   CompileResult,
   Diagnostic,
+  LiveValue,
   ModelerOptions,
   ModelerView,
   ParamMetadata,
+  ParamValue,
   Params,
 } from './types.js';
 import { Uniforms } from './uniforms.js';
@@ -82,7 +85,7 @@ function snapshotAnchor({ name, index, frame }: NamedFrame): Anchor {
 
 interface CompiledState {
   readonly anchors: readonly NamedFrame[];
-  readonly liveValues: ReadonlyMap<string, number>;
+  readonly liveValues: ReadonlyMap<string, LiveValue>;
   readonly time: number;
   readonly meshes: MeshResources;
   readonly fonts: FontResources;
@@ -121,18 +124,28 @@ function failure(code: string, message: string): never {
   throw new ModelerError(code, message);
 }
 
+function copyParam(value: ParamValue): ParamValue {
+  return typeof value === 'object' ? [...value] : value;
+}
+
 function validateParams(value: unknown): Params {
   if (!isPlainObject(value)) {
     failure('API-E004', 'Params must be a plain object');
   }
-  const copy = Object.create(null) as Record<string, number | boolean | string>;
+  const copy = Object.create(null) as Record<string, ParamValue>;
   for (const [key, entry] of Object.entries(value)) {
     if (typeof entry === 'string' || typeof entry === 'boolean') {
       copy[key] = entry;
     } else if (typeof entry === 'number' && Number.isFinite(entry)) {
       copy[key] = entry;
     } else {
-      failure('API-E004', `Param "${key}" must be a string, boolean, or finite number`);
+      const rotation = readQuaternion(entry);
+      if (!rotation)
+        failure(
+          'API-E004',
+          `Param "${key}" must be a string, boolean, finite number or XYZW quaternion`,
+        );
+      copy[key] = rotation;
     }
   }
   return copy;
@@ -454,7 +467,7 @@ class ModelerViewImpl implements ModelerView {
       name: param.name,
       ...(param.live && { live: true }),
       type: param.type,
-      defaultValue: param.defaultValue,
+      defaultValue: copyParam(param.defaultValue),
       min: param.min,
       max: param.max,
       items: param.items === null ? null : [...param.items],
@@ -473,7 +486,9 @@ class ModelerViewImpl implements ModelerView {
 
   getParamValues(): Params {
     this.assertActive();
-    return Object.assign(Object.create(null) as Params, this.params);
+    const snapshot = Object.create(null) as Record<string, ParamValue>;
+    for (const [name, value] of Object.entries(this.params)) snapshot[name] = copyParam(value);
+    return snapshot;
   }
 
   setParams(params: Params): void {
@@ -482,7 +497,7 @@ class ModelerViewImpl implements ModelerView {
     this.revision++;
   }
 
-  setLiveParams(patch: Readonly<Record<string, number>>): void {
+  setLiveParams(patch: Readonly<Record<string, LiveValue>>): void {
     this.assertActive();
     const compiled = this.compiled;
     if (!compiled) failure('API-E004', 'No compiled scene is available');
@@ -496,7 +511,13 @@ class ModelerViewImpl implements ModelerView {
     );
     if (!checked.ok) failure('API-E004', checked.diagnostic.message);
     const liveValues = new Map(compiled.liveValues);
-    for (const [name, value] of entries) liveValues.set(name, value);
+    for (const [name] of entries) {
+      const value = checked.value.values[name];
+      if (typeof value !== 'number' && typeof value !== 'object')
+        failure('API-E004', 'Invalid live value');
+      liveValues.set(name, value);
+      values[name] = value;
+    }
     // Live parameters require a fully retained scene. A following seek can
     // sample these edits together with the new time, without an interim pose.
     if (this.updateDepth > 0) {
@@ -510,24 +531,24 @@ class ModelerViewImpl implements ModelerView {
     this.revision++;
   }
 
-  getLiveParams(): Readonly<Record<string, number>> {
+  getLiveParams(): Readonly<Record<string, LiveValue>> {
     this.assertActive();
     const compiled = this.compiled;
     if (!compiled) return {};
     return Object.fromEntries(
       compiled.params
         .filter((def) => def.live)
-        .map(({ name }) => [
-          name,
-          compiled.liveValues.get(name) ?? Number(compiled.scene.paramValues?.[name]),
-        ]),
+        .map(({ name }) => {
+          const value = compiled.liveValues.get(name) ?? compiled.scene.paramValues?.[name];
+          return [name, typeof value === 'object' ? [...value] : Number(value)] as const;
+        }),
     );
   }
 
   private effectiveCamera(compiled = this.compiled): CameraView {
     const settings = compiled?.scene.settings;
     const live = settings?.fovParam ? compiled?.liveValues.get(settings.fovParam) : undefined;
-    const degrees = this.fovOverride ?? live ?? settings?.fov;
+    const degrees = this.fovOverride ?? (typeof live === 'number' ? live : settings?.fov);
     return { ...this.camera, fov: degrees === undefined ? DEFAULT_FOV : (degrees * Math.PI) / 180 };
   }
 
@@ -842,7 +863,7 @@ class ModelerViewImpl implements ModelerView {
     if (this.posePending && this.compiled) this.evaluateAt(this.compiled.time);
   }
 
-  private evaluateAt(t: number, patch?: ReadonlyMap<string, number>): void {
+  private evaluateAt(t: number, patch?: ReadonlyMap<string, LiveValue>): void {
     const compiled = this.compiled;
     if (compiled === null) return;
     if (compiled.plan !== null) {

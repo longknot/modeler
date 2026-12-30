@@ -3,6 +3,7 @@ import type { CameraView, Vec3 } from '../camera/types.js';
 import type { FontResources } from '../fonts/types.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
+import type { LiveValue, ParamValue } from '../ir/types.js';
 import type { ModuleResolver } from '../language/index.js';
 import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
@@ -15,7 +16,7 @@ export type { CameraView } from '../camera/types.js';
 export type { ModuleResolver } from '../language/index.js';
 export type { ShaderSources } from '../render/index.js';
 
-export type ParamValue = number | boolean | string;
+export type { LiveValue, ParamValue, Quat as Quaternion } from '../ir/types.js';
 export type Params = Readonly<Record<string, ParamValue>>;
 
 export type AsyncModelerOptions = Omit<
@@ -70,7 +71,7 @@ export interface ModelerOptions extends RasterEffectOptions {
 export interface ParamMetadata {
   readonly live?: true;
   readonly name: string;
-  readonly type: 'int' | 'float' | 'bool' | 'enum';
+  readonly type: 'int' | 'float' | 'bool' | 'enum' | 'quaternion';
   readonly defaultValue: ParamValue;
   readonly min: number | null;
   readonly max: number | null;
@@ -125,9 +126,9 @@ export interface ModelerView {
   getPresets(): Readonly<Record<string, Params>>;
   getParamValues(): Params;
   setParams(params: Params): void;
-  /** Patch bounded live pose operands at the current time without rebuilding geometry. */
-  setLiveParams(patch: Readonly<Record<string, number>>): void;
-  getLiveParams(): Readonly<Record<string, number>>;
+  /** Patch live pose operands at the current time without rebuilding geometry. */
+  setLiveParams(patch: Readonly<Record<string, LiveValue>>): void;
+  getLiveParams(): Readonly<Record<string, LiveValue>>;
   setFov(degrees: number): void;
   setUniforms(patch: ShaderUniforms): void;
   /** Top-left local CSS pixels, with unclamped window depth. */

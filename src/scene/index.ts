@@ -1,7 +1,7 @@
 import { type EnvironmentMap, snapshotEnvironmentMap } from '../environment/index.js';
 import { loadFont } from '../fonts/index.js';
 import type { FontResources } from '../fonts/types.js';
-import type { ModuleResolver, ParamValue } from '../language/params.js';
+import type { ModuleResolver } from '../language/params.js';
 import {
   type MeshFormat,
   type MeshResources,
@@ -17,7 +17,7 @@ export type { EnvironmentImage, EnvironmentMap } from '../environment/index.js';
 
 export interface SceneResource {
   readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader' | 'audio' | 'mdg';
-  readonly params?: Readonly<Record<string, ParamValue>>;
+  readonly params?: Readonly<Record<string, number | boolean | string>>;
   readonly format?: MeshFormat;
   readonly uri: string;
 }

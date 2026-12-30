@@ -174,13 +174,17 @@ export function attachFirstPersonControls(
         (speed * (pressed('ShiftLeft', 'ShiftRight') ? sprintMultiplier : 1)) /
         Math.max(1, Math.hypot(walk, strafe));
       const current = view.getLiveParams();
+      const scalar = (name: string) => {
+        const value = current[name];
+        return typeof value === 'number' ? value : 0;
+      };
       let position: Vec3 = [
-        current[x.name] ?? 0,
-        y ? (current[y.name] ?? 0) : (eyeHeight ?? 1.6),
-        current[z.name] ?? 0,
+        scalar(x.name),
+        y ? scalar(y.name) : (eyeHeight ?? 1.6),
+        scalar(z.name),
       ];
-      let angle = (current[heading.name] ?? 0) - dx * lookSensitivity;
-      const tilt = clamp((current[pitch.name] ?? 0) + dy * lookSensitivity, minPitch, maxPitch);
+      let angle = scalar(heading.name) - dx * lookSensitivity;
+      const tilt = clamp(scalar(pitch.name) + dy * lookSensitivity, minPitch, maxPitch);
       dx = dy = 0;
       for (let i = 0; i < count; i++) {
         forward = ease(forward, walk * rate);

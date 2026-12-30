@@ -34,7 +34,7 @@ import type {
   Vec3,
 } from '../ir/index.js';
 import { MAX_PROFILE_DEPTH } from '../ir/types.js';
-import { normalizeQuat, rotateVector } from '../math/quaternions.js';
+import { normalizeQuat, readQuaternion, rotateVector } from '../math/quaternions.js';
 import { normalize } from '../math/vectors.js';
 import { BezierSamples } from './bezier.js';
 import { cameraFromSample, resolveCameraTarget, targetFromSample } from './camera.js';
@@ -1872,8 +1872,13 @@ function validateOptions(options: unknown): void {
       fail('EVAL-E008', 'EvalOptions.params must be an object');
     }
     for (const value of Object.values(input.params)) {
-      if (typeof value !== 'number' && typeof value !== 'boolean' && typeof value !== 'string') {
-        fail('EVAL-E008', 'EvalOptions.params values must be numbers, booleans, or strings');
+      if (
+        typeof value !== 'number' &&
+        typeof value !== 'boolean' &&
+        typeof value !== 'string' &&
+        !readQuaternion(value)
+      ) {
+        fail('EVAL-E008', 'Expected a scalar or quaternion in EvalOptions.params');
       }
     }
   }

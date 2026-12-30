@@ -91,6 +91,11 @@
 | ANIM-R084 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | ANIM-R085 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | ANIM-R086 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| ANIM-R087 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
+| ANIM-R088 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
+| ANIM-R089 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
+| ANIM-R090 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
+| ANIM-R091 | 1060-live-pose-parameters.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/scene/modules.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |
@@ -157,6 +162,7 @@
 | API-R064 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | API-R065 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | API-R066 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| API-R067 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -461,6 +467,7 @@
 | IR-R046 | 1190-planar-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/planar-booleans.test.ts` |
 | IR-R047 | 1260-solid-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/solid-expressions.test.ts` |
 | IR-R048 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| IR-R049 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
 | ISO-R001 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/primitives.test.ts` |
 | ISO-R002 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/isosurfaces.test.ts`<br>`modeler-v2/test/conformance/isosurfaces/expressions.test.ts` |
 | ISO-R003 | 0080-isosurfaces.md | Verified | modeler-v2 | `modeler-v2/test/conformance/isosurfaces/marching-cubes.test.ts` |
@@ -547,6 +554,11 @@
 | MAT-R020 | 0970-named-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/named.test.ts` |
 | MAT-R021 | 0970-named-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/named.test.ts` |
 | MAT-R022 | 0970-named-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/named.test.ts` |
+| MAT-R023 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R024 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R025 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R026 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R027 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
 | MOD-R001 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/resolver.test.ts` |
 | MOD-R002 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/cycles.test.ts` |
 | MOD-R003 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/sources.test.ts` |
@@ -569,6 +581,7 @@
 | PARAM-R005 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/params/api.test.ts` |
 | PARAM-R006 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/bezier-profiles.test.ts`<br>`modeler-v2/test/conformance/params/references.test.ts` |
 | PARAM-R007 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/live-params.test.ts` |
+| PARAM-R008 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
 | PRE-R001 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
 | PRE-R002 | 0020-preprocessor.md | Superseded | modeler-v2 | — |
 | PRE-R003 | 0020-preprocessor.md | Superseded | modeler-v2 | — |

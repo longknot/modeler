@@ -4,7 +4,7 @@ title: Parameters, Presets, and Modules
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # SPEC-0025 — Parameters, Presets, and Modules
@@ -104,6 +104,10 @@ replacement; `spec/0020-preprocessor.md` is `Superseded`.
 
 ## Grammar and Interface
 
+SPEC-1060 adds live-only quaternion declarations with implicit identity,
+no literal or bounds, qualified module binding and typed host overrides.
+Scalar preset syntax is unchanged.
+
 SPEC-0970 adds a global namespace of material declarations across expanded modules. Material property parameters use the same numeric bindings.
 
 SPEC-0890. A connect radius accepts a numeric parameter reference and is checked after binding.
@@ -149,12 +153,12 @@ a line terminator. Assignment separators are commas; one trailing comma before
 `}` is allowed.
 
 ```ts
-export type ParamValue = number | boolean | string;
+export type ParamValue = number | boolean | string | Quat;
 
 export interface ParamDef {
   readonly live?: true;
   readonly name: string;
-  readonly type: 'int' | 'float' | 'bool' | 'enum';
+  readonly type: 'int' | 'float' | 'bool' | 'enum' | 'quaternion';
   readonly defaultValue: ParamValue;
   readonly min: number | null;
   readonly max: number | null;
@@ -282,8 +286,8 @@ v1. A resolver that throws or returns a non-string value is treated as
   the correct source (`IR-R007`).
 - Imported rules/selectors/isosurfaces are flattened into `SceneDef` with their
   original spans and source ids.
-- Parameter references are replaced by their numeric values during lowering, so
-  the IR contains only numeric transform values and directive values.
+- Lowering binds numeric operands or quaternion tuples. SPEC-1060 retains
+  live binding metadata alongside initial values.
 
 ## Errors and Edge Cases
 
@@ -412,6 +416,8 @@ desugar it into this semantic form (ADR-0008); it must not enter the core.
   axis ranges in a later version.
 
 ## Changelog
+
+- 2026-12-30 — Align with SPEC-1060 live quaternion parameters for externally driven rigid rotations.
 
 - 2026-12-26 — SPEC-1150 adds optional import aliases. Flat imports share their enclosing scope. Aliased members use qualified names in bindings and local keys in resource settings.
 

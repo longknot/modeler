@@ -158,8 +158,8 @@ fallback/retained-animation semantics supplement the contracts below.
   most recent successful compile (empty before the first successful compile or
   after a failure clearing state), and `getPresets()` MUST return a new object mapping
   preset names to their values from the same compile. `setParams()` MUST accept
-  and store a shallow copy of a params map, and `getParamValues()` MUST return a
-  shallow copy of that stored map. `setParams()` MUST NOT re-evaluate or
+  and store a detached copy of a params map, and `getParamValues()` MUST return a
+  detached copy of that stored map, including quaternion arrays. `setParams()` MUST NOT re-evaluate or
   invalidate compiled state; callers recompile to apply new values.
 - **API-R008** (MUST) `compile(source)` MUST be synchronous and MUST return a
   `CompileResult` with diagnostics; malformed user source MUST NOT throw.
@@ -270,6 +270,10 @@ fallback/retained-animation semantics supplement the contracts below.
 
 ## Grammar and Interface
 
+SPEC-1060 extends live values with normalized XYZW tuples for programmatic
+rotation parameters. TypeScript users performing arithmetic on arbitrary
+live values must narrow them to numbers. Numeric patches remain valid.
+
 [SPEC-1320](1320-named-invocations.md) extends this contract. The exported Anchor type describes a detached world pose. Both view factories support getAnchor and getAnchors.
 
 Under SPEC-0970, ./language exports MaterialDeclaration as a TopLevel alternative. Material has an optional reference. Named materials lower to the existing anonymous patch representation.
@@ -307,7 +311,9 @@ export interface ShaderSources {
   readonly fragment: string;
 }
 
-export type ParamValue = number | boolean | string;
+export type Quaternion = readonly [number, number, number, number];
+export type LiveValue = number | Quaternion;
+export type ParamValue = LiveValue | boolean | string;
 export type Params = Readonly<Record<string, ParamValue>>;
 
 export type Vec3 = readonly [number, number, number];
@@ -371,7 +377,7 @@ export interface ModelerOptions {
 export interface ParamMetadata {
   readonly live?: true;
   readonly name: string;
-  readonly type: 'int' | 'float' | 'bool' | 'enum';
+  readonly type: 'int' | 'float' | 'bool' | 'enum' | 'quaternion';
   readonly defaultValue: ParamValue;
   readonly min: number | null;
   readonly max: number | null;
@@ -404,8 +410,8 @@ export interface ModelerView {
   getPresets(): Readonly<Record<string, Params>>;
   getParamValues(): Params;
   setParams(params: Params): void;
-  setLiveParams(patch: Readonly<Record<string, number>>): void;
-  getLiveParams(): Readonly<Record<string, number>>;
+  setLiveParams(patch: Readonly<Record<string, LiveValue>>): void;
+  getLiveParams(): Readonly<Record<string, LiveValue>>;
   setFov(degrees: number): void;
   getCamera(): CameraView;
   project(point: Vec3): ScreenPoint | null;
@@ -513,8 +519,8 @@ rotation tuple; current-view interaction has no pitch limit.
   `getPresets()` returns a new object whose values are fresh shallow copies.
   Both are empty before the first successful compile and after a failure clearing state.
 - `setParams` accepts a plain object whose values are finite numbers, booleans,
-  or strings, and stores a shallow copy. `getParamValues` returns a shallow copy,
-  so callers cannot mutate stored primitives. Invalid params throw `API-E004`.
+  strings or quaternion tuples as defined by SPEC-1060. Copy and normalize
+  tuples on input. Return detached tuples in all getters, including metadata. Invalid params throw `API-E004`.
 - Parameter-value validation against declarations happens during lowering:
   unknown parameters (`PARAM-E003`), type mismatches, and out-of-range values
   (`PARAM-E002`) are returned as compile diagnostics, not thrown.
@@ -919,6 +925,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Align with SPEC-1060 live quaternion parameters for externally driven rigid rotations.
 
 - 2026-12-30 — Document optional CPU displacement metadata under SPEC-1350.
 

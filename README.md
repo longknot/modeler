@@ -304,6 +304,34 @@ leaves the pose unchanged. Live scenes must be fully rigid and fit the backend
 bone limit. Use ordinary parameters and `setParams()` followed by `compile()`
 for shape, scale, profiles, repeat increments, track definitions or dynamic scenes.
 
+### Drive a rigid body from a simulation
+
+Declare `param live quaternion` without an initializer or range. The default
+rotation is identity, `[0, 0, 0, 1]`. Place `q $Orientation` after translation
+to rotate the body around its own origin.
+
+```ts
+const result = view.compile(`
+  startshape VEHICLE
+  param live float X = 0 [-5, 5]
+  param live quaternion Orientation
+  rule VEHICLE { BODY { x $X q $Orientation } }
+  rule BODY { BALL { x .6 s .25 } BALL { x -.6 s .25 } }
+`);
+if (result.ok) {
+  // Translate by two units and turn 90 degrees about local Y.
+  view.setLiveParams({ X: 2, Orientation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] });
+}
+```
+
+Pass a four-number array in **X, Y, Z, W** order. The library copies and
+normalizes the rotation. Nonfinite components and norms at or below
+`1e-12` reject the whole live patch. Child rotations compose relative to
+the parent. The playground omits quaternion sliders.
+
+TypeScript exports `Quaternion` and `LiveValue`. Use `typeof value === 'number'`
+before doing arithmetic on a value from `view.getLiveParams()`.
+
 ### Walk through a scene
 
 Use an untargeted camera with one frame. This camera starts at eye height

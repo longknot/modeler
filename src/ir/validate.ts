@@ -267,12 +267,16 @@ function validateScene(value: unknown, path: string): void {
 function validateParamValues(value: unknown, path: string): void {
   const record = asRecord(value, path);
   for (const [key, entry] of Object.entries(record)) {
+    if (Array.isArray(entry)) {
+      validateRotation(entry, `${path}.${key}`);
+      continue;
+    }
     if (typeof entry === 'number') {
       asFiniteNumber(entry, `${path}.${key}`);
       continue;
     }
     if (typeof entry !== 'boolean' && typeof entry !== 'string') {
-      fail('IR-E002', `${path}.${key}`, 'Parameter values must be numbers, booleans, or strings');
+      fail('IR-E002', `${path}.${key}`, 'Expected a scalar parameter or a unit quaternion');
     }
   }
 }
@@ -628,6 +632,11 @@ function validateShape(value: unknown, path: string, sources: Map<number, number
   validateOptionalSourceRef(shape.source, `${path}.source`, sources);
 }
 
+function validateRotation(value: unknown, path: string): void {
+  if (Math.abs(Math.hypot(...asVec4(value, path)) - 1) > 1e-12)
+    fail('IR-E002', path, 'Expected a unit quaternion');
+}
+
 function validateTransform(
   value: Record<string, unknown>,
   path: string,
@@ -636,8 +645,22 @@ function validateTransform(
   if (value.continuation !== undefined)
     fail('IR-E002', path, 'Transform cannot carry continuation');
   const key = asString(value.key, `${path}.key`);
-  asFiniteNumber(value.value, `${path}.value`);
   const unit = asNullableString(value.unit, `${path}.unit`);
+  if (key === 'q') {
+    validateRotation(value.value, `${path}.value`);
+    const live = asRecord(value.live, `${path}.live`);
+    if (
+      unit !== null ||
+      !asString(live.name, `${path}.live.name`) ||
+      'min' in live ||
+      'max' in live ||
+      'angleMode' in live
+    )
+      fail('IR-E002', path, 'Invalid quaternion binding');
+    validateOptionalSourceRef(value.source, `${path}.source`, sources);
+    return;
+  }
+  asFiniteNumber(value.value, `${path}.value`);
   if (value.live !== undefined) {
     const live = asRecord(value.live, `${path}.live`);
     const min = asFiniteNumber(live.min, `${path}.live.min`);

@@ -1,4 +1,4 @@
-import type { Frame } from '../ir/index.js';
+import { type Frame, isQuaternionTransform } from '../ir/types.js';
 import { normalizeQuat } from '../math/quaternions.js';
 import type { FrameProgram } from './program.js';
 import { type Track, poseRange } from './tracks.js';
@@ -127,24 +127,29 @@ export class ProgramAnalysis {
       }
       let result: FrameBounds;
       if (node.kind === 'transform') {
-        const { key, value, live } = node.transform;
-        result = parent;
-        if (key === 'x' || key === 'y' || key === 'z')
-          result = {
-            ...parent,
-            position:
-              parent.position +
-              maxScale(parent) *
-                (live ? Math.max(Math.abs(live.min), Math.abs(live.max)) : Math.abs(value)),
-          };
-        else if (key === 's')
-          result = {
-            ...parent,
-            scaleMin: Math.min(parent.scaleMin * value, parent.scaleMax * value),
-            scaleMax: Math.max(parent.scaleMin * value, parent.scaleMax * value),
-          };
-        else if (['R', 'G', 'B', 'A', 'u', 'v', 'H', 'L'].includes(key))
-          result = { ...parent, attributes: parent.attributes + Math.abs(value) };
+        if (isQuaternionTransform(node.transform)) {
+          // Any unit orientation preserves the radius used for descendant bounds.
+          result = parent;
+        } else {
+          const { key, value, live } = node.transform;
+          result = parent;
+          if (key === 'x' || key === 'y' || key === 'z')
+            result = {
+              ...parent,
+              position:
+                parent.position +
+                maxScale(parent) *
+                  (live ? Math.max(Math.abs(live.min), Math.abs(live.max)) : Math.abs(value)),
+            };
+          else if (key === 's')
+            result = {
+              ...parent,
+              scaleMin: Math.min(parent.scaleMin * value, parent.scaleMax * value),
+              scaleMax: Math.max(parent.scaleMin * value, parent.scaleMax * value),
+            };
+          else if (['R', 'G', 'B', 'A', 'u', 'v', 'H', 'L'].includes(key))
+            result = { ...parent, attributes: parent.attributes + Math.abs(value) };
+        }
       } else {
         let target: FrameBounds;
         if (node.kind === 'fixed-track') target = constantBounds(node.frame);

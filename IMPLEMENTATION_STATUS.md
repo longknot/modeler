@@ -5,6 +5,30 @@
 
 ## Handover
 
+### Live quaternion poses — 2026-12-30
+
+- SPEC-1060 adds programmatic rigid rotations. Declare
+  `param live quaternion Orientation`, apply `q $Orientation` in local
+  source order and use `setLiveParams` with an XYZW array. The default is
+  identity. No scalar conversion, Euler decomposition or new UI controls.
+- Live values now include readonly four-number tuples. Narrow unknown
+  values before numeric operations. Host inputs are validated, copied and
+  normalized. Invalid mixed patches leave the old pose in place. Keep
+  scene manifest module overrides and preset literals scalar.
+- Independent reviews, npm run check (1,492 passed, 21 skipped), workspace
+  traceability, a TypeScript consumer check and the two relevant playground
+  Chromium tests passed. Built ESM and UMD each kept one geometry upload
+  across 1,000 updates with matching anchor positions and GLB round trips.
+- Companion playground changes preserve hidden rotations during scalar
+  edits. Plugin guidance and viewer changes share files with uncommitted
+  owner work. Leave the plugin index and the two untracked library spikes
+  alone. No version bump or publication.
+- No open decisions on the binding. A possible next experiment is to
+  feed a vehicle simulation's position and orientation into one live patch
+  and compare grounded, airborne and landing poses against its anchors.
+
+## Historical handovers
+
 ### Prepared animation replay — 2026-12-30
 
 - SPEC-0160 ANIM-R087–089 move retained program traversal and ownership
@@ -24,8 +48,6 @@
 - A possible next task is to specify direct live quaternion input for
   physics-driven poses. Keep operation order intact when preparing rotations.
   Regrouping rotations in the earlier experiment changed triangle winding.
-
-## Historical handovers
 
 ### CPU displacement metadata — 2026-12-30
 

@@ -4,7 +4,7 @@ title: Live camera, field of view and first-person controls
 status: Verified
 owners: [core]
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 # SPEC-1070 — Live camera, field of view and first-person controls
@@ -45,7 +45,7 @@ Heading and pitch are author degrees for local ry followed by rx. Camera forward
 
 fov consumes one numeric literal or parameter reference. Last valid declaration wins. Supported range is 1 through 179 degrees inclusive, including both endpoints of any live range. This range avoids singular and numerically unstable projections. Ignore the angle directive for this setting.
 
-ModelerView.setFov(degrees: number): void. ModelerView.getLiveParams(): Readonly<Record<string, number>>.
+ModelerView.setFov(degrees: number): void. ModelerView.getLiveParams(): Readonly<Record<string, LiveValue>>. SPEC-1060 adds quaternion tuples. The first-person controller still binds bounded floats only.
 Root attachFirstPersonControls(view: ModelerView, canvas: HTMLCanvasElement, options?: FirstPersonControlsOptions): () => void.
 All options optional. speed (2.5 authored units/s), turnSpeed (90 degrees/s), sprintMultiplier (1.8), acceleration (16 inverse seconds) and lookSensitivity (.18 degrees per CSS pixel) are positive finite numbers. eyeHeight is finite. mouseLook is boolean (true) and enables drag and optional pointer lock. pointerLock is boolean (false). scheduler uses the public Scheduler interface and defaults to the canvas window animation scheduler. keyboardTarget defaults to canvas and accepts Window or HTMLElement. bindings can remap x,z,heading,pitch,y to parameter names. The defaults are X,Z,Heading,Pitch,Y. resolveMove(from: Vec3, proposed: Vec3): Vec3 returns a finite world position, subject to declared ranges. onMove(values: Readonly<Record<string,number>>): void receives successful patches.
 
@@ -94,6 +94,8 @@ New author and host controls independent of the legacy orbit UI.
 None.
 
 ## Changelog
+
+- 2026-12-30 — Align parameter types with the approved live quaternion extension in SPEC-1060.
 
 - 2026-12-25 — Drafted the camera exception, projection and host helper.
 - 2026-12-25 — Approved under ADR-0009 after independent review and self-review. The opt-in contracts, lifecycle, diagnostics and tagged acceptance tests are explicit and preserve existing defaults.

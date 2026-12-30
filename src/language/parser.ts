@@ -307,6 +307,22 @@ class Parser {
     if (live) this.advance();
     const typeToken = this.expectIdentifier();
     const nameToken = this.expectIdentifier();
+    if (typeToken.text === 'quaternion') {
+      if (nameToken.span.line !== start.span.line)
+        fail('LANG-E014', 'Parameter declarations must be on one line', nameToken.span);
+      this.assertLineEnd(nameToken.span, 'LANG-E014');
+      return {
+        kind: 'param',
+        ...(live && { live: true }),
+        name: nameToken.text,
+        paramType: typeToken.text,
+        defaultValue: null,
+        min: null,
+        max: null,
+        items: null,
+        span: makeSpan(start.span, nameToken.span),
+      };
+    }
     this.expectPunctuation('=');
     const defaultValue = this.parseLiteral();
     if (defaultValue.span.line !== start.span.line) {
@@ -895,7 +911,7 @@ class Parser {
         items.push(this.parseMaterial());
         continue;
       }
-      if (V1_TRANSFORM_KEYS.has(token.text)) {
+      if (this.isTransformStart(token)) {
         items.push(this.parseTransform());
         continue;
       }
@@ -1004,7 +1020,7 @@ class Parser {
       }
       if (token.text.toUpperCase() === 'MATERIAL')
         fail('MAT-E004', 'MATERIAL is not a repeat transform', token.span);
-      if (token.kind !== 'identifier' || !V1_TRANSFORM_KEYS.has(token.text)) {
+      if (token.kind !== 'identifier' || !this.isTransformStart(token)) {
         fail('LANG-E009', 'Repeat transform list accepts transforms only', token.span);
       }
       transforms.push(this.parseTransform());
@@ -1145,6 +1161,14 @@ class Parser {
   private parseNumericArgument(): NumberLiteral | ParamReference {
     const n = this.parseNumericValue();
     return n.kind === 'param' ? { kind: 'paramref', name: n.name, span: n.span } : n;
+  }
+
+  private isTransformStart(token: Token): boolean {
+    if (V1_TRANSFORM_KEYS.has(token.text)) return true;
+    // A bare q can still call a rule, including before a parameterized repeat.
+    if (token.text !== 'q' || !this.isParamRefStart(this.peekAhead(1))) return false;
+    const after = this.peekAhead(3)?.text;
+    return after !== '*' && after !== '/';
   }
 
   private parseTransform(): Transform {

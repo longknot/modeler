@@ -4,7 +4,7 @@ title: Rule Evaluator
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # SPEC-0040 — Rule Evaluator
@@ -87,7 +87,7 @@ fallback/retained-animation semantics supplement the contracts below.
   spatial hash, and a zero total weight in a `weight` selection MUST produce
   `EVAL-E004` rather than a silent fallback or `NaN`.
 - **EVAL-R008** (MUST) The evaluator MUST accept a params map of
-  `number | boolean | string` but MUST NOT require or apply parameter metadata,
+  `number | boolean | string | Quat` but MUST NOT require or apply parameter metadata,
   defaults, or presets; lowering binds them into `SceneDef.paramValues`
   (`SPEC-0025`, `IR-R020`). The evaluator's `params` option MUST NOT itself
   change output; all binding and `$name` resolution happen during lowering.
@@ -182,7 +182,7 @@ export interface EvalLimits {
 }
 
 export interface EvalOptions {
-  readonly params?: Readonly<Record<string, number | boolean | string>>;
+  readonly params?: Readonly<Record<string, number | boolean | string | Quat>>;
   readonly seed: number;
   readonly t: number;
   readonly rng: Rng;
@@ -280,7 +280,7 @@ Default limits are `{ depth: 10000, stack: 1000000 }` (legacy
   resolution (`EVAL-R009`). An undeclared reference is `EVAL-E006`; it is not
   ignored.
 - `seed` and `t` MUST be finite numbers, `rng` MUST implement `reset`/`next`,
-  `params` MUST be an object whose values are `number | boolean | string`, and
+  `params` MUST be an object whose values are `number | boolean | string | Quat`, and
   `limits` values MUST be finite numbers; violations are `EVAL-E008`. `rng` is
   structural, so any object implementing `reset`/`next` is accepted.
 
@@ -528,6 +528,8 @@ weights, RNG, transform arithmetic, camera or LIGHT emission. Material authoring
 in reachable track/profile definitions is explicitly rejected.
 
 ## Changelog
+
+- 2026-12-30 — Align parameter types with the approved live quaternion extension in SPEC-1060.
 
 - 2026-12-29 — Cross-reference SPEC-1320 named spatial invocations.
 

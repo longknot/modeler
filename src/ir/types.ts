@@ -6,6 +6,9 @@ export type Vec3 = readonly [number, number, number];
 export type Vec4 = readonly [number, number, number, number];
 export type Quat = readonly [number, number, number, number];
 
+export type LiveValue = number | Quat;
+export type ParamValue = LiveValue | boolean | string;
+
 export interface Document {
   readonly irVersion: 1;
   readonly scene: SceneDef;
@@ -46,7 +49,7 @@ export interface SceneDef {
   readonly selectors: readonly Selector[];
   readonly settings: Settings;
   readonly sources: readonly SourceTableEntry[];
-  readonly paramValues?: Readonly<Record<string, number | boolean | string>>;
+  readonly paramValues?: Readonly<Record<string, ParamValue>>;
 }
 
 export interface Rule {
@@ -160,7 +163,22 @@ export interface Repeat {
   readonly source?: SourceRef;
 }
 
-export interface Transform {
+export type Transform = ScalarTransform | QuaternionTransform;
+
+export interface QuaternionTransform {
+  readonly kind: 'transform';
+  readonly key: 'q';
+  readonly value: Quat;
+  readonly live: { readonly name: string };
+  readonly unit: null;
+  readonly source?: SourceRef;
+}
+
+export function isQuaternionTransform(transform: Transform): transform is QuaternionTransform {
+  return transform.key === 'q';
+}
+
+export interface ScalarTransform {
   readonly live?: {
     readonly name: string;
     readonly min: number;
