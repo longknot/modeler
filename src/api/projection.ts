@@ -1,7 +1,38 @@
-import type { Vec3 } from '../camera/types.js';
+import { DEFAULT_FAR, DEFAULT_NEAR, type Vec3, perspective } from '../camera/index.js';
 import { addScaled, cross, dot, scale } from '../math/vectors.js';
 import { ModelerError } from './errors.js';
-import type { ScreenPoint, ScreenRay, WorldPlane } from './types.js';
+import type { ProjectionOptions, ScreenPoint, ScreenRay, WorldPlane } from './types.js';
+
+export const defaultLens = { near: DEFAULT_NEAR, far: DEFAULT_FAR } as const;
+export type Lens = ProjectionOptions & Required<Pick<ProjectionOptions, 'near' | 'far'>>;
+
+export function patchLens(current: Lens, options: ProjectionOptions): Lens {
+  const keys = Reflect.ownKeys(options);
+  if (!keys.length) return current;
+  const next = { ...current };
+  for (const key of keys) {
+    if (key !== 'fov' && key !== 'near' && key !== 'far')
+      throw new ModelerError('API-E004', 'Unknown projection option');
+    const value = options[key];
+    if (typeof value !== 'number' || !Number.isFinite(value))
+      throw new ModelerError('API-E004', `Expected a finite projection ${key}`);
+    if (key === 'fov' && (value < 1 || value > 179))
+      throw new ModelerError('API-E004', 'Expected a vertical field of view of 1 to 179 degrees');
+    next[key] = value;
+  }
+  if (next.near !== current.near || next.far !== current.far) {
+    const { near, far } = next;
+    const near32 = Math.fround(near);
+    const far32 = Math.fround(far);
+    if (near32 <= 0 || near32 >= far32 || !Number.isFinite(far32))
+      throw new ModelerError('API-E004', 'Expected clipping distances 0 < near < far in Float32');
+    // A rounded depth slope of -1 puts the far plane at infinity.
+    const m = perspective(Math.PI / 2, 1, near, far);
+    if (!m.every(Number.isFinite) || (m[10] ?? 0) >= -1 || (m[14] ?? 0) >= 0)
+      throw new ModelerError('API-E004', 'Clipping range exceeds Float32 perspective precision');
+  }
+  return next;
+}
 
 function check(value: boolean): asserts value {
   if (!value)

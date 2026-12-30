@@ -11,6 +11,9 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1370 adds setProjection and the root ProjectionOptions type. It extends
+the SPEC-1070 host FOV lifetime to perspective clipping distances.
+
 SPEC-1360 adds CameraInput and CameraPose to root exports. It extends
 API-R018 and API-R021 with a per-view absolute camera override, including
 interaction precedence, reset and the effective world pose query.
@@ -417,6 +420,7 @@ export interface ModelerView {
   setLiveParams(patch: Readonly<Record<string, LiveValue>>): void;
   getLiveParams(): Readonly<Record<string, LiveValue>>;
   setFov(degrees: number): void;
+  setProjection(options: ProjectionOptions): void;
   getCamera(): CameraView;
   setCamera(input: CameraInput): void;
   clearCamera(): void;
@@ -932,6 +936,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Approved host perspective settings under SPEC-1370 after independent and self-review under ADR-0009 to share lens updates across both view factories.
 
 - 2026-12-30 — Approved programmatic camera methods and root types under SPEC-1360 after independent and self-review under ADR-0009 to support direct host control.
 

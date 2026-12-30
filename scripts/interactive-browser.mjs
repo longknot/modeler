@@ -78,6 +78,16 @@ await withBrowser(async ({ browser, url }) => {
       await read([191, 64, 0]);
       view.clearCamera();
       if (view.getCameraPose().position[0] !== 0) throw Error('Camera override persisted');
+      // [CAM-R055] The triangle is four world units in front of the authored eye.
+      view.setProjection({ near: 0.1, far: 3 });
+      if (view.project([0, 1, 0])?.visible !== false) throw Error('Far plane did not clip');
+      const clipped = await read([]);
+      if (Math.abs(clipped[0] - after[0]) < 10)
+        throw Error('Far plane missed the captured triangle');
+      view.setProjection({ near: 5, far: 600 });
+      await read(clipped);
+      view.setProjection({ near: 0.1 });
+      await read(after);
       view.dispose();
       element.remove();
       return { before, after };

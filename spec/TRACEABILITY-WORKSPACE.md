@@ -216,6 +216,10 @@
 | CAM-R050 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
 | CAM-R051 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
 | CAM-R052 | 1360-programmatic-camera.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/programmatic.test.ts` |
+| CAM-R053 | 1370-perspective-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/projection.test.ts` |
+| CAM-R054 | 1370-perspective-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/projection.test.ts` |
+| CAM-R055 | 1370-perspective-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/projection.test.ts` |
+| CAM-R056 | 1370-perspective-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/projection.test.ts` |
 | EVAL-R001 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/determinism.test.ts` |
 | EVAL-R002 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/selectors.test.ts` |
 | EVAL-R003 | 0040-evaluator.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/traversal.test.ts` |

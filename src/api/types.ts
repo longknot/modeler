@@ -31,6 +31,14 @@ export type AsyncModelerOptions = Omit<
 export type AsyncModelerView = ModelerView & { readonly technology: 'webgpu' | 'webgl2' };
 
 export type ShaderUniforms = Readonly<Record<string, number | boolean | readonly number[]>>;
+/** A partial perspective update. Clipping distances are in world units. */
+export interface ProjectionOptions {
+  /** Vertical field of view in degrees, from 1 to 179. */
+  readonly fov?: number;
+  readonly near?: number;
+  readonly far?: number;
+}
+
 /** Absolute world pose. Local +Z is forward and +Y is up. */
 export interface CameraPose {
   readonly position: Vec3;
@@ -143,6 +151,8 @@ export interface ModelerView {
   /** Patch live pose operands at the current time without rebuilding geometry. */
   setLiveParams(patch: Readonly<Record<string, LiveValue>>): void;
   getLiveParams(): Readonly<Record<string, LiveValue>>;
+  /** Override lens fields until resetCamera or the next successful compile. */
+  setProjection(options: ProjectionOptions): void;
   setFov(degrees: number): void;
   setUniforms(patch: ShaderUniforms): void;
   /** Top-left local CSS pixels, with unclamped window depth. */

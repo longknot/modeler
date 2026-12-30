@@ -44,7 +44,7 @@ import { assertMaterialSupport } from '../render/validation.js';
 import { tryWebGPUBackend, validateWebGPUOptions } from '../render/webgpu.js';
 import { readCamera } from './camera.js';
 import { ModelerError } from './errors.js';
-import { Projection, hitPlane } from './projection.js';
+import { type Lens, Projection, defaultLens, hitPlane, patchLens } from './projection.js';
 import { createMulberry32 } from './rng.js';
 import type { Anchor } from './types.js';
 import type { ShaderUniforms, WorldPlane } from './types.js';
@@ -63,6 +63,7 @@ import type {
   ParamMetadata,
   ParamValue,
   Params,
+  ProjectionOptions,
 } from './types.js';
 import { Uniforms } from './uniforms.js';
 
@@ -213,7 +214,7 @@ class ModelerViewImpl implements ModelerView {
   private readonly rng = createMulberry32();
   private readonly scheduler: Scheduler;
   private readonly progressCallbacks = new Set<(current: number, total: number) => void>();
-  private fovOverride: number | undefined;
+  private lens: Lens = defaultLens;
   private cameraOverride: CameraPose | null = null;
   private camera: CameraView = createDefaultCamera();
   private viewport: readonly [number, number] = [1, 1];
@@ -366,7 +367,7 @@ class ModelerViewImpl implements ModelerView {
       this.stopTimeline();
       this.uploadedBuffers = null;
       this.uploadedParts = null;
-      this.fovOverride = undefined;
+      this.lens = defaultLens;
       this.posePending = false;
       this.compiled = {
         liveValues: new Map(),
@@ -554,22 +555,24 @@ class ModelerViewImpl implements ModelerView {
   private effectiveCamera(compiled = this.compiled): CameraView {
     const settings = compiled?.scene.settings;
     const live = settings?.fovParam ? compiled?.liveValues.get(settings.fovParam) : undefined;
-    const degrees = this.fovOverride ?? (typeof live === 'number' ? live : settings?.fov);
-    return { ...this.camera, fov: degrees === undefined ? DEFAULT_FOV : (degrees * Math.PI) / 180 };
+    const degrees = this.lens.fov ?? (typeof live === 'number' ? live : settings?.fov);
+    return {
+      ...this.camera,
+      near: this.lens.near,
+      far: this.lens.far,
+      fov: degrees === undefined ? DEFAULT_FOV : (degrees * Math.PI) / 180,
+    };
+  }
+
+  setProjection(options: ProjectionOptions): void {
+    this.assertActive();
+    if (!isPlainObject(options)) failure('API-E004', 'Expected a projection options object');
+    const next = patchLens(this.lens, options);
+    if (next !== this.lens) this.changeCamera(this.cameraOverride, next);
   }
 
   setFov(degrees: number): void {
-    this.assertActive();
-    if (!Number.isFinite(degrees) || degrees < 1 || degrees > 179)
-      failure('API-E004', 'Expected a vertical field of view of 1 to 179 degrees');
-    const previous = this.fovOverride;
-    this.fovOverride = degrees;
-    try {
-      this.renderCamera();
-    } catch (error) {
-      this.fovOverride = previous;
-      throw error;
-    }
+    this.setProjection({ fov: degrees });
   }
 
   setUniforms(patch: ShaderUniforms): void {
@@ -611,21 +614,19 @@ class ModelerViewImpl implements ModelerView {
     if (this.cameraOverride) this.changeCamera(null);
   }
 
-  private changeCamera(pose: CameraPose | null, reset = false): void {
-    const previous = this.cameraOverride;
-    const controls = this.camera;
-    const lens = this.fovOverride;
+  private changeCamera(pose: CameraPose | null, lens = this.lens, controls = this.camera): void {
+    const previousPose = this.cameraOverride;
+    const previousLens = this.lens;
+    const previousControls = this.camera;
     this.cameraOverride = pose;
-    if (reset) {
-      this.camera = createDefaultCamera();
-      this.fovOverride = undefined;
-    }
+    this.lens = lens;
+    this.camera = controls;
     try {
       this.renderCamera();
     } catch (error) {
-      this.cameraOverride = previous;
-      this.camera = controls;
-      this.fovOverride = lens;
+      this.cameraOverride = previousPose;
+      this.lens = previousLens;
+      this.camera = previousControls;
       throw error;
     }
   }
@@ -677,7 +678,7 @@ class ModelerViewImpl implements ModelerView {
 
   resetCamera(): void {
     this.assertActive();
-    this.changeCamera(null, true);
+    this.changeCamera(null, defaultLens, createDefaultCamera());
   }
 
   resize(width: number, height: number, dpr = 1): void {

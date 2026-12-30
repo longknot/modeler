@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Perspective projection — 2026-12-30
+
+- SPEC-1370 adds setProjection and ProjectionOptions on both views.
+  Patch fov in vertical degrees and near/far in world units after compiling.
+  Omitted fields retain their current behavior. A successful compile and
+  resetCamera clear projection overrides. clearCamera preserves them.
+- Independent reviews passed. npm run check passed (1,509 passed, 21 skipped)
+  and both traceability audits passed. Verified native WebGL2 and WebGPU
+  clipping in scripts/interactive-browser.mjs and a separate path-traced
+  PNG test. Packaged UMD and TypeScript consumer checks passed.
+- Dustline still uses its own renderer. For a future migration use near
+  0.17/2.0003 and far 0.17/0.0003 with fov in degrees derived from
+  2*atan(max(0.48,0.44/aspect)). A comparison across 600 desktop and
+  phone camera poses matched the existing formula within 0.0014 CSS pixels.
+  Keep the HUD's camera-space depth distinct from normalized window depth.
+- No outstanding lens decisions or package release. Preserve the unrelated
+  surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### Programmatic camera — 2026-12-30
 
 - SPEC-1360 and SPEC-0100 add setCamera, clearCamera and getCameraPose
@@ -25,8 +45,6 @@
 - No package release, shader ABI or MDG changes. No open API decisions.
   Consider the projection settings separately before migrating Dustline.
   Preserve the two unrelated untracked spikes.
-
-## Historical handovers
 
 ### Dustline roadside reflectors — 2026-12-30
 

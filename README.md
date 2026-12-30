@@ -369,9 +369,30 @@ Use `bindings` to map parameter names and `onMove` to update a HUD. Set
 `pointerLock: true` to request pointer lock on a primary gesture.
 `view.getLiveParams()` returns a snapshot, including active defaults.
 
-`fov` accepts a literal or a parameter in vertical degrees from 1 to 179.
-`view.setFov(84)` overrides it until `resetCamera()` or successful compilation.
-`getCamera().fov` remains in radians. The default is 40 degrees.
+### Set the field of view and clipping planes
+
+After compiling a scene, call `setProjection()` to set the vertical field of
+view and the visible depth range. Both distances are in world units along
+the camera's forward axis. Moving the near plane farther from the eye can
+improve depth precision, provided it still includes close objects.
+
+```ts
+view.setProjection({ fov: 55, near: 0.1, far: 600 });
+view.setProjection({ far: 900 }); // Keep the near plane and field of view.
+view.setFov(70);                  // Equivalent to setProjection({ fov: 70 }).
+```
+
+All fields are optional. A clipping-only update keeps an authored or live
+MDG `fov` active. Defaults are 40 vertical degrees, near 0.01 and far 20,000.
+Use finite values with `0 < near < far` and `fov` from 1 to 179 degrees.
+The view rejects invalid updates with `API-E004` and keeps the previous
+settings, including when Float32 rounding would lose the far plane.
+
+`getCamera()` reports the effective `near` and `far` in world units and `fov`
+in radians. `clearCamera()` keeps these overrides. `resetCamera()` or a
+successful compile restores the default clipping planes and the current
+scene's field of view. Use `batch()` to update the pose and lens in one draw.
+TypeScript consumers can import `ProjectionOptions` from the package root.
 
 ### Control the camera from JavaScript
 
