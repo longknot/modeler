@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Prepared animation replay — 2026-12-30
+
+- SPEC-0160 ANIM-R087–089 move retained program traversal and ownership
+  decisions to plan construction. Each sample has private working frames.
+  Preserve the extra orientation normalization at each reuse. A parent
+  referenced by any output cannot be handed to its child.
+- Against 1e25ce7, 384 live vehicle poses and 96 Kustvind seeks matched
+  exactly in forward and reverse order. Ten paired Node rounds after two
+  warm-ups reduced median paired CPU sample time by 40.0% and 3.5%
+  respectively. These measurements exclude rendering and plan construction.
+- Independent reviews and npm run check passed (1,487 passed, 21 skipped).
+  Built ESM and UMD matched previous anchors and GLB exports over six
+  batched vehicle updates with one geometry upload on a test backend.
+- No changes to the public API, serialized IR, shaders or package version.
+  The two local spikes remain untracked. The earlier transform experiment
+  uses private source hooks tied to 1e25ce7. No open replay decisions.
+- A possible next task is to specify direct live quaternion input for
+  physics-driven poses. Keep operation order intact when preparing rotations.
+  Regrouping rotations in the earlier experiment changed triangle winding.
+
+## Historical handovers
+
 ### CPU displacement metadata — 2026-12-30
 
 - SPEC-1350 adds scoped displacement fields to MATERIAL and exposes the
@@ -20,8 +42,6 @@
   with additional subdivision. Automatic repair remains deferred.
 - Local library changes only. The separate surface-displacement spike is
   untracked. No publication or version bump. No open metadata decisions.
-
-## Historical handovers
 
 ### Sunshift — 2026-12-29
 

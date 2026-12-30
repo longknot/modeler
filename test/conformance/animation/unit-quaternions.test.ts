@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { ProgramAnalysis, trackBounds } from '../../../src/animation/analysis.js';
 import { cameraTargetIsSafe } from '../../../src/animation/camera-proof.js';
-import { samplePrograms } from '../../../src/animation/program.js';
+import { preparePrograms, samplePrograms } from '../../../src/animation/program.js';
 import type { FrameProgram } from '../../../src/animation/program.js';
 import { interpolateFrame, sampleTrack } from '../../../src/animation/tracks.js';
 import { applyTrackFrame, applyTransform, rootFrame } from '../../../src/evaluator/frame.js';
@@ -117,7 +117,7 @@ it('[ANIM-R036] normalizes frame inputs/composition and preserves explicit scale
     },
     transform: { kind: 'transform', unit: null, key: 'x', value: 1 },
   };
-  const sampled = samplePrograms([program], 0.5)[0];
+  const sampled = samplePrograms(preparePrograms([program]), 0.5)[0];
   close(sampled?.position, [Math.SQRT2, Math.SQRT2, 0]);
   unit(sampled?.orientation);
   expect(sampled?.scale).toBe(2);

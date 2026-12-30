@@ -5,7 +5,7 @@ import type { GeometryBuffers, GeometryOptions } from '../geometry/index.js';
 import type { CameraPose, CommandStream, Frame, Light, SceneDef } from '../ir/index.js';
 import { ProgramAnalysis, finiteBounds, maxScale, minScale, trackBounds } from './analysis.js';
 import { cameraTargetIsSafe } from './camera-proof.js';
-import { IDENTITY_MATRIX, poseMatrix, samplePrograms } from './program.js';
+import { IDENTITY_MATRIX, poseMatrix, preparePrograms, samplePrograms } from './program.js';
 import type { FrameProgram } from './program.js';
 import { localizeRigidGroups } from './rigid-groups.js';
 import { sampleTrack } from './tracks.js';
@@ -154,12 +154,13 @@ export function createAnimationPlan(
       outputs.push(program);
     }
   }
+  const programs = preparePrograms(outputs);
   return {
     stream: { ...stream, commands },
     plan: {
       kind: boneCount === 0 ? 'uniform' : 'bones',
       sample(t, liveValues) {
-        const frames = samplePrograms(outputs, t, liveConnections, liveValues);
+        const frames = samplePrograms(programs, t, liveConnections, liveValues);
         const bones: Float32Array[] = [new Float32Array(IDENTITY_MATRIX)];
         for (let i = 0; i < boneCount; i++) {
           const frame = frames[i];

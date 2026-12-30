@@ -1,4 +1,9 @@
-import { applyTrackFrame, applyTransformValue, cloneFrame } from '../evaluator/frame.js';
+import {
+  applyTrackFrame,
+  applyTransformValue,
+  cloneFrame,
+  unitOrientation,
+} from '../evaluator/frame.js';
 import type { MutableFrame } from '../evaluator/frame.js';
 import type { Frame, Transform } from '../ir/index.js';
 import { toRadians } from '../language/units.js';
@@ -13,9 +18,54 @@ export type FrameProgram =
   | { readonly kind: 'fixed-track'; readonly input: FrameProgram; readonly frame: Frame }
   | { readonly kind: 'track'; readonly input: FrameProgram; readonly track: Track };
 
-/** Topological replay only: no grammar, selectors, RNG, mesh reads or track generation. */
+interface ReplayStep {
+  readonly node: FrameProgram;
+  readonly parent: number;
+  reuse: boolean;
+}
+
+interface PreparedPrograms {
+  readonly steps: readonly Readonly<ReplayStep>[];
+  readonly outputs: readonly number[];
+}
+
+/** Resolve the immutable graph once, preserving the original first-use order. */
+export function preparePrograms(outputs: readonly FrameProgram[]): PreparedPrograms {
+  const indices = new Map<FrameProgram, number>();
+  const steps: ReplayStep[] = [];
+  const consumers: number[] = [];
+  const pending: FrameProgram[] = [];
+  const slots = outputs.map((output) => {
+    let node = output;
+    let parent = indices.get(node);
+    while (parent === undefined) {
+      pending.push(node);
+      if (node.kind === 'constant') {
+        parent = -1;
+        break;
+      }
+      node = node.input;
+      parent = indices.get(node);
+    }
+    for (let next = pending.pop(); next; next = pending.pop()) {
+      if (parent >= 0) consumers[parent] = (consumers[parent] ?? 0) + 1;
+      const index = steps.length;
+      indices.set(next, index);
+      steps.push({ node: next, parent, reuse: false });
+      consumers.push(0);
+      parent = index;
+    }
+    // A requested pose is observable even if it is also another node's input.
+    consumers[parent] = (consumers[parent] ?? 0) + 1;
+    return parent;
+  });
+  for (const step of steps) step.reuse = step.parent >= 0 && consumers[step.parent] === 1;
+  return { steps, outputs: slots };
+}
+
+/** Replay only sample-local state. The same schedule serves every seek. */
 export function samplePrograms(
-  outputs: readonly FrameProgram[],
+  { steps, outputs }: PreparedPrograms,
   t: number,
   connections?: ReadonlySet<Track>,
   liveValues?: ReadonlyMap<string, number>,
@@ -26,50 +76,39 @@ export function samplePrograms(
   if (connections && resolved) {
     for (const track of connections) resolved.set(track, sampleTrack(track, t));
   }
-  const sampled = new Map<FrameProgram, MutableFrame>();
-  for (const output of outputs) {
-    const pending = [output];
-    while (pending.length > 0) {
-      const node = pending[pending.length - 1];
-      if (node === undefined) break;
-      if (sampled.has(node)) {
-        pending.pop();
-        continue;
-      }
-      if (node.kind === 'constant') {
-        sampled.set(node, cloneFrame(node.frame));
-        pending.pop();
-        continue;
-      }
-      const parent = sampled.get(node.input);
-      if (parent === undefined) {
-        pending.push(node.input);
-        continue;
-      }
-      const frame = cloneFrame(parent);
-      if (node.kind === 'transform') {
-        const { key, value, live } = node.transform;
-        const supplied = live && liveValues?.get(live.name);
-        const scalar =
-          supplied === undefined
-            ? value
-            : live?.angleMode
-              ? toRadians(supplied, null, live.angleMode)
-              : supplied;
-        applyTransformValue(frame, key, scalar);
-      } else {
-        const track =
-          node.kind === 'track'
-            ? (resolved?.get(node.track) ?? sampleTrack(node.track, t))
-            : node.frame;
-        if (track !== null) applyTrackFrame(frame, track);
-      }
-      sampled.set(node, frame);
-      pending.pop();
+  const sampled = new Array<MutableFrame>(steps.length);
+  let index = 0;
+  for (const { node, parent, reuse } of steps) {
+    if (node.kind === 'constant') {
+      sampled[index++] = cloneFrame(node.frame);
+      continue;
     }
+    const input = sampled[parent];
+    if (!input) throw new Error('Unresolved frame parent');
+    const frame = reuse ? input : cloneFrame(input);
+    // Keep cloneFrame's normalization boundary even for a no-op track.
+    if (reuse) frame.orientation = unitOrientation(frame.orientation);
+    if (node.kind === 'transform') {
+      const { key, value, live } = node.transform;
+      const supplied = live && liveValues?.get(live.name);
+      const scalar =
+        supplied === undefined
+          ? value
+          : live?.angleMode
+            ? toRadians(supplied, null, live.angleMode)
+            : supplied;
+      applyTransformValue(frame, key, scalar);
+    } else {
+      const track =
+        node.kind === 'track'
+          ? (resolved?.get(node.track) ?? sampleTrack(node.track, t))
+          : node.frame;
+      if (track !== null) applyTrackFrame(frame, track);
+    }
+    sampled[index++] = frame;
   }
   return outputs.map((output) => {
-    const value = sampled.get(output);
+    const value = sampled[output];
     if (value === undefined) throw new Error('Unresolved frame program');
     return value;
   });

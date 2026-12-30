@@ -126,7 +126,7 @@ export function applyTransformValue(frame: MutableFrame, key: string, value: num
   }
 }
 
-function unitOrientation(q: Quat): [number, number, number, number] {
+export function unitOrientation(q: Quat): [number, number, number, number] {
   const orientation = normalizeQuat(q);
   if (!orientation) fail('ANIM-E004', 'Invalid frame orientation');
   return orientation;

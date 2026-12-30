@@ -4,7 +4,7 @@ title: Retained Animation and Hierarchical Bones
 status: Verified
 owners: [core]
 created: 2026-11-18
-updated: 2026-12-23
+updated: 2026-12-30
 ---
 
 # SPEC-0160 — Retained Animation and Hierarchical Bones
@@ -149,6 +149,16 @@ fallback/retained-animation semantics supplement the contracts below.
   and time-independent track generation MUST sample cached auxiliary tracks
   without auxiliary rule expansion or track generation on playback and seeks.
 
+- **ANIM-R087** (MUST) Each retained plan MUST prepare its frame-program
+  order once after collecting all outputs. Every sample MUST use that order
+  without walking input links or constructing a per-sample program lookup map.
+- **ANIM-R088** (MUST) Replay MUST reuse a sample-local parent frame for its
+  sole child exactly when no output references that parent and it has only
+  one distinct child. Other children MUST receive independent copies.
+- **ANIM-R089** (MUST) Prepared replay MUST reproduce the exact values and
+  diagnostics of ordered clone-per-node replay, including signed zeros,
+  without mutating retained inputs or earlier samples.
+
 ## Grammar and Interface
 
 SPEC-0890. Replay connected tracks after driver sampling. Use guide pose bounds and decline connected look-at proofs.
@@ -193,6 +203,26 @@ SPEC-0060, SPEC-0090, SPEC-0130 and SPEC-0140 retain their existing public
 layouts, validation, encoding and backend responsibilities.
 
 ## Semantics
+
+### Prepared frame programs
+
+For each uniform or bone plan (including a retained partition), visit outputs
+in existing order, including bones, lights, direct camera programs and moving
+anchors. Iteratively schedule each distinct program identity once after its
+parent. Preserve repeated output indices and the first encounter order of
+independent branches. Record parent and output indices privately for the
+plan lifetime. Empty output lists are valid. Compile-only binding proofs
+can prepare their own one-shot programs. No public API or IR changes.
+
+For each sample check all required live connections first, including those
+with no output, preserving failure order and ANIM-E008. Start each constant
+with a fresh clone. Replay each child in order using the existing scalar,
+fixed-frame or timed-track operation. Preserve live defaults and angle
+conversion, local clocks, empty-track behavior and the normalization that
+cloning performs before each operation, even on reused frames. Preserve
+validated material values. Never fold operations or transfer ownership of
+an output, constant source or track key. Scratch state belongs to one sample,
+including on failure. Existing time validation and numeric errors still apply.
 
 ### Plan compilation and dependency boundary
 
@@ -357,6 +387,18 @@ explicit test cases. Dynamic fallback must not hide later reference errors.
 ## Acceptance Criteria
 
 ```gherkin
+Given a retained plan with shared and repeated outputs
+When live values and sample times change and return
+Then one prepared order serves all samples and each reachable node executes once
+And only single-child non-output parents avoid a frame copy
+And exact results match cloning at each step and earlier samples remain unchanged
+
+Given a required connection with no output
+When a seek misses its guide and then returns to a valid time
+Then replay reports ANIM-E008 and the next valid sample remains reproducible
+```
+
+```gherkin
 Given a one-frame camera attached to a continued path without a look-at target
 When seeking between keys, to the endpoint and back to the start
 Then the pose matches direct evaluation with the local offset applied after sampling
@@ -446,6 +488,9 @@ cases share fixtures and independent reference-comparison helpers.
 | ANIM-R025 | `test/conformance/render-contract/animation-reuse.test.ts` — `[ANIM-R025] preserves explicit same-object mutation validation and recovery snapshots` |
 | ANIM-R026 | `test/conformance/animation/solar-browser.test.ts` — `[ANIM-R026] renders orbital and spin landmarks on WebGL2 and WebGPU` |
 | ANIM-R027 | `test/conformance/animation/retained.test.ts` — `[ANIM-R027] samples fixed camera and light graphs without auxiliary expansion` |
+| ANIM-R087 | `test/conformance/animation/replay.test.ts` — `[ANIM-R087] prepares once per plan and preserves output order` |
+| ANIM-R088 | `test/conformance/animation/replay.test.ts` — `[ANIM-R088] reuses only unobserved single-child frames` |
+| ANIM-R089 | `test/conformance/animation/replay.test.ts` — `[ANIM-R089] matches ordered clones across seeks and errors` |
 
 ### Implementation sequence (completed)
 
@@ -492,6 +537,19 @@ definitions is deferred with MAT-E004. Existing varying-RGBA fallback remains
 conservative when RGB supplies an explicit material base color.
 
 ## Changelog
+
+- 2026-12-30 — Implemented and verified ANIM-R087–089 with five tagged
+  cases, independent conformance review and the full library check. Poses
+  matched the previous implementation across 384 live vehicle inputs and
+  96 Kustvind seeks in both directions. Packaged ESM and UMD matched
+  previous vehicle anchor and GLB results.
+
+- 2026-12-30 — Approved ANIM-R087–089 under ADR-0009 after independent
+  review and self-review. Structural tests can verify preparation and
+  ownership without a timing threshold. Existing API and IR stay unchanged.
+
+- 2026-12-30 — Proposed ANIM-R087–089 to remove repeated graph traversal
+  and unnecessary frame copies while preserving exact operation order.
 
 - 2026-12-23 — SPEC-1020. Retain sampling clocks with track bindings and check live links per clock.
 

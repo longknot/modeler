@@ -91,6 +91,9 @@
 | ANIM-R084 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | ANIM-R085 | 1170-connected-track-expressions.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/connected-expressions.test.ts` |
 | ANIM-R086 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
+| ANIM-R087 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
+| ANIM-R088 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
+| ANIM-R089 | 0160-retained-animation-and-bones.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/replay.test.ts` |
 | API-R001 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/smoke.test.ts` |
 | API-R002 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/lifecycle.test.ts` |
 | API-R003 | 0100-public-api.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/params.test.ts` |

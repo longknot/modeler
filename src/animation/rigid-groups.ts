@@ -6,7 +6,7 @@ import type { Command, CommandStream, Frame, LineProfile, Settings, Vec3 } from 
 import { normalizeQuat } from '../math/quaternions.js';
 import { cross, dot, length, subtract } from '../math/vectors.js';
 import { type ProgramAnalysis, finiteBounds, maxScale, minScale } from './analysis.js';
-import { samplePrograms } from './program.js';
+import { preparePrograms, samplePrograms } from './program.js';
 import type { FrameProgram } from './program.js';
 import { poseRange } from './tracks.js';
 
@@ -88,7 +88,7 @@ class Groups {
       return null;
     let anchor = this.anchors.get(root);
     if (!anchor) {
-      anchor = samplePrograms([root], 0)[0];
+      anchor = samplePrograms(preparePrograms([root]), 0)[0];
       if (!anchor) return null;
       this.anchors.set(root, anchor);
     }
