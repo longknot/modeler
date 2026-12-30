@@ -1,17 +1,20 @@
-import { cross, dot, ground, sub, unit } from './physics.mjs';
+import { dot, ground } from './physics.mjs';
 import { landscape } from './world.mjs';
 
 const skyVS = `#version 300 es
-out vec2 uv;
+uniform mat4 viewProjection;
+out vec3 skyRay;
 void main(){
- uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+ vec2 uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+ // Intersect the two clip planes x = uv.x * w and y = uv.y * w.
+ mat4 rows=transpose(viewProjection);
+ skyRay=cross(rows[1].xyz-uv.y*rows[3].xyz, rows[0].xyz-uv.x*rows[3].xyz);
  gl_Position=vec4(uv,1.,1.);
 }`;
 const common = `
 precision highp float;
-uniform mat3 basis;
+uniform mat4 viewProjection;
 uniform vec3 eye;
-uniform vec2 size;
 uniform vec4 car;
 uniform float height;
 uniform float braking;
@@ -30,17 +33,13 @@ vec3 fogColor(vec3 ray){
  float h=max(0.,dot(ray,sun));
  return mix(vec3(.94,.539,.429),vec3(1.,.836,.548),h*h*h*h);
 }
-vec4 project(vec3 v){
- vec3 t=v*basis;
- return vec4(t.xy/size,t.z*1.0003-.17,t.z);
-}
 `;
 const skyFS = `#version 300 es
 ${common}
-in vec2 uv;
+in vec3 skyRay;
 out vec4 frag;
 void main(){
- vec3 dir=normalize(basis*vec3(uv*size,1.));
+ vec3 dir=normalize(skyRay);
  float h=max(dir.y,0.);
  vec3 sky=mix(fogColor(dir),vec3(.99,.664,.45),smoothstep(.0,.13,h));
  sky=mix(sky,vec3(.17,.55,.72),smoothstep(.05,.313,h));
@@ -67,7 +66,7 @@ void main(){
  world=road< -1.5?(bones[int(bone)]*vec4(position,1.)).xyz:position;
  paint=color;
  kind=road;
- gl_Position=project(world-eye);
+ gl_Position=viewProjection*vec4(world,1.);
 }`;
 const fs = `#version 300 es
 ${common}
@@ -121,7 +120,7 @@ layout(location=0) in vec4 particle;
 uniform float pixels;
 out float alpha;
 void main(){
- gl_Position=project(particle.xyz-eye);
+ gl_Position=viewProjection*vec4(particle.xyz,1.);
  gl_PointSize=min(160.,pixels*(.15+1.23*particle.w)/gl_Position.w);
  alpha=.33*(1.-particle.w);
 }`;
@@ -130,6 +129,25 @@ precision highp float;
 in float alpha;
 out vec4 frag;
 void main(){frag=vec4(1.,.72,.44,alpha*(1.-smoothstep(.04,.5,length(gl_PointCoord-.5))));}`;
+
+// Extract the six world-space clip planes once per frame for the static tile spheres.
+export function tileVisibility(m) {
+  const planes = [];
+  for (let axis = 0; axis < 3; axis++) {
+    for (const sign of [-1, 1]) {
+      const plane = [0, 4, 8, 12].map((i) => m[i + 3] + sign * m[i + axis]);
+      const length = Math.hypot(plane[0], plane[1], plane[2]);
+      planes.push(plane.map((v) => v / length));
+    }
+  }
+  return ({ center, radius }) => {
+    for (const plane of planes) {
+      if (dot(plane, center) + plane[3] < -radius) return false;
+    }
+    return true;
+  };
+}
+
 export function renderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
   if (!gl) throw Error('This drive needs WebGL2. Enable hardware acceleration and reload.');
@@ -175,31 +193,16 @@ export function renderer(canvas) {
       gl.deleteVertexArray(vao);
     });
     const count = data.length / 8;
-    return (list) => {
+    return (frame, list) => {
       gl.bindVertexArray(vao);
-      if (list) {
+      if (point) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, list);
       }
       if (tiles) {
-        const {
-          eye,
-          r,
-          f,
-          u,
-          size: [sx, sy],
-        } = cam;
-        const nx = Math.hypot(1, sx);
-        const ny = Math.hypot(1, sy);
+        const visible = tileVisibility(frame.viewProjection);
         for (const t of tiles) {
-          const a = sub(t.center, eye);
-          const depth = dot(f, a);
-          if (
-            depth + t.radius <= 0 ||
-            Math.abs(dot(a, r)) > depth * sx + t.radius * nx ||
-            Math.abs(dot(a, u)) > depth * sy + t.radius * ny
-          )
-            continue;
+          if (!visible(t)) continue;
           gl.drawArrays(gl.TRIANGLES, t.start, t.count);
         }
       } else gl.drawArrays(point ? gl.POINTS : gl.TRIANGLES, 0, point ? list.length / 4 : count);
@@ -210,9 +213,9 @@ export function renderer(canvas) {
   const land = mesh(staticMesh, false, bounds);
   const smoke = mesh(new Float32Array(400), true);
   let body;
-  let cam;
+  let effects;
   const locations = new Map();
-  const active = (program) => {
+  const active = (program, frame) => {
     gl.useProgram(program);
     if (!locations.has(program)) locations.set(program, new Map());
     const cached = locations.get(program);
@@ -220,35 +223,13 @@ export function renderer(canvas) {
       if (!cached.has(k)) cached.set(k, gl.getUniformLocation(program, k));
       return cached.get(k);
     };
-    gl.uniformMatrix3fv(at('basis'), false, cam.basis);
-    gl.uniform3fv(at('eye'), cam.eye);
-    gl.uniform2fv(at('size'), cam.size);
+    gl.uniformMatrix4fv(at('viewProjection'), false, frame.viewProjection);
+    gl.uniform3fv(at('eye'), frame.cameraPosition);
     return at;
   };
   return {
-    camera(eye, target, pos, yaw, braking, dust) {
-      const f = unit(sub(target, eye));
-      const r = unit(cross(f, [0, 1, 0]));
-      const u = cross(r, f);
-      const aspect = canvas.width / canvas.height;
-      const sy = Math.max(0.48, 0.44 / aspect);
-      cam = {
-        eye,
-        basis: [...r, ...u, ...f],
-        r,
-        u,
-        f,
-        size: [sy * aspect, sy],
-        pos,
-        yaw,
-        braking,
-        dust,
-      };
-    },
-    project(p) {
-      const a = sub(p, cam.eye);
-      const d = dot(a, cam.f);
-      return [dot(a, cam.r) / cam.size[0] / d, dot(a, cam.u) / cam.size[1] / d, d];
+    setEffects(pos, yaw, braking, dust) {
+      effects = { pos, yaw, braking, dust };
     },
     upload(g) {
       const data = new Float32Array(g.bones.length * 8);
@@ -271,38 +252,41 @@ export function renderer(canvas) {
       body = mesh(data);
     },
     render(frame) {
-      if (!cam) return;
+      if (!effects) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.disable(gl.DEPTH_TEST);
-      active(sky);
+      active(sky, frame);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.enable(gl.DEPTH_TEST);
-      const at = active(surface);
+      const at = active(surface, frame);
       const {
         pos: [x, y, z],
         yaw,
         dust,
-      } = cam;
+      } = effects;
       gl.uniform4f(at('car'), x, z, Math.cos(yaw), Math.sin(yaw));
       gl.uniform1f(at('height'), Math.max(0, y - ground(x, z) - 0.82));
-      gl.uniform1f(at('braking'), cam.braking ? 1 : 0);
+      gl.uniform1f(at('braking'), effects.braking ? 1 : 0);
       frame.bones?.forEach((m, i) => gl.uniformMatrix4fv(at(`bones[${i}]`), false, m));
-      land();
-      body();
+      land(frame);
+      body(frame);
       if (dust.length) {
-        const u = active(particles);
+        const u = active(particles, frame);
         gl.uniform1f(u('pixels'), canvas.height);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
-        smoke(dust);
+        smoke(frame, dust);
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
     },
     isAvailable: () => !gl.isContextLost(),
-    resize() {},
+    resize(width, height, dpr) {
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+    },
     capturePixels() {
       throw Error('Use the browser screenshot command');
     },

@@ -26,8 +26,9 @@ and reverses. The pause menu includes recovery and restart.
 
 ## Reproduce from the library root
 
-Use the local checkout that supports SPEC-1060 quaternion inputs. After
-installing dependencies, run the following commands.
+Use a local build with live quaternions (SPEC-1060), camera poses
+(SPEC-1360) and projection controls (SPEC-1370). After installing
+dependencies, run the following commands.
 
 ```sh
 npm run build
@@ -56,10 +57,16 @@ the file URL. Software rasterization can be very slow during motion.
   before running this example. The car uses the default `rigidchecks relaxed`.
   Opting into strict face checks rejects some of the thin trim pieces at
   the declared travel range.
-- `world.mjs` generates deterministic scenery. `render.mjs` is a host
-  WebGL2 backend. It applies the Modeler bone palette to the uploaded car
-  and draws the visible terrain tiles, sky, contact shadows and dust.
-  `app.mjs` owns the camera, timing, input and HUD.
+- `camera.mjs` calculates the three follow poses. One `view.batch()`
+  combines `setCamera()` with the live vehicle patch. On resize the same
+  batch updates the CSS viewport and calls `setProjection()` to widen the
+  vertical field of view on narrow screens. The HUD uses `view.project()`
+  for checkpoint coordinates and forward distance in metres to decide
+  when to show a direction arrow.
+- `world.mjs` generates deterministic scenery. The custom WebGL2 backend
+  in `render.mjs` applies Modeler's bone palette to the car. It uses the
+  frame's view-projection matrix to cull terrain tiles, construct sky
+  rays and draw surfaces and dust. `app.mjs` owns timing, input and HUD.
 - The simulation runs at 120 Hz, with at most 12 steps per animation
   frame. Slow devices may run below real time. Entering a 7.8 m horizontal
   radius around the next gate counts even when airborne. F before the

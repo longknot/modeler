@@ -5,6 +5,26 @@
 
 ## Handover
 
+### Dustline camera migration — 2026-12-30
+
+- CAR-S006 in spikes/vehicle-motion is verified. Dustline batches its
+  look-at camera and live pose with resize and lens changes when needed.
+  The HUD uses view.project and a forward distance cutoff in metres.
+  The custom WebGL2 backend uses the Modeler frame for the terrain, sky,
+  vehicle and particles. Keep projection at or below 179° on collapsed panes.
+- Independent reviews and npm run check passed (1,509 passed, 21 skipped).
+  All six CPU tests and the native NVIDIA Chrome desktop and touch test
+  passed. The original projection agreed within 0.0014 CSS px across
+  11,720 sampled points. Rebuilding after the library check reproduced
+  the browser-tested ../outputs/dustline.html byte for byte.
+- Source changes are local to the spike and handover. The standalone
+  demo and refreshed PNG live outside the library checkout. No release
+  or open camera decisions. For future changes rebuild the library before
+  the spike and follow its README. Preserve the unrelated untracked
+  surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### Perspective projection — 2026-12-30
 
 - SPEC-1370 adds setProjection and ProjectionOptions on both views.
@@ -22,8 +42,6 @@
   Keep the HUD's camera-space depth distinct from normalized window depth.
 - No outstanding lens decisions or package release. Preserve the unrelated
   surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### Programmatic camera — 2026-12-30
 

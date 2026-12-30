@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as engine from '../../dist/modeler.es.js';
+import { followCamera, updateView, waypoint } from './camera.mjs';
 import { patch, vehicle } from './car.mjs';
 import {
   DT,
@@ -8,6 +9,7 @@ import {
   advance,
   clamp,
   course,
+  cross,
   dot,
   drive,
   gates,
@@ -18,7 +20,9 @@ import {
   route,
   spawn,
   sub,
+  unit,
 } from './physics.mjs';
+import { tileVisibility } from './render.mjs';
 import { landscape, tint } from './world.mjs';
 const run = (s, n, g = 1, t = 0) => {
   for (let i = 0; i < n; i++) drive(s, g, t);
@@ -194,4 +198,96 @@ test('[CAR-S005] roadside shafts and reflectors meet at one edge on both sides o
     }
   }
   assert.equal(shafts.size + reflectors.size, 0);
+});
+
+test('[CAR-S006] one frame for the camera, vehicle and resize with matching gate projection', () => {
+  let uploads = 0;
+  let renders = 0;
+  let frame;
+  let viewport;
+  const view = engine.createModeler({
+    backend: {
+      upload() {
+        uploads++;
+      },
+      render(next) {
+        renders++;
+        frame = next;
+      },
+      resize(...args) {
+        viewport = args;
+      },
+      capturePixels() {},
+      isAvailable: () => true,
+      dispose() {},
+    },
+  });
+  assert.ok(view.compile(vehicle()).ok);
+  for (const [width, height, dpr, capped] of [
+    [1360, 800, 2, 1800 / 1360],
+    [390, 844, 3, 2],
+  ]) {
+    let resize = { width, height, dpr };
+    const aspect = width / height;
+    const sy = Math.max(0.48, 0.44 / aspect);
+    let checked = 0;
+    for (const [i, [x, , z, heading]] of gates.entries()) {
+      const s = spawn(x, z, heading);
+      for (const mode of [0, 1, 2]) {
+        const pose = followCamera(s.p, heading, s.p[1], mode);
+        const before = renders;
+        updateView(view, s, pose, resize);
+        resize = undefined;
+        assert.equal(renders, before + 1);
+        assert.deepEqual(viewport, [width, height, capped]);
+        assert.deepEqual(frame.cameraPosition, pose.position);
+        assert.ok(
+          len(sub(view.getAnchor('nose').position, add(s.p, rotate(s.q, [0, 0, -2])))) < 1e-5,
+        );
+        // Original Dustline projection, independent of the frame matrix.
+        const f = unit(sub(pose.target, pose.position));
+        const r = unit(cross(f, [0, 1, 0]));
+        const u = cross(r, f);
+        const [gx, gy, gz] = gates[(i + 1) % gates.length];
+        const gate = [gx, gy + 5.5, gz];
+        const delta = sub(gate, pose.position);
+        const d = dot(delta, f);
+        const nx = dot(delta, r) / (d * sy * aspect);
+        const ny = dot(delta, u) / (d * sy);
+        if (d <= 0 || Math.max(Math.abs(nx), Math.abs(ny)) >= 1) continue;
+        const p = view.project(gate);
+        assert.ok(p?.visible);
+        assert.ok(Math.hypot(p.x - ((1 + nx) * width) / 2, p.y - ((1 - ny) * height) / 2) < 0.01);
+        assert.ok(Math.abs(p.depth - (1 + (1.0003 * d - 0.17) / d) / 2) < 1e-5);
+        assert.ok(tileVisibility(frame.viewProjection)({ center: gate, radius: 1 }));
+        const hud = waypoint(view, pose, gate, { width, height });
+        if (Math.abs(nx) <= 0.91) {
+          const left = 50 + (width < 600 ? 38 : 44) * clamp(nx / 0.88, -1, 1);
+          const top = clamp(50 - 50 * ny, width <= 680 ? 24 : 20, 62);
+          assert.ok((Math.abs(hud.left - left) * width) / 100 < 0.01);
+          assert.ok((Math.abs(hud.top - top) * height) / 100 < 0.01);
+        }
+        checked++;
+      }
+    }
+    assert.ok(checked > 5);
+  }
+  const pose = { position: [0, 0, 0], target: [0, 0, -1] };
+  updateView(view, spawn(), pose, { width: 1, height: 844, dpr: 1 });
+  assert.ok(Math.abs(view.getCamera().fov - (179 * Math.PI) / 180) < 1e-10);
+  updateView(view, spawn(), pose, { width: 1000, height: 1000, dpr: 1 });
+  assert.ok(Math.abs(view.getCamera().fov - 2 * Math.atan(0.48)) < 1e-10);
+  const visible = tileVisibility(frame.viewProjection);
+  const tile = (x, z, radius = 0) => visible({ center: [x, 0, z], radius });
+  assert.ok(tile(0, -0.086) && !tile(0, -0.084));
+  assert.ok(tile(0, -566) && !tile(0, -567));
+  assert.ok(!tile(5, -10) && tile(5, -10, 1) && !tile(0, 5, 1));
+  const marker = (x, z) => waypoint(view, pose, [x, 0, z], { width: 1000, height: 1000 });
+  assert.deepEqual(marker(0, -0.101), { left: 50, top: 50, angle: 0 });
+  assert.equal(marker(0.001, -0.099).angle, -90);
+  assert.equal(marker(-1, 1).angle, 90);
+  assert.equal(marker(4.36, -10).angle, 0);
+  assert.equal(marker(4.38, -10).angle, -90);
+  assert.equal(uploads, 1);
+  view.dispose();
 });

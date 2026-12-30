@@ -1,9 +1,9 @@
 import { createModeler } from '../../dist/modeler.es.js';
-import { patch, vehicle } from './car.mjs';
+import { followCamera, updateView, waypoint } from './camera.mjs';
+import { vehicle } from './car.mjs';
 import {
   DT,
   advance,
-  clamp,
   course,
   dot,
   drive,
@@ -155,38 +155,23 @@ function main() {
     message = label;
     until = lap.time + seconds;
   };
-  function draw() {
-    const [x, y, z] = s.p;
+  let viewport;
+  function draw(resize) {
     const forward = rotate(s.q, [0, 0, -1]);
     const yaw = atan2(forward[0], -forward[2]);
     const speed = Math.hypot(s.v[0], s.v[2]);
-    const h = heading + (camera === 2 ? 0.77 : 0);
-    const back = [8.85, 12, 8.2][camera];
-    const lift = [2.84, 5.25, 2.3][camera];
-    const ex = x - sin(h) * back;
-    const ez = z + cos(h) * back;
-    const ey = Math.max(camY + lift, ground(ex, ez) + 1.4, y + 1.12);
-    const gap = Math.max(0, y - ground(x, z) - 0.82);
-    const look = [
-      x + sin(h) * 8,
-      camY + [-0.1, -0.82, 0.21][camera] - Math.min(1.15, 0.22 * gap),
-      z - cos(h) * 8,
-    ];
-    backend.camera([ex, ey, ez], look, s.p, yaw, brake || gas < 0, new Float32Array(dust.flat()));
-    view.setLiveParams(patch(s));
+    const pose = followCamera(s.p, heading, camY, camera);
+    backend.setEffects(s.p, yaw, brake || gas < 0, new Float32Array(dust.flat()));
+    updateView(view, s, pose, resize);
     map(s.p, yaw, lap.next);
-    const gate = gates[lap.next % gates.length];
-    const dx = gate[0] - x;
-    const dz = gate[2] - z;
-    const dist = Math.hypot(dx, dz);
-    let [u, v, d] = backend.project([gate[0], gate[1] + 5.5, gate[2]]);
+    const [x, y, z] = gates[lap.next % gates.length];
+    const dist = Math.hypot(x - s.p[0], z - s.p[2]);
+    const { left, top, angle } = waypoint(view, pose, [x, y + 5.5, z], viewport);
     const marker = $('#waypoint');
-    const off = d < 0.1 || Math.abs(u) > 0.91;
-    if (d < 0.1) u = dx * cos(h) + dz * sin(h) > 0 ? 1 : -1;
-    marker.style.left = `${50 + (innerWidth < 600 ? 38 : 44) * clamp(u / 0.88, -1, 1)}%`;
-    marker.style.top = `${off ? 44 : clamp(50 - 50 * v, innerWidth <= 680 ? 24 : 20, 62)}%`;
+    marker.style.left = `${left}%`;
+    marker.style.top = `${top}%`;
     marker.querySelector('span').textContent = `${Math.round(dist)} M`;
-    marker.querySelector('i').style.transform = `rotate(${off ? -90 * Math.sign(u) : 0}deg)`;
+    marker.querySelector('i').style.transform = `rotate(${angle}deg)`;
     marker.hidden = lap.finished;
     $('#score').innerHTML = `${pad(lap.next)} <em>/ ${gates.length}</em>`;
     $('#timer').textContent = time(lap.time);
@@ -356,10 +341,12 @@ function main() {
     if (document.hidden) window.onblur();
   };
   window.onresize = () => {
-    const scale = Math.min(2, devicePixelRatio, 1800 / Math.max(innerWidth, innerHeight));
-    canvas.width = Math.max(1, innerWidth * scale);
-    canvas.height = Math.max(1, innerHeight * scale);
-    draw();
+    viewport = {
+      width: Math.max(1, innerWidth),
+      height: Math.max(1, innerHeight),
+      dpr: devicePixelRatio,
+    };
+    draw(viewport);
   };
   window.onpagehide = (e) => {
     if (!e.persisted) {

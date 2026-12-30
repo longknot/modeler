@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { launchTestBrowser } from '../../scripts/browser-session.mjs';
-test('[CAR-S004] offline desktop and touch controls', async (t) => {
+test('[CAR-S004] [CAR-S006] offline desktop and touch controls', async (t) => {
   const session = await launchTestBrowser();
   const browser = session.browser;
   const html = await readFile(new URL('../../../outputs/dustline.html', import.meta.url), 'utf8');
@@ -35,6 +35,16 @@ test('[CAR-S004] offline desktop and touch controls', async (t) => {
   const photo = (name) => page.screenshot({ path: `/tmp/dust-${name}.png` });
   await photo('start');
   assert.equal(await page.locator('#error').textContent(), '');
+  const marker = () => page.locator('#waypoint').evaluate((el) => el.style.cssText);
+  const chase = await marker();
+  await page.click('#camera');
+  const high = await marker();
+  await page.click('#camera');
+  await photo('offset');
+  const offset = await marker();
+  assert.equal(new Set([chase, high, offset]).size, 3);
+  await page.click('#camera');
+  assert.equal(await marker(), chase);
   const speed = () => page.locator('#speed').innerText().then(Number);
   await page.keyboard.down('w');
   await page.waitForFunction(() => Number(document.querySelector('#speed').innerText) > 20);
