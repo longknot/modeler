@@ -5,6 +5,27 @@
 
 ## Handover
 
+### WebGPU material layout experiment — 2026-12-30
+
+- Verified WGM-S001–003 in spikes/webgpu-materials. Compared the existing
+  112 B mapped layout with two packed 64 B layouts and per-triangle
+  indexing on Foundry and a studio-shaded Dustline grid. Production
+  code and the demo are unchanged.
+- Both vertex-stage alternatives matched all nine poses on two NVIDIA
+  runs and one SwiftShader run. Fragment lookup changed up to twelve
+  pixels per frame by one channel level. Triangle lookup saved 41.7%
+  of geometry bytes on both workloads and packed fastest. Frame-time
+  rankings varied. See README.md and results.json for details.
+- Both CPU tests and independent reviews passed. npm run check passed
+  with 1,509 tests and 21 skips. No new library requirements or release.
+- Next candidate is per-triangle vertex lookup for the studio path.
+  Resolve binding and storage limits, sparse tables and fallback policy
+  before amending production specs. Check textured, multipart and HDR
+  integration separately. Preserve unrelated untracked surface-displacement
+  and transform-preparation spikes.
+
+## Historical handovers
+
 ### Dustline camera migration — 2026-12-30
 
 - CAR-S006 in spikes/vehicle-motion is verified. Dustline batches its
@@ -22,8 +43,6 @@
   or open camera decisions. For future changes rebuild the library before
   the spike and follow its README. Preserve the unrelated untracked
   surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### Perspective projection — 2026-12-30
 

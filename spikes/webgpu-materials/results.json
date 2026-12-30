@@ -1,0 +1,455 @@
+[
+  {
+    "browser": "159.0.8154.113",
+    "config": {
+      "width": 1280,
+      "height": 720,
+      "samples": 4,
+      "rounds": 4,
+      "cycles": 10
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "pascal",
+      "isFallbackAdapter": false
+    },
+    "workloads": [
+      {
+        "name": "Foundry",
+        "vertices": 119592,
+        "materials": 13,
+        "poses": 6,
+        "nonzeroFirst": true,
+        "draws": [8, 10, 8, 15, 6, 7],
+        "triangles": [28600, 28856, 29112, 19384, 33208, 28856],
+        "layouts": {
+          "stock": {
+            "bytes": 13394304,
+            "tableBytes": 0,
+            "rounds": {
+              "pack": [23.5, 27.2, 29.8, 25.8],
+              "uploadSubmit": [5.4, 4.9, 4.9, 4.7],
+              "uploadDone": [12.1, 10.6, 11.5, 11.7],
+              "frameSubmit": [0.011667, 0.075, 0.01, 0.01],
+              "frameDone": [2.631667, 2.268333, 2.555, 2.58]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "vertex": {
+            "bytes": 7654560,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [1.1, 0.9, 1, 1.4],
+              "uploadSubmit": [4.6, 4.7, 4.6, 5.8],
+              "uploadDone": [8.9, 8.8, 8.9, 11],
+              "frameSubmit": [0.011667, 0.013333, 0.013333, 0.015],
+              "frameDone": [2.465, 2.66, 2.385, 2.493333]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "triangle": {
+            "bytes": 7814016,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [0.4, 0.2, 0.3, 0.4],
+              "uploadSubmit": [7, 4.7, 7, 5.6],
+              "uploadDone": [12.3, 9.2, 12.3, 10.5],
+              "frameSubmit": [0.028333, 0.015, 0.023333, 0.013333],
+              "frameDone": [2.22, 2.453333, 2.433333, 2.661667]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "fragment": {
+            "bytes": 7654560,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [1.2, 1.9, 1.6, 1.1],
+              "uploadSubmit": [5.2, 8.3, 7.4, 4.2],
+              "uploadDone": [9.4, 13.6, 12.9, 8.9],
+              "frameSubmit": [0.013333, 0.02, 0.02, 0.011667],
+              "frameDone": [2.318333, 2.266667, 2.546667, 2.466667]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [9, 6, 7, 12, 10, 7],
+            "maxDelta": [1, 1, 1, 1, 1, 1]
+          }
+        }
+      },
+      {
+        "name": "Dustline grid",
+        "vertices": 269664,
+        "materials": 3,
+        "poses": 3,
+        "nonzeroFirst": true,
+        "draws": [2, 10, 3],
+        "triangles": [84736, 67328, 83456],
+        "layouts": {
+          "stock": {
+            "bytes": 30202368,
+            "tableBytes": 0,
+            "rounds": {
+              "pack": [50.4, 47.4, 46.1, 78.4],
+              "uploadSubmit": [5.4, 4.9, 5.9, 5.4],
+              "uploadDone": [17.4, 18.6, 22.2, 20.4],
+              "frameSubmit": [0.033333, 0.01, 0.01, 0.01],
+              "frameDone": [0.69, 0.673333, 0.666667, 0.78]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "vertex": {
+            "bytes": 17258688,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [3.9, 2.6, 2.7, 2.6],
+              "uploadSubmit": [4.5, 3.6, 4, 3.5],
+              "uploadDone": [15.3, 13.1, 13.7, 12.7],
+              "frameSubmit": [0.01, 0.013333, 0.01, 0.013333],
+              "frameDone": [0.676667, 0.713333, 0.706667, 0.713333]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "triangle": {
+            "bytes": 17618240,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [0.5, 0.5, 0.6, 0.6],
+              "uploadSubmit": [4.4, 4, 4.1, 4.7],
+              "uploadDone": [14.1, 12.1, 14.8, 13.5],
+              "frameSubmit": [0.01, 0.013333, 0.013333, 0.01],
+              "frameDone": [0.706667, 0.74, 0.71, 0.693333]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "fragment": {
+            "bytes": 17258688,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [2.5, 2.6, 2.5, 2.5],
+              "uploadSubmit": [3.5, 3.5, 4, 3.6],
+              "uploadDone": [12.2, 13.8, 12.9, 11.7],
+              "frameSubmit": [0.01, 0.01, 0.01, 0.01],
+              "frameDone": [0.683333, 0.67, 0.666667, 0.693333]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [3, 2, 4],
+            "maxDelta": [1, 1, 1]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "browser": "159.0.8154.113",
+    "config": {
+      "width": 1280,
+      "height": 720,
+      "samples": 4,
+      "rounds": 4,
+      "cycles": 10
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "pascal",
+      "isFallbackAdapter": false
+    },
+    "workloads": [
+      {
+        "name": "Foundry",
+        "vertices": 119592,
+        "materials": 13,
+        "poses": 6,
+        "nonzeroFirst": true,
+        "draws": [8, 10, 8, 15, 6, 7],
+        "triangles": [28600, 28856, 29112, 19384, 33208, 28856],
+        "layouts": {
+          "stock": {
+            "bytes": 13394304,
+            "tableBytes": 0,
+            "rounds": {
+              "pack": [22.1, 21, 22.2, 21.1],
+              "uploadSubmit": [4.8, 5, 5.4, 5.3],
+              "uploadDone": [13.8, 15.5, 12.8, 12.7],
+              "frameSubmit": [0.065, 0.01, 0.016667, 0.011667],
+              "frameDone": [3.701667, 2.448333, 2.63, 2.541667]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "vertex": {
+            "bytes": 7654560,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [1.1, 1.2, 1.5, 1],
+              "uploadSubmit": [4.3, 5.4, 5.4, 5],
+              "uploadDone": [8.3, 10.1, 9.3, 10.1],
+              "frameSubmit": [0.013333, 0.015, 0.021667, 0.013333],
+              "frameDone": [2.59, 2.381667, 2.491667, 2.701667]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "triangle": {
+            "bytes": 7814016,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [0.3, 0.3, 0.3, 0.3],
+              "uploadSubmit": [4.3, 7.2, 4.5, 4.5],
+              "uploadDone": [9.3, 12.4, 9.8, 8.8],
+              "frameSubmit": [0.015, 0.011667, 0.011667, 0.013333],
+              "frameDone": [2.351667, 2.176667, 2.296667, 2.611667]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "fragment": {
+            "bytes": 7654560,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [1.3, 1.1, 1.2, 2.4],
+              "uploadSubmit": [4.8, 4.5, 4.6, 7.7],
+              "uploadDone": [8.7, 9.8, 9.5, 13.5],
+              "frameSubmit": [0.011667, 0.013333, 0.013333, 0.02],
+              "frameDone": [2.238333, 2.283333, 2.43, 2.658333]
+            },
+            "covered": [921600, 921600, 921600, 921600, 921600, 921600],
+            "changed": [9, 6, 7, 12, 10, 7],
+            "maxDelta": [1, 1, 1, 1, 1, 1]
+          }
+        }
+      },
+      {
+        "name": "Dustline grid",
+        "vertices": 269664,
+        "materials": 3,
+        "poses": 3,
+        "nonzeroFirst": true,
+        "draws": [2, 10, 3],
+        "triangles": [84736, 67328, 83456],
+        "layouts": {
+          "stock": {
+            "bytes": 30202368,
+            "tableBytes": 0,
+            "rounds": {
+              "pack": [61.5, 47.9, 47.1, 45.9],
+              "uploadSubmit": [5.7, 4.8, 5, 4.7],
+              "uploadDone": [23.5, 22.5, 20.8, 22.8],
+              "frameSubmit": [0.01, 0.01, 0.01, 0.006667],
+              "frameDone": [0.813333, 0.806667, 0.91, 0.826667]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "vertex": {
+            "bytes": 17258688,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [10.5, 2.7, 2.7, 2.4],
+              "uploadSubmit": [8.9, 3.7, 4.1, 3.7],
+              "uploadDone": [20.5, 13, 14.8, 14.9],
+              "frameSubmit": [0.016667, 0.006667, 0.01, 0.01],
+              "frameDone": [0.796667, 0.82, 0.913333, 0.803333]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "triangle": {
+            "bytes": 17618240,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [2, 0.5, 0.5, 0.8],
+              "uploadSubmit": [13.5, 4.1, 3.9, 3.7],
+              "uploadDone": [27.9, 11.4, 14.5, 13.7],
+              "frameSubmit": [0.026667, 0.01, 0.01, 0.013333],
+              "frameDone": [0.826667, 0.816667, 0.846667, 0.806667]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "fragment": {
+            "bytes": 17258688,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [2.6, 2.5, 2.6, 3.1],
+              "uploadSubmit": [3.7, 3.5, 3.5, 3.9],
+              "uploadDone": [13.8, 14.5, 13, 13.1],
+              "frameSubmit": [0.01, 0.013333, 0.01, 0.006667],
+              "frameDone": [0.773333, 0.796667, 0.816667, 0.81]
+            },
+            "covered": [434969, 584630, 567527],
+            "changed": [3, 2, 4],
+            "maxDelta": [1, 1, 1]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "browser": "148.0.7778.96",
+    "config": {
+      "width": 512,
+      "height": 288,
+      "samples": 4,
+      "rounds": 4,
+      "cycles": 2
+    },
+    "adapter": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "isFallbackAdapter": true
+    },
+    "workloads": [
+      {
+        "name": "Foundry",
+        "vertices": 119592,
+        "materials": 13,
+        "poses": 6,
+        "nonzeroFirst": true,
+        "draws": [8, 10, 8, 15, 6, 7],
+        "triangles": [28600, 28856, 29112, 19384, 33208, 28856],
+        "layouts": {
+          "stock": {
+            "bytes": 13394304,
+            "tableBytes": 0,
+            "rounds": {
+              "pack": [34, 170.3, 59.2, 82.2],
+              "uploadSubmit": [6.7, 31.4, 13, 8.8],
+              "uploadDone": [11.3, 53.1, 22.2, 18.4],
+              "frameSubmit": [0.025, 0.116667, 0.041667, 0.05],
+              "frameDone": [267.708333, 746.233333, 466.108333, 403.125]
+            },
+            "covered": [147456, 147456, 147456, 147456, 147456, 147456],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "vertex": {
+            "bytes": 7654560,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [3.2, 2.7, 2.5, 1.8],
+              "uploadSubmit": [1.4, 1.2, 1.5, 7.9],
+              "uploadDone": [3.8, 2.7, 4.9, 11],
+              "frameSubmit": [0.033333, 0.083333, 0.116667, 0.033333],
+              "frameDone": [275.741667, 280.391667, 398.075, 390.808333]
+            },
+            "covered": [147456, 147456, 147456, 147456, 147456, 147456],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "triangle": {
+            "bytes": 7814016,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [0.3, 0.2, 0.2, 0.3],
+              "uploadSubmit": [1.2, 1.7, 2.3, 1.6],
+              "uploadDone": [2.8, 3.6, 6.5, 4.1],
+              "frameSubmit": [0.016667, 0.033333, 0.1, 0.041667],
+              "frameDone": [270.191667, 394.675, 504.425, 406.291667]
+            },
+            "covered": [147456, 147456, 147456, 147456, 147456, 147456],
+            "changed": [0, 0, 0, 0, 0, 0],
+            "maxDelta": [0, 0, 0, 0, 0, 0]
+          },
+          "fragment": {
+            "bytes": 7654560,
+            "tableBytes": 672,
+            "rounds": {
+              "pack": [2.1, 12.5, 5.4, 1.7],
+              "uploadSubmit": [1.2, 8.8, 12.4, 1.6],
+              "uploadDone": [2.7, 11.7, 17.2, 3.9],
+              "frameSubmit": [0.033333, 0.041667, 0.066667, 0.033333],
+              "frameDone": [291.25, 690.125, 441.383333, 462.3]
+            },
+            "covered": [147456, 147456, 147456, 147456, 147456, 147456],
+            "changed": [2, 1, 2, 0, 2, 4],
+            "maxDelta": [1, 1, 1, 0, 1, 1]
+          }
+        }
+      },
+      {
+        "name": "Dustline grid",
+        "vertices": 269664,
+        "materials": 3,
+        "poses": 3,
+        "nonzeroFirst": true,
+        "draws": [2, 10, 3],
+        "triangles": [84736, 67328, 83456],
+        "layouts": {
+          "stock": {
+            "bytes": 30202368,
+            "tableBytes": 0,
+            "rounds": {
+              "pack": [104.2, 95.3, 101.1, 102.2],
+              "uploadSubmit": [31.2, 29.2, 31.4, 31.9],
+              "uploadDone": [67.8, 65.2, 67.1, 64.5],
+              "frameSubmit": [0.066667, 0.033333, 0.05, 0.05],
+              "frameDone": [157.566667, 150.5, 188.883333, 157.983333]
+            },
+            "covered": [69741, 93656, 90909],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "vertex": {
+            "bytes": 17258688,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [6.4, 7.4, 6.1, 6.6],
+              "uploadSubmit": [18.9, 19.1, 17.5, 17.9],
+              "uploadDone": [46.5, 44, 35.7, 36.3],
+              "frameSubmit": [0.033333, 0.033333, 0.05, 0.033333],
+              "frameDone": [196.45, 159.116667, 160.616667, 168.233333]
+            },
+            "covered": [69741, 93656, 90909],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "triangle": {
+            "bytes": 17618240,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [1.2, 1.1, 1.2, 1.7],
+              "uploadSubmit": [18, 17.2, 17.8, 19.3],
+              "uploadDone": [34.9, 33, 36.3, 36],
+              "frameSubmit": [0.066667, 0.033333, 0.05, 0.033333],
+              "frameDone": [163.35, 147.133333, 171.933333, 158.833333]
+            },
+            "covered": [69741, 93656, 90909],
+            "changed": [0, 0, 0],
+            "maxDelta": [0, 0, 0]
+          },
+          "fragment": {
+            "bytes": 17258688,
+            "tableBytes": 192,
+            "rounds": {
+              "pack": [6.6, 5.7, 6.9, 6.1],
+              "uploadSubmit": [19.4, 16, 24.9, 17.7],
+              "uploadDone": [36.6, 31.6, 43.8, 34.8],
+              "frameSubmit": [0.05, 0.033333, 0.116667, 0.033333],
+              "frameDone": [165.65, 156.016667, 201.966667, 168.583333]
+            },
+            "covered": [69741, 93656, 90909],
+            "changed": [1, 1, 2],
+            "maxDelta": [1, 1, 1]
+          }
+        }
+      }
+    ]
+  }
+]
