@@ -4,7 +4,7 @@ title: Scene Manifests and Resource Loading
 status: Verified
 owners: [core]
 created: 2026-12-05
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # SPEC-0610 — Scene Manifests and Resource Loading
@@ -50,7 +50,7 @@ SPEC-0960 extends version 1 with audio resources and optional root audio tracks.
 Version 1 additionally permits shader resources and render.shaders groups at root and preset level. See SPEC-0950.
 
 ```ts
-interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'|'audio'|'mdg'; readonly format?: MeshFormat; readonly params?: Readonly<Record<string, ParamValue>>; readonly uri: string }
+interface SceneResource { readonly kind: 'font'|'image'|'environment'|'shader'|'mesh'|'audio'|'mdg'|'heightmap'; readonly format?: MeshFormat; readonly params?: Readonly<Record<string, ParamValue>>; readonly uri: string }
 interface SceneEnvironment { readonly resource: string; readonly intensity?: number; readonly rotation?: number }
 interface SceneRender { readonly environment?: SceneEnvironment; readonly shaders?: SceneShaderReferences }
 interface ScenePreset {
@@ -73,7 +73,7 @@ interface SceneLoadOptions { readonly baseURL?: string; readonly load?: SceneRes
 interface SceneDiagnostic { readonly code: 'API-E006'|'API-E007'; readonly message: string }
 type SceneResult<T> = { readonly ok:true; readonly value:T; readonly diagnostics:readonly [] }
   | { readonly ok:false; readonly value:null; readonly diagnostics:readonly SceneDiagnostic[] };
-interface LoadedScene { readonly resolver?:ModuleResolver; readonly manifest:SceneManifest; readonly source:string; readonly fonts:FontResources }
+interface LoadedScene { readonly heightMaps?:HeightMaps; readonly resolver?:ModuleResolver; readonly manifest:SceneManifest; readonly source:string; readonly fonts:FontResources }
 parseSceneManifest(json: string): SceneResult<SceneManifest>;
 loadSceneResource(manifest:SceneManifest, name:string, options?:SceneLoadOptions): Promise<SceneResult<Uint8Array>>;
 loadScene(manifest:SceneManifest, options?:SceneLoadOptions): Promise<SceneResult<LoadedScene>>;
@@ -97,14 +97,14 @@ Data URIs use case-insensitive `data:`, optional media type/parameters and optio
 final `;base64`. Base64 must be canonical padded RFC4648 (empty allowed); percent
 payloads decode `%HH` as bytes and unescaped ASCII literally (`+` stays plus).
 Malformed escapes, non-ASCII raw payload and malformed base64 fail. Media type
-is descriptive; resource kind selects decoding. Binary image formats stay opaque.
+is descriptive; resource kind selects decoding. Ordinary image resources stay opaque. SPEC-1400 defines scalar PNG decoding for heightmap resources.
 
 External URIs use URL resolution, so baseURL identifies the manifest file,
 not its directory. No base is needed for absolute URIs or data URIs. Relative
 URIs without a base fail. Any non-data scheme is delegated to the explicit loader.
 An unknown resource name is API-E006. Missing external loader is API-E007.
 No caching or global state: each call loads independently. loadScene visits source
-then fonts, meshes and MDG resources in own-key order, returning no partial scene on failure. UTF-8 source
+then fonts, meshes, height maps and MDG resources in own-key order, returning no partial scene on failure. UTF-8 source
 uses fatal decoding. Images/thumbnails/environment bytes are only loaded explicitly.
 Font failures are mapped to API-E007 with the resource name. Data and loader errors
 are values; the explicit fetch adapter rejects on HTTP/network failures, which the
@@ -156,6 +156,8 @@ and synchronous compilation are unchanged.
 Archives remain future work. SPEC-1140 covers named MDG modules.
 
 ## Changelog
+
+- 2026-12-30 — Approved the additive SPEC-1400 resource kind under ADR-0009 after independent and self-review to distinguish numerical heights from lazy color images.
 
 - 2026-12-26 — SPEC-1140 adds optional MDG resource loading, an optional resolver on LoadedScene and per-module parameter defaults.
 

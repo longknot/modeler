@@ -165,6 +165,8 @@
 | API-R066 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | API-R067 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
 | API-R068 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
+| API-R069 | 1400-scene-height-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/height-maps.test.ts` |
+| API-R070 | 1400-scene-height-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/height-maps.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -857,3 +859,5 @@
 | RND-R251 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R252 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R253 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R254 | 1400-scene-height-maps.md | Verified | webapp | External ownership; not audited |
+| RND-R255 | 1400-scene-height-maps.md | Verified | webapp | External ownership; not audited |

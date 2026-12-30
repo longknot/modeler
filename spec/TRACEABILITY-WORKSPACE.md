@@ -164,6 +164,9 @@
 | API-R065 | 1300-interactive-views.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/interactive.test.ts` |
 | API-R066 | 1320-named-invocations.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/anchors.test.ts` |
 | API-R067 | 1060-live-pose-parameters.md | Verified | modeler-v2 | `modeler-v2/test/conformance/animation/quaternion-params.test.ts` |
+| API-R068 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
+| API-R069 | 1400-scene-height-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/height-maps.test.ts` |
+| API-R070 | 1400-scene-height-maps.md | Verified | modeler-v2 | `modeler-v2/test/conformance/scene/height-maps.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -416,6 +419,11 @@
 | GEO-R136 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | GEO-R137 | 1270-solid-kernel.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts` |
 | GEO-R138 | 1250-static-solid-booleans.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/solid-kernel.test.ts`<br>`modeler-v2/test/conformance/geometry/solid-booleans.test.ts` |
+| GEO-R139 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
+| GEO-R140 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
+| GEO-R141 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
+| GEO-R142 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
+| GEO-R143 | 1390-surface-displacement.md | Verified | modeler-v2 | `modeler-v2/test/conformance/geometry/displacement.test.ts` |
 | GOV-R001 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R002 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
 | GOV-R003 | 0790-test-ownership.md | Verified | modeler-v2 | `modeler-v2/test/conformance/governance/test-ownership.test.ts` |
@@ -847,3 +855,9 @@
 | RND-R247 | 1340-sunshift.md | Verified | webapp | `modeler-playground/test/conformance/deployment/sunshift.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R248 | 1340-sunshift.md | Verified | webapp | `modeler-playground/test/conformance/deployment/sunshift.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
 | RND-R249 | 1340-sunshift.md | Verified | webapp | `modeler-playground/test/conformance/deployment/sunshift.test.ts`<br>`modeler-playground/test/conformance/scene/gallery.test.ts` |
+| RND-R250 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R251 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R252 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R253 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R254 | 1400-scene-height-maps.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/scene/height-maps.test.ts` |
+| RND-R255 | 1400-scene-height-maps.md | Verified | webapp | `modeler-playground/test/browser.test.mjs`<br>`modeler-playground/test/conformance/scene/height-maps.test.ts` |

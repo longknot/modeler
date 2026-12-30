@@ -649,6 +649,41 @@ rule LAND { MATERIAL SOIL { subdivision 2 } BALL {} }
   reports `GEO-E012`. Use `displacement ""` to clear an inherited binding.
   Sweeps, imported meshes and solid operands still carry metadata only.
 
+### Load height maps from a scene
+
+Save the terrain source above as `island.mdg` and name the height PNG in
+the same directory's `island.scene.json`.
+
+```json
+{
+  "version": 1,
+  "source": "./island.mdg",
+  "resources": {
+    "Hill": { "kind": "heightmap", "uri": "./hill.png" }
+  }
+}
+```
+
+```ts
+import { compileGeometry } from '@longknot/modeler'
+import { fetchSceneResource, loadScene, parseSceneManifest } from '@longknot/modeler/scene'
+
+const response = await fetch('./island.scene.json')
+if (!response.ok) throw Error(`Scene HTTP ${response.status}`)
+const manifest = parseSceneManifest(await response.text())
+if (!manifest.ok) throw Error(manifest.diagnostics[0]?.message)
+const scene = await loadScene(manifest.value, { baseURL: response.url, load: fetchSceneResource })
+if (!scene.ok) throw Error(scene.diagnostics[0]?.message)
+const terrain = compileGeometry(scene.value.source, scene.value)
+```
+
+`loadScene` prepares all height maps, including embedded data URIs. Pass
+`scene.value.heightMaps` to a view to use the same maps interactively.
+Use noninterlaced 8-bit grayscale PNGs. RGB must have equal channels,
+alpha must be opaque, and indexed color is unsupported. The scene loader
+uses `DecompressionStream` and preserves the sample bytes without gamma
+correction. Keep color textures in separate `image` resources.
+
 ### Wrap an image around a sphere
 
 Pass named images to `createModelerAsync` for WebGPU studio lighting and

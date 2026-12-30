@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Scene height maps — 2026-12-30
+
+- SPEC-1400 verified. The scene entry point decodes heightmap assets
+  as scalar bytes, preserving separate lazy color images. The playground
+  passes the active dictionary even when empty to diagnose missing names.
+  Assets supports preview, replacement, usage checks and portable saves.
+  Caldera Sound and Selene demonstrate displacement in Nature.
+- Independent review and library checks passed (1,526 passed, 21 skipped).
+  Playground checks passed (280 passed, 17 skipped and three adapter
+  checks) with one Vitest worker after two parallel timeouts. All 168
+  gallery entries compiled. SwiftShader verified the Assets workflow.
+  Native Chrome rendered thumbnails. Built package tests matched external
+  and embedded positions and normals for both examples.
+- Require DecompressionStream and opaque, noninterlaced 8-bit grayscale
+  PNG. Consider 16-bit support if precision requires it. Collision queries
+  and smooth LINETO displacement remain open. No version or npm change.
+  Changes are local to library and playground. Preserve unrelated untracked
+  surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### CPU displacement on existing surfaces — 2026-12-30
 
 - SPEC-1390 is verified. The optional heightMaps record activates CPU
@@ -23,8 +44,6 @@
   Consider testing smooth LINETO charts next before extending support.
 - Local library changes only. Preserve unrelated untracked
   surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### WebGPU studio per-triangle materials — 2026-12-30
 

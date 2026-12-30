@@ -1,6 +1,12 @@
 import { type EnvironmentMap, snapshotEnvironmentMap } from '../environment/index.js';
 import { loadFont } from '../fonts/index.js';
 import type { FontResources } from '../fonts/types.js';
+import {
+  HEIGHT_MAP_LIMIT,
+  HEIGHT_SAMPLE_LIMIT,
+  type HeightMap,
+  type HeightMaps,
+} from '../geometry/height-map.js';
 import type { ModuleResolver } from '../language/params.js';
 import {
   type MeshFormat,
@@ -11,12 +17,21 @@ import {
 import { shadowOptions } from '../render/shadows.js';
 import type { ShaderSources } from '../render/types.js';
 import { decodeRadianceHDR } from './hdr.js';
+import { decodeHeightPNG } from './height-png.js';
 import { decodeShaderSource } from './shader-source.js';
 export { decodeRadianceHDR } from './hdr.js';
 export type { EnvironmentImage, EnvironmentMap } from '../environment/index.js';
 
 export interface SceneResource {
-  readonly kind: 'font' | 'image' | 'environment' | 'mesh' | 'shader' | 'audio' | 'mdg';
+  readonly kind:
+    | 'font'
+    | 'image'
+    | 'environment'
+    | 'mesh'
+    | 'shader'
+    | 'audio'
+    | 'mdg'
+    | 'heightmap';
   readonly params?: Readonly<Record<string, number | boolean | string>>;
   readonly format?: MeshFormat;
   readonly uri: string;
@@ -88,6 +103,7 @@ export interface LoadedScene {
   /** Resolves only named MDG resources prepared by this load. */
   readonly resolver?: ModuleResolver;
   readonly meshes?: MeshResources;
+  readonly heightMaps?: HeightMaps;
   readonly manifest: SceneManifest;
   readonly source: string;
   readonly fonts: FontResources;
@@ -195,14 +211,19 @@ export function parseSceneManifest(json: string): SceneResult<SceneManifest> {
     const resources = Object.hasOwn(m, 'resources')
       ? Object.fromEntries(entries(m.resources, 'resources'))
       : {};
+    let heightCount = 0;
     for (const [name, value] of Object.entries(resources)) {
       text(name, 'resource name', true);
       const r = object(value, ['kind', 'uri', 'format', 'params'], `resource ${name}`);
       if (
         typeof r.kind !== 'string' ||
-        !['font', 'image', 'environment', 'mesh', 'shader', 'audio', 'mdg'].includes(r.kind)
+        !['font', 'image', 'environment', 'mesh', 'shader', 'audio', 'mdg', 'heightmap'].includes(
+          r.kind,
+        )
       )
         throw Error(`Invalid resource kind: ${name}`);
+      if (r.kind === 'heightmap' && (name.length > 256 || ++heightCount > HEIGHT_MAP_LIMIT))
+        throw Error('Height maps require names up to 256 characters and at most 16 entries');
       if (r.kind === 'mesh') {
         if (name.length > 256 || !['obj', 'stl'].includes(r.format as string))
           throw Error(`Mesh ${name} requires obj/stl format and name<=256`);
@@ -336,6 +357,8 @@ export async function loadScene(
     const modules = new Map<string, { source: string; params: SceneResource['params'] }>();
     const fonts: Record<string, FontResources[string]> = Object.create(null);
     const meshes: Record<string, MeshResources[string]> = Object.create(null);
+    const heightMaps: Record<string, HeightMap> = Object.create(null);
+    let remaining = HEIGHT_SAMPLE_LIMIT;
     const meshNames = Object.values(accepted.resources ?? {}).filter(
       (resource) => resource.kind === 'mesh',
     );
@@ -352,9 +375,16 @@ export async function loadScene(
         meshes[name] = decoded.mesh;
         continue;
       }
-      if (resource.kind !== 'font' && resource.kind !== 'mdg') continue;
+      if (resource.kind !== 'font' && resource.kind !== 'mdg' && resource.kind !== 'heightmap')
+        continue;
       try {
         const bytes = await readBytes(resource.uri, settings);
+        if (resource.kind === 'heightmap') {
+          const map = await decodeHeightPNG(bytes, remaining);
+          remaining -= map.data.length;
+          heightMaps[name] = map;
+          continue;
+        }
         if (resource.kind === 'mdg') {
           modules.set(name, {
             source: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
@@ -381,6 +411,7 @@ export async function loadScene(
             },
           }
         : {}),
+      ...(Object.keys(heightMaps).length ? { heightMaps } : {}),
       ...(Object.keys(meshes).length ? { meshes: snapshotMeshResources(meshes) } : {}),
     });
   } catch (error) {

@@ -11,6 +11,9 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1400 adds the heightmap resource kind and optional LoadedScene.heightMaps
+to the scene entry point. The root API continues to accept decoded maps.
+
 SPEC-1390 adds root HeightMap and HeightMaps types and optional heightMaps
 to both view factories and headless geometry compilation. VERTEX and BALL consume
 named CPU samples when the host supplies heightMaps. No image decoding or color texture binding is implied.
@@ -940,6 +943,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Approved SPEC-1400 after independent and self-review under ADR-0009 to reuse the existing HeightMaps type.
 
 - 2026-12-30 — Approved the opt-in SPEC-1390 heightMaps option after independent and self-review under ADR-0009. Omission preserves metadata-only callers.
 

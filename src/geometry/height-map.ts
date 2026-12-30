@@ -1,6 +1,9 @@
 import type { Displacement } from '../materials/index.js';
 import { lerp } from '../math/vectors.js';
 
+export const HEIGHT_MAP_LIMIT = 16;
+export const HEIGHT_SAMPLE_LIMIT = 16777216;
+
 /** Top-first scalar samples or opaque grayscale pixels, without gamma conversion. */
 export interface HeightMap {
   readonly width: number;
@@ -29,9 +32,9 @@ export function snapshotHeightMaps(input: HeightMaps): Samples {
   )
     throw new HeightError('Expected a height map record');
   const names = Object.keys(input);
-  if (names.length > 16) throw new HeightError('Too many height maps');
+  if (names.length > HEIGHT_MAP_LIMIT) throw new HeightError('Too many height maps');
   const result: Record<string, ScalarMap> = Object.create(null);
-  let available = 16777216;
+  let available = HEIGHT_SAMPLE_LIMIT;
   for (const name of names) {
     const map = input[name];
     if (!name || name.length > 256 || !map) throw new HeightError('Invalid height map entry');
