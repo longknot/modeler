@@ -27,8 +27,9 @@ and reverses. The pause menu includes recovery and restart.
 ## Reproduce from the library root
 
 Use a local build with live quaternions (SPEC-1060), camera poses
-(SPEC-1360) and projection controls (SPEC-1370). After installing
-dependencies, run the following commands.
+(SPEC-1360), projection controls (SPEC-1370), displacement (SPEC-1390)
+and surface queries (SPEC-1410). After installing dependencies, run the
+following commands.
 
 ```sh
 npm run build
@@ -44,9 +45,15 @@ the file URL. Software rasterization can be very slow during motion.
 
 ## How it works
 
-- `physics.mjs` generates a displaced grid from a closed road spline and
-  analytic relief. The wheels query the same two triangles per cell as
-  the renderer. Four spring and damper contacts generate load, bounded
+- `physics.mjs` generates a signed 213 × 213 Float32 height map from a
+  closed road spline and analytic relief. `terrain.mjs` supplies it as
+  `Course` to a separate headless MDG compile at startup. The 53 × 53
+  patches each cover 8 m per side. Two displacement subdivisions give
+  2 m spacing and 89,888 triangles. The packing step preserves the tile
+  order, road distances and lighting used by the custom shaders.
+- The wheels use direct cell lookup on the same grid and diagonal. The
+  suspension estimates slope over a 1.3 m footprint for smooth transitions
+  between faces. Four spring and damper contacts generate load, bounded
   tire forces and torque about the center of mass. With no contact the
   body follows gravity and carries angular velocity through the jump.
 - `car.mjs` builds an editable MDG hierarchy using extruded profiles and
@@ -63,8 +70,19 @@ the file URL. Software rasterization can be very slow during motion.
   vertical field of view on narrow screens. The HUD uses `view.project()`
   for checkpoint coordinates and forward distance in metres to decide
   when to show a direction arrow.
-- `world.mjs` generates deterministic scenery. The custom WebGL2 backend
-  in `render.mjs` applies Modeler's bone palette to the car. It uses the
+- `world.mjs` generates deterministic scenery. It also collects the
+  rendered faces of rocks with a width parameter of at least 0.5 m and
+  the main cactus stalks into one static `createSurfaceIndex`. Visibility
+  and camera changes never alter this index. The distant horizon, small
+  stones, grass, shadows, cactus arms, posts and gate flags are passable.
+- Each step checks for nearby obstacles with one bounded `closestPoint`.
+  Near an obstacle, 15 body probes and two roof probes follow the chassis
+  pose. A bounded `raycast` detects a probe center crossing a triangle.
+  Otherwise `closestPoint` tests overlap at the new center. The solver
+  separates the body and applies normal impulses at the contact offsets
+  so a glancing blow can turn the car while leaving it free to slide.
+- The custom WebGL2 backend in `render.mjs` applies Modeler's bone
+  palette to the car. It uses the
   frame's view-projection matrix to cull terrain tiles, construct sky
   rays and draw surfaces and dust. `app.mjs` owns timing, input and HUD.
 - The simulation runs at 120 Hz, with at most 12 steps per animation
@@ -73,6 +91,7 @@ the file URL. Software rasterization can be very slow during motion.
   first checkpoint returns to the start.
 
 This is an arcade handling experiment. Wheel travel, grip and angular
-damping are approximations. The rocks, flags and plants are passable
-scenery. Terrain and the course boundary provide collision response.
-The app generates the height field independently of Modeler materials.
+damping are approximations. Center rays and endpoint overlaps can miss
+a fast grazing impact or a feature between probes. Deeply embedded
+vehicles may need recovery with F. The application uses no sphere casts
+or external physics engine.

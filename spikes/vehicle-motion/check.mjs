@@ -14,16 +14,24 @@ import {
   drive,
   gates,
   ground,
+  heights,
   len,
+  ox,
+  oz,
   recover,
+  roads,
   rotate,
   route,
+  side,
   spawn,
+  step,
   sub,
   unit,
 } from './physics.mjs';
 import { tileVisibility } from './render.mjs';
 import { landscape, tint } from './world.mjs';
+const world = landscape();
+const { obstacles } = world;
 const run = (s, n, g = 1, t = 0) => {
   for (let i = 0; i < n; i++) drive(s, g, t);
   return s;
@@ -129,7 +137,7 @@ test('[CAR-S003] gate order, recovery, timing and restart', () => {
   assert.ok(lap.finished && lap.time > 0);
   assert.equal(course().time, 0);
 });
-test('[CAR-S003] drive all gates in order by following the road without resets', () => {
+test('[CAR-S003] [CAR-S009] drive all gates in order by following the road without resets', () => {
   const s = spawn();
   const lap = course();
   let min = 1;
@@ -157,6 +165,8 @@ test('[CAR-S003] drive all gates in order by following the road without resets',
       s,
       velocity < speed ? 1 : velocity > speed + 1 ? -1 : 0,
       clamp(Math.sin(error) * 1.6, -1, 1),
+      false,
+      obstacles,
     );
     min = Math.min(min, rotate(s.q, [0, 1, 0])[1]);
     mDist = Math.max(mDist, dist);
@@ -168,7 +178,7 @@ test('[CAR-S003] drive all gates in order by following the road without resets',
 });
 
 test('[CAR-S005] roadside shafts and reflectors meet at one edge on both sides of the route', () => {
-  const { data } = landscape();
+  const { data } = world;
   const corners = (code) => {
     const [r, g, b] = tint(code).map(Math.fround);
     const points = new Set();
@@ -290,4 +300,140 @@ test('[CAR-S006] one frame for the camera, vehicle and resize with matching gate
   assert.equal(marker(4.38, -10).angle, -90);
   assert.equal(uploads, 1);
   view.dispose();
+});
+
+test('[CAR-S007] displaced MDG preserves the oriented ground mesh, road, light and bounds', () => {
+  const { data, bounds } = world;
+  const triangles = new Set();
+  for (let j = 0; j < side - 1; j++)
+    for (let i = 0; i < side - 1; i++) {
+      const a = j * side + i;
+      const b = a + 1;
+      const c = a + side;
+      const d = c + 1;
+      triangles.add([a, c, b].join());
+      triangles.add([d, b, c].join());
+    }
+  assert.equal(triangles.size, 89888);
+  for (const { start, count, center, radius } of bounds) {
+    for (let i = start * 8; i < (start + count) * 8; i += 24) {
+      if (data[i + 6] < 0) continue;
+      const ids = [];
+      for (let v = i; v < i + 24; v += 8) {
+        const x = data[v];
+        const h = data[v + 1];
+        const z = data[v + 2];
+        const k = (x - ox) / step + (side * (z - oz)) / step;
+        ids.push(k);
+        assert.equal(h, heights[k]);
+        assert.equal(data[v + 6], roads[k]);
+        const light =
+          1 +
+          0.046 * ((heights[k - 1] ?? h) - (heights[k + 1] ?? h)) +
+          0.053 * ((heights[k + side] ?? h) - (heights[k - side] ?? h));
+        assert.equal(data[v + 3], Math.fround(light));
+        assert.ok(Math.hypot(x - center[0], h - center[1], z - center[2]) <= radius + 1e-5);
+      }
+      assert.ok(triangles.delete(ids.join()), 'unexpected ground triangle');
+    }
+  }
+  assert.equal(triangles.size, 0);
+});
+
+test('[CAR-S008] obstacles follow rock surfaces and cactus trunks, excluding the driving lane', () => {
+  const down = (x, z) =>
+    obstacles.raycast(
+      { origin: [x, ground(x, z) + 3, z], direction: [0, -1, 0] },
+      { maxDistance: 4 },
+    );
+  assert.ok(
+    obstacles.raycast(
+      { origin: [-42, ground(-42, -13) + 6, 6], direction: [0, 0, -1] },
+      { maxDistance: 19 },
+    ),
+  );
+  assert.ok(down(10.47, 53.4), 'roadside rock');
+  assert.ok(down(8.3, 53), 'trunk');
+  assert.equal(down(-5.73, 56.6), null, 'small stone');
+  assert.equal(down(0, 64), null);
+  for (const [x, y, z, angle] of gates) {
+    assert.equal(obstacles.closestPoint([x, y + 0.8, z], { maxDistance: 2.4 }), null);
+    assert.equal(
+      obstacles.closestPoint([x + 5.85 * Math.cos(angle), y + 0.8, z + 5.85 * Math.sin(angle)], {
+        maxDistance: 0.05,
+      }),
+      null,
+    );
+  }
+});
+
+function wall(x = -10, reverse = false) {
+  const a = [x, -10, 0];
+  const b = [10, -10, 0];
+  const c = [10, 10, 0];
+  const d = [x, 10, 0];
+  const corners = [a, b, c, a, c, d];
+  if (reverse) corners.reverse();
+  return engine.createSurfaceIndex({
+    positions: Float32Array.from(corners.flatMap((p) => [...p, 1])),
+    bones: new Uint16Array(6),
+  });
+}
+function impact(index, z, speed, lateral = 0, steps = 1) {
+  const s = spawn(0, z);
+  s.p[1] = 5;
+  s.v = [lateral, 0, -speed];
+  for (let i = 0; i < steps; i++) drive(s, 0, 0, false, index);
+  return s;
+}
+
+test('[CAR-S009] head-on, glancing, stationary, off-center and fast contacts', () => {
+  const slab = wall();
+  for (const index of [slab, wall(-10, true)]) {
+    const head = impact(index, 2.2, 24, 0, 4);
+    assert.ok(head.p[2] > 1.9 && head.v[2] >= 0, 'stop and separate');
+    assert.deepEqual(head, impact(index, 2.2, 24, 0, 4));
+    const slide = impact(index, 2.2, 24, 10, 4);
+    assert.ok(slide.v[0] > 3 && slide.v[2] >= 0, 'retain sliding');
+    const still = impact(index, 1.9, 0);
+    assert.ok(still.p[2] > 1.9 && len(still.v) <= 9.81 * DT + 1e-9);
+    const fast = impact(index, 2.6, 480);
+    assert.ok(fast.p[2] > 1.9 && fast.v[2] >= 0, 'center path must not cross wall');
+  }
+  const corner = impact(wall(0.57), 2.2, 24, 0, 4);
+  assert.ok(Math.abs(corner.w[1]) > 0.2, 'off-center impact produces yaw');
+});
+
+test('[CAR-S009] glancing impact with a rock outcrop redirects the chassis', () => {
+  const s = spawn(-42, 6);
+  s.p[1] = 9.1;
+  s.v[2] = -18;
+  for (let i = 0; i < 32; i++) drive(s, 0, 0, false, obstacles);
+  assert.ok(s.p[2] > 3 && s.v[2] > -6);
+  assert.ok(s.v[0] > 2 && len(s.w) > 1);
+  assert.ok(Math.abs(len(s.q) - 1) < 1e-8);
+});
+
+test('[CAR-S009] actual trunk impact and clear launch with the indexed landscape', () => {
+  const s = spawn(8.3, 57);
+  s.v[2] = -15;
+  for (let i = 0; i < 32; i++) drive(s, 0, 0, false, obstacles);
+  assert.ok(s.p[2] > 54.5 && s.v[2] > -2);
+  const a = spawn();
+  const b = spawn();
+  for (let i = 0; i < 690; i++) {
+    drive(a, 1, 0, false, obstacles);
+    drive(b, 1, 0);
+    assert.deepEqual(a, b);
+  }
+});
+
+test('[CAR-S007] course grammar compiles through native displacement with the signed field', async () => {
+  const { terrainSource } = await import('./terrain.mjs');
+  const result = engine.compileGeometry(terrainSource, {
+    heightMaps: { Course: { width: side, height: side, data: heights } },
+  });
+  assert.ok(result.ok);
+  assert.equal(result.geometry.positions.length, 89888 * 12);
+  assert.ok(result.geometry.materials.some((m) => m.displacement?.image === 'Course'));
 });

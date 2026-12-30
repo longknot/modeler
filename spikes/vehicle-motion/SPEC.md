@@ -56,9 +56,31 @@ arcade handling experiment, with no claim of engineering accuracy.
   gates, check clipping, edge arrows and tile visibility. In browser.mjs
   exercise all three cameras and inspect desktop and phone captures.
 
-Use procedural height displacement. Only terrain and the course boundary
-participate in contact. Decorations and gates are passable. The host can
-render the landscape and Modeler bone palette on a custom WebGL2 backend.
+- CAR-S007. Build the static course once at startup with SPEC-1390 MDG
+  VERTEX displacement on the procedural Float32 heights. Preserve the
+  213 × 213 sites, two upward triangles per 2 m cell and existing ground
+  lookup, suspension footprint, lighting, road distances and tile bounds.
+  Preserve the WebGL2 shaders. In check.mjs compare every packed ground
+  triangle and its attributes to the original grid and check tile bounds.
+  Compare desktop and phone captures and check camera controls in browser.mjs.
+- CAR-S008. Build one independent SPEC-1410 index at startup from authored
+  rock geometry (width parameter at least 0.5 m, excluding the distant
+  horizon) and the main cactus stalks. Keep branches, small stones, gates,
+  shadows, grass and markers passable. In check.mjs check an outcrop,
+  roadside rock, cactus, clear lane and gate with bounded queries.
+- CAR-S009. In each driving step use body-fixed spherical probes against
+  the static obstacles. Resolve closest-point penetrations and raycast
+  moving probe centers along their step segments to catch face crossings
+  in either winding. Separate contacts and apply impulses at contact
+  offsets, retaining tangential movement and allowing angular response.
+  Preserve CAR-S001 and CAR-S003 on the indexed course. In check.mjs
+  exercise head-on, glancing, high-speed crossing, stationary overlap
+  and off-center impacts, repeatability, a real scenery impact, a clear
+  launch and a full lap without recovery. No sphere sweep, general
+  containment solver or guarantee against all tunneling.
+
+Keep the terrain and course boundary response. The host renders the
+landscape and Modeler bone palette on a custom WebGL2 backend.
 
 Approved under ADR-0009 after independent and self-review on 2026-12-30.
 This isolates the simulation from the engine and tests the live pose contract.
@@ -122,3 +144,22 @@ NVIDIA Chrome passed all three camera modes, driving, recovery and touch.
 Desktop and portrait captures matched the original framing. A separate
 comparison of 11,720 projected points across 600 chase poses measured
 a maximum displacement below 0.0014 CSS px. The library check passed.
+
+
+2026-12-30 — Proposed CAR-S007–009. Reuse the current grid for contact
+and the native displacement mesh for rendering. Replace the former
+passable-scenery policy for substantial rocks and cactus trunks only.
+
+2026-12-30 — Approved CAR-S007–009 after independent and self-review
+under ADR-0009. Keep obstacle membership independent of camera culling.
+Test opposite windings and stationary separation without added speed.
+The static scene can reuse both library contracts without new APIs.
+
+2026-12-30 — Implemented and verified CAR-S007–009 after independent
+review. All 12 CPU checks passed. Original and rebuilt packed scenery,
+tile bounds and native Chrome start captures (1360 × 800 and 390 × 844)
+were identical. Native controls, cameras and touch passed. The same
+steering replay reached 48 km/h at 1.69 s in both builds. At 1.89 s
+the original reached 53 km/h and the new vehicle rebounded at 3 km/h.
+The library check passed with four workers. The final offline rebuild
+matched the replayed HTML byte for byte.

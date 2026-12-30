@@ -1,5 +1,4 @@
 import { dot, ground } from './physics.mjs';
-import { landscape } from './world.mjs';
 
 const skyVS = `#version 300 es
 uniform mat4 viewProjection;
@@ -148,7 +147,7 @@ export function tileVisibility(m) {
   };
 }
 
-export function renderer(canvas) {
+export function renderer(canvas, { data: staticMesh, bounds }) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
   if (!gl) throw Error('This drive needs WebGL2. Enable hardware acceleration and reload.');
   const objects = [];
@@ -209,7 +208,6 @@ export function renderer(canvas) {
       gl.bindVertexArray(null);
     };
   }
-  const { data: staticMesh, bounds } = landscape();
   const land = mesh(staticMesh, false, bounds);
   const smoke = mesh(new Float32Array(400), true);
   let body;

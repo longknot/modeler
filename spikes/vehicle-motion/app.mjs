@@ -16,6 +16,7 @@ import {
   spawn,
 } from './physics.mjs';
 import { renderer } from './render.mjs';
+import { landscape } from './world.mjs';
 
 const $ = (sel) => document.querySelector(sel);
 const pad = (n) => String(n).padStart(2, '0');
@@ -124,7 +125,9 @@ function sound() {
 }
 function main() {
   const canvas = $('#scene');
-  const backend = renderer(canvas);
+  const world = landscape();
+  const { obstacles } = world;
+  const backend = renderer(canvas, world);
   const view = createModeler({ backend });
   const result = view.compile(vehicle());
   if (!result.ok) throw Error(result.diagnostics[0].message);
@@ -198,7 +201,7 @@ function main() {
     gas = Number(held('w')) - Number(held('s'));
     brake = held(' ');
     if (!lap.started && !gas) return;
-    drive(s, gas, Number(held('d')) - Number(held('a')), brake);
+    drive(s, gas, Number(held('d')) - Number(held('a')), brake, obstacles);
     air = s.contacts === 0 ? air + DT : 0;
     if (advance(lap, s.p, gas)) {
       if (lap.finished) {

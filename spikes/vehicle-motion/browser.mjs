@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { launchTestBrowser } from '../../scripts/browser-session.mjs';
-test('[CAR-S004] [CAR-S006] offline desktop and touch controls', async (t) => {
+test('[CAR-S004] [CAR-S006] [CAR-S007] offline desktop and touch controls', async (t) => {
   const session = await launchTestBrowser();
   const browser = session.browser;
   const html = await readFile(new URL('../../../outputs/dustline.html', import.meta.url), 'utf8');

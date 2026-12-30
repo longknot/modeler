@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Dustline terrain and obstacle response — 2026-12-30
+
+- CAR-S007–009 in spikes/vehicle-motion use native displacement and
+  static surface queries. Kept the custom shaders, wheel sampling and
+  one retained vehicle. The new landscape and all 296 tile bounds
+  matched the original packed data exactly. Rebuilt ../outputs/dustline.html.
+- Independent reviews and npm run check passed (1,533 tests passed,
+  21 skipped). All 12 CPU checks passed, including
+  rock and cactus impacts and the 61.69 s no-recovery lap. Native NVIDIA
+  Chrome passed controls, three cameras and touch. Desktop and phone
+  start captures matched the originals byte for byte. Identical driving
+  inputs reproduced the new obstacle response in the standalone file.
+- Center rays plus endpoint overlaps can miss grazing impacts. Sphere
+  casting and migrating procedural scenery to MDG remain deferred.
+  Allow for extra startup time to build the terrain and index once.
+  No open questions for these stages. No changes to the library API,
+  version or npm. Preserve unrelated untracked surface-displacement
+  and transform-preparation spikes.
+
+## Historical handovers
+
 ### Static ray and closest-point queries — 2026-12-30
 
 - SPEC-1410 adds createSurfaceIndex(snapshot) for two-sided raycast and
@@ -24,8 +45,6 @@
 - No open questions for the static API. Changes are local to the library.
   No version or npm change. Preserve unrelated untracked surface-displacement
   and transform-preparation spikes.
-
-## Historical handovers
 
 ### Scene height maps — 2026-12-30
 

@@ -1,4 +1,6 @@
-import { distance, gates, ground, heights, ox, oz, roads, route, side, step } from './physics.mjs';
+import { createSurfaceIndex } from '../../dist/modeler.es.js';
+import { distance, gates, ground, route } from './physics.mjs';
+import { emitTerrain } from './terrain.mjs';
 const { sin, cos, PI } = Math;
 const shades = new Map();
 export function tint(code, k = 1) {
@@ -23,46 +25,24 @@ export function landscape() {
     if (!tiles.has(key)) tiles.set(key, []);
     return tiles.get(key);
   }
-  const tri = (a, b, c, color) => {
+  const obstacles = [];
+  const tri = (a, b, c, color, solid = false) => {
+    if (solid) for (const p of [a, b, c]) obstacles.push(...p, 1);
     const data = tile(a[0], a[2]);
     for (const p of [a, b, c]) data.push(p[0], p[1], p[2], color[0], color[1], color[2], -1, 0);
   };
-  const quad = (a, b, c, d, col) => {
-    tri(a, b, c, col);
-    tri(a, c, d, col);
+  const quad = (a, b, c, d, col, solid = false) => {
+    tri(a, b, c, col, solid);
+    tri(a, c, d, col, solid);
   };
-  for (let j = 0; j < side - 1; j++)
-    for (let i = 0; i < side - 1; i++) {
-      const a = j * side + i;
-      const b = a + 1;
-      const c = a + side;
-      const d = c + 1;
-      const data = tile(ox + i * step, oz + j * step);
-      for (const k of [a, c, b, d, b, c]) {
-        const h = heights[k];
-        const light =
-          1 +
-          0.046 * ((heights[k - 1] ?? h) - (heights[k + 1] ?? h)) +
-          0.053 * ((heights[k + side] ?? h) - (heights[k - side] ?? h));
-        data.push(
-          ox + (k % side) * step,
-          h,
-          oz + Math.floor(k / side) * step,
-          light,
-          0,
-          0,
-          roads[k],
-          0,
-        );
-      }
-    }
+  emitTerrain(tile);
   function shadow(x, z, w, h) {
     const pt = (a, b) => [x + a, ground(x + a, z + b) + 0.027, z + b];
     const col = tint('954935', 0.93);
     quad(pt(-w, -h), pt(w, -h), pt(0.35 * w, h), pt(-1.65 * w, h), col);
   }
   // Irregular rings keep the strata continuous across sharp facets.
-  function rock(x, z, w, h, type = 0) {
+  function rock(x, z, w, h, type = 0, solid = w >= 0.5) {
     const count = type ? 12 : 6;
     const p = Array.from({ length: count }, (_, i) => {
       const a = (2 * PI * (i + rand() * 0.32)) / count;
@@ -107,17 +87,17 @@ export function landscape() {
           const dz = ring[j][2] - ring[i][2];
           const sun = (dz * 0.75 + dx * 0.7) / Math.hypot(dx, dz);
           const col = tint(c, 0.73 + 0.38 * sun + 0.13 * rand());
-          quad(last[i], last[j], ring[j], ring[i], col);
+          quad(last[i], last[j], ring[j], ring[i], col, solid);
         }
       last = ring;
     }
     for (let i = 1; i < count - 1; i++)
-      tri(last[0], last[i], last[i + 1], tint(type ? 'ffa76a' : 'df8551'));
+      tri(last[0], last[i], last[i + 1], tint(type ? 'ffa76a' : 'df8551'), solid);
   }
   // Layered horizon and the sculpted outcrops beside the circuit.
   for (let i = 0; i < 68; i++) {
     const a = (2 * PI * i) / 68;
-    rock(65 + sin(a) * 350, 20 + cos(a) * 355, 35 + rand() * 53, 7 + rand() * 26, 1);
+    rock(65 + sin(a) * 350, 20 + cos(a) * 355, 35 + rand() * 53, 7 + rand() * 26, 1, false);
   }
   for (const [x, z, r, h] of [
     [-69, -16, 31, 43],
@@ -141,7 +121,7 @@ export function landscape() {
     [120, -49, 17, 26],
   ])
     rock(x, z, r, h, 1);
-  function stalk(x, y, z, r, h) {
+  function stalk(x, y, z, r, h, solid = false) {
     const pt = (i, t) => [
       x + cos((i * PI) / 3) * r * (t > 1 ? 0.53 : 1),
       y + h * t,
@@ -154,8 +134,9 @@ export function landscape() {
         pt(i + 1, 1),
         pt(i, 1),
         tint(['597454', '385b4c', '254944', '42715c', '719555', '9da858'][i]),
+        solid,
       );
-      tri(pt(i, 1), pt(i + 1, 1), [x, y + h + r * 0.7, z], tint('8c9951'));
+      tri(pt(i, 1), pt(i + 1, 1), [x, y + h + r * 0.7, z], tint('8c9951'), solid);
     }
   }
   function cactus(x, z, h) {
@@ -169,7 +150,7 @@ export function landscape() {
       };
       quad(p(k, -0.062), p(k, 0.062), p(k + 1, 0.062), p(k + 1, -0.062), tint('934633'));
     }
-    stalk(x, y, z, h * 0.058, h);
+    stalk(x, y, z, h * 0.058, h, true);
     for (const j of [-1, 1]) {
       const u = h * (j < 0 ? 0.45 : 0.31);
       const w = h * 0.173;
@@ -333,5 +314,13 @@ export function landscape() {
     bounds.push({ start: start / 8, count: vertices.length / 8, center, radius });
     start += vertices.length;
   }
-  return { data, bounds };
+  // Only the posed position and bone streams participate in surface queries.
+  return {
+    data,
+    bounds,
+    obstacles: createSurfaceIndex({
+      positions: Float32Array.from(obstacles),
+      bones: new Uint16Array(obstacles.length / 4),
+    }),
+  };
 }

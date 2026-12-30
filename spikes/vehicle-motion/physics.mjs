@@ -147,7 +147,7 @@ export function spawn(x = 0, z = 64, angle = 0) {
   };
 }
 const vertical = [0, 1, 0];
-export function drive(s, gas, turn, brake = false) {
+export function drive(s, gas, turn, brake = false, obstacles = null) {
   const { p, v, w, q } = s;
   const up = rotate(q, vertical);
   const ahead = rotate(q, [0, 0, -1]);
@@ -221,20 +221,84 @@ export function drive(s, gas, turn, brake = false) {
   }
   s.v = add(v, mul(acc, DT));
   s.p = add(p, mul(s.v, DT));
-  const alpha = add(
-    add(mul(right, dot(torque, right) / 1.52), mul(up, dot(torque, up) / 1.74)),
-    mul(ahead, dot(torque, ahead) / 0.74),
-  );
-  s.w = mul(add(w, mul(alpha, DT)), exp(-DT * (s.contacts ? 1.12 : 0.22)));
+  const inverseInertia = (torque) =>
+    add(
+      add(mul(right, dot(torque, right) / 1.52), mul(up, dot(torque, up) / 1.74)),
+      mul(ahead, dot(torque, ahead) / 0.74),
+    );
+  s.w = mul(add(w, mul(inverseInertia(torque), DT)), exp(-DT * (s.contacts ? 1.12 : 0.22)));
   // World angular velocity multiplies the body-to-world quaternion on the left.
   const dq = add(mul(s.w, q[3]), cross(s.w, q));
   s.q = unit([...add(q.slice(0, 3), mul(dq, DT * 0.5)), q[3] - dot(s.w, q) * DT * 0.5]);
+  if (obstacles) resolveObstacles(obstacles, s, p, q, inverseInertia);
   for (const axis of [0, 2]) {
     const min = (axis === 0 ? ox : oz) + 15;
     const b = clamp(s.p[axis], min, min + step * (side - 1) - 30);
     if (b !== s.p[axis]) {
       s.p[axis] = b;
       s.v[axis] *= -0.25;
+    }
+  }
+}
+
+// Overlapping body probes leave the tires and suspension to the terrain solver.
+const probes = [-1.55, -0.78, 0, 0.78, 1.55].flatMap((z) =>
+  [-0.63, 0, 0.63].map((x) => ({ offset: [x, 0, z], radius: 0.54 })),
+);
+for (const x of [-0.42, 0.42]) probes.push({ offset: [x, 0.59, 0], radius: 0.5 });
+const reach = Math.max(...probes.map(({ offset, radius }) => len(offset) + radius));
+
+function resolveObstacles(index, s, oldPosition, oldRotation, inverseInertia) {
+  // Reject the whole swept body before testing individual probes.
+  if (!index.closestPoint(oldPosition, { maxDistance: reach + len(sub(s.p, oldPosition)) })) return;
+  const contacts = [];
+  let correction = [0, 0, 0];
+  for (const { offset, radius } of probes) {
+    const start = add(oldPosition, rotate(oldRotation, offset));
+    const arm = rotate(s.q, offset);
+    const end = add(s.p, arm);
+    const move = sub(end, start);
+    const travel = len(move);
+    const crossing =
+      travel > 0 && index.raycast({ origin: start, direction: move }, { maxDistance: travel });
+    let normal;
+    let depth;
+    if (crossing) {
+      // The rendered outcrops sometimes wind inward. Keep the vehicle on
+      // the side it approached from, even if the center crossed the face.
+      normal = mul(crossing.geometricNormal, crossing.frontFacing ? 1 : -1);
+      depth = radius - dot(sub(end, crossing.position), normal);
+    } else {
+      const hit = index.closestPoint(end, { maxDistance: radius });
+      if (!hit) continue;
+      normal = hit.distance > 1e-9 ? unit(sub(end, hit.position)) : hit.geometricNormal;
+      depth = radius - hit.distance;
+    }
+    // Shared faces can touch several probes. Only correct residual overlap.
+    correction = add(correction, mul(normal, Math.max(0, depth - dot(correction, normal))));
+    const leverage = cross(arm, normal);
+    const spin = inverseInertia(leverage);
+    const closing = dot(s.v, normal) + dot(s.w, leverage);
+    contacts.push({
+      normal,
+      leverage,
+      spin,
+      mass: 1 / (1 + dot(leverage, spin)),
+      target: closing < -1 ? -0.15 * closing : 0,
+      impulse: 0,
+    });
+  }
+  if (!contacts.length) return;
+  s.p = add(s.p, correction);
+  // Unit chassis mass. Solve simultaneous normal impulses without turning
+  // positional recovery into velocity or cancelling tangential motion.
+  for (let pass = 0; pass < 5; pass++) {
+    for (const c of contacts) {
+      const speed = dot(s.v, c.normal) + dot(s.w, c.leverage);
+      const delta = Math.max(-c.impulse, (c.target - speed) * c.mass);
+      c.impulse += delta;
+      s.v = add(s.v, mul(c.normal, delta));
+      s.w = add(s.w, mul(c.spin, delta));
     }
   }
 }
