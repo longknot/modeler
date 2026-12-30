@@ -70,7 +70,7 @@ the file URL. Software rasterization can be very slow during motion.
   vertical field of view on narrow screens. The HUD uses `view.project()`
   for checkpoint coordinates and forward distance in metres to decide
   when to show a direction arrow.
-- `scenery.mjs` compiles three reusable MDG models once per landscape.
+- `scenery.mjs` compiles nine reusable MDG models once per landscape.
   The cactus sweeps a hexagonal profile along each stalk and marks the
   trunk with V = 1 for collision. Stones and mesas sweep a vertical
   profile around Y. U identifies the sector, and V = 1 marks the lid.
@@ -79,9 +79,18 @@ the file URL. Software rasterization can be very slow during motion.
   when the seeded variation changes each sector. It restores layer order
   and draws one shade per pair of side triangles to preserve the random
   sequence for the rest of the course.
-- `world.mjs` places the models and builds the grass, flags, posts and
-  ground shadows in JavaScript. It collects the rendered faces of
-  rocks with a width parameter of at least 0.5 m and
+- The post and both flag models use integer millimetres locally.
+  `flatModel` converts them to metres before placement, keeping the
+  shaft and reflector flush at 0.56 m. The flags share a pole and
+  cloth outline. The finish flag marks its 4 × 12 check pattern with
+  V = 1 so the adapter can fit it to the tapered cloth. Mirroring
+  only the lateral axis keeps the markings facing the driver.
+- The grass model repeats an eight-blade tuft across the course.
+  Each blade consumes four seeded draws for angle, reach, height and
+  tint. The short shadow and the longer segmented cactus shadow sample
+  the terrain at each corner, with 27 mm and 41 mm clearance respectively.
+- `world.mjs` places the templates, packs static tiles and collects
+  the rendered faces of rocks with a width parameter of at least 0.5 m and
   the main cactus stalks into one static `createSurfaceIndex`. Visibility
   and camera changes never alter this index. The distant horizon, small
   stones, grass, shadows, cactus arms, posts and gate flags are passable.

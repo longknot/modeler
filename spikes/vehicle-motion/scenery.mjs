@@ -1,4 +1,5 @@
 import { compileGeometry } from '../../dist/modeler.es.js';
+import { ground } from './physics.mjs';
 
 function compile(source) {
   const result = compileGeometry(source);
@@ -6,8 +7,8 @@ function compile(source) {
   return result.geometry;
 }
 
-function rgb(hex) {
-  const channel = (i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+function rgb(hex, strength = 1) {
+  const channel = (i) => (Number.parseInt(hex.slice(i, i + 2), 16) / 255) * strength;
   return `R ${channel(0)} G ${channel(2)} B ${channel(4)}`;
 }
 
@@ -173,5 +174,147 @@ export function rockModel(mesa) {
         solid,
       );
     }
+  };
+}
+
+// Keep local dimensions in integer millimetres until placement. In particular,
+// both sides of the reflector seam must round only once in world space.
+const panel = (a, b, c, d) =>
+  [a, b, c, a, c, d].map(([x, y, z = 0]) => `VERTEX { x ${x} y ${y} z ${z} }`).join(' ');
+
+function flatModel(source, fit = (x, y, z) => [x, y, z]) {
+  const { positions: p, colors, weights } = compile(source);
+  const point = (i) => fit(p[i], p[i + 1], p[i + 2], weights[i + 1]).map((n) => n / 1000);
+  const faces = [];
+  for (let i = 0; i < p.length; i += 12)
+    faces.push({ a: point(i), b: point(i + 4), c: point(i + 8), color: colors.subarray(i, i + 3) });
+  return faces;
+}
+
+const postSource = `startshape POST
+rule POST {
+  SHAFT { ${rgb('543633')} }
+  REFLECTOR { ${rgb('ffdb8d')} }
+}
+rule SHAFT { ${panel([-80, -100], [80, -100], [80, 560], [-80, 560])} }
+rule REFLECTOR { ${panel([-80, 560], [80, 560], [80, 770], [-80, 770])} }`;
+
+const cloth = [
+  [0, 630],
+  [790, 1200],
+  [1030, 4630],
+  [0, 4400],
+];
+const finishPattern = `
+rule CHECKS {
+  HEM { ${rgb('ffaf20')} }
+  ROW { x 1 y 1 ${rgb('fff4d8')} }
+  5*{y 2} PAIR { ${rgb('fff4d8')} }
+}
+rule HEM { 3/4*[x 4] SQUARE {} }
+rule PAIR { ROW {} ROW { x 1 y 1 } }
+rule ROW { SQUARE {} SQUARE { x 2 } }
+rule SQUARE { ${panel([0, 0], [1, 0], [1, 1], [0, 1])} }`;
+const checkpointPattern = `
+rule ARROWS { 2/3*[y 2340] CHEVRON { y 1860 ${rgb('272330')} } }
+rule CHEVRON {
+  ${panel([150, 0], [360, 0], [830, -340], [620, -340])}
+  ${panel([150, 0], [360, 0], [830, 340], [620, 340])}
+}
+rule TRIM { 1/2*[x 1000 y 216] PAIR { ${rgb('251e2b')} } }
+rule PAIR { CHECK {} CHECK { x 250 y 301 } }
+rule CHECK { ${panel([0, 0], [250, 54], [250, 301], [0, 247])} }`;
+
+const flagSource = (finish) => `startshape FLAG
+rule FLAG {
+  POLE { ${rgb('372831')} }
+  CLOTH { ${rgb(finish ? '221e2c' : 'ffca25')} }
+  ${finish ? 'CHECKS { z 25 v 1 }' : 'ARROWS { z 25 } TRIM { y 3898 z 25 }'}
+}
+rule POLE { ${panel([-46, -200], [50, -200], [50, 4750], [-46, 4750])} }
+rule CLOTH { ${panel(...cloth)} }
+${finish ? finishPattern : checkpointPattern}`;
+
+// Fit the finish pattern (V=1) to the four cloth corners once. Each row
+// widens towards the top and the lower hem slopes more than the upper edge.
+function fitChecks(x, y, z, pattern) {
+  if (!pattern) return [x, y, z];
+  const u = x / 4;
+  const v = y / 12;
+  const [a, b, c, d] = cloth;
+  const coord = (i) => (1 - v) * ((1 - u) * a[i] + u * b[i]) + v * ((1 - u) * d[i] + u * c[i]);
+  return [coord(0), coord(1), z];
+}
+
+function markerModel(source, fit) {
+  const faces = flatModel(source, fit);
+  return (tri, x, z, angle, mirror = 1) => {
+    const base = ground(x, z);
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const at = ([u, v, depth]) => [
+      x + mirror * u * c - depth * s,
+      base + v,
+      z + mirror * u * s + depth * c,
+    ];
+    for (const { a, b, c: corner, color } of faces) tri(at(a), at(b), at(corner), color);
+  };
+}
+
+export function courseMarkers() {
+  return {
+    post: markerModel(postSource),
+    checkpoint: markerModel(flagSource(false)),
+    finish: markerModel(flagSource(true), fitChecks),
+  };
+}
+
+const grassSource = `startshape TUFT
+rule TUFT { 2*{} GROUP {} DARK {} GOLDEN {} }
+rule GROUP { DARK {} GOLDEN {} GOLDEN {} }
+rule DARK { BLADE { ${rgb('965129')} } }
+rule GOLDEN { BLADE { ${rgb('e6a544')} } }
+rule BLADE {
+  VERTEX { x -180 } VERTEX { x 180 } VERTEX { x 480 y 250 }
+}`;
+
+export function grassModel() {
+  const blades = flatModel(grassSource);
+  // Recover the authored 8-bit palette before applying each blade's tint.
+  // This keeps the final packing step as the only Float32 color rounding.
+  for (const blade of blades)
+    blade.color = Array.from(blade.color, (channel) => Math.round(channel * 255) / 255);
+  return (tri, x, y, z, r, rand) => {
+    const root = ([u, v, w]) => [x + r * u, y + r * v, z + r * w];
+    for (const { a, b, c, color } of blades) {
+      const angle = rand() * 2 * Math.PI;
+      const reach = r * (c[0] + rand() * 0.7);
+      const tip = [
+        x + Math.cos(angle) * reach,
+        y + r * (c[1] + rand()),
+        z + Math.sin(angle) * reach,
+      ];
+      const shade = 0.73 + rand() * 0.52;
+      tri(root(a), root(b), tip, [color[0] * shade, color[1] * shade, color[2] * shade]);
+    }
+  };
+}
+
+const shortShadow = `startshape SHADOW
+rule SHADOW { BASE { y 27 ${rgb('954935', 0.93)} } }
+rule BASE { ${panel([-1000, 0, -1000], [1000, 0, -1000], [350, 0, 1000], [-1650, 0, 1000])} }`;
+const longShadow = `startshape SHADOW
+rule SHADOW { 5/6*[x -528 z 960] STRIP { y 41 ${rgb('934633')} } }
+rule STRIP { ${panel([-62, 0], [62, 0], [-26, 0, 160], [-150, 0, 160])} }`;
+
+export function shadowModel(long) {
+  const faces = flatModel(long ? longShadow : shortShadow);
+  return (tri, x, z, width, depth) => {
+    const at = ([u, lift, v]) => {
+      const px = x + width * u;
+      const pz = z + depth * v;
+      return [px, ground(px, pz) + lift, pz];
+    };
+    for (const { a, b, c, color } of faces) tri(at(a), at(b), at(c), color);
   };
 }

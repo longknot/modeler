@@ -1,17 +1,8 @@
 import { createSurfaceIndex } from '../../dist/modeler.es.js';
 import { distance, gates, ground, route } from './physics.mjs';
-import { cactusModel, rockModel } from './scenery.mjs';
+import { cactusModel, courseMarkers, grassModel, rockModel, shadowModel } from './scenery.mjs';
 import { emitTerrain } from './terrain.mjs';
 const { sin, cos, PI } = Math;
-const shades = new Map();
-export function tint(code, k = 1) {
-  if (!shades.has(code))
-    shades.set(
-      code,
-      [0, 2, 4].map((i) => Number.parseInt(code.slice(i, i + 2), 16) / 255),
-    );
-  return shades.get(code).map((v) => k * v);
-}
 export function landscape() {
   let seed = 38525;
   const rand = () => {
@@ -32,20 +23,13 @@ export function landscape() {
     const data = tile(a[0], a[2]);
     for (const p of [a, b, c]) data.push(p[0], p[1], p[2], color[0], color[1], color[2], -1, 0);
   };
-  const quad = (a, b, c, d, col, solid = false) => {
-    tri(a, b, c, col, solid);
-    tri(a, c, d, col, solid);
-  };
   emitTerrain(tile);
-  function shadow(x, z, w, h) {
-    const pt = (a, b) => [x + a, ground(x + a, z + b) + 0.027, z + b];
-    const col = tint('954935', 0.93);
-    quad(pt(-w, -h), pt(w, -h), pt(0.35 * w, h), pt(-1.65 * w, h), col);
-  }
+  const shadow = shadowModel(false);
+  const stalkShadow = shadowModel(true);
   const stone = rockModel(false);
   const mesa = rockModel(true);
   function rock(x, z, w, h, type = 0, solid = w >= 0.5) {
-    if (!type && w > 0.23) shadow(x - w * 0.3, z + w * 0.33, w, w * 0.75);
+    if (!type && w > 0.23) shadow(tri, x - w * 0.3, z + w * 0.33, w, w * 0.75);
     const place = type ? mesa : stone;
     place(tri, x, ground(x, z), z, w, h, solid, rand);
   }
@@ -79,15 +63,8 @@ export function landscape() {
   const plant = cactusModel();
   function cactus(x, z, h) {
     const y = ground(x, z) - 0.1;
-    shadow(x, z, 0.12 * h, 0.08 * h);
-    for (let k = 0; k < 6; k++) {
-      const p = (n, u) => {
-        const a = x + h * (u - n * 0.088);
-        const b = z + h * n * 0.16;
-        return [a, ground(a, b) + 0.041, b];
-      };
-      quad(p(k, -0.062), p(k, 0.062), p(k + 1, 0.062), p(k + 1, -0.062), tint('934633'));
-    }
+    shadow(tri, x, z, 0.12 * h, 0.08 * h);
+    stalkShadow(tri, x, z, h, h);
     plant(tri, x, y, z, h);
   }
   for (const e of [
@@ -111,18 +88,9 @@ export function landscape() {
       rock(x, z, r, r * (0.5 + rand() * 0.88));
     }
   }
+  const tuft = grassModel();
   function grass(x, z, r) {
-    const y = ground(x, z) - 0.06;
-    for (let j = 0; j < 8; j++) {
-      const k = rand() * PI * 2;
-      const t = r * (0.48 + rand() * 0.7);
-      tri(
-        [x - r * 0.18, y, z],
-        [x + r * 0.18, y, z],
-        [x + cos(k) * t, y + r * (0.25 + rand()), z + sin(k) * t],
-        tint(j % 3 ? 'e6a544' : '965129', 0.73 + rand() * 0.52),
-      );
-    }
+    tuft(tri, x, ground(x, z) - 0.06, z, r, rand);
   }
   for (let i = 0; i < 2400; i++) {
     const [a, b] = route[Math.floor(rand() * route.length)];
@@ -143,60 +111,10 @@ export function landscape() {
     grass(x, z, r);
     rock(x + 0.67, z + 0.4, r * 0.56, r * 0.42);
   }
-  // Course markers are double-sided from the driver's perspective.
-  function banner(x, z, a, j, goal) {
-    const base = ground(x, z);
-    const p = (u, v) => [x + j * u * cos(a), base + v, z + j * u * sin(a)];
-    const outside = (t) => 0.79 + 0.24 * t;
-    const color = tint(goal ? '221e2c' : 'ffca25');
-    quad(p(-0.046, -0.2), p(0.05, -0.2), p(0.05, 4.75), p(-0.046, 4.75), tint('372831'));
-    quad(p(0, 0.63), p(0.79, 1.2), p(outside(1), 4.63), p(0, 4.4), color);
-    const face = (u, v) => [
-      x + j * u * cos(a) - 0.025 * sin(a),
-      base + v,
-      z + j * u * sin(a) + 0.025 * cos(a),
-    ];
-    if (goal) {
-      // White squares and an orange lower hem on a dark finish banner.
-      for (let v = 0; v < 12; v++) {
-        const f = (i, k) => {
-          const t = k / 12;
-          const r = i / 4;
-          return face(r * outside(t), (0.63 + r * 0.57) * (1 - t) + (4.4 + 0.23 * r) * t);
-        };
-        for (let u = 0; u < 4; u++)
-          if ((v + u) % 2 === 0 || v === 0)
-            quad(
-              f(u, v),
-              f(u + 1, v),
-              f(u + 1, v + 1),
-              f(u, v + 1),
-              tint(v === 0 ? 'ffaf20' : 'fff4d8'),
-            );
-      }
-      return;
-    }
-    for (let t = 0; t < 3; t++) {
-      const y = 1.86 + t * 0.78;
-      for (const k of [-1, 1])
-        quad(
-          face(0.15, y),
-          face(0.36, y),
-          face(0.83, y + 0.34 * k),
-          face(0.62, y + 0.34 * k),
-          tint('272330'),
-        );
-    }
-    for (let u = 0; u < 4; u++)
-      for (let v = 0; v < 2; v++)
-        if ((u + v) % 2 === 0) {
-          const f = (i, j) => face(0.25 * i, 3.898 + j * 0.247 + i * 0.054);
-          quad(f(u, v), f(u + 1, v), f(u + 1, v + 1), f(u, v + 1), tint('251e2b'));
-        }
-  }
+  const { post, checkpoint, finish } = courseMarkers();
   gates.forEach(([x, , z, a], i) => {
-    for (const j of [-1, 1])
-      banner(x + j * cos(a) * 5.85, z + j * sin(a) * 5.85, a, j, i === gates.length - 1);
+    const banner = i === gates.length - 1 ? finish : checkpoint;
+    for (const j of [-1, 1]) banner(tri, x + j * cos(a) * 5.85, z + j * sin(a) * 5.85, a, j);
   });
   for (let i = 0; i < route.length; i += 4) {
     const [x, z] = route[i];
@@ -205,13 +123,7 @@ export function landscape() {
     for (const j of [-1, 1]) {
       const u = x + 6.46 * j * cos(a);
       const v = z + 6.46 * j * sin(a);
-      const base = ground(u, v);
-      const p = (s, h) => [u + s * cos(a), base + h, v + s * sin(a)];
-      // Share the seam so the reflector never competes with the shaft for depth.
-      const left = p(-0.08, 0.56);
-      const right = p(0.08, 0.56);
-      quad(p(-0.08, -0.1), p(0.08, -0.1), right, left, tint('543633'));
-      quad(left, right, p(0.08, 0.77), p(-0.08, 0.77), tint('ffdb8d'));
+      post(tri, u, v, a);
     }
   }
   const data = new Float32Array(Array.from(tiles.values()).reduce((n, t) => n + t.length, 0));

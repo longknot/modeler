@@ -100,7 +100,35 @@ arcade handling experiment, with no claim of engineering accuracy.
   verification compare the packed world against the pre-migration version
   (same oriented faces within 0.0001 m and RGB within 0.00001 per channel,
   allowing face reordering). Check native desktop and phone captures and
-  report startup cost. Leave grass, flags, posts and shadows in JavaScript.
+  report startup cost. The initial migration left grass, flags, posts
+  and shadows in JavaScript. CAR-S013–015 supersede that boundary.
+
+- CAR-S013. Static roadside posts, checkpoint flags and finish flags MUST
+  use reusable MDG models. Preserve the CAR-S005 seam, independent ground
+  height on either side, mirrored flags 5.85 m from the gate center,
+  pole, cloth, three chevrons and checked trim or the finish checks and
+  orange hem. Offset the markings 0.025 m on both sides along the local
+  +Z axis (-sin(a), 0, cos(a)) for gate heading a. Only the lateral axis
+  mirrors. In check.mjs verify the post seam, flag positions,
+  decoration counts, colors and offsets across the 14 gates.
+- CAR-S014. Grass MUST use a reusable MDG tuft of eight blades. Preserve
+  seeded variation in angle, reach, height and tint in that draw order
+  per blade. In check.mjs verify root and tip positions, color sequence
+  and draw count with a controlled stream.
+- CAR-S015. The common ground shadow and six-section cactus shadow MUST
+  use MDG footprints, fitting each corner to terrain at offsets of
+  0.027 and 0.041 m respectively. In check.mjs verify dimensions, winding,
+  color and ground clearance on a slope.
+- CAR-S016. Each new model MUST compile once per landscape, outside the
+  simulation and draw loops. Keep placement, variation, terrain fitting,
+  tile packing, game logic and custom rendering in JavaScript. Preserve
+  CAR-S001–012 gameplay, layout, random stream and obstacle membership.
+  Fail compilation through the existing startup error path. In check.mjs
+  verify packed scenery counts and placement. Before verification compare
+  the full oriented render mesh to f37cad5 at CAR-S012 tolerances and
+  require identical obstacle positions and final random seed. Run the
+  complete CPU suite and browser.mjs and compare desktop and phone views.
+  Gameplay anchors and new library features are separate experiments.
 
 Keep the terrain and course boundary response. The host renders the
 landscape and Modeler bone palette on a custom WebGL2 backend.
@@ -213,3 +241,24 @@ After one warm-up per version, six alternating Node runs per version gave
 median landscape construction times of 913 ms before and 919 ms after.
 The ranges overlapped (882–1002 and 902–1007 ms). The full library check
 passed. The rebuilt HTML matched the browser-tested file byte for byte.
+
+2026-12-30 — Proposed CAR-S013–016 to finish static MDG scenery with
+course markers, grass and both ground shadows in the vehicle spike.
+
+2026-12-30 — Approved CAR-S013–016 after independent and self-review
+under ADR-0009. Clarified the mirrored flag convention. Reuse compiled
+local templates to complete the scenery without changing gameplay or APIs.
+
+2026-12-30 — Implemented CAR-S013–016. All 18 CPU checks passed,
+including the exact post seam test and a 61.69 s lap without recovery.
+Compared with f37cad5, the packed rendering data (230,074 triangles)
+and collision positions (40,808 triangles) were byte-identical.
+All 296 tile bounds, object placements and the final seed matched.
+Native NVIDIA Chrome passed the driving, camera and touch tests.
+Starting screenshots were byte-identical at 1360 × 800 and at the
+emulated phone size of 390 × 844. The offline HTML grew by 1,507 bytes.
+
+2026-12-30 — Verified CAR-S013–016 after independent conformance review
+and npm run check. Instrumentation recorded ten distinct compilations
+per landscape, one for the terrain and nine for scenery. The final
+rebuild matched the browser-tested HTML byte for byte.

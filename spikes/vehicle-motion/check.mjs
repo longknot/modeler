@@ -29,7 +29,10 @@ import {
   unit,
 } from './physics.mjs';
 import { tileVisibility } from './render.mjs';
-import { landscape, tint } from './world.mjs';
+import { landscape } from './world.mjs';
+function tint(code, k = 1) {
+  return [0, 2, 4].map((i) => k * (Number.parseInt(code.slice(i, i + 2), 16) / 255));
+}
 const world = landscape();
 const { obstacles } = world;
 const run = (s, n, g = 1, t = 0) => {
@@ -177,7 +180,7 @@ test('[CAR-S003] [CAR-S009] drive all gates in order by following the road witho
   assert.ok(lap.finished && min > 0.8 && mDist < 5);
 });
 
-test('[CAR-S005] roadside shafts and reflectors meet at one edge on both sides of the route', () => {
+test('[CAR-S005] [CAR-S013] roadside shafts and reflectors meet at one edge on both sides of the route', () => {
   const { data } = world;
   const corners = (code) => {
     const [r, g, b] = tint(code).map(Math.fround);
@@ -472,7 +475,7 @@ test('[CAR-S010] one MDG cactus supplies the trunk, both arms and three tips', a
   assert.equal(obstacles.closestPoint([-8.6 - 3.8 * 0.173, y, 52], { maxDistance: 0.2 }), null);
 });
 
-test('[CAR-S012] seeded scenery preserves tile and triangle counts and the last scattered cactus', () => {
+test('[CAR-S012] [CAR-S016] seeded scenery preserves tile and triangle counts and the last scattered cactus', () => {
   assert.equal(world.bounds.length, 296);
   assert.equal(world.data.length / 24, 230074);
   const x = 72.18047386407852;
@@ -574,5 +577,109 @@ test('[CAR-S011] the stone and mesa sweeps preserve seeded layers, lighting and 
       () => ((++seed * 17) % 47) / 47,
     );
     assert.equal(sites.size, count * layers.length);
+  }
+});
+
+test('[CAR-S013] [CAR-S016] each gate carries grounded, mirrored flags with raised markings', () => {
+  const palette = ['372831', 'ffca25', '221e2c', '272330', '251e2b', 'ffaf20', 'fff4d8'];
+  const keys = new Map(palette.map((code) => [tint(code).map(Math.fround).join(), code]));
+  const { data } = world;
+  const faces = [];
+  for (let i = 0; i < data.length; i += 24) {
+    if (data[i + 6] !== -1) continue;
+    const code = keys.get(data.subarray(i + 3, i + 6).join());
+    if (code) faces.push({ code, points: [0, 8, 16].map((k) => data.subarray(i + k, i + k + 3)) });
+  }
+  assert.equal(faces.length, 2 * (13 * 24 + 56));
+  for (const [index, [cx, , cz, a]] of gates.entries()) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    for (const side of [-1, 1]) {
+      const x = cx + side * c * 5.85;
+      const z = cz + side * s * 5.85;
+      const base = ground(x, z);
+      const counts = {};
+      const pole = new Set();
+      for (const { code, points } of faces) {
+        if (Math.hypot(points[0][0] - x, points[0][2] - z) > 1.1) continue;
+        counts[code] = (counts[code] ?? 0) + 1;
+        for (const [px, py, pz] of points) {
+          const u = side * ((px - x) * c + (pz - z) * s);
+          const depth = -(px - x) * s + (pz - z) * c;
+          assert.ok(Math.abs(depth - (palette.indexOf(code) < 3 ? 0 : 0.025)) < 0.00002);
+          if (code === '372831') pole.add([u, py - base].map((v) => Math.round(v * 1000)).join());
+          else assert.ok(u >= -0.00002 && u <= 1.03002);
+        }
+      }
+      assert.deepEqual(pole, new Set(['-46,-200', '50,-200', '-46,4750', '50,4750']));
+      assert.deepEqual(
+        counts,
+        index === gates.length - 1
+          ? { 372831: 2, '221e2c': 2, ffaf20: 8, fff4d8: 44 }
+          : { 372831: 2, ffca25: 2, 272330: 12, '251e2b': 8 },
+      );
+    }
+  }
+});
+
+test('[CAR-S014] eight MDG blades retain seeded angle, reach, height and tint', async () => {
+  const { grassModel } = await import('./scenery.mjs');
+  const tuft = grassModel();
+  let draws = 0;
+  let blade = 0;
+  const stream = () => [Math.floor(draws / 4) / 8, 0.3, 0.8, 0.6][draws++ % 4];
+  tuft(
+    (left, right, tip, color, solid) => {
+      assert.ok(!solid);
+      const a = (blade * Math.PI) / 4;
+      assert.ok(len(sub(left, [4 - 0.36, 1, 7])) < 1e-6);
+      assert.ok(len(sub(right, [4 + 0.36, 1, 7])) < 1e-6);
+      assert.ok(len(sub(tip, [4 + Math.cos(a) * 1.38, 3.1, 7 + Math.sin(a) * 1.38])) < 1e-6);
+      assert.ok(len(sub(color, tint(blade % 3 ? 'e6a544' : '965129', 0.73 + 0.6 * 0.52))) < 1e-6);
+      blade++;
+    },
+    4,
+    1,
+    7,
+    2,
+    stream,
+  );
+  assert.equal(draws, 32);
+  assert.equal(blade, 8);
+});
+
+test('[CAR-S015] shadow footprints follow the terrain at each corner', async () => {
+  const { shadowModel } = await import('./scenery.mjs');
+  const x = 7;
+  const z = 14;
+  for (const long of [false, true]) {
+    const shadow = shadowModel(long);
+    const faces = [];
+    shadow(
+      (a, b, c, color, solid) => {
+        assert.ok(!solid);
+        assert.ok(len(sub(color, long ? tint('934633') : tint('954935', 0.93))) < 1e-6);
+        for (const [u, y, v] of [a, b, c])
+          assert.ok(Math.abs(y - ground(u, v) - (long ? 0.041 : 0.027)) < 1e-6);
+        assert.ok(cross(sub(b, a), sub(c, a))[1] < 0);
+        faces.push([a, b, c]);
+      },
+      x,
+      z,
+      2,
+      long ? 2 : 3,
+    );
+    assert.equal(faces.length, long ? 12 : 2);
+    const footprint = new Set(
+      faces.flat().map(([u, , v]) => [u - x, v - z].map((k) => Math.round(k * 1000)).join()),
+    );
+    const expected = new Set();
+    if (long) {
+      for (let k = 0; k <= 6; k++)
+        for (const side of [-124, 124]) expected.add([side - 176 * k, 320 * k].join());
+    } else
+      for (const corner of ['-2000,-3000', '2000,-3000', '700,3000', '-3300,3000'])
+        expected.add(corner);
+    assert.deepEqual(footprint, expected);
   }
 });

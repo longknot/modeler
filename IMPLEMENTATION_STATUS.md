@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Dustline static scenery complete — 2026-12-30
+
+- CAR-S013–016 in spikes/vehicle-motion move posts, flags, grass and both
+  ground shadows to reusable MDG. The landscape compiles terrain and
+  nine scenery models once each. Keep local marker dimensions in integer
+  millimetres until placement. JavaScript still owns seeded variation,
+  terrain fitting, packing, gameplay and the custom renderer.
+- Independent reviews, npm run check (1,533 passed, 21 skipped), 18 CPU
+  checks and native Chrome driving and touch checks passed. Packed geometry,
+  collision positions and desktop and emulated phone opening screenshots
+  matched f37cad5 byte for byte. The final offline build in
+  ../outputs/dustline.html matched the browser-tested file.
+- No open questions for this migration. Gameplay anchors remain a
+  separate possible experiment. No changes to the library API, package
+  or playground. Preserve unrelated untracked surface-displacement and
+  transform-preparation spikes.
+
+## Historical handovers
+
 ### Dustline scenery migration — 2026-12-30
 
 - CAR-S010–012 in spikes/vehicle-motion move cacti, stones and mesas
@@ -21,8 +40,6 @@
   shadows still use JavaScript. No open questions for this stage. No
   changes to library APIs or package versions. Preserve the unrelated
   untracked surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### Dustline terrain and obstacle response — 2026-12-30
 
