@@ -7,7 +7,7 @@ export interface TexturePatch {
   readonly textureWrap?: 'repeat' | 'clamp';
   readonly textureFilter?: 'nearest' | 'linear';
 }
-/** CPU-only height metadata. No image lookup or mesh deformation is performed. */
+/** CPU-only height metadata. Geometry sampling requires an explicit heightMaps option. */
 export interface Displacement {
   readonly image: string;
   readonly amplitude: number;

@@ -7,6 +7,16 @@ Spec: `spec/0050-geometry-drawables.md`. Skill: `geometry-drawables`.
 
 Quaternion-based normals, deterministic ribbon winding and smoothstep `BLENDTO`.
 
+## Surface displacement
+
+[SPEC-1390](../../spec/1390-surface-displacement.md) opts in through
+`GeometryOptions.heightMaps`. The builder collects complete VERTEX triples
+with matching displacement settings or a single BALL. The displacement
+pass shares geometric sites during refinement, then emits ordinary
+non-indexed corners. Keep seam-specific weights separate and never emit
+an analytic sphere over the displaced triangles. Intermediate solid
+sources remain on the original geometry path.
+
 ## Internal geometry for analysis
 
 [SPEC-1210](../../spec/1210-intermediate-geometry.md) adds an opt-in path

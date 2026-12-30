@@ -1,6 +1,7 @@
 import type { Scheduler } from '../animation/index.js';
 import type { CameraView, Vec3 } from '../camera/types.js';
 import type { FontResources } from '../fonts/types.js';
+import type { HeightMaps } from '../geometry/height-map.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
 import type { LiveValue, ParamValue, Quat } from '../ir/types.js';
@@ -79,6 +80,8 @@ export interface ModelerOptions extends RasterEffectOptions {
   readonly environmentMap?: import('../environment/index.js').EnvironmentMap;
   readonly materialPreview?: boolean;
   readonly meshes?: MeshResources;
+  /** Enable CPU displacement with named scalar height samples. */
+  readonly heightMaps?: HeightMaps;
   readonly element?: HTMLElement;
   readonly fonts?: FontResources;
   readonly params?: Params;
@@ -111,7 +114,7 @@ export type CompileResult =
 
 export type CompileGeometryOptions = Pick<
   ModelerOptions,
-  'params' | 'resolver' | 'fonts' | 'meshes' | 'solidKernel' | 'loadManifold'
+  'params' | 'resolver' | 'fonts' | 'meshes' | 'heightMaps' | 'solidKernel' | 'loadManifold'
 > & { readonly time?: number };
 export type CompileGeometryResult =
   | { readonly ok: true; readonly geometry: GeometryBuffers; readonly diagnostics: [] }

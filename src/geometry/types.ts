@@ -1,5 +1,6 @@
 import type { SurfaceMaterial } from '../materials/index.js';
 import type { MeshResources } from '../meshes/index.js';
+import type { HeightMaps } from './height-map.js';
 import type { AnalyticPrimitive } from './primitives.js';
 export interface GeometryBuffers {
   readonly materials?: readonly SurfaceMaterial[];
@@ -17,6 +18,7 @@ import type { IsosurfaceDef } from '../ir/index.js';
 export interface GeometryOptions {
   readonly loadManifold?: import('./solids/kernel.js').ManifoldLoader;
   readonly meshes?: MeshResources;
+  readonly heightMaps?: HeightMaps;
   readonly isosurfaces?: readonly IsosurfaceDef[];
 }
 

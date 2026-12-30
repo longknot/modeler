@@ -587,32 +587,67 @@ ID per triangle plus 48 bytes per material and one legacy row. This replaces
 limits and save memory. The original layout remains available for other
 parts, HDR lighting and custom surface hooks. No MDG changes are needed.
 
-### Inspect displacement metadata
+### Displace a surface with a height map
 
-A material can describe a height map for CPU consumers. This release stores
-the settings only. It does not load a height image, subdivide the mesh or
-move vertices. Preview and mesh exports keep the original surface.
+Pass `heightMaps` to `compileGeometry`, `compileGeometryAsync`,
+`createModeler` or `createModelerAsync` to bake relief into the triangles
+used for preview, geometry snapshots, STL and GLB. This example starts
+with two ordinary triangles facing +Y. The derived material refines
+them into 8,192 triangles and inherits the map and amplitude.
 
-```mdg
-startshape SCENE
-material LUNAR {
-  displacement "MoonHeight"
-  amplitude .105
-  midpoint .5
-  subdivision 3
-  interpolation spline
+```ts
+import { compileGeometry } from '@longknot/modeler'
+
+const source = `
+startshape LAND
+material SOIL {
+  displacement "Hill" amplitude .3 midpoint 0 interpolation spline
 }
-rule SCENE { BALL { material LUNAR } }
+material FINE : SOIL { subdivision 6 }
+rule LAND {
+  MATERIAL FINE
+  VERTEX {v 1} VERTEX {z 1} VERTEX {x 1 u 1 v 1}
+  VERTEX {x 1 z 1 u 1} VERTEX {x 1 u 1 v 1} VERTEX {z 1}
+}`
+const heightMaps = {
+  Hill: {
+    width: 3, height: 3,
+    data: Float32Array.of(0, .1, 0, .1, 1, .1, 0, .1, 0)
+  }
+}
+const result = compileGeometry(source, { heightMaps })
+if (!result.ok) throw Error(result.diagnostics[0]?.message)
 ```
 
-Read the optional `displacement` descriptor on each entry in
-`compileGeometry(source).geometry?.materials` or `view.getGeometry().materials`.
-Its `image` field holds the name, independent of the color texture. Defaults
-are amplitude 1, midpoint 0.5, subdivision 0 and interpolation `linear`
-(bilinear sampling). Amplitude may be negative, midpoint ranges from 0 to 1
-and subdivision accepts integers from 0 to 8. Use `interpolation spline` to
-request Catmull–Rom sampling. Each setting inherits separately.
-Use `displacement ""` to clear the image binding in the current scope.
+For a sphere, use the same material with a local detail override.
+
+```mdg
+rule LAND { MATERIAL SOIL { subdivision 2 } BALL {} }
+```
+
+- Supply decoded rows from top to bottom. Use finite `Float32Array`
+  samples, including signed heights, or grayscale bytes in a `Uint8Array`
+  or `Uint8ClampedArray`. Opaque grayscale RGBA is also accepted. Bytes
+  are divided by 255. Color images and their texture settings are separate.
+  Each side needs at least two samples. Compilation snapshots up to 16 maps
+  with 16,777,216 samples total.
+- Local relief is `amplitude * (height - midpoint)` and scales with the
+  surface. Defaults are 1 and 0.5. Negative amplitude inverts the relief.
+  The default `linear` filter is bilinear. Catmull–Rom `spline` can overshoot.
+- On `VERTEX` triangles, winding determines the direction of relief. UVs
+  clamp at the edges, with (0,1) at the top left. Neighbors with matching
+  settings and UVs share edge samples. Keep subdivision consistent across
+  connected faces to avoid cracks. Large relief can fold a surface.
+- `BALL` generates spherical coordinates automatically. Longitude wraps,
+  so omit a duplicate final column. Poles use the mean of their row.
+  Displaced spheres render as triangles even in the path tracer.
+- Each subdivision level multiplies the triangle count by four. Levels
+  range from 0 (default) to 8, with a limit of 200,000 displaced triangles
+  per geometry build. A single sphere starts at 960 and fits up to level 3.
+- Omit `heightMaps` to inspect `geometry.materials` without changing the
+  geometry. With maps enabled, a missing binding on an eligible surface
+  reports `GEO-E012`. Use `displacement ""` to clear an inherited binding.
+  Sweeps, imported meshes and solid operands still carry metadata only.
 
 ### Wrap an image around a sphere
 

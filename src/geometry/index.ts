@@ -12,6 +12,7 @@ import { validPolygonStarts } from '../ir/polygons.js';
 import { definitionField, marchingCubes } from '../isosurfaces/index.js';
 import type { IsosurfaceMesh } from '../isosurfaces/index.js';
 import {
+  type Displacement,
   LEGACY_MATERIAL_ID,
   type MaterialPatch,
   type SurfaceMaterial,
@@ -38,7 +39,9 @@ import { bevelRings } from './bevel.js';
 import { compoundBevelRings } from './compound-bevel.js';
 import { tryTriangulateCap } from './compound-cap.js';
 import { compoundProfile, polygonCaps } from './compound-profile.js';
+import { displace } from './displacement.js';
 import { edgeCollapseBevel } from './edge-collapse-bevel.js';
+import { HeightError, heightSampler, snapshotHeightMaps } from './height-map.js';
 import {
   type CornerSource,
   type IntermediateResult,
@@ -132,6 +135,18 @@ class Builder {
   readonly bones: number[] = [];
   readonly primitives: AnalyticPrimitive[] = [];
 
+  intern(resolved: SurfaceMaterial, commandIndex: number): number {
+    this.materialSeen = true;
+    const key = JSON.stringify(resolved);
+    const existing = this.materialKeys.get(key);
+    if (existing !== undefined) return existing;
+    const id = this.materialTable.length;
+    if (id >= LEGACY_MATERIAL_ID) fail('MAT-E003', 'Material table exhausted', commandIndex);
+    this.materialTable.push(resolved);
+    this.materialKeys.set(key, id);
+    return id;
+  }
+
   emit(
     position: Vec3,
     normal: Vec3,
@@ -140,23 +155,16 @@ class Builder {
     bone: number,
     commandIndex: number,
     material?: MaterialPatch,
+    parentId?: number,
   ): void {
     if (material !== undefined) this.materialSeen = true;
     if (this.positions.length % 12 === 0) {
-      let id = LEGACY_MATERIAL_ID;
-      if (material !== undefined) {
-        const resolved = resolveMaterial(material, color);
-        const key = JSON.stringify(resolved);
-        const existing = this.materialKeys.get(key);
-        if (existing !== undefined) id = existing;
-        else {
-          id = this.materialTable.length;
-          if (id >= LEGACY_MATERIAL_ID) fail('MAT-E003', 'Material table exhausted', commandIndex);
-          this.materialTable.push(resolved);
-          this.materialKeys.set(key, id);
-        }
-      }
-      this.materialIds.push(id);
+      this.materialIds.push(
+        parentId ??
+          (material === undefined
+            ? LEGACY_MATERIAL_ID
+            : this.intern(resolveMaterial(material, color), commandIndex)),
+      );
     }
     assertFloat32(position, commandIndex, 'position');
     assertFloat32(normal, commandIndex, 'normal');
@@ -241,20 +249,8 @@ class Builder {
   }
 
   ball(frame: BuildFrame, index: number): void {
-    assertFloat32(
-      [...frame.position, ...frame.color, ...frame.weight, frame.scale],
-      index,
-      'BALL attributes',
-    );
     const orientation = frame.orientation;
     const radius = Math.abs(frame.scale);
-    if (radius === 0) return;
-    if (Math.fround(radius) === 0) fail('GEO-E003', 'BALL radius underflows Float32', index);
-    assertFloat32(
-      frame.position.flatMap((v) => [v - radius, v + radius]),
-      index,
-      'BALL bounds',
-    );
     if (this.positions.length % 12 !== 0)
       fail('GEO-E001', 'BALL requires complete preceding triangle triples', index);
     const firstTriangle = this.positions.length / 12;
@@ -332,6 +328,22 @@ class IndexedBuilder extends Builder {
   }
 }
 
+function validateBall(frame: BuildFrame, index: number) {
+  assertFloat32(
+    [...frame.position, ...frame.color, ...frame.weight, frame.scale],
+    index,
+    'BALL attributes',
+  );
+  const radius = Math.abs(frame.scale);
+  if (radius === 0) return;
+  if (Math.fround(radius) === 0) fail('GEO-E003', 'BALL radius underflows Float32', index);
+  assertFloat32(
+    frame.position.flatMap((v) => [v - radius, v + radius]),
+    index,
+    'BALL bounds',
+  );
+}
+
 function assertFloat32(values: readonly number[], commandIndex: number, what: string): void {
   for (const value of values) {
     if (!Number.isFinite(Math.fround(value))) {
@@ -375,7 +387,8 @@ export function buildIntermediateGeometry(
 }
 
 function geometryDiagnostic(error: unknown): GeometryDiagnostic {
-  if (error instanceof MeshError) return { code: error.code, message: error.message };
+  if (error instanceof MeshError || error instanceof HeightError)
+    return { code: error.code, message: error.message };
   if (error instanceof GeometryFailure) return error.diagnostic;
   return {
     code: 'GEO-E001',
@@ -433,6 +446,62 @@ function build(
   }
   const commands = stream.commands as readonly unknown[];
   const meshes = options?.meshes === undefined ? undefined : snapshotMeshResources(options.meshes);
+  const heights =
+    options?.heightMaps === undefined || builder instanceof IndexedBuilder
+      ? undefined
+      : snapshotHeightMaps(options.heightMaps);
+  let remaining = 200000;
+  let patch: { settings: Displacement; frames: BuildFrame[]; start: number } | undefined;
+  function flush(sphere = false) {
+    if (!patch || !heights) return;
+    const { settings, frames, start } = patch;
+    if (!sphere && frames.length % 3 !== 0)
+      throw new HeightError('Displacement requires complete VERTEX triples');
+    const count = (sphere ? BALL_TRIANGLES : frames.length / 3) * 4 ** settings.subdivision;
+    if (count > remaining) throw new HeightError('Displacement triangle budget exceeded');
+    remaining -= count;
+    let previous = -1;
+    let id = LEGACY_MATERIAL_ID;
+    displace(
+      frames,
+      sphere,
+      !!frames[0]?.material?.texture,
+      settings,
+      heightSampler(heights, settings, sphere),
+      (source, p, n, color, weight) => {
+        const frame = frames[source] as BuildFrame;
+        if (source !== previous) {
+          id = builder.intern(
+            resolveMaterial(frame.material as MaterialPatch, frame.color),
+            start + source,
+          );
+          previous = source;
+        }
+        builder.emit(p, n, color, weight, frame.bone, start + source, undefined, id);
+      },
+    );
+    patch = undefined;
+  }
+  function displaced(frame: BuildFrame, index: number, sphere: boolean) {
+    // A material introduced on the second or third corner of an ordinary
+    // triangle cannot change the first corner's displacement decision.
+    if (!heights || (!sphere && builder.positions.length % 12 !== 0)) return false;
+    if (patch && patch.frames.length % 3 !== 0) {
+      patch.frames.push(frame);
+      return true;
+    }
+    const settings = frame.material?.displacement?.image
+      ? resolveMaterial(frame.material, frame.color).displacement
+      : undefined;
+    if (patch && JSON.stringify(patch.settings) !== JSON.stringify(settings)) flush();
+    if (!settings) return false;
+    if (builder.positions.length % 12 !== 0)
+      throw new HeightError('Displacement requires aligned triangles');
+    patch ??= { settings, frames: [], start: index };
+    patch.frames.push(frame);
+    if (sphere) flush(true);
+    return true;
+  }
   let meshTriangles = 0;
   let solidTriangles = 0;
   let solids: ReturnType<typeof buildSolids> | undefined;
@@ -449,6 +518,7 @@ function build(
   const visit = (command: unknown, index: number) => {
     const record = asRecord(command, `commands[${index}]`);
     const kind = record.kind;
+    if (patch && kind !== 'vertex') flush();
     if (kind === 'solid') {
       if (typeof record.name !== 'string') fail('GEO-E010', 'Invalid solid name', index);
       if (!solids) {
@@ -484,7 +554,9 @@ function build(
       return;
     }
     if (kind === 'ball') {
-      builder.ball(readFrame(record.frame, index), index);
+      const frame = readFrame(record.frame, index);
+      validateBall(frame, index);
+      if (frame.scale !== 0 && !displaced(frame, index, true)) builder.ball(frame, index);
       return;
     }
     if (kind === 'isosurface') {
@@ -498,7 +570,7 @@ function build(
     }
     if (kind === 'vertex') {
       const frame = readFrame(record.frame, index);
-      emitVertex(builder, frame, index);
+      if (!displaced(frame, index, false)) emitVertex(builder, frame, index);
       return;
     }
     if (kind === 'segment') {
@@ -544,6 +616,7 @@ function build(
   };
   try {
     commands.forEach(visit);
+    flush();
     builder.validate();
   } finally {
     session?.dispose?.();

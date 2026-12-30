@@ -22,6 +22,7 @@ import { evaluateForAnimation } from '../evaluator/index.js';
 import type { NamedFrame } from '../evaluator/recording.js';
 import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
 import { BONE_CAP } from '../geometry/constants.js';
+import { HeightError, type HeightMaps, snapshotHeightMaps } from '../geometry/height-map.js';
 import { buildGeometry, joinGeometry } from '../geometry/index.js';
 import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
@@ -94,6 +95,7 @@ interface CompiledState {
   readonly liveValues: ReadonlyMap<string, LiveValue>;
   readonly time: number;
   readonly meshes: MeshResources;
+  readonly heightMaps?: HeightMaps;
   readonly fonts: FontResources;
   readonly plan: AnimationPlan | null;
   readonly parts?: readonly GeometryBuffers[];
@@ -236,6 +238,7 @@ class ModelerViewImpl implements ModelerView {
     scheduler: Scheduler,
     private readonly fonts: FontResources,
     private readonly meshes: MeshResources,
+    private readonly heightMaps: HeightMaps | undefined,
     loader: ManifoldLoader | undefined,
     private readonly uniforms = new Uniforms(),
   ) {
@@ -298,15 +301,18 @@ class ModelerViewImpl implements ModelerView {
     }
 
     let meshes: MeshResources;
+    let heightMaps: HeightMaps | undefined;
     try {
       meshes = snapshotMeshResources(this.meshes);
+      if (this.heightMaps !== undefined) heightMaps = snapshotHeightMaps(this.heightMaps);
     } catch (error) {
       this.clearCompiled();
       return {
         ok: false,
         diagnostics: [
           {
-            code: error instanceof MeshError ? error.code : 'MSH-E002',
+            code:
+              error instanceof MeshError || error instanceof HeightError ? error.code : 'MSH-E002',
             message: error instanceof Error ? error.message : 'Invalid meshes',
           },
         ],
@@ -350,6 +356,7 @@ class ModelerViewImpl implements ModelerView {
             ...this.solidOptions,
             isosurfaces: lowered.document.scene.settings.isosurfaces,
             meshes,
+            ...(heightMaps && { heightMaps }),
           },
           { params: this.params, seed: 0, t: 0, rng: this.rng, fonts },
           maxBones,
@@ -373,6 +380,7 @@ class ModelerViewImpl implements ModelerView {
         liveValues: new Map(),
         time: 0,
         meshes,
+        ...(heightMaps && { heightMaps }),
         fonts,
         plan,
         ...(animation.parts ? { parts: animation.parts } : {}),
@@ -952,6 +960,7 @@ class ModelerViewImpl implements ModelerView {
         ...this.solidOptions,
         isosurfaces: compiled.scene.settings.isosurfaces,
         meshes: compiled.meshes,
+        ...(compiled.heightMaps && { heightMaps: compiled.heightMaps }),
       });
       if (!geometry.ok)
         failure(
@@ -1066,6 +1075,7 @@ function headless(options: CompileGeometryOptions) {
     createDefaultScheduler(),
     options.fonts ?? {},
     options.meshes ?? {},
+    options.heightMaps,
     loader,
   );
 }
@@ -1202,6 +1212,7 @@ export function createModeler(input: ModelerOptions): ModelerView {
     scheduler,
     input.fonts ?? {},
     input.meshes ?? {},
+    input.heightMaps,
     loader,
     uniforms,
   );
@@ -1278,6 +1289,7 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
       scheduler ?? createDefaultScheduler(),
       fonts,
       meshes,
+      input.heightMaps,
       loader,
       uniforms,
     );

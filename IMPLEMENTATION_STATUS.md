@@ -5,6 +5,27 @@
 
 ## Handover
 
+### CPU displacement on existing surfaces — 2026-12-30
+
+- SPEC-1390 is verified. The optional heightMaps record activates CPU
+  displacement on explicit VERTEX triples and BALL. The owner deferred
+  GRID. No new MDG syntax, renderer changes or release. Supplying no
+  heightMaps preserves the original metadata behavior.
+- All six new requirements passed independent review. npm run check
+  passed (1,523 passed, 21 skipped). scripts/displacement-browser.mjs
+  compared flat and displaced renders and checked headless positions for
+  both drawables on WebGPU and WebGL2 with NVIDIA and SwiftShader. ESM
+  and UMD matched for README geometry and GLB exports.
+- Use winding for triangle displacement and radial refinement for BALL.
+  Keep shared positions separate from face-specific weights. Enforce
+  200,000 displaced faces per build. Separate charts may split, and high
+  relief may fold. Scene asset loading and collision queries remain open.
+  Consider testing smooth LINETO charts next before extending support.
+- Local library changes only. Preserve unrelated untracked
+  surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### WebGPU studio per-triangle materials — 2026-12-30
 
 - SPEC-1380 is verified. Eligible studio parts use original Uint32 triangle
@@ -23,8 +44,6 @@
   writer, so measure again before using its CPU numbers for new comparisons.
   Preserve unrelated untracked surface-displacement and transform-preparation
   spikes.
-
-## Historical handovers
 
 ### WebGPU material layout experiment — 2026-12-30
 

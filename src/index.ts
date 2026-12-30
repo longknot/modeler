@@ -1,3 +1,4 @@
+export type { HeightMap, HeightMaps } from './geometry/height-map.js';
 export {
   compileGeometry,
   compileGeometryAsync,

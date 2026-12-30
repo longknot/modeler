@@ -18,7 +18,12 @@ Keep the first-ear layout for other single loops and failed candidates.
 Project to the dominant plane before testing convexity and triangulating.
 
 SPEC-0940 adds local spherical UVs to weight.xy only on textured BALL meshes.
-Keep seam duplicates, pole midpoints, analytic metadata and untextured weights.
+Keep seam duplicates, pole midpoints, untextured weights and analytic
+metadata for ordinary spheres. Under SPEC-1390, an active height map
+replaces the analytic sphere with its displaced triangles. Share edge
+positions and normals while keeping corner UVs separate. Displace VERTEX
+patches by winding and first-corner settings. Keep SPEC-1350 metadata-only
+behavior without heightMaps and for unsupported drawables.
 
 SPEC-1130. Cache the layout of an eligible shared sweep by rule identity
 within one retained build. Apply the current placement's frames, reuse
