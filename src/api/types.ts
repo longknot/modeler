@@ -116,9 +116,20 @@ export type CompileGeometryOptions = Pick<
   ModelerOptions,
   'params' | 'resolver' | 'fonts' | 'meshes' | 'heightMaps' | 'solidKernel' | 'loadManifold'
 > & { readonly time?: number };
+/** Detached geometry and ordered anchors from one sample, or neither on failure. */
 export type CompileGeometryResult =
-  | { readonly ok: true; readonly geometry: GeometryBuffers; readonly diagnostics: [] }
-  | { readonly ok: false; readonly geometry: null; readonly diagnostics: Diagnostic[] };
+  | {
+      readonly ok: true;
+      readonly geometry: GeometryBuffers;
+      readonly anchors: readonly Anchor[];
+      readonly diagnostics: [];
+    }
+  | {
+      readonly ok: false;
+      readonly geometry: null;
+      readonly anchors: null;
+      readonly diagnostics: Diagnostic[];
+    };
 
 /** Detached world pose of one named invocation in the current evaluation. */
 export interface Anchor {

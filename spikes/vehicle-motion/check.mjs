@@ -691,6 +691,13 @@ test('[CAR-S015] shadow footprints follow the terrain at each corner', async () 
 
 test('[CAR-S017] [CAR-S019] the static layout supplies all 14 gate frames and recovery headings', () => {
   assert.equal(gates.length, 14);
+  const layout = engine.compileGeometry(courseSource);
+  assert.ok(layout.ok);
+  assert.equal(layout.geometry.positions.length, 0);
+  assert.deepEqual(
+    gates.flatMap((gate) => Object.values(gate)),
+    layout.anchors,
+  );
   const lap = course(gates);
   for (const [i, [x, y, z, angle]] of gateFrames.entries()) {
     const { checkpoint, waypoint, recovery, left, right } = gates[i];

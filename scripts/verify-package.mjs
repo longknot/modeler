@@ -115,8 +115,9 @@ assert.equal(parse('rule {').ok,false);
 const clipped = compileGeometry(${JSON.stringify(clippingModel)});
 assert.equal(clipped.ok,true);
 assert.equal(clipped.geometry.positions.length/12,32);
-const snapshot = compileGeometry('startshape S\\nrule S { BALL { s .2 } }');
+const snapshot = compileGeometry('startshape S\\nrule S { BALL["orb"] { s .2 } }');
 assert.equal(snapshot.ok,true);
+assert.equal(snapshot.anchors[0].name,'orb');
 assert.equal(new DataView(exportGLB(snapshot.geometry).buffer).getUint32(0,true),0x46546c67);
 console.log('[API-R038] Installed ESM compiled and exported a GLB in Node.');
 console.log('All five ESM entrypoints and valid/malformed parsing passed.');
@@ -146,6 +147,13 @@ void createModeler({ element:canvas, environmentMap });
 void createWebGL2Backend(canvas, {environmentMap});
 const options: CompileGeometryOptions = { time: 0 };
 const result: CompileGeometryResult = compileGeometry('', options);
+if (result.ok) {
+  const anchors: readonly import('@longknot/modeler').Anchor[] = result.anchors;
+  void anchors;
+} else {
+  const anchors: null = result.anchors;
+  void anchors;
+}
 const glbs: Uint8Array[] = [exportGLB(result.ok ? result.geometry : view.getGeometry()), view.exportGLB()];
 void glbs;
 const detach: () => void = attachOrbitControls(view, canvas);
@@ -237,7 +245,12 @@ async function verifyBrowserScript(page, origin, name) {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${origin}/${name}.html`);
-  const result = await page.evaluate((model) => {
+  const result = await page.evaluate(async (model) => {
+    const layout = await Modeler.compileGeometryAsync(
+      'startshape S\nrule S { ANCHOR["spawn"] {z 3} }',
+    );
+    if (!layout.ok || layout.anchors[0]?.position[2] !== 3 || layout.geometry.positions.length)
+      throw Error('Installed UMD failed to sample a standalone anchor');
     const clipped = Modeler.compileGeometry(model);
     if (!clipped.ok || clipped.geometry.positions.length / 12 !== 32)
       throw Error('Installed UMD failed to extrude the clipped profile');

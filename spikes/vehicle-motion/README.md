@@ -26,7 +26,7 @@ and reverses. The pause menu includes recovery and restart.
 
 ## Reproduce from the library root
 
-Use a local build with live quaternions (SPEC-1060), anchors (SPEC-1320),
+Use a local build with headless anchors (SPEC-0920 and SPEC-1320), live quaternions (SPEC-1060),
 camera poses (SPEC-1360), projection controls (SPEC-1370), displacement (SPEC-1390)
 and surface queries (SPEC-1410). After installing dependencies, run the
 following commands.
@@ -67,9 +67,9 @@ flags and car sample the ground at their own XZ locations. Only the
 waypoint uses the full XYZ position. Keep the gate frames upright at
 unit scale.
 
-The layout emits no triangles. At startup a temporary Modeler view with
-a no-op backend compiles it, reads `getAnchors()` once and disposes the
-view. Depth-first traversal groups each checkpoint with its four roles.
+The layout emits no triangles. At startup `compileGeometry(courseSource)`
+returns all 70 poses in `result.anchors`. Depth-first traversal groups
+each checkpoint with its four roles.
 Missing or duplicate roles stop startup. The detached poses remain
 available across restarts without adding work to the car's pose updates.
 

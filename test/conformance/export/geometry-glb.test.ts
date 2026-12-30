@@ -1,9 +1,10 @@
 import { createRequire } from 'node:module';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { glbLength } from '../../../src/export/glb.js';
 import {
   type GeometryBuffers,
   compileGeometry,
+  compileGeometryAsync,
   createModeler,
   exportGLB,
 } from '../../../src/index.js';
@@ -44,7 +45,12 @@ it('[API-R038] samples headless scenes like a view', () => {
   for (const time of [-1, 0, 0.5, 1, 2]) {
     view.seek(time);
     const result = compileGeometry(source, { params, time });
-    expect(result).toEqual({ ok: true, geometry: view.getGeometry(), diagnostics: [] });
+    expect(result).toEqual({
+      ok: true,
+      geometry: view.getGeometry(),
+      anchors: [],
+      diagnostics: [],
+    });
     expectReference(
       view.getGeometry(),
       reference(source.replace('1 [1,3]', '2 [1,3]'), Math.min(1, Math.max(0, time))),
@@ -93,37 +99,84 @@ it('[API-R038] forwards local modules, meshes and font resources', () => {
   view.dispose();
 });
 
-it('[API-R039] reports headless failures', () => {
-  for (const options of [
-    { time: Number.NaN },
-    { params: { x: Number.POSITIVE_INFINITY } },
-    null as never,
-  ]) {
-    expect(compileGeometry(source, options)).toMatchObject({
+it('[API-R076] samples detached anchors alongside geometry, including anchor-only scenes', async () => {
+  const layout = 'startshape S\nrule S { ANCHOR["gate"] {x 1} ANCHOR["gate"] {x 2} }';
+  const model = `startshape S
+import "arm"
+duration 1
+param int Size = 1 [1,3]
+rule S : MOVE { ARM["arm"] {s $Size} }
+${motion}`;
+  const resolve = vi.fn(() => `rule ARM { ANCHOR["tip"] {x 1} ${triangle} }`);
+  const options = { resolver: { resolve }, params: { Size: 2 } };
+  const view = createModeler({ ...options, backend: fakeBackend() });
+  expect(view.compile(model).ok).toBe(true);
+  for (const compile of [compileGeometry, compileGeometryAsync]) {
+    const empty = await compile(layout);
+    expect(empty.geometry?.positions).toHaveLength(0);
+    expect(empty.anchors).toMatchObject([
+      { name: 'gate', index: 0, position: [1, 0, 0] },
+      { name: 'gate', index: 1, position: [2, 0, 0] },
+    ]);
+    expect((await compile(source)).anchors).toEqual([]);
+    for (const time of [0, 0.5, 2]) {
+      view.seek(time);
+      resolve.mockClear();
+      const result = await compile(model, { ...options, time });
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(result.geometry).toEqual(view.getGeometry());
+      expect(result.anchors).toEqual(view.getAnchors());
+      if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+      const tip = result.anchors[1];
+      if (!tip) throw Error('Missing tip anchor');
+      expect(tip.name).toBe('tip');
+      tip.matrix.fill(42);
+      Reflect.set(tip.position, 0, 42);
+      Reflect.set(tip.rotation, 0, 42);
+      expect((await compile(model, { ...options, time })).anchors).toEqual(view.getAnchors());
+    }
+  }
+  view.dispose();
+});
+
+it('[API-R039] [API-R077] returns no partial anchors on headless failures', async () => {
+  for (const compile of [compileGeometry, compileGeometryAsync]) {
+    for (const options of [
+      { time: Number.NaN },
+      { params: { x: Number.POSITIVE_INFINITY } },
+      null as never,
+    ]) {
+      expect(await compile(source, options)).toMatchObject({
+        ok: false,
+        geometry: null,
+        anchors: null,
+        diagnostics: [{ code: 'API-E004' }],
+      });
+    }
+    expect(await compile('rule {')).toMatchObject({
       ok: false,
       geometry: null,
-      diagnostics: [{ code: 'API-E004' }],
+      anchors: null,
+      diagnostics: expect.arrayContaining([
+        expect.objectContaining({ code: expect.stringMatching(/^LANG-/) }),
+      ]),
     });
-  }
-  expect(compileGeometry('rule {')).toMatchObject({
-    ok: false,
-    geometry: null,
-    diagnostics: expect.arrayContaining([
-      expect.objectContaining({ code: expect.stringMatching(/^LANG-/) }),
-    ]),
-  });
-  const miss = `startshape S
+    const miss = `startshape S
 duration 1
-rule S : LINK {${triangle}}
+rule S : LINK {ANCHOR["initial"] {} ${triangle}}
 rule A fps 1 spline {FRAME(0){x -1} FRAME(1){x 4}}
 rule B fps 1 spline {FRAME(0){} FRAME(1){y 3}}
 rule LINK * A : connect(B, 2) { FRAME {} }`;
-  expect(compileGeometry(miss).ok).toBe(true);
-  expect(compileGeometry(miss, { time: 1 })).toMatchObject({
-    ok: false,
-    geometry: null,
-    diagnostics: [{ code: 'ANIM-E008' }],
-  });
+    const initial = await compile(miss);
+    expect(initial.ok).toBe(true);
+    expect(initial.anchors).toHaveLength(1);
+    expect(await compile(miss, { time: 1 })).toMatchObject({
+      ok: false,
+      geometry: null,
+      anchors: null,
+      diagnostics: [{ code: 'ANIM-E008' }],
+    });
+  }
 });
 
 it('[API-R040] detaches mixed posed parts and material tables', () => {

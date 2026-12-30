@@ -306,6 +306,11 @@ RenderFrame.time adds optional playback seconds. The scene entry exports SceneSh
 
 SPEC-0920 adds root compileGeometry(source, options?), exportGLB(geometry), CompileGeometryOptions and CompileGeometryResult. It defines the snapshot and lifecycle rules for getGeometry and exportGLB.
 
+`compileGeometry` returns `CompileGeometryResult` and `compileGeometryAsync` returns
+`Promise<CompileGeometryResult>`. The `anchors` field has type `readonly Anchor[]`
+on success and `null` on failure.
+SPEC-0920 defines the shared sample. SPEC-1320 defines each detached pose.
+
 SPEC-0890. Public AST and SceneDef RuleIterator gain optional connections. Missing intersections report ANIM-E008, including at seek time.
 
 SPEC-0910 adds optional component to public AST and SceneDef v1 RuleIterator for rotation, position, scale, color or weight.
@@ -947,6 +952,14 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Verified headless anchors with npm run check and npm run test:package, including installed ESM, strict TypeScript and both browser scripts.
+
+- 2026-12-30 — Implemented API-R076 and API-R077 in the shared sampler and public result type. Independent conformance review and targeted tests passed.
+
+- 2026-12-30 — Approved after independent and self-review under ADR-0009. Expose the same paired geometry and anchor result for both public entry points.
+
+- 2026-12-30 — Proposed the anchors field on both branches of CompileGeometryResult under SPEC-0920.
 
 - 2026-12-30 — Approved the SPEC-1410 root additions under ADR-0009 after independent and self-review. The index needs no view lifecycle changes.
 

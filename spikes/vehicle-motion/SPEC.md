@@ -136,10 +136,12 @@ arcade handling experiment, with no claim of engineering accuracy.
   "waypoint" and "recovery" anchor. Use depth-first order to group the
   detached world poses by gate. Reject a failed compile, incorrect gate
   count or missing, duplicate or unrecognized role within a gate through
-  the startup error path. Dispose the temporary view even on failure.
+  the startup error path. Use the SPEC-0920 headless result for this
+  layout with no host view or backend. The helper owns disposal even
+  on failure. In check.mjs compare all gate poses with the headless result.
   No recompiles or anchor queries during driving, recovery or restart.
   In check.mjs verify all roles and poses on the route and malformed
-  layouts. No changes to the library API, renderer or vehicle grammar.
+  layouts. Preserve the renderer and vehicle grammar.
 - CAR-S018. Gate detection, distance and minimap markers MUST use the
   checkpoint XZ. Retain the inclusive 7.8 m horizontal radius, sequence
   and lap timing. Project the waypoint world position for the HUD.
@@ -311,3 +313,18 @@ distance at 32 m. Moving recovery 3 m back changed the distance to 35 m.
 2026-12-30 — Verified CAR-S017–019 after independent conformance review.
 All 21 CPU checks and npm run check passed. The final offline rebuild
 matched the browser-tested HTML byte for byte.
+
+2026-12-30 — Proposed using SPEC-0920 anchors for CAR-S017 to drop
+the host's no-op rendering backend and keep the same layout validation.
+
+2026-12-30 — Approved the CAR-S017 amendment after independent and
+self-review under ADR-0009. SPEC-0920 now supplies the detached roles
+and removes the need to manage a separate view in the game.
+
+2026-12-30 — Implemented the CAR-S017 change. All 21 CPU tests passed
+including the comparison of all 70 anchor poses against compileGeometry.
+
+2026-12-30 — Verified CAR-S017 after independent conformance review,
+npm run check, package tests and native NVIDIA Chrome driving and touch
+tests. The packed scenery and opening screenshots matched the previous
+version. The final rebuild matched the browser-tested file byte for byte.

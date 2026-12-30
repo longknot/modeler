@@ -172,6 +172,8 @@
 | API-R073 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
 | API-R074 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
 | API-R075 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
+| API-R076 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| API-R077 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |

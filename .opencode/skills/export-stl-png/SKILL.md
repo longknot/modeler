@@ -14,6 +14,7 @@ viewport so it is independent of the visible canvas.
 ## Static GLB and snapshots
 
 - Share the current pose and multipart sample between headless compilation and live views. Detach all attributes and material tables. Bake bones and normals, keeping BALL fallback geometry once.
+- Return ordered SPEC-1320 anchors alongside geometry in both headless helpers (API-R076 and API-R077). Sample them together before disposal. Return null for both on failure. Keep anchors out of GeometryBuffers and GLB.
 - Use the native indexed GLB writer with normalized normals, linear RGBA8, and basic PBR materials. Keep renderer buffers non-indexed.
 - Verify binary layout, seams, typed errors, [API-R038] through [API-R041] and [EXP-R014] through [EXP-R017]. Run Khronos validation in tests only. Check both package entry formats.
 

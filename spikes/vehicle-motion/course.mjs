@@ -1,4 +1,4 @@
-import { createModeler } from '../../dist/modeler.es.js';
+import { compileGeometry } from '../../dist/modeler.es.js';
 import { DT, gateFrames, spawn, yaw } from './physics.mjs';
 
 // Dustline measures heading towards +X from -Z, opposite MDG's positive Y rotation.
@@ -15,44 +15,28 @@ rule GATE {
   ANCHOR["recovery"] {}
 }`;
 
-// Anchor queries require a view. Keep this static pass off the car's live
-// pose and avoid creating a second WebGL context for a geometry-free layout.
 export function compileGates(source = courseSource) {
-  const view = createModeler({
-    backend: {
-      isAvailable: () => true,
-      upload() {},
-      render() {},
-      resize() {},
-      capturePixels() {},
-      dispose() {},
-    },
-  });
-  try {
-    const result = view.compile(source);
-    if (!result.ok) throw Error(`Course layout: ${result.diagnostics[0].message}`);
-    const gates = [];
-    const roles = ['left', 'right', 'waypoint', 'recovery'];
-    // DFS puts each named invocation immediately before its own children.
-    for (const pose of view.getAnchors()) {
-      if (pose.name === 'checkpoint') {
-        gates.push({ checkpoint: pose });
-        continue;
-      }
-      const gate = gates.at(-1);
-      if (!gate || !roles.includes(pose.name) || gate[pose.name])
-        throw Error(`Unexpected course anchor "${pose.name}" at gate ${gates.length}`);
-      gate[pose.name] = pose;
+  const result = compileGeometry(source);
+  if (!result.ok) throw Error(`Course layout: ${result.diagnostics[0].message}`);
+  const gates = [];
+  const roles = ['left', 'right', 'waypoint', 'recovery'];
+  // DFS puts each named invocation immediately before its own children.
+  for (const pose of result.anchors) {
+    if (pose.name === 'checkpoint') {
+      gates.push({ checkpoint: pose });
+      continue;
     }
-    if (gates.length !== gateFrames.length)
-      throw Error(`Expected ${gateFrames.length} course gates, got ${gates.length}`);
-    for (const [i, gate] of gates.entries())
-      for (const role of roles)
-        if (!gate[role]) throw Error(`Missing course anchor "${role}" at gate ${i + 1}`);
-    return gates;
-  } finally {
-    view.dispose();
+    const gate = gates.at(-1);
+    if (!gate || !roles.includes(pose.name) || gate[pose.name])
+      throw Error(`Unexpected course anchor "${pose.name}" at gate ${gates.length}`);
+    gate[pose.name] = pose;
   }
+  if (gates.length !== gateFrames.length)
+    throw Error(`Expected ${gateFrames.length} course gates, got ${gates.length}`);
+  for (const [i, gate] of gates.entries())
+    for (const role of roles)
+      if (!gate[role]) throw Error(`Missing course anchor "${role}" at gate ${i + 1}`);
+  return gates;
 }
 
 export function course(gates) {

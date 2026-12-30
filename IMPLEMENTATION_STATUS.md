@@ -5,6 +5,25 @@
 
 ## Handover
 
+### Headless anchors — 2026-12-30
+
+- SPEC-0920 API-R076–077 and SPEC-0100 add detached anchors to both
+  headless geometry helpers. The existing sampler takes both snapshots
+  after seeking. Success includes an array even without labels. Failure
+  returns null for both snapshots. GLB and GeometryBuffers are unchanged.
+- Dustline CAR-S017 reads all 70 gate poses from compileGeometry. The
+  no-op backend is gone. CPU checks (21), native Chrome driving and
+  touch checks passed. The final ../outputs/dustline.html rebuild
+  matched the tested file and the previous opening views were preserved.
+- Independent reviews, npm run check (1,534 passed, 21 skipped), package
+  installation tests for ESM, TypeScript and both browser scripts, and
+  final spec lint and traceability passed. No open issues. Consumers
+  constructing CompileGeometryResult literals must supply anchors.
+  Include this change in the next release. No version bump or publication.
+  Preserve unrelated surface-displacement and transform-preparation spikes.
+
+## Historical handovers
+
 ### Dustline gameplay anchors — 2026-12-30
 
 - CAR-S017–019 in spikes/vehicle-motion use one static MDG layout for
@@ -21,8 +40,6 @@
   anchor access. Currently getAnchors requires a temporary view with a
   no-op backend. No library or playground changes. Preserve unrelated
   untracked surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### Dustline static scenery complete — 2026-12-30
 

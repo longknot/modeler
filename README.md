@@ -482,6 +482,31 @@ track and profile construction do not publish anchors. For commands with
 arguments, put the label after the arguments, as in `MESH("Tree")["oak"] {}`
 or `LINETO(RIM)["tip"] { z 1 }`.
 
+For a single pose without a renderer, `compileGeometry` and
+`compileGeometryAsync` return the same ordered anchors alongside the
+geometry. Both snapshots use the requested time. A layout can consist
+entirely of anchors.
+
+```js
+import { compileGeometry } from '@longknot/modeler';
+
+const result = compileGeometry(`startshape COURSE
+rule COURSE {
+  GATE["checkpoint"] { z -32 }
+  GATE["checkpoint"] { z -64 }
+}
+rule GATE { ANCHOR["waypoint"] { y 5.5 } }`);
+
+if (result.ok) {
+  const targets = result.anchors.filter(a => a.name === 'waypoint');
+  console.log(targets[1].position); // [0, 5.5, -64]
+}
+```
+
+An unlabelled model returns an empty anchor array. On failure,
+`geometry` and `anchors` are both `null`. Check `result.diagnostics`
+for the cause.
+
 ### Place a label or aim at a plane
 
 After compilation, use the same camera as the renderer for HUD labels
@@ -1026,6 +1051,8 @@ function exportOak(source, leafSize = 9) {
 ```
 
 Time is in seconds and follows `seek()` bounds. The default is zero.
+The [anchor snapshots](#attach-game-data-to-a-placement) in
+`result.anchors` are separate from the geometry passed to `exportGLB`.
 `compileGeometry` also accepts the same `resolver`, `fonts` and `meshes` as
 `createModeler`. In a compiled view, use `view.exportGLB()` for the current
 pose or `view.getGeometry()` for a detached copy you can edit and pass to

@@ -1085,14 +1085,19 @@ function sample(
   result: CompileResult,
   time: number | undefined,
 ): CompileGeometryResult {
-  if (!result.ok) return { ...result, geometry: null };
+  if (!result.ok) return { ...result, geometry: null, anchors: null };
   if (time !== undefined && time !== 0) view.seek(time);
-  return { ok: true, geometry: view.getGeometry(), diagnostics: [] };
+  return { ok: true, geometry: view.getGeometry(), anchors: view.getAnchors(), diagnostics: [] };
 }
 
 function compileError(error: unknown): CompileGeometryResult {
   if (!(error instanceof ModelerError)) throw error;
-  return { ok: false, geometry: null, diagnostics: [{ code: error.code, message: error.message }] };
+  return {
+    ok: false,
+    geometry: null,
+    anchors: null,
+    diagnostics: [{ code: error.code, message: error.message }],
+  };
 }
 
 /** Compile and sample once without creating a canvas, renderer or playback loop. */
