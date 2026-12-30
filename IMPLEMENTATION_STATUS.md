@@ -5,6 +5,24 @@
 
 ## Handover
 
+### CPU displacement metadata — 2026-12-30
+
+- SPEC-1350 adds scoped displacement fields to MATERIAL and exposes the
+  optional descriptor through CPU geometry snapshots. The README includes
+  a complete example. No height assets are read or vertices displaced.
+- MAT-R023–027 have library tests. Both independent reviews and npm run check
+  passed (1,482 passed, 21 skipped). Built ESM and UMD returned identical
+  settings, with the original BALL streams and a matching GLB.
+- GPU field layouts stay unchanged. Distinct descriptors can increase
+  material ID counts. Keep texture and height resources independent.
+- Next work would specify CPU height resources and geometry preparation.
+  Track topology before expansion. Inward relief can fold triangles even
+  with additional subdivision. Automatic repair remains deferred.
+- Local library changes only. The separate surface-displacement spike is
+  untracked. No publication or version bump. No open metadata decisions.
+
+## Historical handovers
+
 ### Sunshift — 2026-12-29
 
 - Built First Light, the first playable Sunshift timing puzzle (SPEC-1340,
@@ -26,8 +44,6 @@
   Next decision is whether to expand beyond First Light after playtesting.
   If the local editor reports outdated optimized dependencies, start Vite
   with --force to refresh the dependency cache.
-
-## Historical handovers
 
 ### Showcase header — 2026-12-29
 

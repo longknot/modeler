@@ -4,7 +4,7 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # SPEC-0100 — Public API
@@ -895,6 +895,11 @@ Legacy `View` methods are the reference. Intentional v1 divergences:
 
 ### Surface material authoring and transport
 
+SPEC-1350 adds the root Displacement type, MaterialPatch.displacement as an
+optional Partial<Displacement> and SurfaceMaterial.displacement as an optional
+complete Displacement. These CPU settings are available on geometry snapshots.
+No height data is loaded or applied to vertices in this stage.
+
 SPEC-0200 adds exported SurfaceMaterial and MaterialPatch types, optional
 GeometryBuffers.materials/materialIds, Frame.material and BallPrimitive.materialId.
 BackendCapabilities.supportedMaterialModels is optional for backward compatibility.
@@ -914,6 +919,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Document optional CPU displacement metadata under SPEC-1350.
 
 - 2026-12-29 — SPEC-1320 adds exported Anchor and named world pose queries.
 

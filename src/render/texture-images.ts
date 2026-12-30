@@ -77,6 +77,12 @@ export interface TextureRun {
   material?: SurfaceMaterial;
   key: string;
 }
+// CPU height settings can distinguish material IDs without changing a draw.
+function previewKey(material: SurfaceMaterial): string {
+  if (!material.displacement) return JSON.stringify(material);
+  const { displacement: _displacement, ...shading } = material;
+  return JSON.stringify(shading);
+}
 export function textureDrawRuns(
   geometry: GeometryBuffers,
   images: TextureImages,
@@ -115,7 +121,7 @@ export function textureDrawRuns(
     }
     const key =
       profile === 'preview' && m
-        ? JSON.stringify(m)
+        ? previewKey(m)
         : profile === 'phong' && m
           ? JSON.stringify([
               texture,

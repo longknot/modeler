@@ -488,6 +488,33 @@ Without a panorama, the preview uses studio lighting to approximate metal,
 gloss, emission and transmission. Glass keeps the authored vertex alpha.
 Use path tracing for reflections of other objects and refracted geometry.
 
+### Inspect displacement metadata
+
+A material can describe a height map for CPU consumers. This release stores
+the settings only. It does not load a height image, subdivide the mesh or
+move vertices. Preview and mesh exports keep the original surface.
+
+```mdg
+startshape SCENE
+material LUNAR {
+  displacement "MoonHeight"
+  amplitude .105
+  midpoint .5
+  subdivision 3
+  interpolation spline
+}
+rule SCENE { BALL { material LUNAR } }
+```
+
+Read the optional `displacement` descriptor on each entry in
+`compileGeometry(source).geometry?.materials` or `view.getGeometry().materials`.
+Its `image` field holds the name, independent of the color texture. Defaults
+are amplitude 1, midpoint 0.5, subdivision 0 and interpolation `linear`
+(bilinear sampling). Amplitude may be negative, midpoint ranges from 0 to 1
+and subdivision accepts integers from 0 to 8. Use `interpolation spline` to
+request Catmull–Rom sampling. Each setting inherits separately.
+Use `displacement ""` to clear the image binding in the current scope.
+
 ### Wrap an image around a sphere
 
 Pass named images to `createModelerAsync` for WebGPU studio lighting and

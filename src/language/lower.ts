@@ -22,8 +22,10 @@ import type {
 import { IR_VERSION, validateDocument } from '../ir/index.js';
 import { validIntervals } from '../ir/intervals.js';
 import {
+  DISPLACEMENT_PROPERTIES,
   MATERIAL_PROPERTIES,
   type MaterialPatch,
+  mergeMaterials,
   validateMaterialPatch,
 } from '../materials/index.js';
 import type {
@@ -842,25 +844,35 @@ function lowerBezier(
   return [x1, y1, x2, y2, x3, y3, n];
 }
 
+const materialKeys: Record<string, string> = {
+  basecolor: 'baseColor',
+  uvscale: 'uvScale',
+  uvoffset: 'uvOffset',
+  wrap: 'textureWrap',
+  filter: 'textureFilter',
+};
 function materialPatch(item: Material, params: NumericBindings, sourceId: number): MaterialPatch {
   const patch: Record<string, unknown> = {};
+  let displacement: Record<string, unknown> | undefined;
   for (const property of item.properties) {
-    if (!Object.hasOwn(MATERIAL_PROPERTIES, property.name))
+    const { name } = property;
+    if (!Object.hasOwn(MATERIAL_PROPERTIES, name))
       failAt('MAT-E001', 'Unknown material property', property.span, sourceId);
-    const names: Record<string, string> = {
-      basecolor: 'baseColor',
-      uvscale: 'uvScale',
-      uvoffset: 'uvOffset',
-      wrap: 'textureWrap',
-      filter: 'textureFilter',
-    };
-    if (['texture', 'wrap', 'filter'].includes(property.name)) {
-      patch[names[property.name] ?? property.name] = property.text;
-      continue;
-    }
     const values = property.values.map((v) => numericArgument(v, params, sourceId));
-    patch[names[property.name] ?? property.name] = values.length === 1 ? (values[0] ?? 0) : values;
+    const value =
+      MATERIAL_PROPERTIES[name as keyof typeof MATERIAL_PROPERTIES] === 0
+        ? property.text
+        : values.length === 1
+          ? values[0]
+          : values;
+    if (Object.hasOwn(DISPLACEMENT_PROPERTIES, name)) {
+      displacement ??= {};
+      displacement[name === 'displacement' ? 'image' : name] = value;
+    } else {
+      patch[materialKeys[name] ?? name] = value;
+    }
   }
+  if (displacement) patch.displacement = displacement;
   try {
     return validateMaterialPatch(patch);
   } catch (error) {
@@ -911,7 +923,7 @@ function collectMaterials(statements: readonly UnitStatement[], values: NumericB
     for (const { declaration, sourceId } of chain.reverse()) {
       const parent = declaration.parent && resolved.get(declaration.parent.value);
       const local = materialPatch(declaration.body, values, sourceId);
-      resolved.set(declaration.name, { ...parent, ...local });
+      resolved.set(declaration.name, mergeMaterials(parent, local));
     }
   }
   return resolved;
@@ -928,7 +940,7 @@ function lowerShapeItem(item: AstShapeItem, context: LowerContext): IrShapeItem 
       kind: 'command',
       name: 'MATERIAL',
       body: null,
-      material: base ? { ...base, ...local } : local,
+      material: base ? mergeMaterials(base, local) : local,
       source: toSourceRef(item.span, context.sourceId),
     };
   }

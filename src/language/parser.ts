@@ -1102,14 +1102,22 @@ class Parser {
       if (arity === undefined || seen.has(key.text))
         fail('MAT-E001', `Unknown or duplicate material property "${key.text}"`, key.span);
       seen.add(key.text);
-      if (['texture', 'wrap', 'filter'].includes(key.text)) {
+      if (arity === 0) {
         const value = this.advance();
-        if (value.kind !== 'string' || typeof value.value !== 'string')
-          fail('MAT-E001', 'Expected material string literal', value.span);
+        let text: string;
+        if (key.text === 'interpolation') {
+          if (value.kind !== 'identifier')
+            fail('MAT-E001', 'Expected interpolation identifier', value.span);
+          text = value.text;
+        } else {
+          if (value.kind !== 'string' || typeof value.value !== 'string')
+            fail('MAT-E001', 'Expected material string literal', value.span);
+          text = value.value;
+        }
         properties.push({
           name: key.text,
           values: [],
-          text: value.value,
+          text,
           span: makeSpan(key.span, value.span),
         });
         continue;

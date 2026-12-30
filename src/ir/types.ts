@@ -1,5 +1,5 @@
 import type { MaterialPatch } from '../materials/index.js';
-export type { MaterialPatch, SurfaceMaterial } from '../materials/index.js';
+export type { Displacement, MaterialPatch, SurfaceMaterial } from '../materials/index.js';
 export const IR_VERSION = 1;
 
 export type Vec3 = readonly [number, number, number];

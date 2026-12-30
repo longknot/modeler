@@ -7,7 +7,16 @@ export interface TexturePatch {
   readonly textureWrap?: 'repeat' | 'clamp';
   readonly textureFilter?: 'nearest' | 'linear';
 }
+/** CPU-only height metadata. No image lookup or mesh deformation is performed. */
+export interface Displacement {
+  readonly image: string;
+  readonly amplitude: number;
+  readonly midpoint: number;
+  readonly subdivision: number;
+  readonly interpolation: 'linear' | 'spline';
+}
 export interface MaterialPatch extends TexturePatch {
+  readonly displacement?: Partial<Displacement>;
   readonly baseColor?: Vec3;
   readonly glossiness?: number;
   readonly reflectivity?: number;
@@ -18,6 +27,7 @@ export interface MaterialPatch extends TexturePatch {
 }
 export interface SurfaceMaterial extends TexturePatch {
   readonly model: 'surface-v1';
+  readonly displacement?: Displacement;
   readonly baseColor: Vec3;
   readonly glossiness: number;
   readonly reflectivity: number;
@@ -27,7 +37,15 @@ export interface SurfaceMaterial extends TexturePatch {
   readonly emission: Vec3;
 }
 export const LEGACY_MATERIAL_ID = 0xffffffff;
+export const DISPLACEMENT_PROPERTIES = {
+  displacement: 0,
+  amplitude: 1,
+  midpoint: 1,
+  subdivision: 1,
+  interpolation: 0,
+} as const;
 export const MATERIAL_PROPERTIES = {
+  ...DISPLACEMENT_PROPERTIES,
   texture: 0,
   uvscale: 2,
   uvoffset: 2,
@@ -63,11 +81,50 @@ function scalar(v: unknown, key: string): number {
     invalid(`Invalid material ${key}`);
   return Object.is(v, -0) ? 0 : v;
 }
+function displacementPatch(value: unknown): Partial<Displacement> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    invalid('Invalid displacement patch');
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) {
+    if (key === 'image') {
+      if (typeof v !== 'string' || v.length > 256) invalid('Invalid displacement image name');
+    } else if (key === 'interpolation') {
+      if (v !== 'linear' && v !== 'spline')
+        invalid('Expected linear or spline displacement interpolation');
+    } else if (key === 'amplitude') {
+      if (typeof v !== 'number' || !Number.isFinite(Math.fround(v)))
+        invalid('Invalid displacement amplitude');
+    } else if (key === 'subdivision') {
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 8)
+        invalid('Expected 0 to 8 whole subdivision levels');
+    } else if (key === 'midpoint') {
+      scalar(v, key);
+    } else invalid(`Unknown displacement property ${key}`);
+    out[key] = Object.is(v, -0) ? 0 : v;
+  }
+  return out;
+}
+
+// Compose validated patches before resolving defaults. An empty image clears
+// only the binding, so a later image can reuse inherited settings.
+export function mergeMaterials(
+  base: MaterialPatch | undefined,
+  local: MaterialPatch,
+): MaterialPatch {
+  if (base?.displacement && local.displacement)
+    return { ...base, ...local, displacement: { ...base.displacement, ...local.displacement } };
+  return { ...base, ...local };
+}
+
 export function validateMaterialPatch(value: unknown): MaterialPatch {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     invalid('Material patch must be an object');
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
+    if (key === 'displacement') {
+      out.displacement = displacementPatch(v);
+      continue;
+    }
     if (
       ![
         'texture',
@@ -112,10 +169,24 @@ export function validateMaterialPatch(value: unknown): MaterialPatch {
   return out as MaterialPatch;
 }
 export function resolveMaterial(patch: MaterialPatch, color: Vec4): SurfaceMaterial {
-  const p = validateMaterialPatch(patch);
+  return resolveValidated(validateMaterialPatch(patch), color);
+}
+function resolveValidated(p: MaterialPatch, color: Vec4): SurfaceMaterial {
   const ior = p.ior ?? 1.5;
+  const d = p.displacement;
   return {
     model: 'surface-v1',
+    ...(d?.image
+      ? {
+          displacement: {
+            image: d.image,
+            amplitude: d.amplitude ?? 1,
+            midpoint: d.midpoint ?? 0.5,
+            subdivision: d.subdivision ?? 0,
+            interpolation: d.interpolation ?? 'linear',
+          },
+        }
+      : {}),
     ...(p.texture
       ? {
           texture: p.texture,
@@ -140,8 +211,19 @@ export function snapshotMaterial(value: unknown): SurfaceMaterial {
     invalid('Invalid resolved material');
   const { model, ...patch } = value as Record<string, unknown>;
   if (model !== 'surface-v1') invalid('Unknown material model');
+  const validated = validateMaterialPatch(patch);
+  const d = validated.displacement;
   if (
-    Object.keys(patch).length !== (patch.texture ? 12 : 7) ||
+    d &&
+    (!d.image ||
+      d.amplitude === undefined ||
+      d.midpoint === undefined ||
+      d.subdivision === undefined ||
+      d.interpolation === undefined)
+  )
+    invalid('Incomplete displacement descriptor');
+  if (
+    Object.keys(patch).length !== (patch.texture ? 12 : 7) + (d ? 1 : 0) ||
     ![
       'baseColor',
       'glossiness',
@@ -153,5 +235,5 @@ export function snapshotMaterial(value: unknown): SurfaceMaterial {
     ].every((key) => Object.hasOwn(patch, key))
   )
     invalid('Resolved material requires all seven properties');
-  return resolveMaterial(validateMaterialPatch(patch), [0, 0, 0, 0]);
+  return resolveValidated(validated, [0, 0, 0, 0]);
 }

@@ -40,7 +40,7 @@ export const VERSION = '0.5.0';
 
 export type { GeometryBuffers, AnalyticPrimitive, BallPrimitive } from './geometry/index.js';
 
-export type { MaterialPatch, SurfaceMaterial } from './materials/index.js';
+export type { Displacement, MaterialPatch, SurfaceMaterial } from './materials/index.js';
 
 export type { FontResource, FontResources } from './fonts/types.js';
 

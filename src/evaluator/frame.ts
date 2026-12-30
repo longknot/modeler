@@ -1,7 +1,7 @@
 import type { FrameProgram } from '../animation/program.js';
 import { type SampleClock, type Track, trackVaries } from '../animation/tracks.js';
 import type { Frame, Quat, Shape, Transform, Vec3, Vec4 } from '../ir/index.js';
-import { type MaterialPatch, validateMaterialPatch } from '../materials/index.js';
+import { type MaterialPatch, mergeMaterials, validateMaterialPatch } from '../materials/index.js';
 import { axisAngle, multiply, normalizeQuat, rotateVector } from '../math/quaternions.js';
 import { fail } from './errors.js';
 
@@ -224,7 +224,7 @@ export function replaceFrame(frame: MutableFrame, source: MutableFrame): void {
 
 export function applyMaterial(frame: MutableFrame, patch: unknown): void {
   try {
-    frame.material = { ...frame.material, ...validateMaterialPatch(patch) };
+    frame.material = mergeMaterials(frame.material, validateMaterialPatch(patch));
   } catch (error) {
     fail('MAT-E002', error instanceof Error ? error.message : 'Invalid material patch');
   }

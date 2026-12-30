@@ -547,6 +547,11 @@
 | MAT-R020 | 0970-named-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/named.test.ts` |
 | MAT-R021 | 0970-named-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/named.test.ts` |
 | MAT-R022 | 0970-named-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/named.test.ts` |
+| MAT-R023 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R024 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R025 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R026 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
+| MAT-R027 | 1350-displacement-metadata.md | Verified | modeler-v2 | `modeler-v2/test/conformance/materials/displacement.test.ts` |
 | MOD-R001 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/resolver.test.ts` |
 | MOD-R002 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/cycles.test.ts` |
 | MOD-R003 | 0025-parameters-and-modules.md | Verified | modeler-v2 | `modeler-v2/test/conformance/modules/sources.test.ts` |
