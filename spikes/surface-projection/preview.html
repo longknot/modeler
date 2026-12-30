@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surface projection · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d151e;color:#edf4fa;font:15px system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(18px,4vw,48px)}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,output{color:#74eed1;font:600 13px ui-monospace,monospace}
+small{letter-spacing:.08em}
+h1{font-size:clamp(28px,5vw,46px);margin:7px 0 18px;font-weight:550;letter-spacing:-.04em}
+button{color:#c3d1db;font:inherit;background:transparent;border:0;border-radius:7px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#28414d;color:white}
+nav{padding:4px;gap:2px;border-radius:10px;background:#141f2b;border:1px solid #293948}
+input{accent-color:#74eed1}
+canvas{display:block;width:100%;height:clamp(275px,49vh,510px);background:radial-gradient(ellipse at 50% 50%,#1c3342,#101c28);border-radius:16px;border:1px solid #28394a;touch-action:none;cursor:grab;margin:18px 0}
+canvas:active{cursor:grabbing}
+footer,label{color:#aec0cb;font-size:14px}
+b{color:#74eed1;font-weight:500}
+i{color:#ff997e;font-style:normal}
+code{font-size:14px}
+p{line-height:1.55;color:#b1c2cf;margin:12px 0 0}
+@media(max-width:540px){button{padding:7px 10px}code{font-size:13px}header{gap:0;margin-bottom:12px}footer{gap:6px}}
+</style>
+<main>
+<header><div><small>MODELER.JS &nbsp; / &nbsp; MDG EXPERIMENT</small><h1>Surface projection</h1></div>
+<nav aria-label="Projection mode"><button id="down">Down</button><button id="up">Up</button><button id="nearest">Nearest</button></nav></header>
+<div class="row"><code></code><output></output></div>
+<canvas aria-label="Projected marks on shelves and a sphere. Drag to rotate."></canvas>
+<footer><span>○ &nbsp;Candidate &nbsp; <b>● &nbsp;Hit</b> &nbsp; <i>× &nbsp;Miss</i></span>
+<label><input id="guides" type="checkbox" checked> Show guides</label>
+<span>Drag to orbit <button id="reset">Reset view</button></span></footer>
+<p></p>
+</main>
+<script type="module">
+const data = /* data */;
+/* viewer */
+</script>
+</html>

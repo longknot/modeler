@@ -1,0 +1,36 @@
+startshape PLACEMENT
+rule PLACEMENT * CANDIDATES : project(SHELVES, 0, -1, 0) {
+  BALL["hit"] {s .115}
+}
+rule CANDIDATES {
+  KEY {x -4.5} KEY {x -3.6} KEY {x -2.7} KEY {x -1.8} KEY {x -.9}
+  KEY {}
+  KEY {x .9} KEY {x 1.8} KEY {x 2.7} KEY {x 3.6} KEY {x 4.5}
+}
+rule KEY { FRAME {y .27} }
+rule SHELVES {
+  SLAB {x -2.7 y 1.55}
+  SLAB {x 2.7 y 1.55}
+  SLAB {y -1.65 s 2}
+  BALL {y -1.5 s 1.3}
+}
+rule SLAB {
+  FACE {}
+  FACE {y .18 rx 180}
+  SIDE {z -1}
+  SIDE {z 1 ry 180}
+  END {x -1.55 ry 90}
+  END {x 1.55 ry -90}
+}
+rule FACE {
+  VERTEX {x -1.55 z -1} VERTEX {x 1.55 z -1} VERTEX {x 1.55 z 1}
+  VERTEX {x -1.55 z -1} VERTEX {x 1.55 z 1} VERTEX {x -1.55 z 1}
+}
+rule SIDE {
+  VERTEX {x -1.55} VERTEX {x -1.55 y .18} VERTEX {x 1.55 y .18}
+  VERTEX {x -1.55} VERTEX {x 1.55 y .18} VERTEX {x 1.55}
+}
+rule END {
+  VERTEX {x -1} VERTEX {x -1 y .18} VERTEX {x 1 y .18}
+  VERTEX {x -1} VERTEX {x 1 y .18} VERTEX {x 1}
+}

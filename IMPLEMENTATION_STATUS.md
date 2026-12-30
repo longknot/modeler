@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Static surface projection spike — 2026-12-30
+
+- Investigated project(TARGET) and project(TARGET, dx, dy, dz) in
+  spikes/surface-projection. The in-memory hook runs after composing
+  each indexed candidate. One isolated target snapshot and SPEC-1410
+  index per rule per run. Only position changes. A miss skips the body.
+- Verified PROJ-S001–006 with independent reviews, 10 CPU checks, native
+  Chrome and npm run check (1,534 passed, 21 skipped). The offline preview
+  is generated at ../outputs/surface-projection.html. See the spike README.
+- All 202 Dustline cactus bases hit displaced LAND. Nearest points from
+  Y = 30 m shifted laterally by a median 7.46 m. Prefer downward rays.
+  Median compile, index and 202-ray times were 752, 343 and 6 ms.
+- Next decision is reuse of static target snapshots across rendering,
+  placement and gameplay. Specify coordinate space, seed isolation,
+  dependency cycles and invalidation before promoting any behavior.
+  The production parser, API, package and Dustline are unchanged.
+  Preserve the unrelated surface-displacement and transform-preparation
+  directories. This work is local only.
+
+## Historical handovers
+
 ### Headless anchors — 2026-12-30
 
 - SPEC-0920 API-R076–077 and SPEC-0100 add detached anchors to both
@@ -21,8 +42,6 @@
   constructing CompileGeometryResult literals must supply anchors.
   Include this change in the next release. No version bump or publication.
   Preserve unrelated surface-displacement and transform-preparation spikes.
-
-## Historical handovers
 
 ### Dustline gameplay anchors — 2026-12-30
 
