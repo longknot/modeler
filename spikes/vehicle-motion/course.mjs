@@ -2,7 +2,9 @@ import { compileGeometry } from '../../dist/modeler.es.js';
 import { DT, gateFrames, spawn, yaw } from './physics.mjs';
 
 // Dustline measures heading towards +X from -Z, opposite MDG's positive Y rotation.
-export const courseSource = `angle radians
+export const courseSource = /* @__PURE__ */ classicCourse();
+function classicCourse() {
+  return `angle radians
 evalmode dfs
 startshape CIRCUIT
 rule CIRCUIT {
@@ -14,14 +16,19 @@ rule GATE {
   ANCHOR["waypoint"] { y 5.5 }
   ANCHOR["recovery"] {}
 }`;
+}
 
 export function compileGates(source = courseSource) {
   const result = compileGeometry(source);
   if (!result.ok) throw Error(`Course layout: ${result.diagnostics[0].message}`);
+  return gatePoses(result.anchors);
+}
+
+export function gatePoses(anchors) {
   const gates = [];
   const roles = ['left', 'right', 'waypoint', 'recovery'];
   // DFS puts each named invocation immediately before its own children.
-  for (const pose of result.anchors) {
+  for (const pose of anchors) {
     if (pose.name === 'checkpoint') {
       gates.push({ checkpoint: pose });
       continue;

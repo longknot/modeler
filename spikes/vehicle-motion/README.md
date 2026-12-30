@@ -5,6 +5,10 @@ browser. The single file includes the local quaternion-capable Modeler build,
 vehicle, course generator and shaders. No server, npm installation or internet
 connection is needed to play.
 
+The [MDG edition](mdg/README.md) runs the same game with an editable
+vehicle and a single scenery grammar. Use `--mdg` for its build and
+browser test. The commands below reproduce the reference edition.
+
 Hold W or ↑ straight through the first gate to jump the ridge. After landing,
 brake and steer right. Pass the yellow markers in order and return to the
 checkered flags. The timer starts on the first throttle or reverse input.

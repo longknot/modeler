@@ -2,13 +2,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { launchTestBrowser } from '../../scripts/browser-session.mjs';
-test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] [CAR-S018] [CAR-S019] offline desktop and touch controls', async (t) => {
+const mdg = process.argv.includes('--mdg');
+const file = new URL(
+  mdg ? '../../../outputs/dustline-mdg.html' : '../../../outputs/dustline.html',
+  import.meta.url,
+);
+const prefix = mdg ? 'dust-mdg' : 'dust';
+test(mdg
+  ? '[PORT-S005] offline MDG edition desktop and touch controls'
+  : '[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] [CAR-S018] [CAR-S019] offline desktop and touch controls', async (t) => {
   const session = await launchTestBrowser();
   const browser = session.browser;
-  const html = await readFile(new URL('../../../outputs/dustline.html', import.meta.url), 'utf8');
+  const html = await readFile(file, 'utf8');
   const open = async (p) => {
-    if (process.env.MODELER_BROWSER === 'swiftshader')
-      return p.goto(new URL('../../../outputs/dustline.html', import.meta.url).href);
+    if (process.env.MODELER_BROWSER === 'swiftshader') return p.goto(file.href);
     await p.route('https://dustline.test/', (route) =>
       route.fulfill({ contentType: 'text/html', body: html }),
     );
@@ -24,6 +31,14 @@ test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] [CAR-S018] [CAR-S01
   page.on('request', (req) => {
     if (/^http/.test(req.url()) && req.url() !== 'https://dustline.test/') errors.push(req.url());
   });
+  if (mdg) {
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const brand = document.querySelector('.brand');
+        window.loadingMessage = getComputedStyle(brand, '::after').content;
+      });
+    });
+  }
   await open(page);
   const wait = () =>
     page.waitForFunction(
@@ -32,7 +47,17 @@ test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] [CAR-S018] [CAR-S01
         document.querySelector('#error').textContent,
     );
   await wait();
-  const photo = (name) => page.screenshot({ path: `/tmp/dust-${name}.png` });
+  console.log('Ready after', await page.evaluate(() => Math.round(performance.now())), 'ms');
+  const photo = (name) => page.screenshot({ path: `/tmp/${prefix}-${name}.png` });
+  if (mdg) {
+    assert.match(await page.evaluate(() => window.loadingMessage), /Building the circuit/);
+    assert.equal(
+      await page.evaluate(
+        () => getComputedStyle(document.querySelector('.brand'), '::after').content,
+      ),
+      'none',
+    );
+  }
   await photo('start');
   assert.equal(await page.locator('#error').textContent(), '');
   const marker = () => page.locator('#waypoint').evaluate((el) => el.style.cssText);
@@ -93,7 +118,7 @@ test('[CAR-S004] [CAR-S006] [CAR-S007] [CAR-S012] [CAR-S016] [CAR-S018] [CAR-S01
   phone.on('pageerror', (err) => errors.push(err.message));
   await open(phone);
   await phone.waitForSelector('main[data-ready]');
-  await phone.screenshot({ path: '/tmp/dust-phone.png' });
+  await phone.screenshot({ path: `/tmp/${prefix}-phone.png` });
   const client = await phone.context().newCDPSession(phone);
   const touchPoints = [];
   for (const key of ['w', 'a']) {

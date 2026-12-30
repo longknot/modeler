@@ -1,7 +1,6 @@
-import { createSurfaceIndex } from '../../dist/modeler.es.js';
 import { distance, ground, route, yaw } from './physics.mjs';
 import { cactusModel, courseMarkers, grassModel, rockModel, shadowModel } from './scenery.mjs';
-import { emitTerrain } from './terrain.mjs';
+import { createTiles } from './tiles.mjs';
 const { sin, cos, PI } = Math;
 export function landscape(gates) {
   let seed = 38525;
@@ -9,21 +8,7 @@ export function landscape(gates) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  // Group static triangles by horizontal tile, with conservative 3D bounds.
-  // Large triangles may span several tiles. Always bound all three corners.
-  const tiles = new Map();
-  function tile(x, z) {
-    const key = Math.floor(x / 48) + 1024 * Math.floor(z / 48);
-    if (!tiles.has(key)) tiles.set(key, []);
-    return tiles.get(key);
-  }
-  const obstacles = [];
-  const tri = (a, b, c, color, solid = false) => {
-    if (solid) for (const p of [a, b, c]) obstacles.push(...p, 1);
-    const data = tile(a[0], a[2]);
-    for (const p of [a, b, c]) data.push(p[0], p[1], p[2], color[0], color[1], color[2], -1, 0);
-  };
-  emitTerrain(tile);
+  const { tri, finish: pack } = createTiles();
   const shadow = shadowModel(false);
   const stalkShadow = shadowModel(true);
   const stone = rockModel(false);
@@ -132,31 +117,5 @@ export function landscape(gates) {
       post(tri, u, v, a);
     }
   }
-  const data = new Float32Array(Array.from(tiles.values()).reduce((n, t) => n + t.length, 0));
-  const bounds = [];
-  let start = 0;
-  for (const vertices of tiles.values()) {
-    const low = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
-    const high = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
-    for (let i = 0; i < vertices.length; i += 8) {
-      for (let j = 0; j < 3; j++) {
-        low[j] = Math.min(low[j], vertices[i + j]);
-        high[j] = Math.max(high[j], vertices[i + j]);
-      }
-    }
-    const center = low.map((v, j) => (v + high[j]) / 2);
-    const radius = Math.hypot(...center.map((v, j) => v - low[j]));
-    data.set(vertices, start);
-    bounds.push({ start: start / 8, count: vertices.length / 8, center, radius });
-    start += vertices.length;
-  }
-  // Only the posed position and bone streams participate in surface queries.
-  return {
-    data,
-    bounds,
-    obstacles: createSurfaceIndex({
-      positions: Float32Array.from(obstacles),
-      bones: new Uint16Array(obstacles.length / 4),
-    }),
-  };
+  return pack();
 }

@@ -1,10 +1,8 @@
 import { createModeler } from '../../dist/modeler.es.js';
 import { followCamera, updateView, waypoint } from './camera.mjs';
-import { vehicle } from './car.mjs';
-import { advance, compileGates, course, recover } from './course.mjs';
+import { advance, course, recover } from './course.mjs';
 import { DT, dot, drive, ground, len, rotate, route, yaw } from './physics.mjs';
 import { renderer } from './render.mjs';
-import { landscape } from './world.mjs';
 
 const $ = (sel) => document.querySelector(sel);
 const pad = (n) => String(n).padStart(2, '0');
@@ -111,14 +109,13 @@ function sound() {
     volume.gain.setTargetAtTime(mute ? 0 : gas ? 0.086 : 0.04, ac.currentTime, 0.05);
   };
 }
-function main() {
+function main(setup) {
   const canvas = $('#scene');
-  const gates = compileGates();
-  const world = landscape(gates);
+  const { world, gates, car } = setup();
   const { obstacles } = world;
   const backend = renderer(canvas, world);
   const view = createModeler({ backend });
-  const result = view.compile(vehicle());
+  const result = view.compile(car);
   if (!result.ok) throw Error(result.diagnostics[0].message);
   const dialog = $('dialog');
   const keys = new Set();
@@ -349,9 +346,11 @@ function main() {
   window.onresize();
   $('main').dataset.ready = 'true';
 }
-try {
-  main();
-} catch (e) {
-  $('#error').textContent = e.message;
-  console.error(e);
+export function start(setup) {
+  try {
+    main(setup);
+  } catch (e) {
+    $('#error').textContent = e.message;
+    console.error(e);
+  }
 }

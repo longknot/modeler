@@ -1,0 +1,295 @@
+startshape SCENE
+param live float X = 0 [-320,320]
+param live float Y = 0 [-80,80]
+param live float Z = 0 [-320,320]
+param live quaternion Orientation
+param live float Steer = 0 [-45,45]
+param live float Spin = 0 [-361,361]
+param live float Drop0 = -.32 [-.6,0]
+param live float Drop1 = -.32 [-.6,0]
+param live float Drop2 = -.32 [-.6,0]
+param live float Drop3 = -.32 [-.6,0]
+rule SCENE { RALLY {x $X y $Y z $Z q $Orientation} }
+rule RALLY {
+  ANCHOR["nose"] {z -2}
+  BODY {}
+  WHEEL {x -.94 z -1.34 y $Drop0 ry $Steer rx $Spin ry 90}
+  WHEEL {x .94 z -1.34 y $Drop1 ry $Steer rx $Spin ry 90}
+  WHEEL {x -.94 z 1.3 y $Drop2 rx $Spin ry 90}
+  WHEEL {x .94 z 1.3 y $Drop3 rx $Spin ry 90}
+}
+rule BODY {
+  CHASSIS {}
+  LOUVRES {}
+  PORT {}
+  STARBOARD {}
+  REAR {}
+  ROOF_RACK {}
+  PANELS {}
+}
+rule CHASSIS {
+  UNDERTRAY { y -.205 R .1098 G .1098 B .1451 }
+  SKIRT { y .03 R .87059 G .4549 B .05882 }
+  BELT { y .2 R 1 G .7098 B .08627 }
+  BONNET { y .395 z -1.34 R 1 G .7098 B .08627 }
+  ROOF { y 1.02 z .04 R 1 G .7098 B .08627 }
+  ENGINE_COVER { y .41 z 1.8 R .1098 G .1098 B .1451 }
+}
+rule LOUVRES {
+  SHADE_TOP { y .955 z .72 rx 7 R .25098 G .2549 B .32549 }
+  SHADE_2 { y .862 z .862 rx 7 R .1098 G .1098 B .1451 }
+  SHADE_3 { y .769 z 1.004 rx 7 R .1098 G .1098 B .1451 }
+  SHADE_4 { y .676 z 1.146 rx 7 R .1098 G .1098 B .1451 }
+  SHADE_5 { y .583 z 1.288 rx 7 R .1098 G .1098 B .1451 }
+  SHADE_6 { y .49 z 1.43 rx 7 R .1098 G .1098 B .1451 }
+}
+rule PORT {
+  PILLAR { x -.91 y .69 z .22 rz -15 R .1098 G .1098 B .1451 }
+  MIRROR_ARM { x -1.1 y .55 z -.74 R .1098 G .1098 B .1451 }
+  MIRROR_HOUSING { x -1.235 y .6 z -.74 R 1 G .7098 B .08627 }
+  MIRROR_GLASS { x -1.235 y .6 z -.65 R .14118 G .19216 B .26275 }
+  ARCH_LINER { x -.997 y -.01 z -1.34 R .1098 G .1098 B .1451 }
+  ARCH_TOP { x -1.039 y .26 z -1.34 R 1 G .7098 B .08627 }
+  ARCH_EDGE { x -1.039 y .1 z -.83 rx -35 R .87059 G .4549 B .05882 }
+  ARCH_EDGE { x -1.039 y .1 z -1.85 rx 35 R .87059 G .4549 B .05882 }
+  ARCH_LINER { x -.997 y -.01 z 1.3 R .1098 G .1098 B .1451 }
+  ARCH_TOP { x -1.039 y .26 z 1.3 R 1 G .7098 B .08627 }
+  ARCH_EDGE { x -1.039 y .1 z 1.81 rx -35 R .87059 G .4549 B .05882 }
+  ARCH_EDGE { x -1.039 y .1 z .79 rx 35 R .87059 G .4549 B .05882 }
+  SILL { x -1.026 y -.128 R .1098 G .1098 B .1451 }
+  SILL_TAPE { x -1.067 y .14 R 1 G .95686 B .80784 }
+  PINSTRIPE { x -1.077 y .06 R .94902 G .21961 B .13725 }
+  MUD_FLAP { x -.926 y -.31 z 1.929 rx -7 R .72549 G .16863 B .12549 }
+  SPOILER_MOUNT { x -.6 y .447 z 1.87 R .1098 G .1098 B .1451 }
+  SPOILER_FIN { x -1.008 y .592 z 1.916 rx -14 R .1098 G .1098 B .1451 }
+  STRIPE { x -.194 y 1.073 z .04 R .1098 G .1098 B .1451 }
+  BORDER { x -.372 y 1.075 z .04 R 1 G .95686 B .80784 }
+  BONNET_STRIPE { x -.194 y .438 z -1.35 R .1098 G .1098 B .1451 }
+  TAIL_PANEL { x -.765 y .154 z 2.046 R .1098 G .1098 B .1451 }
+  TAIL_LAMP { x -.58 y .161 z 2.094 R .94902 G .21961 B .13725 }
+  HIGHLIGHT { x -.58 y .186 z 2.12 R 1 G .47451 B .39608 }
+  TAIL_LAMP { x -.76 y .161 z 2.094 R .94902 G .21961 B .13725 }
+  HIGHLIGHT { x -.76 y .186 z 2.12 R 1 G .47451 B .39608 }
+  TAIL_LAMP { x -.94 y .161 z 2.094 R 1 G .62745 B .13333 }
+  HIGHLIGHT { x -.94 y .186 z 2.12 R 1 G .91765 B .74118 }
+  HEADLAMP_CASE { x -.77 y .155 z -2.047 R .1098 G .1098 B .1451 }
+  HEADLAMP { x -.77 y .155 z -2.084 R 1 G .95686 B .80784 }
+  EXHAUST { x -.563 y -.28 z 2.04 R .39608 G .38039 B .45098 }
+  PIPE { x -.563 y -.28 z 2.185 R .07843 G .07843 B .11373 }
+  TOW_HOOK { x -.36 y -.311 z 2 R .94902 G .21961 B .13725 }
+}
+rule STARBOARD {
+  PILLAR { x .91 y .69 z .22 rz 15 R .1098 G .1098 B .1451 }
+  MIRROR_ARM { x 1.1 y .55 z -.74 R .1098 G .1098 B .1451 }
+  MIRROR_HOUSING { x 1.235 y .6 z -.74 R 1 G .7098 B .08627 }
+  MIRROR_GLASS { x 1.235 y .6 z -.65 R .14118 G .19216 B .26275 }
+  ARCH_LINER { x .997 y -.01 z -1.34 R .1098 G .1098 B .1451 }
+  ARCH_TOP { x 1.039 y .26 z -1.34 R 1 G .7098 B .08627 }
+  ARCH_EDGE { x 1.039 y .1 z -.83 rx -35 R .87059 G .4549 B .05882 }
+  ARCH_EDGE { x 1.039 y .1 z -1.85 rx 35 R .87059 G .4549 B .05882 }
+  ARCH_LINER { x .997 y -.01 z 1.3 R .1098 G .1098 B .1451 }
+  ARCH_TOP { x 1.039 y .26 z 1.3 R 1 G .7098 B .08627 }
+  ARCH_EDGE { x 1.039 y .1 z 1.81 rx -35 R .87059 G .4549 B .05882 }
+  ARCH_EDGE { x 1.039 y .1 z .79 rx 35 R .87059 G .4549 B .05882 }
+  SILL { x 1.026 y -.128 R .1098 G .1098 B .1451 }
+  SILL_TAPE { x 1.067 y .14 R 1 G .95686 B .80784 }
+  PINSTRIPE { x 1.077 y .06 R .94902 G .21961 B .13725 }
+  MUD_FLAP { x .926 y -.31 z 1.929 rx -7 R .72549 G .16863 B .12549 }
+  SPOILER_MOUNT { x .6 y .447 z 1.87 R .1098 G .1098 B .1451 }
+  SPOILER_FIN { x 1.008 y .592 z 1.916 rx -14 R .1098 G .1098 B .1451 }
+  STRIPE { x .194 y 1.073 z .04 R .1098 G .1098 B .1451 }
+  BORDER { x .372 y 1.075 z .04 R 1 G .95686 B .80784 }
+  BONNET_STRIPE { x .194 y .438 z -1.35 R .1098 G .1098 B .1451 }
+  TAIL_PANEL { x .765 y .154 z 2.046 R .1098 G .1098 B .1451 }
+  TAIL_LAMP { x .58 y .161 z 2.094 R .94902 G .21961 B .13725 }
+  HIGHLIGHT { x .58 y .186 z 2.12 R 1 G .47451 B .39608 }
+  TAIL_LAMP { x .76 y .161 z 2.094 R .94902 G .21961 B .13725 }
+  HIGHLIGHT { x .76 y .186 z 2.12 R 1 G .47451 B .39608 }
+  TAIL_LAMP { x .94 y .161 z 2.094 R 1 G .62745 B .13333 }
+  HIGHLIGHT { x .94 y .186 z 2.12 R 1 G .91765 B .74118 }
+  HEADLAMP_CASE { x .77 y .155 z -2.047 R .1098 G .1098 B .1451 }
+  HEADLAMP { x .77 y .155 z -2.084 R 1 G .95686 B .80784 }
+  EXHAUST { x .563 y -.28 z 2.04 R .39608 G .38039 B .45098 }
+  PIPE { x .563 y -.28 z 2.185 R .07843 G .07843 B .11373 }
+  TOW_HOOK { x .36 y -.311 z 2 R .94902 G .21961 B .13725 }
+}
+rule REAR {
+  WING { y .573 z 1.92 rx -10 R .1098 G .1098 B .1451 }
+  WING_EDGE { y .612 z 2.087 R 1 G .7098 B .08627 }
+  INTAKE { y .14 z 2.048 R .07843 G .07843 B .11373 }
+  BUMPER { y -.096 z 2.018 R .1098 G .1098 B .1451 }
+  LIP { y -.038 z 2.124 R .39608 G .38039 B .45098 }
+  PLATE { y .139 z 2.095 R 1 G .95686 B .80784 }
+  LETTER { x -.109 y .14 z 2.109 R .1098 G .1098 B .1451 }
+  LETTER { x -.041 y .14 z 2.109 R .1098 G .1098 B .1451 }
+  LETTER { x .09 y .14 z 2.109 rz -20 R .1098 G .1098 B .1451 }
+  BAR2 { x -.075 y .084 z 2.11 R .1098 G .1098 B .1451 }
+  BAR2 { x -.075 y .196 z 2.11 R .1098 G .1098 B .1451 }
+  DASH_B { x .077 y .196 z 2.11 R .1098 G .1098 B .1451 }
+}
+rule ROOF_RACK {
+  LIGHT_BAR { y 1.12 z -.414 R .1098 G .1098 B .1451 }
+  LIGHTS {y 1.12 z -.493 R 1 G .95686 B .80784}
+  AERIAL { x -.8 y 1.389 z .42 rx 8 R .1098 G .1098 B .1451 }
+  BEACON { x -.8 y 1.765 z .473 R .94902 G .21961 B .13725 }
+}
+rule PANELS {
+  VERTEX { x -.99 y .38 z 1.54 R .14118 G .19216 B .26275 }
+  VERTEX { x .99 y .38 z 1.54 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x -.99 y .38 z 1.54 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x -.815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x -.99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x .99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z -.48 R .14118 G .19216 B .26275 }
+  VERTEX { x -.99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z -.48 R .14118 G .19216 B .26275 }
+  VERTEX { x -.815 y 1 z -.48 R .14118 G .19216 B .26275 }
+  VERTEX { x -.99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x -.99 y .38 z 1.54 R .14118 G .19216 B .26275 }
+  VERTEX { x -.815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x -.99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x -.815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x -.815 y 1 z -.48 R .14118 G .19216 B .26275 }
+  VERTEX { x -1 y .38 z 1.05 R 1 G .7098 B .08627 }
+  VERTEX { x -1 y .38 z 1.63 R 1 G .7098 B .08627 }
+  VERTEX { x -.83 y 1 z .64 R 1 G .7098 B .08627 }
+  VERTEX { x -1 y .38 z 1.05 R 1 G .7098 B .08627 }
+  VERTEX { x -.83 y 1 z .64 R 1 G .7098 B .08627 }
+  VERTEX { x -.83 y 1 z .43 R 1 G .7098 B .08627 }
+  VERTEX { x -1 y .38 z -1.18 R 1 G .7098 B .08627 }
+  VERTEX { x -1 y .38 z -1.04 R 1 G .7098 B .08627 }
+  VERTEX { x -.83 y 1 z -.39 R 1 G .7098 B .08627 }
+  VERTEX { x -1 y .38 z -1.18 R 1 G .7098 B .08627 }
+  VERTEX { x -.83 y 1 z -.39 R 1 G .7098 B .08627 }
+  VERTEX { x -.83 y 1 z -.5 R 1 G .7098 B .08627 }
+  VERTEX { x .99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x .99 y .38 z 1.54 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x .99 y .38 z -1.14 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z .59 R .14118 G .19216 B .26275 }
+  VERTEX { x .815 y 1 z -.48 R .14118 G .19216 B .26275 }
+  VERTEX { x 1 y .38 z 1.05 R 1 G .7098 B .08627 }
+  VERTEX { x 1 y .38 z 1.63 R 1 G .7098 B .08627 }
+  VERTEX { x .83 y 1 z .64 R 1 G .7098 B .08627 }
+  VERTEX { x 1 y .38 z 1.05 R 1 G .7098 B .08627 }
+  VERTEX { x .83 y 1 z .64 R 1 G .7098 B .08627 }
+  VERTEX { x .83 y 1 z .43 R 1 G .7098 B .08627 }
+  VERTEX { x 1 y .38 z -1.18 R 1 G .7098 B .08627 }
+  VERTEX { x 1 y .38 z -1.04 R 1 G .7098 B .08627 }
+  VERTEX { x .83 y 1 z -.39 R 1 G .7098 B .08627 }
+  VERTEX { x 1 y .38 z -1.18 R 1 G .7098 B .08627 }
+  VERTEX { x .83 y 1 z -.39 R 1 G .7098 B .08627 }
+  VERTEX { x .83 y 1 z -.5 R 1 G .7098 B .08627 }
+}
+rule LIGHTS { 8/9*[x 1.278] SPOT {x -.568} }
+rule CIRCLE { 20*{rz 18} VERTEX {x .49 ry 90} CLOSE CAP }
+rule WHEEL {
+  TIRE {R .07843 G .07843 B .11373}
+  HUB {z -.22 R .39608 G .38039 B .45098}
+  HUB {z .22 R .39608 G .38039 B .45098}
+  20*{rz 18} TREAD {x .475 R .1451 G .14118 B .16863}
+}
+rule TIRE { MOVETO {z -.22} LINETO(CIRCLE) {z .44} }
+rule TREAD { MOVETO {z -.23} LINETO(TREAD_SECTION) {z .46} }
+rule HUB { MOVETO {z -.03 s .57} LINETO(CIRCLE) {z .1} }
+rule UNDERTRAY_SECTION { VERTEX {x -.88 y -.18 rz -135 ry 90} VERTEX {x .88 y -.18 rz -45 ry 90} VERTEX {x .88 y .18 rz 45 ry 90} VERTEX {x -.88 y .18 rz 135 ry 90} CLOSE CAP }
+rule SKIRT_SECTION { VERTEX {x -1 y -.2 rz -135 ry 90} VERTEX {x 1 y -.2 rz -45 ry 90} VERTEX {x 1 y .2 rz 45 ry 90} VERTEX {x -1 y .2 rz 135 ry 90} CLOSE CAP }
+rule BELT_SECTION { VERTEX {x -1.065 y -.185 rz -135 ry 90} VERTEX {x 1.065 y -.185 rz -45 ry 90} VERTEX {x 1.065 y .185 rz 45 ry 90} VERTEX {x -1.065 y .185 rz 135 ry 90} CLOSE CAP }
+rule BONNET_SECTION { VERTEX {x -1.005 y -.035 rz -135 ry 90} VERTEX {x 1.005 y -.035 rz -45 ry 90} VERTEX {x 1.005 y .035 rz 45 ry 90} VERTEX {x -1.005 y .035 rz 135 ry 90} CLOSE CAP }
+rule ROOF_SECTION { VERTEX {x -.86 y -.0475 rz -135 ry 90} VERTEX {x .86 y -.0475 rz -45 ry 90} VERTEX {x .86 y .0475 rz 45 ry 90} VERTEX {x -.86 y .0475 rz 135 ry 90} CLOSE CAP }
+rule ENGINE_COVER_SECTION { VERTEX {x -.98 y -.035 rz -135 ry 90} VERTEX {x .98 y -.035 rz -45 ry 90} VERTEX {x .98 y .035 rz 45 ry 90} VERTEX {x -.98 y .035 rz 135 ry 90} CLOSE CAP }
+rule SHADE_TOP_SECTION { VERTEX {x -.76 y -.019 rz -135 ry 90} VERTEX {x .76 y -.019 rz -45 ry 90} VERTEX {x .76 y .019 rz 45 ry 90} VERTEX {x -.76 y .019 rz 135 ry 90} CLOSE CAP }
+rule SHADE_2_SECTION { VERTEX {x -.7785 y -.019 rz -135 ry 90} VERTEX {x .7785 y -.019 rz -45 ry 90} VERTEX {x .7785 y .019 rz 45 ry 90} VERTEX {x -.7785 y .019 rz 135 ry 90} CLOSE CAP }
+rule SHADE_3_SECTION { VERTEX {x -.797 y -.019 rz -135 ry 90} VERTEX {x .797 y -.019 rz -45 ry 90} VERTEX {x .797 y .019 rz 45 ry 90} VERTEX {x -.797 y .019 rz 135 ry 90} CLOSE CAP }
+rule SHADE_4_SECTION { VERTEX {x -.8155 y -.019 rz -135 ry 90} VERTEX {x .8155 y -.019 rz -45 ry 90} VERTEX {x .8155 y .019 rz 45 ry 90} VERTEX {x -.8155 y .019 rz 135 ry 90} CLOSE CAP }
+rule SHADE_5_SECTION { VERTEX {x -.834 y -.019 rz -135 ry 90} VERTEX {x .834 y -.019 rz -45 ry 90} VERTEX {x .834 y .019 rz 45 ry 90} VERTEX {x -.834 y .019 rz 135 ry 90} CLOSE CAP }
+rule SHADE_6_SECTION { VERTEX {x -.8525 y -.019 rz -135 ry 90} VERTEX {x .8525 y -.019 rz -45 ry 90} VERTEX {x .8525 y .019 rz 45 ry 90} VERTEX {x -.8525 y .019 rz 135 ry 90} CLOSE CAP }
+rule PILLAR_SECTION { VERTEX {x -.035 y -.34 rz -135 ry 90} VERTEX {x .035 y -.34 rz -45 ry 90} VERTEX {x .035 y .34 rz 45 ry 90} VERTEX {x -.035 y .34 rz 135 ry 90} CLOSE CAP }
+rule MIRROR_ARM_SECTION { VERTEX {x -.17 y -.05 rz -135 ry 90} VERTEX {x .17 y -.05 rz -45 ry 90} VERTEX {x .17 y .05 rz 45 ry 90} VERTEX {x -.17 y .05 rz 135 ry 90} CLOSE CAP }
+rule MIRROR_HOUSING_SECTION { VERTEX {x -.115 y -.0725 rz -135 ry 90} VERTEX {x .115 y -.0725 rz -45 ry 90} VERTEX {x .115 y .0725 rz 45 ry 90} VERTEX {x -.115 y .0725 rz 135 ry 90} CLOSE CAP }
+rule MIRROR_GLASS_SECTION { VERTEX {x -.09 y -.05 rz -135 ry 90} VERTEX {x .09 y -.05 rz -45 ry 90} VERTEX {x .09 y .05 rz 45 ry 90} VERTEX {x -.09 y .05 rz 135 ry 90} CLOSE CAP }
+rule ARCH_LINER_SECTION { VERTEX {x -.145 y -.225 rz -135 ry 90} VERTEX {x .145 y -.225 rz -45 ry 90} VERTEX {x .145 y .225 rz 45 ry 90} VERTEX {x -.145 y .225 rz 135 ry 90} CLOSE CAP }
+rule ARCH_TOP_SECTION { VERTEX {x -.145 y -.095 rz -135 ry 90} VERTEX {x .145 y -.095 rz -45 ry 90} VERTEX {x .145 y .095 rz 45 ry 90} VERTEX {x -.145 y .095 rz 135 ry 90} CLOSE CAP }
+rule ARCH_EDGE_SECTION { VERTEX {x -.145 y -.075 rz -135 ry 90} VERTEX {x .145 y -.075 rz -45 ry 90} VERTEX {x .145 y .075 rz 45 ry 90} VERTEX {x -.145 y .075 rz 135 ry 90} CLOSE CAP }
+rule SILL_SECTION { VERTEX {x -.055 y -.08 rz -135 ry 90} VERTEX {x .055 y -.08 rz -45 ry 90} VERTEX {x .055 y .08 rz 45 ry 90} VERTEX {x -.055 y .08 rz 135 ry 90} CLOSE CAP }
+rule SILL_TAPE_SECTION { VERTEX {x -.006 y -.1 rz -135 ry 90} VERTEX {x .006 y -.1 rz -45 ry 90} VERTEX {x .006 y .1 rz 45 ry 90} VERTEX {x -.006 y .1 rz 135 ry 90} CLOSE CAP }
+rule PINSTRIPE_SECTION { VERTEX {x -.0085 y -.025 rz -135 ry 90} VERTEX {x .0085 y -.025 rz -45 ry 90} VERTEX {x .0085 y .025 rz 45 ry 90} VERTEX {x -.0085 y .025 rz 135 ry 90} CLOSE CAP }
+rule MUD_FLAP_SECTION { VERTEX {x -.173 y -.17 rz -135 ry 90} VERTEX {x .173 y -.17 rz -45 ry 90} VERTEX {x .173 y .17 rz 45 ry 90} VERTEX {x -.173 y .17 rz 135 ry 90} CLOSE CAP }
+rule SPOILER_MOUNT_SECTION { VERTEX {x -.04 y -.14 rz -135 ry 90} VERTEX {x .04 y -.14 rz -45 ry 90} VERTEX {x .04 y .14 rz 45 ry 90} VERTEX {x -.04 y .14 rz 135 ry 90} CLOSE CAP }
+rule SPOILER_FIN_SECTION { VERTEX {x -.0325 y -.11 rz -135 ry 90} VERTEX {x .0325 y -.11 rz -45 ry 90} VERTEX {x .0325 y .11 rz 45 ry 90} VERTEX {x -.0325 y .11 rz 135 ry 90} CLOSE CAP }
+rule STRIPE_SECTION { VERTEX {x -.137 y -.009 rz -135 ry 90} VERTEX {x .137 y -.009 rz -45 ry 90} VERTEX {x .137 y .009 rz 45 ry 90} VERTEX {x -.137 y .009 rz 135 ry 90} CLOSE CAP }
+rule BORDER_SECTION { VERTEX {x -.016 y -.0095 rz -135 ry 90} VERTEX {x .016 y -.0095 rz -45 ry 90} VERTEX {x .016 y .0095 rz 45 ry 90} VERTEX {x -.016 y .0095 rz 135 ry 90} CLOSE CAP }
+rule TAIL_PANEL_SECTION { VERTEX {x -.29 y -.118 rz -135 ry 90} VERTEX {x .29 y -.118 rz -45 ry 90} VERTEX {x .29 y .118 rz 45 ry 90} VERTEX {x -.29 y .118 rz 135 ry 90} CLOSE CAP }
+rule TAIL_LAMP_SECTION { VERTEX {x -.0695 y -.075 rz -135 ry 90} VERTEX {x .0695 y -.075 rz -45 ry 90} VERTEX {x .0695 y .075 rz 45 ry 90} VERTEX {x -.0695 y .075 rz 135 ry 90} CLOSE CAP }
+rule HIGHLIGHT_SECTION { VERTEX {x -.0585 y -.0185 rz -135 ry 90} VERTEX {x .0585 y -.0185 rz -45 ry 90} VERTEX {x .0585 y .0185 rz 45 ry 90} VERTEX {x -.0585 y .0185 rz 135 ry 90} CLOSE CAP }
+rule HEADLAMP_CASE_SECTION { VERTEX {x -.29 y -.11 rz -135 ry 90} VERTEX {x .29 y -.11 rz -45 ry 90} VERTEX {x .29 y .11 rz 45 ry 90} VERTEX {x -.29 y .11 rz 135 ry 90} CLOSE CAP }
+rule HEADLAMP_SECTION { VERTEX {x -.255 y -.0675 rz -135 ry 90} VERTEX {x .255 y -.0675 rz -45 ry 90} VERTEX {x .255 y .0675 rz 45 ry 90} VERTEX {x -.255 y .0675 rz 135 ry 90} CLOSE CAP }
+rule EXHAUST_SECTION { VERTEX {x -.1225 y -.072 rz -135 ry 90} VERTEX {x .1225 y -.072 rz -45 ry 90} VERTEX {x .1225 y .072 rz 45 ry 90} VERTEX {x -.1225 y .072 rz 135 ry 90} CLOSE CAP }
+rule PIPE_SECTION { VERTEX {x -.0965 y -.047 rz -135 ry 90} VERTEX {x .0965 y -.047 rz -45 ry 90} VERTEX {x .0965 y .047 rz 45 ry 90} VERTEX {x -.0965 y .047 rz 135 ry 90} CLOSE CAP }
+rule TOW_HOOK_SECTION { VERTEX {x -.0385 y -.0775 rz -135 ry 90} VERTEX {x .0385 y -.0775 rz -45 ry 90} VERTEX {x .0385 y .0775 rz 45 ry 90} VERTEX {x -.0385 y .0775 rz 135 ry 90} CLOSE CAP }
+rule WING_SECTION { VERTEX {x -1.02 y -.04 rz -135 ry 90} VERTEX {x 1.02 y -.04 rz -45 ry 90} VERTEX {x 1.02 y .04 rz 45 ry 90} VERTEX {x -1.02 y .04 rz 135 ry 90} CLOSE CAP }
+rule WING_EDGE_SECTION { VERTEX {x -1.01 y -.0235 rz -135 ry 90} VERTEX {x 1.01 y -.0235 rz -45 ry 90} VERTEX {x 1.01 y .0235 rz 45 ry 90} VERTEX {x -1.01 y .0235 rz 135 ry 90} CLOSE CAP }
+rule INTAKE_SECTION { VERTEX {x -.495 y -.126 rz -135 ry 90} VERTEX {x .495 y -.126 rz -45 ry 90} VERTEX {x .495 y .126 rz 45 ry 90} VERTEX {x -.495 y .126 rz 135 ry 90} CLOSE CAP }
+rule BUMPER_SECTION { VERTEX {x -1.085 y -.0845 rz -135 ry 90} VERTEX {x 1.085 y -.0845 rz -45 ry 90} VERTEX {x 1.085 y .0845 rz 45 ry 90} VERTEX {x -1.085 y .0845 rz 135 ry 90} CLOSE CAP }
+rule LIP_SECTION { VERTEX {x -.96 y -.0125 rz -135 ry 90} VERTEX {x .96 y -.0125 rz -45 ry 90} VERTEX {x .96 y .0125 rz 45 ry 90} VERTEX {x -.96 y .0125 rz 135 ry 90} CLOSE CAP }
+rule PLATE_SECTION { VERTEX {x -.197 y -.087 rz -135 ry 90} VERTEX {x .197 y -.087 rz -45 ry 90} VERTEX {x .197 y .087 rz 45 ry 90} VERTEX {x -.197 y .087 rz 135 ry 90} CLOSE CAP }
+rule LETTER_SECTION { VERTEX {x -.0105 y -.0645 rz -135 ry 90} VERTEX {x .0105 y -.0645 rz -45 ry 90} VERTEX {x .0105 y .0645 rz 45 ry 90} VERTEX {x -.0105 y .0645 rz 135 ry 90} CLOSE CAP }
+rule BAR2_SECTION { VERTEX {x -.0435 y -.012 rz -135 ry 90} VERTEX {x .0435 y -.012 rz -45 ry 90} VERTEX {x .0435 y .012 rz 45 ry 90} VERTEX {x -.0435 y .012 rz 135 ry 90} CLOSE CAP }
+rule DASH_B_SECTION { VERTEX {x -.051 y -.012 rz -135 ry 90} VERTEX {x .051 y -.012 rz -45 ry 90} VERTEX {x .051 y .012 rz 45 ry 90} VERTEX {x -.051 y .012 rz 135 ry 90} CLOSE CAP }
+rule LIGHT_BAR_SECTION { VERTEX {x -.66 y -.062 rz -135 ry 90} VERTEX {x .66 y -.062 rz -45 ry 90} VERTEX {x .66 y .062 rz 45 ry 90} VERTEX {x -.66 y .062 rz 135 ry 90} CLOSE CAP }
+rule SPOT_SECTION { VERTEX {x -.057 y -.0355 rz -135 ry 90} VERTEX {x .057 y -.0355 rz -45 ry 90} VERTEX {x .057 y .0355 rz 45 ry 90} VERTEX {x -.057 y .0355 rz 135 ry 90} CLOSE CAP }
+rule AERIAL_SECTION { VERTEX {x -.0085 y -.395 rz -135 ry 90} VERTEX {x .0085 y -.395 rz -45 ry 90} VERTEX {x .0085 y .395 rz 45 ry 90} VERTEX {x -.0085 y .395 rz 135 ry 90} CLOSE CAP }
+rule BEACON_SECTION { VERTEX {x -.021 y -.04 rz -135 ry 90} VERTEX {x .021 y -.04 rz -45 ry 90} VERTEX {x .021 y .04 rz 45 ry 90} VERTEX {x -.021 y .04 rz 135 ry 90} CLOSE CAP }
+rule TREAD_SECTION { VERTEX {x -.031 y -.049 rz -135 ry 90} VERTEX {x .031 y -.049 rz -45 ry 90} VERTEX {x .031 y .049 rz 45 ry 90} VERTEX {x -.031 y .049 rz 135 ry 90} CLOSE CAP }
+
+rule UNDERTRAY { MOVETO {z -1.9} LINETO(UNDERTRAY_SECTION) {z 3.8} }
+rule SKIRT { MOVETO {z -2} LINETO(SKIRT_SECTION) {z 4} }
+rule BELT { MOVETO {z -2.035} LINETO(BELT_SECTION) {z 4.07} }
+rule BONNET { MOVETO {z -0.675} LINETO(BONNET_SECTION) {z 1.35} }
+rule ROOF { MOVETO {z -0.61} LINETO(ROOF_SECTION) {z 1.22} }
+rule ENGINE_COVER { MOVETO {z -0.225} LINETO(ENGINE_COVER_SECTION) {z 0.45} }
+rule SHADE_TOP { MOVETO {z -0.0575} LINETO(SHADE_TOP_SECTION) {z 0.115} }
+rule SHADE_2 { MOVETO {z -0.0575} LINETO(SHADE_2_SECTION) {z 0.115} }
+rule SHADE_3 { MOVETO {z -0.0575} LINETO(SHADE_3_SECTION) {z 0.115} }
+rule SHADE_4 { MOVETO {z -0.0575} LINETO(SHADE_4_SECTION) {z 0.115} }
+rule SHADE_5 { MOVETO {z -0.0575} LINETO(SHADE_5_SECTION) {z 0.115} }
+rule SHADE_6 { MOVETO {z -0.0575} LINETO(SHADE_6_SECTION) {z 0.115} }
+rule PILLAR { MOVETO {z -0.0475} LINETO(PILLAR_SECTION) {z 0.095} }
+rule MIRROR_ARM { MOVETO {z -0.0425} LINETO(MIRROR_ARM_SECTION) {z 0.085} }
+rule MIRROR_HOUSING { MOVETO {z -0.08} LINETO(MIRROR_HOUSING_SECTION) {z 0.16} }
+rule MIRROR_GLASS { MOVETO {z -0.009} LINETO(MIRROR_GLASS_SECTION) {z 0.018} }
+rule ARCH_LINER { MOVETO {z -0.575} LINETO(ARCH_LINER_SECTION) {z 1.15} }
+rule ARCH_TOP { MOVETO {z -0.59} LINETO(ARCH_TOP_SECTION) {z 1.18} }
+rule ARCH_EDGE { MOVETO {z -0.125} LINETO(ARCH_EDGE_SECTION) {z 0.25} }
+rule SILL { MOVETO {z -0.72} LINETO(SILL_SECTION) {z 1.44} }
+rule SILL_TAPE { MOVETO {z -0.685} LINETO(SILL_TAPE_SECTION) {z 1.37} }
+rule PINSTRIPE { MOVETO {z -0.685} LINETO(PINSTRIPE_SECTION) {z 1.37} }
+rule MUD_FLAP { MOVETO {z -0.032} LINETO(MUD_FLAP_SECTION) {z 0.064} }
+rule SPOILER_MOUNT { MOVETO {z -0.1} LINETO(SPOILER_MOUNT_SECTION) {z 0.2} }
+rule SPOILER_FIN { MOVETO {z -0.2375} LINETO(SPOILER_FIN_SECTION) {z 0.475} }
+rule STRIPE { MOVETO {z -0.615} LINETO(STRIPE_SECTION) {z 1.23} }
+rule BORDER { MOVETO {z -0.6125} LINETO(BORDER_SECTION) {z 1.225} }
+rule BONNET_STRIPE { MOVETO {z -0.68} LINETO(STRIPE_SECTION) {z 1.36} }
+rule TAIL_PANEL { MOVETO {z -0.0355} LINETO(TAIL_PANEL_SECTION) {z 0.071} }
+rule TAIL_LAMP { MOVETO {z -0.02} LINETO(TAIL_LAMP_SECTION) {z 0.04} }
+rule HIGHLIGHT { MOVETO {z -0.005} LINETO(HIGHLIGHT_SECTION) {z 0.01} }
+rule HEADLAMP_CASE { MOVETO {z -0.0285} LINETO(HEADLAMP_CASE_SECTION) {z 0.057} }
+rule HEADLAMP { MOVETO {z -0.018} LINETO(HEADLAMP_SECTION) {z 0.036} }
+rule EXHAUST { MOVETO {z -0.135} LINETO(EXHAUST_SECTION) {z 0.27} }
+rule PIPE { MOVETO {z -0.0175} LINETO(PIPE_SECTION) {z 0.035} }
+rule TOW_HOOK { MOVETO {z -0.0375} LINETO(TOW_HOOK_SECTION) {z 0.075} }
+rule WING { MOVETO {z -0.18} LINETO(WING_SECTION) {z 0.36} }
+rule WING_EDGE { MOVETO {z -0.035} LINETO(WING_EDGE_SECTION) {z 0.07} }
+rule INTAKE { MOVETO {z -0.035} LINETO(INTAKE_SECTION) {z 0.07} }
+rule BUMPER { MOVETO {z -0.1005} LINETO(BUMPER_SECTION) {z 0.201} }
+rule LIP { MOVETO {z -0.01} LINETO(LIP_SECTION) {z 0.02} }
+rule PLATE { MOVETO {z -0.01} LINETO(PLATE_SECTION) {z 0.02} }
+rule LETTER { MOVETO {z -0.006} LINETO(LETTER_SECTION) {z 0.012} }
+rule BAR2 { MOVETO {z -0.008} LINETO(BAR2_SECTION) {z 0.016} }
+rule DASH_B { MOVETO {z -0.008} LINETO(DASH_B_SECTION) {z 0.016} }
+rule LIGHT_BAR { MOVETO {z -0.07} LINETO(LIGHT_BAR_SECTION) {z 0.14} }
+rule SPOT { MOVETO {z -0.01} LINETO(SPOT_SECTION) {z 0.02} }
+rule AERIAL { MOVETO {z -0.008} LINETO(AERIAL_SECTION) {z 0.016} }
+rule BEACON { MOVETO {z -0.0185} LINETO(BEACON_SECTION) {z 0.037} }

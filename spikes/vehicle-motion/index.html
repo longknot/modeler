@@ -77,6 +77,10 @@ dialog button.primary:hover{background:#ffe58a}
  .readout{margin-bottom:6px}#rev{height:5px}
  dialog{padding:12px 24px}dialog p{margin:5px 0}dialog h2{font-size:24px;margin:6px}
 }
+main:not([data-ready]) > :not(header,#error),main:not([data-ready]) header > :not(.brand){display:none}
+main:not([data-ready]) header{inset:0;justify-content:center;pointer-events:none}
+main:not([data-ready]) .brand::after{content:"Building the circuit…";display:block;color:var(--gold);margin-top:22px;font-size:13px}
+main:has(#error:not(:empty)) header{display:none}
 </style>
 <main>
 <canvas id="scene" aria-label="Red Mesa rally circuit"></canvas><div class="shade"></div>

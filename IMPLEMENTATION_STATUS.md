@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Dustline MDG edition — 2026-12-30
+
+- Ported the vehicle and scenery to editable MDG in spikes/vehicle-motion/mdg.
+  Run node spikes/vehicle-motion/build.mjs --mdg to generate the separate
+  offline ../outputs/dustline-mdg.html. The reference build stays available.
+  See mdg/README.md for the course inputs, anchor roles and weight tags.
+- Terrain and road generation, driving, custom shading and tile packing stay
+  in JS. One grammar projects the scenery onto LAND. The visible terrain
+  evaluates separately. The new scatter is deterministic and deliberately
+  differs from the original. Recheck clearance after layout or scale edits.
+- Independent spike review passed. All four MDG and 21 reference CPU checks
+  passed, plus both native Chrome desktop and emulated touch runs. Full
+  npm run check passed (1,548 passed, 21 skipped). The rebuilt HTML matched
+  the browser-tested file byte for byte.
+- No outstanding verification issues. If pursuing faster startup, profile
+  separate LAND compilation and scenery placement first. No production API
+  or package changes. Commit locally only. Leave unrelated surface-displacement
+  and transform-preparation spikes untouched.
+
+## Historical handovers
+
 ### Indexed surface projection — 2026-12-30
 
 - SPEC-1420 adds terminal project(TARGET) and project(TARGET, dx, dy, dz)
@@ -25,8 +46,6 @@
   targets and host gameplay queries still build separately. No version
   bump or publication. Preserve unrelated surface-displacement and
   transform-preparation spikes. Commit locally only.
-
-## Historical handovers
 
 ### Static surface projection spike — 2026-12-30
 
