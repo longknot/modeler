@@ -867,12 +867,12 @@
 | RND-R241 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R242 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |
 | RND-R243 | 1100-playground-showcase.md | Verified | webapp | External ownership; not audited |
-| RND-R244 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
-| RND-R245 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
-| RND-R246 | 1330-prismwake.md | Verified | webapp | External ownership; not audited |
-| RND-R247 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
-| RND-R248 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
-| RND-R249 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
+| RND-R244 | 1330-prismwake.md | Superseded | webapp | External ownership; not audited |
+| RND-R245 | 1330-prismwake.md | Superseded | webapp | External ownership; not audited |
+| RND-R246 | 1330-prismwake.md | Superseded | webapp | External ownership; not audited |
+| RND-R247 | 1340-sunshift.md | Superseded | webapp | External ownership; not audited |
+| RND-R248 | 1340-sunshift.md | Superseded | webapp | External ownership; not audited |
+| RND-R249 | 1340-sunshift.md | Superseded | webapp | External ownership; not audited |
 | RND-R250 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R251 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R252 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
@@ -880,3 +880,4 @@
 | RND-R254 | 1400-scene-height-maps.md | Verified | webapp | External ownership; not audited |
 | RND-R255 | 1400-scene-height-maps.md | Verified | webapp | External ownership; not audited |
 | RND-R256 | 1430-static-scene-startup.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/median.test.ts` |
+| RND-R257 | 1290-showcase-games.md | Verified | webapp | External ownership; not audited |

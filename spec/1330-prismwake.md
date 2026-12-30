@@ -1,10 +1,10 @@
 ---
 id: SPEC-1330
 title: Prismwake light-routing puzzle
-status: Verified
+status: Superseded
 owners: [webapp]
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # SPEC-1330 — Prismwake light-routing puzzle
@@ -75,6 +75,11 @@ Original host-owned game, unrelated to Pascal behavior. No protected music or ex
 None.
 
 ## Changelog
+
+- 2026-12-30 — Superseded by owner request to retire this game and its
+  gallery sample in favor of Dustline (SPEC-1290). Retain the requirements
+  and prior verification as history. Only this title's dedicated code,
+  assets and acceptance cases retire. Shared game checks remain active.
 
 - 2026-12-29 — Drafted the owner-requested Prismwake first playable scope and explicit optics/state/lifecycle contract.
 - 2026-12-29 — Approved under ADR-0009 after authoring self-review and independent spec review. Recorded move-count and signed rotation conventions; optics, bounded work, state transitions, ownership and accessible lifecycle are explicit.

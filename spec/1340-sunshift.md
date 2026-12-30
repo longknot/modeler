@@ -1,10 +1,10 @@
 ---
 id: SPEC-1340
 title: Sunshift clockwork relay
-status: Verified
+status: Superseded
 owners: [webapp]
 created: 2026-12-29
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # SPEC-1340 — Sunshift clockwork relay
@@ -80,6 +80,11 @@ New playground experience. No legacy behavior changes.
 None.
 
 ## Changelog
+
+- 2026-12-30 — Superseded by owner request to retire this game and its
+  gallery sample in favor of Dustline (SPEC-1290). Retain the requirements
+  and prior verification as history. Only this title's dedicated code,
+  assets and acceptance cases retire. Shared game checks remain active.
 
 - 2026-12-29 — Proposed the first playable level from the timing sketch. Keep motion and handoff positions in the editable model.
 - 2026-12-29 — Approved under ADR-0009 after independent and authoring self-review. Exact contact times, ownership, failure cases and tagged evidence are specified. Clarified feedback for altered scenes at nominal settings.

@@ -4,7 +4,7 @@ title: Playable showcase games
 status: Verified
 owners: [webapp]
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # SPEC-1290 — Playable showcase games
@@ -23,7 +23,7 @@ Preserve the supplied games, sound controls and progression using the shared Mod
 
 ## Terminology
 
-A launch option selects a starting area or a rendering setting. The primary scene is the editable lagoon or arena. The game host owns the simulation and additional areas.
+A launch option selects a starting area or a rendering setting. The primary scene is the editable lagoon, arena or rally car. The game host owns the simulation and additional areas.
 
 ## Requirements
 
@@ -34,6 +34,8 @@ A launch option selects a starting area or a rendering setting. The primary scen
 - **RND-R241** (MUST) Lilytide MUST derive its lagoon pickup, gate, castle and bounds coordinates and cavern entrance and pearl coordinates from named scene anchors using the contract below, rejecting missing, duplicate or nonfinite placements before gameplay.
 
 - **RND-R242** (MUST) The Last Foundry MUST derive arena bounds, obstacle rectangles, core targets, player/sentinel spawns, menu placements and exit targets from scene anchors using the contract below, validating them before accepting a replacement renderer.
+
+- **RND-R257** (MUST) Dustline MUST follow RND-R232 with the three cameras, shared rally car and race controls defined below.
 
 ## Grammar and Interface
 
@@ -81,6 +83,24 @@ sentinel, objective, timer and paused session state, as RND-R234 requires.
 Remove the host map JSON. Combat, scoring, effects, speeds, timers and media
 remain host-owned; no change to music or audio assets.
 
+### Dustline
+
+Place Dustline immediately after Vingslag. Retire the Prismwake and Sunshift
+routes and samples (SPEC-1330/1340). The game and editor share
+games/dustline.scene.json and its editable dustline.mdg rally car. Present
+Chase (default), High and Side in that order with local previews. C or the
+camera button cycles them. Restart restores the selected starting camera.
+
+Port the Dustline MDG edition to the playground using its custom WebGL2
+renderer and fixed 120 Hz simulation. Keep terrain generation in JavaScript,
+MDG scenery projected onto LAND and 14 ordered gates from sampled anchors.
+Apply live position, quaternion, steering, wheel spin and suspension in one
+batched update with the camera. Preserve obstacle contacts and gravity.
+WASD, arrows or touch steer and drive. Space brakes, F recovers, R restarts,
+P or Escape pauses, M toggles sound. Provide resume, recover, restart and
+showcase/editor links in the pause menu. Retain the navigation on failure.
+Do not require the spike checkout or generated standalone HTML at runtime.
+
 ## IR Mapping
 
 Existing WebGL2 scene compilation, live parameters, surface shader and planar reflection options. Game state stays in the host.
@@ -103,6 +123,10 @@ Never use query strings as asset paths. A failed reflective initialization retri
 - Given a paused session, when reflection toggles or falls back, then validated
   placements update with its renderer and session state remains intact.
 
+- Given a fresh Dustline launch at either mount, when selecting Side, driving,
+  changing camera and restarting, then the speed increases, the camera cycles
+  and restart restores Side at rest. The menu opens the editable vehicle.
+
 ## Test Plan
 
 Add tests in playground test/conformance/deployment/games.test.ts, then implement the registry, hosts and static assets. Extend scripts/check-pages.mjs to exercise registered games under both mounts. Keep fixed gameplay tests independent of gallery artwork per SPEC-0830.
@@ -123,6 +147,11 @@ failing tests first, reader and pure placement consumers, MDG annotations,
 startup/reset/replacement wiring, remove map JSON, then both full check suites,
 workspace traceability, browser launch/toggle/error checks and gallery provenance.
 
+RND-R257 — playground test/conformance/deployment/dustline.test.ts checks
+the registry, controls and lap progression. scripts/check-pages.mjs checks
+launch, refresh, drive, camera, restart and navigation in the built game.
+The live gallery check compiles the shared vehicle.
+
 ## Parity Notes
 
 New webapp-only hosts for user-supplied games. No Pascal behavior changes.
@@ -132,6 +161,13 @@ New webapp-only hosts for user-supplied games. No Pascal behavior changes.
 None.
 
 ## Changelog
+
+- 2026-12-30 — Approved RND-R257 under ADR-0009 after independent and
+  self-review. Existing live controls, projection and camera APIs cover
+  the race. Only the playground owns the new tests and presentation.
+
+- 2026-12-30 — Proposed RND-R257 for the owner's Dustline replacement.
+  Keep the course in the game and expose the same live vehicle in the editor.
 
 - 2026-12-28 — Drafted the shared game launch contract and two game adaptations.
 - 2026-12-28 — Approved under ADR-0009 after independent and self-review. The static launch contract, gameplay defaults, fallback, navigation and test ownership are explicit.
