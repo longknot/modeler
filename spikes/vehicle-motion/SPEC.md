@@ -34,6 +34,11 @@ arcade handling experiment, with no claim of engineering accuracy.
   exercise these actions, inspect desktop and phone captures and check
   errors and initial state on repeated reset. Show failures to initialize
   WebGL2 or compile in the page.
+- CAR-S005. Every short roadside post MUST join the dark shaft and yellow
+  reflector at one shared edge 0.56 m above ground. The shaft ends there
+  and the reflector extends to 0.77 m. Neither face may overlap the other.
+  In check.mjs verify the boundary positions in the generated Float32 mesh
+  on both sides of the route. Inspect the rebuilt demo in motion.
 
 Use procedural height displacement. Only terrain and the course boundary
 participate in contact. Decorations and gates are passable. The host can
@@ -64,3 +69,16 @@ outward profile normals in this model.
 review. All four CPU tests and the NVIDIA WebGL2 browser check passed.
 Six rotated poses compared with static builds showed a maximum coordinate
 difference of 0.00003052 m. The car uses the default relaxed face checks.
+
+2026-12-30 — Proposed CAR-S005. The two faces currently overlap in the
+same plane across the reflector, causing depth conflicts as the camera moves.
+
+2026-12-30 — Approved CAR-S005 under ADR-0009 after independent and self-review.
+A shared edge prevents the overlap for both viewing directions without a
+depth bias. Check the two endpoints in both bands of every generated post.
+
+2026-12-30 — Implemented and verified CAR-S005 after independent review.
+The regression failed on the old geometry and passed for all 150 repaired
+posts. All five CPU tests and the native browser test passed. Compared
+25 camera positions near the finish on NVIDIA WebGL2. Yellow tips stayed
+visible where the old shafts had previously broken through.

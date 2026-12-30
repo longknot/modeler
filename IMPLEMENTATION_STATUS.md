@@ -5,6 +5,22 @@
 
 ## Handover
 
+### Dustline roadside reflectors — 2026-12-30
+
+- CAR-S005 fixes z-fighting in the vehicle spike. The shaft and reflector
+  share an edge at 0.56 m, with both pieces 0.16 m wide. Keep them adjacent
+  when changing the markers. No renderer or library changes.
+- Independent reviews passed. All five CPU checks passed, including the
+  Float32 seam check for 150 posts. Native Chrome passed and 25 comparison
+  views on NVIDIA WebGL2 confirmed the improvement on the finish approach.
+  npm run check passed (1,497 passed, 21 skipped).
+- Rebuild with `node spikes/vehicle-motion/build.mjs` after the library
+  build. The local demo and comparison captures are in `../outputs`.
+  No further post changes pending. The two unrelated untracked spikes
+  remain untouched.
+
+## Historical handovers
+
 ### World-space rigid motion — 2026-12-30
 
 - SPEC-0580 ANIM-R092 supersedes absolute-only position admission in
@@ -30,8 +46,6 @@
   for those details becomes a goal. No unresolved API decisions.
   Changes are local to the library checkout. Keep the two unrelated,
   untracked surface-displacement and transform-preparation spikes intact.
-
-## Historical handovers
 
 ### Dustline vehicle motion experiment — 2026-12-30
 

@@ -11,6 +11,7 @@ import {
   dot,
   drive,
   gates,
+  ground,
   len,
   recover,
   rotate,
@@ -18,6 +19,7 @@ import {
   spawn,
   sub,
 } from './physics.mjs';
+import { landscape, tint } from './world.mjs';
 const run = (s, n, g = 1, t = 0) => {
   for (let i = 0; i < n; i++) drive(s, g, t);
   return s;
@@ -159,4 +161,37 @@ test('[CAR-S003] drive all gates in order by following the road without resets',
   }
   console.log({ lapSeconds: lap.time, maxCenterlineDistance: mDist });
   assert.ok(lap.finished && min > 0.8 && mDist < 5);
+});
+
+test('[CAR-S005] roadside shafts and reflectors meet at one edge on both sides of the route', () => {
+  const { data } = landscape();
+  const corners = (code) => {
+    const [r, g, b] = tint(code).map(Math.fround);
+    const points = new Set();
+    for (let i = 0; i < data.length; i += 8) {
+      if (data[i + 3] === r && data[i + 4] === g && data[i + 5] === b)
+        points.add(data.subarray(i, i + 3).join(','));
+    }
+    return points;
+  };
+  const shafts = corners('543633');
+  const reflectors = corners('ffdb8d');
+  for (let i = 0; i < route.length; i += 4) {
+    const [x, z] = route[i];
+    const [u, v] = route[(i + 1) % route.length];
+    const d = Math.hypot(u - x, v - z);
+    const at = (offset) => [x + (offset * (z - v)) / d, z + (offset * (u - x)) / d];
+    for (const center of [-6.46, 6.46]) {
+      const base = ground(...at(center));
+      for (const side of [-0.08, 0.08]) {
+        const [px, pz] = at(center + side);
+        const point = (h) => [px, base + h, pz].map(Math.fround).join(',');
+        assert.ok(shafts.delete(point(0.56)), 'shaft must end at the reflector seam');
+        assert.ok(reflectors.delete(point(0.56)), 'reflector must start at the shaft seam');
+        assert.ok(shafts.delete(point(-0.1)));
+        assert.ok(reflectors.delete(point(0.77)));
+      }
+    }
+  }
+  assert.equal(shafts.size + reflectors.size, 0);
 });

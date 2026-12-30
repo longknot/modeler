@@ -306,9 +306,13 @@ export function landscape() {
     for (const j of [-1, 1]) {
       const u = x + 6.46 * j * cos(a);
       const v = z + 6.46 * j * sin(a);
-      const p = (s, h) => [u + s * cos(a), ground(u, v) + h, v + s * sin(a)];
-      quad(p(-0.076, -0.1), p(0.076, -0.1), p(0.076, 0.77), p(-0.076, 0.77), tint('543633'));
-      quad(p(-0.08, 0.56), p(0.08, 0.56), p(0.08, 0.77), p(-0.08, 0.77), tint('ffdb8d'));
+      const base = ground(u, v);
+      const p = (s, h) => [u + s * cos(a), base + h, v + s * sin(a)];
+      // Share the seam so the reflector never competes with the shaft for depth.
+      const left = p(-0.08, 0.56);
+      const right = p(0.08, 0.56);
+      quad(p(-0.08, -0.1), p(0.08, -0.1), right, left, tint('543633'));
+      quad(left, right, p(0.08, 0.77), p(-0.08, 0.77), tint('ffdb8d'));
     }
   }
   const data = new Float32Array(Array.from(tiles.values()).reduce((n, t) => n + t.length, 0));
