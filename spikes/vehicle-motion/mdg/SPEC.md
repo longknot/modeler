@@ -17,7 +17,8 @@ external services, new music or legacy parity requirement.
 ## Requirements, plan and acceptance
 
 - PORT-S001. The edition MUST compile one scenery grammar against the same
-  Course height map as the rendered ground. Use one LAND target for posts,
+  Course height map as the rendered ground. Use the captured LAND positions
+  for rendering with no second terrain compilation. Use one LAND target for posts,
   checkpoint and finish flags, vegetation, stones and near formations.
   Check 150 post anchors, 14 ordered gate centers with left, right, waypoint
   and recovery roles, and each projected base against ground within 0.0001 m.
@@ -66,3 +67,9 @@ scenery poses or generate the decorative meshes.
   editions including touch emulation. Reviewed start, drive and jump views.
   npm run check passed with 1,548 tests passed and 21 skipped. A fresh
   build reproduced the tested MDG HTML byte for byte.
+- 2026-12-30 · Approved PORT-S001 amendment to reuse SPEC-1430 terrain
+  positions after the paired profiling experiment confirmed buffer parity.
+- 2026-12-30 · Verified PORT-S001 against all 89,888 displaced triangles.
+  Static geometry and anchors match c19614b. Both editions passed CPU
+  and browser checks. The final eight alternating Chrome pairs reduced
+  median startup from 5.36 s to 4.28 s with substantial run-to-run variation.

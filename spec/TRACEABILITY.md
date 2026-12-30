@@ -174,6 +174,8 @@
 | API-R075 | 1410-surface-queries.md | Verified | modeler-v2 | `modeler-v2/test/conformance/api/surface-queries.test.ts` |
 | API-R076 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
 | API-R077 | 0920-geometry-glb.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/geometry-glb.test.ts` |
+| API-R078 | 1430-static-scene-startup.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| API-R079 | 1430-static-scene-startup.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
 | CAM-R001 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/view-only.test.ts` |
 | CAM-R002 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/state.test.ts` |
 | CAM-R003 | 0110-camera-and-interaction.md | Verified | modeler-v2 | `modeler-v2/test/conformance/camera/orbit.test.ts` |
@@ -270,6 +272,7 @@
 | EVAL-R038 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
 | EVAL-R039 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
 | EVAL-R040 | 1420-surface-projection.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/surface-projection.test.ts` |
+| EVAL-R041 | 1430-static-scene-startup.md | Verified | modeler-v2 | `modeler-v2/test/conformance/evaluator/frame-cost.test.ts` |
 | EXP-R001 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-layout.test.ts` |
 | EXP-R002 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/stl-normals.test.ts` |
 | EXP-R003 | 0090-export.md | Verified | modeler-v2 | `modeler-v2/test/conformance/export/png.test.ts` |
@@ -876,3 +879,4 @@
 | RND-R253 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
 | RND-R254 | 1400-scene-height-maps.md | Verified | webapp | External ownership; not audited |
 | RND-R255 | 1400-scene-height-maps.md | Verified | webapp | External ownership; not audited |
+| RND-R256 | 1430-static-scene-startup.md | Verified | modeler-v2 | `modeler-v2/test/conformance/pathtracer/median.test.ts` |

@@ -35,10 +35,11 @@ rule KEY { FRAME {} }
 rule POSTS * VERGES : project(LAND,0,-1,0) { POST["post"] {} }
 ```
 
-All scenery projections share one LAND index. The visible ground uses
-the same heights through the original terrain renderer. This costs a
-second evaluation of LAND at startup. The static scenery is compiled
-once and packed into tiles. Driving updates the live car pose.
+All scenery projections share one LAND index. The headless compile requests
+`captureProjectionTargets: ['LAND']` and passes the captured terrain
+positions to the tile builder. The visible ground and projection queries
+therefore use a single displaced mesh. Keep at least one LAND projection
+in the course. Driving updates the live car pose.
 
 ## Keep gameplay in sync
 

@@ -11,6 +11,10 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1430 extends both headless compilers with optional
+`captureProjectionTargets` names and a success-only `projectionTargets`
+map of isolated time-zero geometry. Ordinary visible calls stay independent.
+
 Expose detached triangles and anchor poses from MDG or a live view. Serialize the geometry to a self-contained glTF 2.0 binary file.
 
 ## Motivation
@@ -43,9 +47,9 @@ A snapshot is a world-space non-indexed GeometryBuffers value. A record is one p
 ESM root exports and corresponding UMD functions extend SPEC-0100.
 
 ```ts
-type CompileGeometryOptions = Pick<ModelerOptions, 'params' | 'resolver' | 'fonts' | 'meshes' | 'heightMaps' | 'solidKernel' | 'loadManifold'> & { readonly time?: number };
+type CompileGeometryOptions = Pick<ModelerOptions, 'params' | 'resolver' | 'fonts' | 'meshes' | 'heightMaps' | 'solidKernel' | 'loadManifold'> & { readonly time?: number; readonly captureProjectionTargets?: readonly string[] };
 type CompileGeometryResult =
-  | { readonly ok: true; readonly geometry: GeometryBuffers; readonly anchors: readonly Anchor[]; readonly diagnostics: [] }
+  | { readonly ok: true; readonly geometry: GeometryBuffers; readonly anchors: readonly Anchor[]; readonly projectionTargets?: ReadonlyMap<string, GeometryBuffers>; readonly diagnostics: [] }
   | { readonly ok: false; readonly geometry: null; readonly anchors: null; readonly diagnostics: Diagnostic[] };
 function compileGeometry(source: string, options?: CompileGeometryOptions): CompileGeometryResult;
 function compileGeometryAsync(source: string, options?: CompileGeometryOptions): Promise<CompileGeometryResult>;
@@ -66,7 +70,9 @@ with empty geometry. Position, rotation and matrix remain independent across cal
 Anchors belong to the result alongside geometry. GeometryBuffers, GLB and the
 live view compile result retain their existing formats.
 
-Copy all five typed streams. Bake each nonzero bone's position using its current affine matrix and its normal using the normalized linear part (uniform scales), retaining zero for a zero direction. Reset bone indices to zero. Keep static normals unchanged. Omit analytic metadata and include each BALL fallback once. Concatenate detached material tables in part order and offset local triangle IDs, preserving 0xffffffff for legacy triangles including parts without tables. Omit both optional fields if no tables exist.
+Captured targets keep their original buildGeometry metadata under SPEC-1430.
+
+For visible geometry, copy all five typed streams. Bake each nonzero bone's position using its current affine matrix and its normal using the normalized linear part (uniform scales), retaining zero for a zero direction. Reset bone indices to zero. Keep static normals unchanged. Omit analytic metadata and include each BALL fallback once. Concatenate detached material tables in part order and offset local triangle IDs, preserving 0xffffffff for legacy triangles including parts without tables. Omit both optional fields if no tables exist.
 
 Use the [Khronos GLB layout](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#glb-file-format-specification). Write little-endian uint32 magic 0x46546c67, version 2 and total length at offsets 0, 4 and 8. At 12 write the JSON chunk, followed by BIN. Each has uint32 padded byte length, uint32 type (0x4e4f534a or 0x004e4942), then UTF-8 JSON with space padding or binary with zero padding to four bytes. Use one default scene, one identity mesh node, one buffer and shared attributes.
 
@@ -132,6 +138,8 @@ These additive APIs have no Pascal counterpart. STL and PNG retain SPEC-0090 beh
 None for static export.
 
 ## Changelog
+
+- 2026-12-30 — Specify opt-in reuse of reached projection geometry under SPEC-1430.
 
 - 2026-12-30 — Verified headless anchors with npm run check and npm run test:package, including installed ESM, strict TypeScript and both browser scripts.
 

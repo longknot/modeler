@@ -115,13 +115,19 @@ export type CompileResult =
 export type CompileGeometryOptions = Pick<
   ModelerOptions,
   'params' | 'resolver' | 'fonts' | 'meshes' | 'heightMaps' | 'solidKernel' | 'loadManifold'
-> & { readonly time?: number };
+> & {
+  readonly time?: number;
+  /** Return isolated time-zero geometry for reached targets with these qualified names. */
+  readonly captureProjectionTargets?: readonly string[];
+};
 /** Detached geometry and ordered anchors from one sample, or neither on failure. */
 export type CompileGeometryResult =
   | {
       readonly ok: true;
       readonly geometry: GeometryBuffers;
       readonly anchors: readonly Anchor[];
+      /** Present only when capture was requested. Unreached names are omitted. */
+      readonly projectionTargets?: ReadonlyMap<string, GeometryBuffers>;
       readonly diagnostics: [];
     }
   | {

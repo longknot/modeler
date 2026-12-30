@@ -4,6 +4,7 @@ import {
   type Frame,
   type Quat,
   type Shape,
+  type ShapeItem,
   type Transform,
   type Vec3,
   type Vec4,
@@ -45,18 +46,19 @@ export function cloneFrame(
     readonly animationMode?: 'rigid' | 'dynamic' | undefined;
   },
 ): MutableFrame {
-  return {
-    ...(frame.sharedRoot !== undefined && { sharedRoot: frame.sharedRoot }),
-    ...(frame.clock && { clock: frame.clock }),
-    ...(frame.program === undefined ? {} : { program: frame.program }),
-    ...(frame.animationMode === undefined ? {} : { animationMode: frame.animationMode }),
-    ...(frame.material === undefined ? {} : { material: validateMaterialPatch(frame.material) }),
-    position: [...frame.position],
+  const copy: MutableFrame = {
+    position: [frame.position[0], frame.position[1], frame.position[2]],
     orientation: unitOrientation(frame.orientation),
     scale: frame.scale,
-    color: [...frame.color],
-    weight: [...frame.weight],
+    color: [frame.color[0], frame.color[1], frame.color[2], frame.color[3]],
+    weight: [frame.weight[0], frame.weight[1], frame.weight[2], frame.weight[3]],
   };
+  if (frame.sharedRoot !== undefined) copy.sharedRoot = frame.sharedRoot;
+  if (frame.clock) copy.clock = frame.clock;
+  if (frame.program !== undefined) copy.program = frame.program;
+  if (frame.animationMode !== undefined) copy.animationMode = frame.animationMode;
+  if (frame.material !== undefined) copy.material = validateMaterialPatch(frame.material);
+  return copy;
 }
 
 export function freezeFrame(frame: MutableFrame): Frame {
@@ -147,7 +149,7 @@ export function unitOrientation(q: Quat): [number, number, number, number] {
 }
 
 function translate(frame: MutableFrame, local: Vec3): void {
-  frame.orientation = unitOrientation(frame.orientation);
+  // applyTransformValue has already normalized the input.
   const offset = rotateVector(frame.orientation, [
     local[0] * frame.scale,
     local[1] * frame.scale,
@@ -207,7 +209,10 @@ export function applyBody(body: Shape | null, frame: MutableFrame): MutableFrame
     if (item.kind === 'transform') applyTransform(target, item);
     if (item.kind === 'command' && item.name === 'MATERIAL') applyMaterial(target, item.material);
     else if (item.kind === 'repeat' || item.kind === 'command') {
-      if (item.body && containsMaterial(item.body))
+      if (
+        item.body &&
+        shapeContains(item.body, (child) => child.kind === 'command' && child.name === 'MATERIAL')
+      )
         fail('MAT-E004', 'Nested material execution in a transform-only body is unsupported');
     }
   }
@@ -245,13 +250,18 @@ export function applyMaterial(frame: MutableFrame, patch: unknown): void {
   }
 }
 
-function containsMaterial(shape: Shape): boolean {
+export function shapeContains(
+  shape: Shape,
+  matches: (item: ShapeItem) => boolean,
+  seen = new Set<Shape>(),
+): boolean {
   const pending = [shape];
   while (pending.length) {
     const next = pending.pop();
-    if (!next) continue;
+    if (!next || seen.has(next)) continue;
+    seen.add(next);
     for (const item of next.items) {
-      if (item.kind === 'command' && item.name === 'MATERIAL') return true;
+      if (matches(item)) return true;
       if (item.kind === 'repeat') pending.push(item.body);
       else if (item.kind === 'command' && item.body) pending.push(item.body);
     }

@@ -11,6 +11,10 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1430 extends both headless compilers with optional
+`captureProjectionTargets` names and a success-only `projectionTargets`
+map of isolated time-zero geometry. Ordinary visible calls stay independent.
+
 Place an indexed rule body at a point on a named rule's static triangle surface.
 
 ## Motivation
@@ -51,7 +55,7 @@ modifiers and connect chain. ruleTail is the existing rule suffix and body.
 Use ordinary identifiers (including qualified names) and signed numeric
 literals. A bare project remains an ordinary rule name. No other iterator,
 second projection, attachment-only form or expression binding is added.
-No new JS method or compiler option.
+SPEC-1430 adds optional headless capture of reached targets.
 
 ## Semantics
 
@@ -153,6 +157,8 @@ New MDG capability. Legacy path attachment has no triangle query equivalent.
 None for static snapshots. Normal alignment and refits are deferred.
 
 ## Changelog
+
+- 2026-12-30 — Specify opt-in reuse of reached projection geometry under SPEC-1430.
 
 - 2026-12-30 — Proposed static indexed placement after the surface-projection spike.
 - 2026-12-30 — Approved under ADR-0009 after independent and self-review.

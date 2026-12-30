@@ -62,10 +62,13 @@ export function readQuaternion(value: unknown): [number, number, number, number]
 
 /** Normalize on use; magnitude carries no scale. Safe even for huge finite tuples. */
 export function normalizeQuat(q: Quat): [number, number, number, number] | null {
-  if (!q.every(Number.isFinite)) return null;
-  const norm = Math.hypot(...q);
+  const [x, y, z, w] = q;
+  if (x === 0 && y === 0 && z === 0 && (w === 1 || w === -1)) return [x, y, z, w];
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(w))
+    return null;
+  const norm = Math.hypot(x, y, z, w);
   if (norm <= ORIENTATION_EPSILON) return null;
-  if (Math.abs(norm - 1) <= 2 * Number.EPSILON) return [...q];
+  if (Math.abs(norm - 1) <= 2 * Number.EPSILON) return [x, y, z, w];
   const largest = Math.max(...q.map(Math.abs));
   const scaled = q.map((v) => v / largest) as [number, number, number, number];
   const size = Math.hypot(...scaled);

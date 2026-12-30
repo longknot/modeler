@@ -1420,6 +1420,25 @@ rule MARKERS * CANDIDATES : project(DOME, 0, -1, 0) {
   The target stays fixed. Animated children can move after placement.
   Keep projection out of targets, track definitions, lights and profiles.
 
+A custom renderer can reuse the exact mesh used for placement. For the
+example above, change the body of `WORLD` to `{ MARKERS {} }` and ask
+for the isolated dome when compiling.
+
+```ts
+const result = compileGeometry(source, { captureProjectionTargets: ['DOME'] });
+if (result.ok) {
+  const dome = result.projectionTargets?.get('DOME');
+  if (dome) console.log(dome.positions.length / 12, 'dome triangles');
+  // result.geometry contains the markers.
+}
+```
+
+Both headless compilers accept qualified target names such as `Kit.DOME`.
+Only reached targets appear in the map. The target stays at time zero
+even when sampling a later pose. A separate visible invocation still
+builds independently, with its own transforms and selector state. Omit
+the option to release the extra geometry as soon as the index is built.
+
 ### Timed camera paths
 
 Use a spline for a camera that should move through a few specific poses.

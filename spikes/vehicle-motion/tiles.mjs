@@ -1,7 +1,7 @@
 import { createSurfaceIndex } from '../../dist/modeler.es.js';
 import { emitTerrain } from './terrain.mjs';
 
-export function createTiles() {
+export function createTiles(land) {
   // Group static triangles by horizontal tile, with conservative 3D bounds.
   // Large triangles may span several tiles. Always bound all three corners.
   const tiles = new Map();
@@ -16,7 +16,7 @@ export function createTiles() {
     const data = tile(a[0], a[2]);
     for (const p of [a, b, c]) data.push(p[0], p[1], p[2], color[0], color[1], color[2], -1, 0);
   };
-  emitTerrain(tile);
+  emitTerrain(tile, land);
   return { tri, finish };
 
   function finish() {

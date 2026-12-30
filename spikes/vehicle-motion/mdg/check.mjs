@@ -4,7 +4,20 @@ import { test } from 'node:test';
 import { createModeler } from '../../../dist/modeler.es.js';
 import { patch, vehicle } from '../car.mjs';
 import { advance, course, recover } from '../course.mjs';
-import { drive, gateFrames, ground, len, route, spawn, sub } from '../physics.mjs';
+import {
+  drive,
+  gateFrames,
+  ground,
+  heights,
+  len,
+  ox,
+  oz,
+  route,
+  side,
+  spawn,
+  step,
+  sub,
+} from '../physics.mjs';
 import { landscape, scenerySource } from './landscape.mjs';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -15,6 +28,11 @@ const count = (name) => byName(name).length;
 const near = (p, q, eps = 0.0001) => assert.ok(len(sub(p, q)) < eps, `${p} vs ${q}`);
 
 test('[PORT-S001] one terrain, both verges, all gates and grounded placements', () => {
+  assert.equal(world.land.length, (side - 1) ** 2 * 24);
+  for (let i = 0; i < world.land.length; i += 4) {
+    const [x, y, z] = world.land.subarray(i, i + 3);
+    assert.equal(y, heights[(x - ox) / step + side * ((z - oz) / step)]);
+  }
   assert.equal(count('post'), 150);
   for (const [i, post] of byName('post').entries()) {
     const j = Math.floor(i / 2) * 4;

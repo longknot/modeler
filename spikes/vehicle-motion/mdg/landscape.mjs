@@ -36,6 +36,7 @@ ${grammar}`;
 // terrain-following shadow. The mesh remains the sole collision source.
 export function landscape(source, inspect = false) {
   const result = compileGeometry(source, {
+    captureProjectionTargets: ['LAND'],
     heightMaps: { Course: { width: side, height: side, data: heights } },
   });
   if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
@@ -45,7 +46,9 @@ export function landscape(source, inspect = false) {
   } = result;
   const roles = new Set(['checkpoint', 'left', 'right', 'waypoint', 'recovery']);
   const gates = gatePoses(anchors.filter((a) => roles.has(a.name)));
-  const { tri, finish } = createTiles();
+  const land = result.projectionTargets.get('LAND')?.positions;
+  if (!land) throw Error('Course layout requires a LAND projection');
+  const { tri, finish } = createTiles(land);
   const point = (i) => [p[i], p[i + 1], p[i + 2]];
   const solids = [];
   const shadows = [];
@@ -71,5 +74,5 @@ export function landscape(source, inspect = false) {
     if (inspect && solid) solids.push([a, b, c]);
     if (inspect && weights[i + 1] === 2) shadows.push(a, b, c);
   }
-  return { ...finish(), gates, ...(inspect && { anchors, solids, shadows }) };
+  return { ...finish(), gates, ...(inspect && { anchors, solids, shadows, land }) };
 }

@@ -5,6 +5,29 @@
 
 ## Handover
 
+### Static scene startup — 2026-12-30
+
+- SPEC-1430 adds headless captureProjectionTargets and optional success
+  projectionTargets for reached, isolated time-zero meshes. See README.md.
+  The Dustline MDG spike now draws the LAND placement mesh. Explicit rule
+  calls stay independent. No version bump or publication.
+- Median partitioning preserves BVH layout and face order. Frame snapshots
+  for continuation are omitted when no body uses continuation. Unit
+  quaternions remain checked at transform boundaries.
+- Independent reviews passed. npm run check passed (1,552 passed, 21
+  skipped). npm run test:package passed including both browser scripts
+  and strict consumer types. All 25 Dustline CPU checks and native Chrome
+  desktop and touch checks passed. Packed data, anchors, solid triangles,
+  tile bounds, gates and shadows matched c19614b. Both indices matched
+  byte for byte. Local report in ../outputs/dustline-startup/startup.md.
+- Eight final alternating startup pairs showed a 5.36 s to 4.28 s median
+  reduction. Absolute load times varied substantially. If optimizing
+  further, profile geometry emission and allocations on a quiet machine.
+  No open verification issues. Keep unrelated surface-displacement and
+  transform-preparation spikes intact. Local commit only.
+
+## Historical handovers
+
 ### Dustline MDG edition — 2026-12-30
 
 - Ported the vehicle and scenery to editable MDG in spikes/vehicle-motion/mdg.
@@ -23,8 +46,6 @@
   separate LAND compilation and scenery placement first. No production API
   or package changes. Commit locally only. Leave unrelated surface-displacement
   and transform-preparation spikes untouched.
-
-## Historical handovers
 
 ### Indexed surface projection — 2026-12-30
 

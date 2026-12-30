@@ -11,6 +11,10 @@ updated: 2026-12-30
 
 ## Summary
 
+SPEC-1430 extends both headless compilers with optional
+`captureProjectionTargets` names and a success-only `projectionTargets`
+map of isolated time-zero geometry. Ordinary visible calls stay independent.
+
 SPEC-1420 adds indexed surface projection to MDG compilation. It uses existing geometry resources and adds no JavaScript methods.
 
 [SPEC-1410](1410-surface-queries.md) adds createSurfaceIndex and root
@@ -954,6 +958,8 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-30 — Specify opt-in reuse of reached projection geometry under SPEC-1430.
 
 - 2026-12-30 — Recorded SPEC-1420 projection target semantics for compilation.
 - 2026-12-30 — Verified headless anchors with npm run check and npm run test:package, including installed ESM, strict TypeScript and both browser scripts.

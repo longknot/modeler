@@ -23,12 +23,15 @@ rule PATCH {
   VERTEX {${dx} ${dz}} VERTEX {${dx}} VERTEX {${dz}}
 }`;
 
-export function emitTerrain(tile) {
+function compileTerrain() {
   const result = compileGeometry(terrainSource, {
     heightMaps: { Course: { width: side, height: side, data: heights } },
   });
   if (!result.ok) throw Error(result.diagnostics[0].message);
-  const p = result.geometry.positions;
+  return result.geometry.positions;
+}
+
+export function emitTerrain(tile, p = compileTerrain()) {
   // Restore the original tile and draw order. Each triangle has one vertex
   // off the cell diagonal. Rotate the emitted corners to start there.
   const order = new Uint32Array(p.length / 4);

@@ -19,7 +19,7 @@ import {
 import type { Vec3 } from '../camera/types.js';
 import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
-import { ProjectionTargets } from '../evaluator/projection.js';
+import { type ProjectionCapture, ProjectionTargets } from '../evaluator/projection.js';
 import type { NamedFrame } from '../evaluator/recording.js';
 import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
 import { BONE_CAP } from '../geometry/constants.js';
@@ -243,6 +243,7 @@ class ModelerViewImpl implements ModelerView {
     private readonly heightMaps: HeightMaps | undefined,
     loader: ManifoldLoader | undefined,
     private readonly uniforms = new Uniforms(),
+    readonly capture?: ProjectionCapture,
   ) {
     this.solidKernel = loader ? 'manifold' : 'native';
     this.solidOptions = loader ? { loadManifold: loader } : {};
@@ -327,7 +328,7 @@ class ModelerViewImpl implements ModelerView {
       meshes,
       ...(heightMaps && { heightMaps }),
     };
-    const projections = new ProjectionTargets(geometryOptions);
+    const projections = new ProjectionTargets(geometryOptions, this.capture);
     const evaluation = { params: this.params, seed: 0, t: 0, rng: this.rng, fonts, projections };
     const evaluate = () => evaluateForAnimation(lowered.document.scene, evaluation);
     const initial = evaluate();
@@ -1076,6 +1077,19 @@ function headless(options: CompileGeometryOptions) {
   const { params, loader } = compileOptions(options);
   if (options.time !== undefined && !Number.isFinite(options.time))
     failure('API-E004', 'seek time must be a finite number');
+  let capture: ProjectionCapture | undefined;
+  const requested = options.captureProjectionTargets;
+  if (requested !== undefined) {
+    if (!Array.isArray(requested)) failure('API-E004', 'Expected projection target names');
+    const names = new Set<string>();
+    for (let i = 0; i < requested.length; i++) {
+      const name = Object.hasOwn(requested, i) ? requested[i] : undefined;
+      if (typeof name !== 'string' || name.length === 0)
+        failure('API-E004', 'Expected a nonempty projection target name');
+      names.add(name);
+    }
+    capture = { names, targets: new Map() };
+  }
   return new ModelerViewImpl(
     null,
     params,
@@ -1086,17 +1100,25 @@ function headless(options: CompileGeometryOptions) {
     options.meshes ?? {},
     options.heightMaps,
     loader,
+    undefined,
+    capture,
   );
 }
 
 function sample(
-  view: ModelerView,
+  view: ModelerViewImpl,
   result: CompileResult,
   time: number | undefined,
 ): CompileGeometryResult {
   if (!result.ok) return { ...result, geometry: null, anchors: null };
   if (time !== undefined && time !== 0) view.seek(time);
-  return { ok: true, geometry: view.getGeometry(), anchors: view.getAnchors(), diagnostics: [] };
+  return {
+    ok: true,
+    geometry: view.getGeometry(),
+    anchors: view.getAnchors(),
+    ...(view.capture && { projectionTargets: view.capture.targets }),
+    diagnostics: [],
+  };
 }
 
 function compileError(error: unknown): CompileGeometryResult {
@@ -1114,7 +1136,7 @@ export function compileGeometry(
   source: string,
   options: CompileGeometryOptions = {},
 ): CompileGeometryResult {
-  let view: ModelerView | undefined;
+  let view: ModelerViewImpl | undefined;
   try {
     view = headless(options);
     return sample(view, view.compile(source), options.time);
@@ -1130,7 +1152,7 @@ export async function compileGeometryAsync(
   source: string,
   options: CompileGeometryOptions = {},
 ): Promise<CompileGeometryResult> {
-  let view: ModelerView | undefined;
+  let view: ModelerViewImpl | undefined;
   try {
     view = headless(options);
     const time = options.time;

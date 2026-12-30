@@ -50,6 +50,7 @@ import {
   freezeFrame,
   replaceFrame,
   rootFrame,
+  shapeContains,
 } from './frame.js';
 import type { MutableFrame } from './frame.js';
 import { ProjectionTargets, projectSite } from './projection.js';
@@ -292,7 +293,15 @@ function profileResolver(profiles: ProfileContext, source: (name: string) => Lin
   return resolve;
 }
 
+// Shared by the geometry, camera, light and profile passes of one evaluation.
+function hasContinuations(scene: SceneDef) {
+  const seen = new Set<Shape>();
+  const marked = (item: ShapeItem) => item.kind !== 'transform' && !!item.continuation;
+  return scene.rules.some((rule) => shapeContains(rule.body, marked, seen));
+}
+
 class ProfileContext {
+  needsContinuation?: boolean;
   readonly operations: ReadonlyMap<string, ProfileOperation> | undefined;
   readonly solids?: ReadonlySet<string>;
   constructor(scene: SceneDef) {
@@ -322,6 +331,7 @@ class EvalState {
   private profileContours: { points: LineProfilePoint[]; closed: boolean }[] = [];
   private inContour = false;
   private lastFrame: MutableFrame | null = null;
+  private readonly needsContinuation: boolean;
   private sequenceDepth = 0;
   private warpMode: 'rail' | 'body' | null = null;
   private uvrect: readonly [number, number, number, number] | null = null;
@@ -385,6 +395,9 @@ class EvalState {
         if (typeof name === 'string') this.isosurfaces.add(name);
       }
     }
+    // Only continuation markers can consume the last frame. Check nested
+    // bodies as well as rule entries, including track and repeat commands.
+    this.needsContinuation = profiles.needsContinuation ??= hasContinuations(scene);
     this.pathIdsEnabled =
       mode === 'geometry' &&
       ((scene.settings.linerule !== null && scene.settings.linerule !== undefined) ||
@@ -1134,7 +1147,7 @@ class EvalState {
   }
 
   private remember(frame: MutableFrame): void {
-    this.lastFrame = cloneFrame(frame);
+    if (this.needsContinuation) this.lastFrame = cloneFrame(frame);
   }
 
   private adoptContinuation(item: ShapeItem, frame: MutableFrame): void {

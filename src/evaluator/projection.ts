@@ -1,16 +1,24 @@
 import { ModelerError } from '../api/errors.js';
 import { type SurfaceIndex, createSurfaceIndex } from '../api/surface.js';
-import { type GeometryOptions, buildGeometry } from '../geometry/index.js';
+import { type GeometryBuffers, type GeometryOptions, buildGeometry } from '../geometry/index.js';
 import { initialized } from '../geometry/solids/manifold.js';
 import type { CommandStream, SurfaceProjection } from '../ir/index.js';
 import { fail } from './errors.js';
 import type { MutableFrame } from './frame.js';
 
+export interface ProjectionCapture {
+  readonly names: ReadonlySet<string>;
+  readonly targets: Map<string, GeometryBuffers>;
+}
+
 /** One compilation owns these detached, time-zero triangle indices. */
 export class ProjectionTargets {
   private readonly indices = new Map<string, SurfaceIndex>();
 
-  constructor(private readonly geometry: GeometryOptions) {}
+  constructor(
+    private readonly geometry: GeometryOptions,
+    private readonly capture?: ProjectionCapture,
+  ) {}
 
   resolve(target: string, evaluate: () => CommandStream): SurfaceIndex {
     const cached = this.indices.get(target);
@@ -26,6 +34,9 @@ export class ProjectionTargets {
     }
     const index = createSurfaceIndex(result.buffers);
     this.indices.set(target, index);
+    // The index owns its position copy. Transfer the isolated build to the
+    // headless result only for requested targets, without another mesh build.
+    if (this.capture?.names.has(target)) this.capture.targets.set(target, result.buffers);
     return index;
   }
 }

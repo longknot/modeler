@@ -245,7 +245,7 @@ it('[EVAL-R040] projects onto displaced CPU geometry and reports missing maps', 
   });
 });
 
-it('[EVAL-R040] solid targets obey cold and warm kernel semantics without re-resolving imports', async () => {
+it('[EVAL-R040] [API-R078] solid targets obey cold and warm kernel semantics without re-resolving imports', async () => {
   const source = `startshape DROP
 rule DROP * P : project(CUT,0,0,-1) { ANCHOR["hit"] {} }
 rule P { FRAME {x -.5 z 3} }
@@ -262,7 +262,14 @@ rule Q { VERTEX {x -1 y -1} VERTEX {x -1 y 1} VERTEX {x 1 y 1} VERTEX {x 1 y -1}
     diagnostics: [{ code: 'API-E008' }],
   });
   expect(loadManifold).not.toHaveBeenCalled();
-  const result = await compileGeometryAsync('import "kit" as K\nstartshape K.DROP', options);
+  const names = ['K.CUT'];
+  const pending = compileGeometryAsync('import "kit" as K\nstartshape K.DROP', {
+    ...options,
+    captureProjectionTargets: names,
+  });
+  names.length = 0;
+  const result = await pending;
+  expect(result.ok && result.projectionTargets?.get('K.CUT')?.positions.length).toBeGreaterThan(0);
   expect(result.diagnostics).toEqual([]);
   expect(result.anchors?.[0]?.position).toEqual([-0.5, 0, 1]);
   expect(resolve).toHaveBeenCalledTimes(1);
@@ -270,7 +277,7 @@ rule Q { VERTEX {x -1 y -1} VERTEX {x -1 y 1} VERTEX {x 1 y 1} VERTEX {x 1 y -1}
   expect(positions(source, options)).toEqual([[-0.5, 0, 1]]);
 });
 
-it('[EVAL-R035] [EVAL-R038] dynamic sites move on a fixed time-zero surface through repeated seeks', () => {
+it('[EVAL-R035] [EVAL-R038] [API-R078] dynamic sites move on a fixed time-zero surface through repeated seeks', () => {
   const text = `startshape WORLD
 rule WORLD : MOVE dynamic { DROP {} }
 rule MOVE fps 1 { FRAME {} FRAME {x .25} }
@@ -278,6 +285,9 @@ rule RISE fps 1 { FRAME {} FRAME {y 2} }
 ${simple.replace('startshape DROP', '').replace('rule LAND {', 'rule LAND : RISE {').replace('ANCHOR["base"] {}', 'TILE["base"] {}')}`;
   const view = createModeler({ backend: fakeBackend() });
   try {
+    const sample = compileGeometry(text, { time: 1, captureProjectionTargets: ['LAND'] });
+    expect(sample.ok && sample.projectionTargets?.get('LAND')?.positions[1]).toBe(1);
+    expect(sample.anchors?.[0]?.position).toEqual([0.25, 1, 0]);
     expect(view.compile(text).diagnostics).toEqual([]);
     for (const t of [0, 0.5, 1, 0.5, 0]) {
       view.seek(t);
@@ -317,4 +327,69 @@ ${tile}`;
     [0, 0.5, 0],
     [0.25, 0.5, 0],
   ]);
+});
+
+it('[API-R078] captures reached targets in resolution order without rebuilding them', async () => {
+  const source = `startshape WORLD
+rule WORLD dynamic { DROP {} DROP {} EMPTY {} OTHER {} }
+rule EMPTY * P : project(VOID) {}
+rule VOID {}
+rule OTHER * P : project(TILE) {}
+${simple.replace('startshape DROP', '')}`;
+  const spy = vi.spyOn(surfaces, 'createSurfaceIndex');
+  try {
+    const names = ['VOID', 'LAND', 'MISSING', 'LAND'];
+    const r = compileGeometry(source, { captureProjectionTargets: names, time: 1 });
+    if (!r.ok) throw Error(JSON.stringify(r.diagnostics));
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect([...(r.projectionTargets?.keys() ?? [])]).toEqual(['LAND', 'VOID']);
+    expect(r.projectionTargets?.get('LAND')).toBe(spy.mock.calls[0]?.[0]);
+    expect(r.projectionTargets?.get('LAND')?.positions).toEqual(
+      compileGeometry(simple.replace('startshape DROP', 'startshape LAND')).geometry?.positions,
+    );
+    expect(r.projectionTargets?.get('VOID')?.positions).toHaveLength(0);
+    expect(r.geometry.positions).toHaveLength(0);
+    const asyncResult = await compileGeometryAsync('import "a" as K\nstartshape K.DROP', {
+      resolver: { resolve: () => simple },
+      captureProjectionTargets: ['K.LAND'],
+    });
+    expect(asyncResult.ok && asyncResult.projectionTargets?.get('K.LAND')?.positions[1]).toBe(1);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it('[API-R079] isolates and validates capture with no partial output', async () => {
+  expect(compileGeometry(simple)).not.toHaveProperty('projectionTargets');
+  expect(compileGeometry(simple, { captureProjectionTargets: [] })).toHaveProperty(
+    'projectionTargets',
+    new Map(),
+  );
+  const hole = Object.setPrototypeOf(new Array(1), ['LAND']);
+  for (const value of [null, 1, 'LAND', [''], ['LAND', 9], new Array(1), hole]) {
+    const r = compileGeometry(simple, { captureProjectionTargets: value as string[] });
+    expect(r).toMatchObject({
+      ok: false,
+      geometry: null,
+      anchors: null,
+      diagnostics: [{ code: 'API-E004' }],
+    });
+    expect(r).not.toHaveProperty('projectionTargets');
+  }
+  const opts = { captureProjectionTargets: ['LAND'] };
+  const failed = await compileGeometryAsync(
+    simple.replace('ANCHOR["base"] {}', 'MISSING {}'),
+    opts,
+  );
+  expect(failed.ok).toBe(false);
+  expect(failed).not.toHaveProperty('projectionTargets');
+  const visible = simple.replace('ANCHOR["base"] {}', 'TILE {}');
+  const r = compileGeometry(visible, opts);
+  if (!r.ok) throw Error('capture failed');
+  const land = r.projectionTargets?.get('LAND');
+  if (!land) throw Error('missing target');
+  land.positions.fill(42);
+  expect(r.geometry.positions[1]).toBe(1);
+  const next = compileGeometry(visible, opts);
+  expect(next.ok && next.projectionTargets?.get('LAND')?.positions[1]).toBe(1);
 });
