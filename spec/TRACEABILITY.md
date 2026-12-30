@@ -847,3 +847,7 @@
 | RND-R247 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
 | RND-R248 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
 | RND-R249 | 1340-sunshift.md | Verified | webapp | External ownership; not audited |
+| RND-R250 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R251 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R252 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |
+| RND-R253 | 1380-webgpu-triangle-materials.md | Verified | modeler-v2 | `modeler-v2/test/conformance/webgpu/backend.test.ts` |

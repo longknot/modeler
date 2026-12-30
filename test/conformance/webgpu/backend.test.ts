@@ -724,3 +724,193 @@ it('[RND-R222] keeps full untextured WebGPU draws distinct from shadow caster ra
   expect(e.beginRenderPass.mock.results[0]?.value.draw).toHaveBeenCalledWith(6);
   b.dispose();
 });
+
+function lookupDevice() {
+  const e = environment();
+  Object.assign(e.device.limits, {
+    maxStorageBuffersPerShaderStage: 3,
+    maxBindGroups: 4,
+    maxVertexBuffers: 8,
+    maxBindGroupsPlusVertexBuffers: 24,
+  });
+  Object.assign(e.device, {
+    createBindGroupLayout: vi.fn(() => ({})),
+    createPipelineLayout: vi.fn(() => ({})),
+    createSampler: vi.fn(() => ({})),
+  });
+  Object.assign(e.device.queue, { writeTexture: vi.fn() });
+  return e;
+}
+
+const surface = {
+  model: 'surface-v1',
+  baseColor: [0.5, 0.25, 1],
+  emission: [1.5, 0.75, 0.5],
+  reflectivity: 0.25,
+  metallicity: 0.5,
+  glossiness: 0.75,
+  transmission: 0.125,
+  ior: 1.75,
+} as const;
+function paintedPart(ids = [0, 0xffffffff, 0], count = 1) {
+  return {
+    ...geometryBuffers(ids.length * 3),
+    materialIds: Uint32Array.from(ids),
+    materials: Array.from({ length: count }, () => surface),
+  };
+}
+
+it('[RND-R250] selects the smaller valid representation independently per part', async () => {
+  for (const [limits, expected] of [
+    [{}, [5, 6, 5]],
+    [{ maxStorageBuffersPerShaderStage: 2 }, [6, 6, 5]],
+    [{ maxStorageBuffersInVertexStage: 2 }, [6, 6, 5]],
+    [{ maxBindGroups: 1 }, [6, 6, 5]],
+    [{ maxBindGroupsPlusVertexBuffers: 6 }, [6, 6, 5]],
+    [{ maxStorageBufferBindingSize: 80 }, [6, 6, 5]],
+  ] as const) {
+    const e = lookupDevice();
+    Object.assign(e.device.limits, limits);
+    const b = await createWebGPUBackend(e.canvas);
+    b.uploadParts?.([paintedPart([0]), paintedPart([0], 4), geometryBuffers()]);
+    b.render(frame());
+    const calls = e.beginRenderPass.mock.results[0]?.value.setVertexBuffer.mock.calls;
+    expect(calls.map(([i]: [number]) => i)).toEqual(
+      expected.flatMap((n) => Array.from({ length: n }, (_, i) => i)),
+    );
+    b.dispose();
+  }
+});
+
+it('[RND-R250] retains the ordinary studio pipeline on optional pipeline failure', async () => {
+  const e = lookupDevice();
+  const build = e.device.createRenderPipelineAsync.getMockImplementation();
+  e.device.createRenderPipelineAsync.mockImplementation(async (desc) => {
+    if (desc.label === 'triangle-materials') throw Error('unavailable');
+    if (!build) throw Error('missing mock');
+    return build(desc);
+  });
+  const b = await createWebGPUBackend(e.canvas);
+  expect(
+    e.device.createRenderPipelineAsync.mock.calls.some(([d]) => d.label === 'triangle-materials'),
+  ).toBe(true);
+  b.upload(paintedPart());
+  b.render(frame());
+  expect(e.beginRenderPass.mock.results[0]?.value.setVertexBuffer).toHaveBeenCalledTimes(6);
+  b.dispose();
+});
+
+it('[RND-R251] uploads the original uint32 IDs and exact legacy and explicit rows once', async () => {
+  const e = lookupDevice();
+  const b = await createWebGPUBackend(e.canvas);
+  const g = paintedPart([1, 0xffffffff, 0], 2);
+  const other = {
+    ...surface,
+    ior: 1.25,
+    displacement: {
+      image: 'Relief',
+      amplitude: 1,
+      midpoint: 0.5,
+      subdivision: 1,
+      interpolation: 'linear' as const,
+    },
+  };
+  const data = { ...g, materials: [surface, other] };
+  data.bones[0] = 65535;
+  const before = e.device.createBuffer.mock.calls.length;
+  b.upload(data);
+  const buffers = e.device.createBuffer.mock.calls.slice(before);
+  expect(buffers.map(([d]) => d.size)).toEqual([144, 108, 144, 144, 36, 144, 12]);
+  const writes = e.device.queue.writeBuffer.mock.calls.slice(-7);
+  const bytes = (idx: number) => writes[idx]?.[2] as ArrayBuffer;
+  expect(new Uint32Array(bytes(4))[0]).toBe(65535);
+  expect(new Uint32Array(bytes(6))).toEqual(data.materialIds);
+  const table = new Float32Array(bytes(5));
+  expect(table.slice(0, 12)).toEqual(Float32Array.of(0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1.5, 0));
+  expect(table.slice(12, 24)).toEqual(
+    Float32Array.of(0.5, 0.25, 1, 0.25, 1.5, 0.75, 0.5, 0.5, 0.75, 0.125, 1.75, 1),
+  );
+  expect(table[34]).toBe(1.25);
+  const { mappedMaterialVertices } = await import('../../../src/render/webgpu-environment.js');
+  const expected = mappedMaterialVertices(data);
+  for (const [i, id] of data.materialIds.entries()) {
+    const k = ((id + 1) >>> 0) * 12;
+    expect(table.slice(k, k + 12)).toEqual(expected.slice(i * 36, i * 36 + 12));
+  }
+  b.upload(data);
+  expect(e.device.createBuffer.mock.calls.length - before).toBe(7);
+  b.dispose();
+});
+
+it('[RND-R252] binds distinct lookup tables after textures in ordered multipart draws and capture', async () => {
+  const e = lookupDevice();
+  const b = await createWebGPUBackend(e.canvas, {
+    materialPreview: true,
+    images: { Tile: { width: 1, height: 1, data: Uint8Array.of(255, 0, 0, 255) } },
+  });
+  const tile = {
+    ...surface,
+    texture: 'Tile',
+    textureFilter: 'linear',
+    textureWrap: 'repeat',
+    uvScale: [1, 1],
+    uvOffset: [0, 0],
+  } as const;
+  const a = { ...paintedPart(), materials: [tile] };
+  const c = paintedPart();
+  b.uploadParts?.([a, c, a]);
+  b.render(frame());
+  await b.capturePixels(3, 3);
+  for (const index of [0, 2]) {
+    const pass = e.beginRenderPass.mock.results[index]?.value;
+    const groups = pass.setBindGroup.mock.calls.filter(([i]: [number]) => i === 2);
+    expect(groups).toHaveLength(3);
+    expect(groups[0]?.[1]).toBe(groups[2]?.[1]);
+    expect(groups[0]?.[1]).not.toBe(groups[1]?.[1]);
+    expect(pass.draw.mock.calls.map((args: number[]) => args[2])).toEqual([0, 3, 6, 0, 0, 3, 6]);
+    expect(pass.setVertexBuffer).toHaveBeenCalledTimes(15);
+  }
+  b.dispose();
+});
+
+it('[RND-R253] rolls back partial storage uploads, reuses parts and releases each buffer once', async () => {
+  const e = lookupDevice();
+  const b = await createWebGPUBackend(e.canvas);
+  const a = paintedPart();
+  b.upload(a);
+  b.render(frame());
+  const lookupBinding = (pass: number) =>
+    e.beginRenderPass.mock.results[pass]?.value.setBindGroup.mock.calls.find(
+      ([index]: [number]) => index === 1,
+    )?.[1];
+  const binding = lookupBinding(0);
+  expect(binding).toBeDefined();
+  const lastPair = () => e.device.createBuffer.mock.results.slice(-2).map((r) => r.value);
+  const accepted = lastPair();
+  const start = e.resources.length;
+  e.device.createBindGroup.mockImplementationOnce(() => {
+    throw Error('rejected group');
+  });
+  expect(() => b.upload(paintedPart([0]))).toThrowError(
+    expect.objectContaining({ code: 'RND-E008' }),
+  );
+  expect(e.resources.slice(start)).toHaveLength(7);
+  for (const r of e.resources.slice(start)) expect(r.destroy).toHaveBeenCalledOnce();
+  for (const r of accepted) expect(r.destroy).not.toHaveBeenCalled();
+  await b.capturePixels(2, 2);
+  expect(lookupBinding(2)).toBe(binding);
+  b.uploadParts?.([a]);
+  for (const r of accepted) expect(r.destroy).toHaveBeenCalledOnce();
+  const retained = lastPair();
+  const n = e.resources.length;
+  b.uploadParts?.([a, a]);
+  expect(e.resources).toHaveLength(n);
+  b.upload(paintedPart([0]));
+  for (const r of retained) expect(r.destroy).toHaveBeenCalledOnce();
+  const active = lastPair();
+  e.lose({});
+  await Promise.resolve();
+  for (const r of active) expect(r.destroy).toHaveBeenCalledOnce();
+  b.dispose();
+  for (const r of e.resources) expect(r.destroy).toHaveBeenCalledOnce();
+});

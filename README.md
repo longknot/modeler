@@ -578,6 +578,15 @@ Without a panorama, the preview uses studio lighting to approximate metal,
 gloss, emission and transmission. Glass keeps the authored vertex alpha.
 Use path tracing for reflections of other objects and refracted geometry.
 
+### WebGPU studio geometry memory
+
+For built-in studio materials, WebGPU can look up the material by triangle.
+Each eligible part keeps the 64-byte base vertex streams and adds one 32-bit
+ID per triangle plus 48 bytes per material and one legacy row. This replaces
+48 extra bytes per vertex. Selection is automatic when the buffers fit device
+limits and save memory. The original layout remains available for other
+parts, HDR lighting and custom surface hooks. No MDG changes are needed.
+
 ### Inspect displacement metadata
 
 A material can describe a height map for CPU consumers. This release stores

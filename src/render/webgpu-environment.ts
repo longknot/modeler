@@ -2,6 +2,7 @@ import type { GeometryBuffers } from '../geometry/types.js';
 import { LEGACY_MATERIAL_ID } from '../materials/index.js';
 import { inverse } from './projection.js';
 import { RenderError, type RenderFrame } from './types.js';
+import { writeMaterial } from './webgpu-materials.js';
 
 function bounded(array: ArrayLike<number>): void {
   for (let i = 0; i < array.length; i++)
@@ -31,21 +32,7 @@ export function mappedMaterialVertices(geometry: GeometryBuffers): Float32Array 
   for (let vertex = 0; vertex < geometry.bones.length; vertex++) {
     const id = geometry.materialIds?.[Math.floor(vertex / 3)] ?? LEGACY_MATERIAL_ID;
     const material = id === LEGACY_MATERIAL_ID ? undefined : geometry.materials?.[id];
-    result.set(
-      material
-        ? [
-            ...material.baseColor,
-            material.reflectivity,
-            ...material.emission,
-            material.metallicity,
-            material.glossiness,
-            material.transmission,
-            material.ior,
-            1,
-          ]
-        : [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1.5, 0],
-      vertex * 12,
-    );
+    writeMaterial(result, vertex * 12, material);
   }
   return result;
 }

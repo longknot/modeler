@@ -34,6 +34,12 @@ import {
   validateMappedGeometry,
 } from './webgpu-environment.js';
 import {
+  type TrianglePipeline,
+  canBindTriangleMaterials,
+  triangleMaterials,
+  trianglePipeline,
+} from './webgpu-materials.js';
+import {
   DEFAULT_WEBGPU_SHADER,
   MATERIAL_WEBGPU_SHADER,
   PRESENT_SHADER,
@@ -167,6 +173,8 @@ class WebGPUBackend implements DescribedRenderBackend {
   private disposed = false;
   private readonly resources = new Set<Resource>();
   private buffers: GPUBuffer[] = [];
+  private trianglePipeline: TrianglePipeline | undefined;
+  private triangleBinding: { group: GPUBindGroup; table: GPUBuffer; ids: GPUBuffer } | undefined;
   private usePreview = false;
   private geometry: GeometryBuffers | null = null;
   private parts: readonly WebGPUBackend[] | null = null;
@@ -191,6 +199,7 @@ class WebGPUBackend implements DescribedRenderBackend {
   private environmentTextures: GPUTexture[] = [];
   private readonly onError = (): void => {
     this.available = false;
+    this.clearTriangleBinding();
     this.clearParts();
     this.texturePlan?.dispose();
     this.textures?.dispose();
@@ -260,7 +269,15 @@ class WebGPUBackend implements DescribedRenderBackend {
         );
       }
     }
-    if (this.environment || this.textures || this.shadows) {
+    const groups: GPUBindGroupLayout[] = [];
+    const lookup =
+      preview &&
+      !surfaceShader &&
+      canBindTriangleMaterials(
+        device.limits,
+        2 + Number(!!this.textures) + Number(!!this.effects?.sceneLayout),
+      );
+    if (this.environment || this.textures || this.shadows || lookup) {
       const environmentBindings: GPUBindGroupLayoutEntry[] = this.environment
         ? [
             { binding: 2, visibility: 2, texture: { sampleType: 'uint', viewDimension: '2d' } },
@@ -271,28 +288,32 @@ class WebGPUBackend implements DescribedRenderBackend {
             },
           ]
         : [];
-      layout = device.createPipelineLayout({
-        bindGroupLayouts: [
-          device.createBindGroupLayout({
-            entries: [
-              { binding: 0, visibility: 1 | 2, buffer: { type: 'uniform' } },
-              { binding: 1, visibility: 1, buffer: { type: 'read-only-storage' } },
-              ...environmentBindings,
-              ...(this.shadows?.layout ?? []),
-            ],
-          }),
-          ...(this.textures ? [this.textures.layout] : []),
-          ...(this.effects?.sceneLayout ? [this.effects.sceneLayout] : []),
-        ],
-      });
+      groups.push(
+        device.createBindGroupLayout({
+          entries: [
+            { binding: 0, visibility: 1 | 2, buffer: { type: 'uniform' } },
+            { binding: 1, visibility: 1, buffer: { type: 'read-only-storage' } },
+            ...environmentBindings,
+            ...(this.shadows?.layout ?? []),
+          ],
+        }),
+        ...(this.textures ? [this.textures.layout] : []),
+        ...(this.effects?.sceneLayout ? [this.effects.sceneLayout] : []),
+      );
+      layout = device.createPipelineLayout({ bindGroupLayouts: groups });
     }
     const module = device.createShaderModule({ code: shader });
     await checkModule(module);
     try {
       await this.effects?.initialize(this.sampleCount > 1);
-      const scenePipeline = (module: GPUShaderModule, materials: boolean) =>
+      const scenePipeline = (
+        module: GPUShaderModule,
+        materials: boolean,
+        triangleLayout?: GPUPipelineLayout,
+      ) =>
         device.createRenderPipelineAsync({
-          layout,
+          ...(triangleLayout ? { label: 'triangle-materials' } : {}),
+          layout: triangleLayout ?? layout,
           multisample: { count: this.sampleCount },
           vertex: {
             module,
@@ -341,23 +362,31 @@ class WebGPUBackend implements DescribedRenderBackend {
       // Keep ordinary models on the five-buffer path, including legacy parts
       // in an assembly with explicit materials on other parts.
       if (preview) {
-        const studio = device.createShaderModule({
-          code:
-            profile || surfaceShader || sceneEffects
-              ? phongShader(
-                  true,
-                  !!this.textures,
-                  profile?.mode,
-                  surfaceShader,
-                  sceneEffects,
-                  surfaceInputs,
-                )
-              : this.textures
-                ? TEXTURED_STUDIO_SHADER
-                : MATERIAL_WEBGPU_SHADER,
-        });
+        const studioModule = (group?: number) =>
+          device.createShaderModule({
+            code:
+              profile || surfaceShader || sceneEffects || group !== undefined
+                ? phongShader(
+                    true,
+                    !!this.textures,
+                    profile?.mode,
+                    surfaceShader,
+                    sceneEffects,
+                    surfaceInputs,
+                    group,
+                  )
+                : this.textures
+                  ? TEXTURED_STUDIO_SHADER
+                  : MATERIAL_WEBGPU_SHADER,
+          });
+        const studio = studioModule();
         if (surfaceShader || sceneEffects) await checkModule(studio);
         this.previewPipeline = await scenePipeline(studio, true);
+        if (lookup) {
+          this.trianglePipeline = await trianglePipeline(device, groups, (layout, group) =>
+            scenePipeline(studioModule(group), false, layout),
+          );
+        }
       }
       if (this.environment)
         this.background = await device.createRenderPipelineAsync({
@@ -490,27 +519,45 @@ class WebGPUBackend implements DescribedRenderBackend {
     const visible = this.textures ? () => [] : plainVisibility(snapshot, this.cull);
     const texturePlan = this.textures?.prepare(snapshot);
     const created: GPUBuffer[] = [];
+    let binding: typeof this.triangleBinding;
+    const uploadBuffer = (data: Float32Array | Uint32Array, usage: number) => {
+      if (data.byteLength > this.device.limits.maxBufferSize)
+        throw new Error('Geometry buffer exceeds device limit');
+      const buffer = this.buffer(Math.max(4, data.byteLength), usage | BUFFER.COPY_DST);
+      created.push(buffer);
+      if (data.byteLength)
+        this.device.queue.writeBuffer(
+          buffer,
+          0,
+          data.buffer as ArrayBuffer,
+          data.byteOffset,
+          data.byteLength,
+        );
+      return buffer;
+    };
+    let vertices: GPUBuffer[];
     try {
-      for (const data of [
+      const lookup = usePreview ? this.trianglePipeline : undefined;
+      const data = lookup ? triangleMaterials(snapshot, this.device.limits) : undefined;
+      vertices = [
         snapshot.positions,
         snapshot.normals,
         snapshot.colors,
         snapshot.weights,
         Uint32Array.from(snapshot.bones),
-        ...(this.environment || usePreview ? [mappedMaterialVertices(snapshot)] : []),
-      ]) {
-        if (data.byteLength > this.device.limits.maxBufferSize)
-          throw new Error('Vertex buffer exceeds device limit');
-        const buffer = this.buffer(Math.max(4, data.byteLength), BUFFER.VERTEX | BUFFER.COPY_DST);
-        created.push(buffer);
-        if (data.byteLength)
-          this.device.queue.writeBuffer(
-            buffer,
-            0,
-            data.buffer as ArrayBuffer,
-            data.byteOffset,
-            data.byteLength,
-          );
+        ...(this.environment || (usePreview && !data) ? [mappedMaterialVertices(snapshot)] : []),
+      ].map((array) => uploadBuffer(array, BUFFER.VERTEX));
+      if (lookup && data) {
+        const table = uploadBuffer(data.table, BUFFER.STORAGE);
+        const ids = uploadBuffer(data.materialIds, BUFFER.STORAGE);
+        const group = this.device.createBindGroup({
+          layout: lookup.layout,
+          entries: [
+            { binding: 0, resource: { buffer: table } },
+            { binding: 1, resource: { buffer: ids } },
+          ],
+        });
+        binding = { table, ids, group };
       }
     } catch (error) {
       texturePlan?.dispose();
@@ -519,7 +566,9 @@ class WebGPUBackend implements DescribedRenderBackend {
     }
     for (const buffer of this.buffers) this.release(buffer);
     this.clearParts();
-    this.buffers = created;
+    this.clearTriangleBinding();
+    this.triangleBinding = binding;
+    this.buffers = vertices;
     this.usePreview = usePreview;
     this.texturePlan?.dispose();
     this.texturePlan = texturePlan;
@@ -550,6 +599,7 @@ class WebGPUBackend implements DescribedRenderBackend {
           part.pipeline = this.pipeline;
           part.previewPipeline = this.previewPipeline;
           part.previewGroup = this.previewGroup;
+          part.trianglePipeline = this.trianglePipeline;
           part.group = this.group;
           part.uniformBytes = this.uniformBytes;
           part.uniform = this.uniform;
@@ -568,6 +618,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     this.texturePlan?.dispose();
     this.texturePlan = undefined;
     this.visible = () => [];
+    this.clearTriangleBinding();
     this.partSources = next;
     this.parts = parts.map((source) => next.get(source) as WebGPUBackend);
     for (const buffer of this.buffers) this.release(buffer);
@@ -575,6 +626,12 @@ class WebGPUBackend implements DescribedRenderBackend {
     this.geometry = null;
   }
 
+  private clearTriangleBinding(): void {
+    if (!this.triangleBinding) return;
+    this.release(this.triangleBinding.table);
+    this.release(this.triangleBinding.ids);
+    this.triangleBinding = undefined;
+  }
   private clearParts(): void {
     for (const part of this.partSources.values()) part.dispose();
     this.partSources.clear();
@@ -668,6 +725,7 @@ class WebGPUBackend implements DescribedRenderBackend {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.clearTriangleBinding();
     this.clearParts();
     this.texturePlan?.dispose();
     this.texturePlan = undefined;
@@ -905,7 +963,10 @@ class WebGPUBackend implements DescribedRenderBackend {
         pass.draw(3);
       }
       if (this.previewPipeline && this.previewGroup && this.usePreview) {
-        pass.setPipeline(this.previewPipeline);
+        if (this.triangleBinding && this.trianglePipeline) {
+          pass.setPipeline(this.trianglePipeline.pipeline);
+          pass.setBindGroup(this.trianglePipeline.group, this.triangleBinding.group);
+        } else pass.setPipeline(this.previewPipeline);
         pass.setBindGroup(0, reflection?.group ?? this.previewGroup);
       } else {
         pass.setPipeline(this.pipeline);

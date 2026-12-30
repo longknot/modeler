@@ -5,6 +5,27 @@
 
 ## Handover
 
+### WebGPU studio per-triangle materials — 2026-12-30
+
+- SPEC-1380 is verified. Eligible studio parts use original Uint32 triangle
+  IDs and a Float32 material table in the vertex shader. Preserve the
+  expanded pipeline for small or sparse parts without savings, limited
+  devices, failed optional pipeline setup and user surface hooks. Legacy
+  studio geometry retains its five vertex streams.
+- Independent reviews and npm run check passed (1,514 passed, 21 skipped).
+  scripts/triangle-materials-browser.mjs matched 12 captures per device on
+  NVIDIA and SwiftShader. Native shadow, effect, hook and HDR checks passed.
+  The production renderer allocated 7,814,016 geometry bytes for Foundry
+  and 17,618,240 for the Dustline grid, saving 41.7% in each case.
+- No API or package version change. HDR and image-only mapped raster still
+  use expanded material vertices. Evaluate that profile separately before
+  changing SPEC-0650. The historical benchmark predates the shared row
+  writer, so measure again before using its CPU numbers for new comparisons.
+  Preserve unrelated untracked surface-displacement and transform-preparation
+  spikes.
+
+## Historical handovers
+
 ### WebGPU material layout experiment — 2026-12-30
 
 - Verified WGM-S001–003 in spikes/webgpu-materials. Compared the existing
@@ -23,8 +44,6 @@
   before amending production specs. Check textured, multipart and HDR
   integration separately. Preserve unrelated untracked surface-displacement
   and transform-preparation spikes.
-
-## Historical handovers
 
 ### Dustline camera migration — 2026-12-30
 

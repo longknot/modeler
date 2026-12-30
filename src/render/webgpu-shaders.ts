@@ -13,7 +13,12 @@ export function phongShader(
   surfaceShader?: string,
   effects?: RasterEffects,
   surfaceInputs = false,
+  triangleGroup?: number,
 ) {
+  const lookup = triangleGroup !== undefined;
+  const materialInput = lookup
+    ? ', @builtin(vertex_index) vertexIndex:u32'
+    : ', @location(5) base:vec4<f32>, @location(6) emission:vec4<f32>, @location(7) surface:vec4<f32>';
   const contact = mode === 'contact' ? 'contactFactor(vertex.world)*' : '';
   return `
 ${receiveWGSL(mode)}
@@ -24,6 +29,14 @@ struct State {
 }
 @group(0) @binding(0) var<uniform> state: State;
 @group(0) @binding(1) var<storage,read> bones:array<mat4x4<f32>>;
+${
+  lookup
+    ? `
+struct MaterialRow { base:vec4<f32>, emission:vec4<f32>, surface:vec4<f32> }
+@group(${triangleGroup}) @binding(0) var<storage,read> materialRows:array<MaterialRow>;
+@group(${triangleGroup}) @binding(1) var<storage,read> materialIds:array<u32>;`
+    : ''
+}
 struct Vertex {
   @builtin(position) position: vec4<f32>,
   @location(0) normal: vec3<f32>, @location(1) world: vec3<f32>,
@@ -32,7 +45,7 @@ struct Vertex {
 }
 @vertex fn vs(@location(0) position: vec4<f32>, @location(1) normal: vec3<f32>,
  @location(2) color: vec4<f32>, @location(3) weight: vec4<f32>, @location(4) boneIndex:u32
- ${materials ? ', @location(5) base:vec4<f32>, @location(6) emission:vec4<f32>, @location(7) surface:vec4<f32>' : ''}) -> Vertex {
+ ${materials ? materialInput : ''}) -> Vertex {
   let bone = bones[boneIndex];
   let world = bone * position;
   var clip = state.projection * world;
@@ -41,6 +54,14 @@ struct Vertex {
   result.position=clip; result.world=world.xyz;
   result.normal=mat3x3<f32>(bone[0].xyz,bone[1].xyz,bone[2].xyz)*normal;
   result.color=color; result.weight=weight;
+  ${
+    lookup
+      ? `
+  // vertex_index includes firstVertex. Adding one maps the legacy sentinel to row zero.
+  let row=materialRows[materialIds[vertexIndex/3u]+1u];
+  let base=row.base; let emission=row.emission; let surface=row.surface;`
+      : ''
+  }
   ${materials ? 'result.base=base; result.emission=emission; result.surface=surface;' : ''}
   return result;
 }
