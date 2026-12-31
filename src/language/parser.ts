@@ -4,6 +4,7 @@ import {
   MAX_PROFILE_DEPTH,
   PROFILE_OPERATORS,
   type ProfileOperator,
+  type SurfaceProjection,
   TRACK_COMPONENTS,
   type TrackComponent,
 } from '../ir/types.js';
@@ -662,12 +663,18 @@ class Parser {
     return { operand: { ...driver, links: [...(driver.links ?? []), link] }, end };
   }
 
-  private parseProjection(): { projection: NonNullable<RuleIterator['projection']>; end: Token } {
+  private parseProjection(): { projection: SurfaceProjection; end: Token } {
     this.advance(); // colon
     this.advance(); // project
     this.expectPunctuation('(');
-    const target = this.expectIdentifier().text;
-    if (this.isPunctuation(')')) return { projection: { target }, end: this.advance() };
+    const name = this.expectIdentifier().text;
+    let projection: SurfaceProjection = { target: name };
+    if (name === 'surface' && this.isPunctuation('(')) {
+      this.advance();
+      projection = { target: this.expectIdentifier().text, alignNormal: true };
+      this.expectPunctuation(')');
+    }
+    if (this.isPunctuation(')')) return { projection, end: this.advance() };
     const component = () => {
       this.expectPunctuation(',');
       return this.parseSignedNumber().value;
@@ -676,7 +683,7 @@ class Parser {
     const end = this.expectPunctuation(')');
     if (!direction.every(Number.isFinite) || direction.every((x) => x === 0))
       fail('LANG-E013', 'Projection requires a finite nonzero direction', end.span);
-    return { projection: { target, direction }, end };
+    return { projection: { ...projection, direction }, end };
   }
 
   private parseRule():

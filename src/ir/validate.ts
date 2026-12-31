@@ -321,6 +321,8 @@ function validateRule(value: unknown, path: string, sources: Map<number, number>
         !asString(projection.target, `${field}.target`)
       )
         fail('IR-E002', field, 'Expected one indexed iterator with a projection target');
+      if (projection.alignNormal !== undefined && projection.alignNormal !== true)
+        fail('IR-E002', `${field}.alignNormal`, 'Expected true or an omitted alignment flag');
       if (
         projection.direction !== undefined &&
         asVec3(projection.direction, `${field}.direction`).every((x) => x === 0)

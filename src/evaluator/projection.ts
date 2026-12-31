@@ -2,9 +2,10 @@ import { ModelerError } from '../api/errors.js';
 import { type SurfaceIndex, createSurfaceIndex } from '../api/surface.js';
 import { type GeometryBuffers, type GeometryOptions, buildGeometry } from '../geometry/index.js';
 import { initialized } from '../geometry/solids/manifold.js';
-import type { CommandStream, SurfaceProjection } from '../ir/index.js';
+import type { CommandStream, SurfaceProjection, Vec3 } from '../ir/index.js';
+import { ORIENTATION_EPSILON, rotateVector } from '../math/quaternions.js';
 import { fail } from './errors.js';
-import type { MutableFrame } from './frame.js';
+import { type MutableFrame, applyRotation } from './frame.js';
 
 export interface ProjectionCapture {
   readonly names: ReadonlySet<string>;
@@ -82,6 +83,23 @@ export class ProjectionTargets {
   }
 }
 
+function alignToNormal(frame: MutableFrame, normal: Vec3): void {
+  // Express the hit in the site's own axes so the shortest tilt preserves
+  // the authored heading. The composed orientation is already unit length.
+  const [x, y, z, w] = frame.orientation;
+  const [nx, ny, nz] = rotateVector([-x, -y, -z, w], normal);
+  const horizontal = Math.hypot(nx, nz);
+  if (horizontal <= ORIENTATION_EPSILON) {
+    // At opposite up, turn around local forward to resolve the ambiguous axis.
+    if (ny < 0) applyRotation(frame, [0, 0, 1, 0]);
+    return;
+  }
+  // +Y cross n = (nz, 0, -nx). atan2 stays stable near a half-turn.
+  const half = Math.atan2(horizontal, ny) / 2;
+  const factor = Math.sin(half) / horizontal;
+  applyRotation(frame, [nz * factor, 0, -nx * factor, Math.cos(half)]);
+}
+
 export function projectSite(
   frame: MutableFrame,
   index: SurfaceIndex,
@@ -94,6 +112,7 @@ export function projectSite(
       : index.closestPoint(frame.position);
     if (!hit) return false;
     frame.position = [...hit.position];
+    if (projection.alignNormal) alignToNormal(frame, hit.geometricNormal);
     // Dynamic sites are already sampled. Replaying the input program would
     // restore the unprojected origin when the caller inspects an anchor.
     if (frame.program) frame.program = undefined;

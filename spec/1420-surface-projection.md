@@ -4,7 +4,7 @@ title: Indexed surface projection
 status: Verified
 owners: [core]
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # SPEC-1420 — Indexed surface projection
@@ -24,8 +24,9 @@ the displaced surface. Walls, shelves and overhangs require full 3D queries.
 
 ## Goals and Non-goals
 
-Reuse SPEC-1410 on CPU geometry. Exclude normal alignment, maximum ranges,
-shader deformation, live target updates, public cache handles and collision response.
+Reuse SPEC-1410 on CPU geometry. SPEC-1450 adds opt-in normal alignment.
+Exclude maximum ranges, shader deformation, live target updates,
+public cache handles and collision response.
 
 ## Terminology
 
@@ -39,7 +40,7 @@ A miss is a valid query with no hit.
 - **EVAL-R035** (MUST) A reached placement MUST use an isolated time-zero target and reuse one SPEC-1410 index per target name per compilation across iterations and seeks.
 - **EVAL-R036** (MUST) Directional placements MUST use the first two-sided forward hit in world space, including distance zero.
 - **EVAL-R037** (MUST) Undirected placements MUST use the unsigned nearest triangle point, including inside closed surfaces.
-- **EVAL-R038** (MUST) A hit MUST change only site position before executing the body. A miss MUST skip that body and continue in source track order.
+- **EVAL-R038** (MUST) A plain target hit MUST change only site position before executing the body. Wrapped targets follow SPEC-1450. A miss MUST skip that body and continue in source track order.
 - **EVAL-R039** (MUST) Evaluation MUST report the context, dependency and target failures below without exposing partial output.
 - **EVAL-R040** (MUST) Target geometry MUST use the compilation's mesh, displacement and solid kernel resources, including cold kernel handling under SPEC-1270.
 
@@ -47,7 +48,8 @@ A miss is a valid query with no hit.
 
 ```ebnf
 placement = "rule" identifier "*" indexedInput projection ruleTail ;
-projection = ":" "project" "(" identifier [ "," number "," number "," number ] ")" ;
+projection = ":" "project" "(" target [ "," number "," number "," number ] ")" ;
+target = identifier | "surface" "(" identifier ")" ;
 ```
 
 Here indexedInput is one existing star operand, including its optional
@@ -84,7 +86,8 @@ Compose the ordinary indexed pose with its parent first. Query from its
 world position with SPEC-1410 direction normalization, winding, ties and
 degenerate handling. The direction is independent of candidate rotation and
 scale. The default closestPoint query has no direction or distance bound.
-Keep rotation, scale, color, weights and materials. Local offsets and
+Keep scale, color, weights and materials. Keep rotation for plain targets.
+For surface-wrapped targets apply SPEC-1450 before body expansion. Local offsets and
 named anchors in the body see the hit origin. A miss, including an empty
 surface, consumes no body commands, labels or body selector draws.
 Ordinary animated children remain allowed. A retained animated or live
@@ -95,7 +98,7 @@ or transitively dynamic and therefore reevaluated.
 ## IR Mapping
 
 RuleIterator in AST and IR gains optional
-`projection: { target: string, direction?: Vec3 }` on the sole iterate
+`projection: { target: string, direction?: Vec3, alignNormal?: true }` on the sole iterate
 clause. No addition to the command stream. Missing fields on old documents
 keep their existing meaning. Only runtime storage holds the index.
 
@@ -154,9 +157,12 @@ New MDG capability. Legacy path attachment has no triangle query equivalent.
 
 ## Open Questions
 
-None for static snapshots. Normal alignment and refits are deferred.
+None for static snapshots. Refits remain deferred.
 
 ## Changelog
+
+- 2026-12-31 — Approved the SPEC-1450 extension after independent review.
+  EVAL-R038 keeps the existing position-only behavior for plain targets.
 
 - 2026-12-30 — Specify opt-in reuse of reached projection geometry under SPEC-1430.
 

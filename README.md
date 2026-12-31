@@ -1505,8 +1505,9 @@ rule MARKERS * CANDIDATES : project(DOME, 0, -1, 0) {
 - Use `: project(DOME)` to snap to the nearest point in any direction.
   This can move a site sideways or onto an underside. Use `connect(GUIDE)`
   for a point on a path.
-- Only the origin changes. The body keeps the composed rotation, scale,
-  color, weights and material. A label inside the body records each hit.
+- A plain target changes only the origin. The body keeps the composed
+  rotation, scale, color, weights and material. A label inside the body
+  records each hit.
   You can also use `* resample(PATH, 30) : project(DOME, 0, -1, 0)`.
 - The target is a separate time-zero evaluation of the named rule, with
   its own seed state. Put world transforms inside that definition and
@@ -1516,6 +1517,25 @@ rule MARKERS * CANDIDATES : project(DOME, 0, -1, 0) {
 - A moving parent requires a `dynamic` placement to query each sample.
   The target stays fixed. Animated children can move after placement.
   Keep projection out of targets, track definitions, lights and profiles.
+
+To tilt the markers with the slope, replace the `MARKERS` rule above.
+The tip sits 0.3 units above the base along the hit triangle's normal.
+
+```mdg
+rule MARKERS * CANDIDATES : project(surface(DOME), 0, -1, 0) {
+  BALL["base"] {s .1 R 1 G .6 B .1}
+  BALL {y .15 s .08 R 1 G .6 B .1}
+  BALL["tip"] {y .3 s .1 R 1 G .6 B .1}
+}
+```
+
+Use `project(surface(DOME))` for the same tilt at the nearest point.
+Both forms turn the site's local +Y onto the geometric normal by the
+shortest rotation, carrying the original heading along. If +Y points
+exactly opposite the normal, the site turns halfway around its local
++Z axis. Triangle winding determines the direction even on a back face.
+The normal follows the displaced mesh and is independent of smooth
+shading. Both placement modes share the same surface index.
 
 A custom renderer can reuse the exact mesh used for placement. For the
 example above, change the body of `WORLD` to `{ MARKERS {} }` and ask

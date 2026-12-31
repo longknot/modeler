@@ -21,6 +21,10 @@ SPEC-1430 extends both headless compilers with optional
 `captureProjectionTargets` names and a success-only `projectionTargets`
 map of isolated time-zero geometry. Ordinary visible calls stay independent.
 
+SPEC-1450 adds optional alignNormal to the projection record in the AST
+and SceneDef v1. The wrapped MDG form uses the geometricNormal of the
+same surface hit available to the host.
+
 SPEC-1420 adds indexed surface projection to MDG compilation. It uses existing geometry resources and adds no JavaScript methods.
 
 [SPEC-1410](1410-surface-queries.md) adds createSurfaceIndex and root
@@ -964,6 +968,9 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-31 — Record the optional SPEC-1450 placement flag. The existing
+  JavaScript methods and hit records remain unchanged.
 
 - 2026-12-31 — Implemented the SPEC-1440 root factory, handles, sample
   and view types. The control helpers now also accept attached views.

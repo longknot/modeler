@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Surface-normal alignment — 2026-12-31
+
+- SPEC-1450 is Verified. Use project(surface(LAND)) or
+  project(surface(LAND),0,-1,0) on a star iterator. The optional
+  alignNormal flag in SceneDef v1 tilts local +Y onto the winning
+  triangle's geometric normal after parent and candidate composition.
+  The shortest turn transports heading. Opposite up turns about local
+  +Z. Respect winding even on back faces. Shading normals stay independent.
+  Plain project(LAND) retains its original position-only behavior.
+- Independent specification and conformance reviews passed. All four IDs
+  have library-owned tests in test/conformance/evaluator/surface-alignment.test.ts.
+  Seven new cases and 27 focused cases in total passed. npm run check
+  passed (1,579 passed and 21 skipped).
+- Verified both built bundles with the README example and a temporary
+  in-memory change to Lumen's FOREST projection. All 298 root orientations
+  matched queried normals within 1e-14. Root positions, scales and all six
+  lighthouse anchors stayed unchanged. No game files or bundles changed
+  outside the library.
+- Local library changes only. No package release, version bump or push.
+  No blocking questions. Next consider a track query application or
+  release preparation. Existing games must refresh their embedded runtime
+  before using the new syntax.
+
+## Historical handovers
+
 ### Game integrations for queryable models — 2026-12-31
 
 - The offline Dustline MDG edition and the playground showcase bind one
@@ -35,8 +60,6 @@
   Next decide release timing and refresh Lumen's bundled runtime when
   publishing. Separate cache release helpers and surface alignment remain
   deferred.
-
-## Historical handovers
 
 ### Queryable compiled models — 2026-12-31
 

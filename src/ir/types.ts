@@ -79,6 +79,8 @@ interface TrackInput {
 
 export interface SurfaceProjection {
   readonly target: string;
+  /** Tilt local +Y onto the hit triangle's winding normal. */
+  readonly alignNormal?: true;
   readonly direction?: Vec3;
 }
 
