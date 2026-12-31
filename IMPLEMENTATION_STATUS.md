@@ -5,6 +5,39 @@
 
 ## Handover
 
+### Game integrations for queryable models — 2026-12-31
+
+- The offline Dustline MDG edition and the playground showcase bind one
+  course with compileModel, sample its scenery and gate anchors, copy LAND
+  positions and dispose of the course before packing tiles. The reference
+  edition and live car view are unchanged. Keep the separate index of
+  collidable scenery. The projection index represents the ground only.
+- Lumen in ../third-party/chatgpt/games/Lumen uses the UMD from 83290a2.
+  Its GLOBE handle stays live for feet and beam visibility. The renderer
+  identifies CRUST by the Relief displacement in the sampled materials.
+  The game releases the planet and walker on permanent page exit. The
+  offline HTML and source directory are outside both repositories.
+- Independent review passed for PORT-S001, RND-R257 and SPEC-1440.
+  All six MDG and 21 reference CPU checks passed. The two queryable-model
+  game probes still compare against capture. Dustline matched all 89,888
+  terrain triangles, 14 gates and 17,597,184 packed bytes. In Chromium,
+  Lumen matched 187,614 uploaded static vertices, anchors and ground hits
+  with the original. Tested movement, orbit, restart, both relays and exit.
+- npm run check passed in both repositories (library 1,572 passed and
+  21 skipped, playground 271 passed and 17 skipped plus 3 adapter tests).
+  npm run traceability:workspace passed and includes all 16 SPEC-1440 IDs.
+- The showcase passed Side, driving, camera and restart checks under /
+  and /modeler-playground/. Both offline HTML builds reproduced byte for
+  byte. Chromium screenshot capture timed out with Vulkan compositing.
+  Software compositing with WebGL2 on SwiftShader worked.
+- Local playground commit 02036a5 needs library commit 83290a2. No changes
+  to the library API, grammar or published package. No blocking questions.
+  Next decide release timing and refresh Lumen's bundled runtime when
+  publishing. Separate cache release helpers and surface alignment remain
+  deferred.
+
+## Historical handovers
+
 ### Queryable compiled models — 2026-12-31
 
 - SPEC-1440 is Verified. The root compileModel factory binds a program once
@@ -29,8 +62,6 @@
   changes. Next decide release timing. Game refactoring, occurrence queries,
   cache release helpers and surface alignment remain deferred. No blocking
   open questions.
-
-## Historical handovers
 
 ### Compiled-model API design — 2026-12-31
 

@@ -1,4 +1,4 @@
-import { compileGeometry } from '../../../dist/modeler.es.js';
+import { compileModel } from '../../../dist/modeler.es.js';
 import { gatePoses } from '../course.mjs';
 import { gateFrames, heights, route, side } from '../physics.mjs';
 import { terrainSource } from '../terrain.mjs';
@@ -32,25 +32,45 @@ ${gates.at(-1)}
 ${grammar}`;
 }
 
-// U=1 requests faceted rock lighting. V=1 marks a solid face, V=2 a
-// terrain-following shadow. The mesh remains the sole collision source.
-export function landscape(source, inspect = false) {
-  const result = compileGeometry(source, {
-    captureProjectionTargets: ['LAND'],
-    heightMaps: { Course: { width: side, height: side, data: heights } },
-  });
+function checked(result) {
   if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
-  return packLandscape(result, result.projectionTargets.get('LAND')?.positions, inspect);
+  return result;
 }
 
-export function packLandscape(result, land, inspect = false) {
+function courseGates(anchors) {
+  const roles = new Set(['checkpoint', 'left', 'right', 'waypoint', 'recovery']);
+  return gatePoses(anchors.filter((a) => roles.has(a.name)));
+}
+
+function sampleCourse(source) {
+  const { model } = checked(
+    compileModel(source, {
+      heightMaps: { Course: { width: side, height: side, data: heights } },
+    }),
+  );
+  try {
+    const scene = checked(model.sample());
+    const gates = courseGates(scene.anchors);
+    // Reuse the projection mesh even if an edited course places no props.
+    const land = checked(model.surface('LAND')).value.getGeometry().positions;
+    return { scene, gates, land };
+  } finally {
+    model.dispose();
+  }
+}
+
+export function landscape(source, inspect = false) {
+  const { scene, land, gates } = sampleCourse(source);
+  return packLandscape(scene, land, inspect, gates);
+}
+
+// U=1 requests faceted rock lighting. V=1 marks a solid face, V=2 a
+// terrain-following shadow. The mesh remains the sole collision source.
+export function packLandscape(result, land, inspect = false, gates = courseGates(result.anchors)) {
   const {
     anchors,
     geometry: { positions: p, colors, weights },
   } = result;
-  const roles = new Set(['checkpoint', 'left', 'right', 'waypoint', 'recovery']);
-  const gates = gatePoses(anchors.filter((a) => roles.has(a.name)));
-  if (!land) throw Error('Course layout requires a LAND projection');
   const { tri, finish } = createTiles(land);
   const point = (i) => [p[i], p[i + 1], p[i + 2]];
   const solids = [];

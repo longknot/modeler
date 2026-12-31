@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compileGeometry } from '../../src/api/modeler.ts';
 import { createSurfaceIndex } from '../../src/api/surface.ts';
-import { landscape, packLandscape } from '../vehicle-motion/mdg/landscape.mjs';
+import { packLandscape } from '../vehicle-motion/mdg/landscape.mjs';
 import { dustline, lumen, ok } from './fixtures.mjs';
 import { compileModel } from './model.mjs';
 
@@ -87,7 +87,8 @@ if (process.argv.includes('--lumen'))
 
 test('[QUERY-S006] Dustline packed vertices, terrain and all gate poses match capture', () => {
   const { source, options } = dustline();
-  const baseline = landscape(source, true);
+  const captured = ok(compileGeometry(source, { ...options, captureProjectionTargets: ['LAND'] }));
+  const baseline = packLandscape(captured, captured.projectionTargets.get('LAND').positions, true);
   const { model } = ok(compileModel(source, options));
   const scene = ok(model.sample());
   const land = ok(model.surface('LAND')).value.getGeometry();

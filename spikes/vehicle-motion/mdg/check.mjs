@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createModeler } from '../../../dist/modeler.es.js';
+import { compileGeometry, createModeler } from '../../../dist/modeler.es.js';
 import { patch, vehicle } from '../car.mjs';
-import { advance, course, recover } from '../course.mjs';
+import { advance, course, courseSource, recover } from '../course.mjs';
 import {
   drive,
   gateFrames,
@@ -18,7 +18,8 @@ import {
   step,
   sub,
 } from '../physics.mjs';
-import { landscape, scenerySource } from './landscape.mjs';
+import { terrainSource } from '../terrain.mjs';
+import { landscape, packLandscape, scenerySource } from './landscape.mjs';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const source = scenerySource(read('scenery.mdg'));
@@ -68,6 +69,29 @@ test('[PORT-S001] one terrain, both verges, all gates and grounded placements', 
     () => landscape(`evalmode dfs\nstartshape A\nrule A { ${centers} }`),
     /Missing course anchor "left" at gate 1/,
   );
+});
+
+test('[PORT-S001] LAND is available even when no placement projects onto it', () => {
+  const landRules = terrainSource.replace('startshape LAND', '');
+  const plain = landscape(`${courseSource}\n${landRules}`, true);
+  assert.equal(plain.gates.length, 14);
+  assert.deepEqual(plain.land, world.land);
+  assert.throws(() => landscape(courseSource), /LAND/);
+});
+
+test('[PORT-S001] matches the captured course and its packed vertices', () => {
+  const scene = compileGeometry(source, {
+    captureProjectionTargets: ['LAND'],
+    heightMaps: { Course: { width: side, height: side, data: heights } },
+  });
+  assert.ok(scene.ok, JSON.stringify(scene.diagnostics));
+  const land = scene.projectionTargets.get('LAND').positions;
+  const captured = packLandscape(scene, land);
+  assert.deepEqual(world.land, land);
+  assert.deepEqual(world.anchors, scene.anchors);
+  assert.deepEqual(world.gates, captured.gates);
+  assert.deepEqual(world.bounds, captured.bounds);
+  assert.ok(Buffer.from(world.data.buffer).equals(Buffer.from(captured.data.buffer)));
 });
 
 test('[PORT-S002] deterministic formations, scatter, shadows and tiles', () => {

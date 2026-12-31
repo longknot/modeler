@@ -35,11 +35,12 @@ rule KEY { FRAME {} }
 rule POSTS * VERGES : project(LAND,0,-1,0) { POST["post"] {} }
 ```
 
-All scenery projections share one LAND index. The headless compile requests
-`captureProjectionTargets: ['LAND']` and passes the captured terrain
-positions to the tile builder. The visible ground and projection queries
-therefore use a single displaced mesh. Keep at least one LAND projection
-in the course. Driving updates the live car pose.
+`compileModel` binds the course once. `model.sample()` supplies the scenery
+and gate anchors. `model.surface('LAND')` reuses the displaced mesh shared by
+the projections, or builds it on demand if the course has no projections.
+The tile builder takes the detached positions from `getGeometry()`. The
+game disposes of the course model before packing the tiles. Driving uses
+the existing live car view and a separate index of solid scenery faces.
 
 ## Keep gameplay in sync
 
