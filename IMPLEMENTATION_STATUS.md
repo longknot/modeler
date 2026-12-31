@@ -5,6 +5,31 @@
 
 ## Handover
 
+### npm release 0.7.0 — 2026-12-31
+
+- The owner selected 0.7.0 for SPEC-1440 queryable compiled models and
+  SPEC-1450 surface-normal alignment. Synchronized the manifest, both
+  lockfile roots and runtime VERSION. Added release highlights and the
+  pinned install command to README.md. Dependencies and exports unchanged.
+- Independent spec and conformance reviews passed for API-R001 and
+  API-R034 through API-R036. Node 24.24.0 and npm 11.21.3 passed npm run
+  check (1,579 tests passed, 21 skipped). In a clean checkout npm ci and
+  npm run test:package verified five imports, NodeNext and Bundler types,
+  and both UMD aliases in Chromium with SwiftShader.
+- The installed ESM and UMD builds reproduced all five README marker
+  offsets and aligned 298 Lumen crystals while preserving six tower anchors.
+  The checkout build reproduced the clean tarball byte for byte.
+- Verified longknot-modeler-0.7.0.tgz SHA256
+  `c39e74235029f2eaedaa718620c79002a950b12612c7f771ba1620cb2722e491`.
+- Published 0.7.0 to npm as latest. The public registry reported the
+  expected SHA512 integrity and SHA1 sum. The downloaded archive matched
+  byte for byte. A fresh public npm install reported VERSION 0.7.0 and
+  evaluated an aligned placement. Local Git only, no push or release tag.
+- Next consider a track query application. Embedded clients such as Lumen
+  still need a runtime refresh to use the new placement syntax.
+
+## Historical handovers
+
 ### Surface-normal alignment — 2026-12-31
 
 - SPEC-1450 is Verified. Use project(surface(LAND)) or
@@ -27,8 +52,6 @@
   No blocking questions. Next consider a track query application or
   release preparation. Existing games must refresh their embedded runtime
   before using the new syntax.
-
-## Historical handovers
 
 ### Game integrations for queryable models — 2026-12-31
 

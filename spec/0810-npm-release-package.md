@@ -4,7 +4,7 @@ title: npm Release Package Preparation
 status: Verified
 owners: [core]
 created: 2026-12-10
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # npm Release Package Preparation
@@ -72,8 +72,8 @@ Playwright Chromium installation. Publication remains an owner release operation
 
 ## Acceptance Criteria
 
-Given the owner-selected version 0.6.0, when preparing that release, then the
-manifest and packed package both identify `@longknot/modeler` at 0.6.0,
+Given the owner-selected version 0.7.0, when preparing that release, then the
+manifest and packed package both identify `@longknot/modeler` at 0.7.0,
 and the runtime and both root lockfile versions match under API-R001.
 
 Given a clean build, when npm pack runs, then it rebuilds and includes the browser
@@ -107,6 +107,23 @@ None blocking preparation. npm authentication, name/version availability and
 actual publication are confirmed at the subsequent owner release step.
 
 ## Changelog
+
+- 2026-12-31 — Verified 0.7.0 under API-R001 and API-R034 through API-R036.
+  The smoke test detected the previous runtime version before synchronization.
+  Independent conformance review and npm run check passed on Node 24.
+  A clean npm ci and npm run test:package verified all five imports, both
+  strict TypeScript modes and both browser scripts in software Chromium.
+  The installed ESM and UMD builds aligned 298 Lumen placements with the
+  queried normals. The checkout reproduced the verified archive byte for byte.
+
+- 2026-12-31 — Approved the 0.7.0 acceptance example under ADR-0009
+  after independent and self-review. Existing version and consumer
+  checks cover the release without changing the packaging contract.
+
+- 2026-12-31 — The owner selected 0.7.0 for queryable compiled models
+  and surface-normal alignment. Apply API-R001 and API-R034 through
+  API-R036 to synchronize all four versions and verify the installed
+  package before publication.
 
 - 2026-12-30 — Verified 0.6.0 under API-R001 and API-R034 through API-R036.
   The smoke test caught the old runtime before synchronization. Independent

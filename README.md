@@ -13,6 +13,15 @@ animated mechanisms, typography, and interactive model configurators in the brow
 [Try the playground](https://playground.modelerjs.org/) ·
 [Read the documentation](https://docs.modelerjs.org/)
 
+## What's new in 0.7.0
+
+- [Compile once and query the model](#compile-once-and-query-the-model).
+  Use `compileModel()` to query named surfaces and tracks, sample the
+  scene at different times and attach independent views to one model.
+- [Align placements to a surface](#projecting-placements-onto-geometry).
+  Use `project(surface(LAND))` to tilt local +Y onto the hit triangle's
+  normal. Existing `project(LAND)` placements keep their orientation.
+
 ## Small descriptions, expressive models
 
 A model is a set of named rules. Rules can place shapes, draw geometry, call other
@@ -1596,7 +1605,16 @@ its interface. Use a canvas with the default renderer, or inject a rendering
 backend. TypeScript types and structured compilation diagnostics support editor
 and configurator integrations.
 
-Clone and build the library with Node.js 24, matching `.nvmrc` and CI:
+Install the package from npm.
+
+```sh
+npm install @longknot/modeler@0.7.0
+```
+
+<details>
+<summary>Build and install from a local checkout</summary>
+
+Clone and build the library with Node.js 24, matching `.nvmrc` and CI.
 
 ```sh
 git clone https://github.com/longknot/modeler.git
@@ -1605,7 +1623,7 @@ npm ci
 npm run build
 ```
 
-From your application project, install that checkout as a local dependency:
+From your application project, install that checkout as a local dependency.
 
 ```sh
 npm install /path/to/modeler
@@ -1613,8 +1631,9 @@ npm install /path/to/modeler
 
 Replace `/path/to/modeler` with the path to the built checkout. The package name
 is `@longknot/modeler`, so imports use that name regardless of the repository
-folder name. These instructions install from source; no npm registry release is
-required.
+folder name.
+
+</details>
 
 Add a canvas to your page:
 
@@ -1909,8 +1928,7 @@ the software adapter.
 ## npm release preparation
 
 The package is configured as `@longknot/modeler` for public publication to
-`https://registry.npmjs.org/`. Registry availability begins after the owner
-publishes a release; the local-checkout installation instructions below work now.
+`https://registry.npmjs.org/`.
 
 From the library checkout with Node.js 24 and dependencies installed:
 
@@ -1962,7 +1980,7 @@ exact verified tarball (substitute its actual path):
 
 ```sh
 npm login --registry=https://registry.npmjs.org/
-npm publish /absolute/path/longknot-modeler-0.1.1.tgz --access public --registry=https://registry.npmjs.org/
+npm publish /absolute/path/longknot-modeler-0.7.0.tgz --access public --registry=https://registry.npmjs.org/
 ```
 
 Verification performs no publication. Confirm npm account/scope permissions,
