@@ -5,6 +5,27 @@
 
 ## Handover
 
+### Queryable compiled model experiment — 2026-12-31
+
+- Tested Alternative E in spikes/queryable-model on 0.6.0 (base 34a4558).
+  A static definition and MDG projection share one isolated mesh and one
+  lazily built index in either order. The definition remains queryable
+  without an occurrence or projection. Scene samples get fresh selector
+  state. Independent spike spec and conformance reviews passed.
+- Seven focused checks, both game comparisons and the existing 25 Dustline
+  CPU checks passed. npm run check passed (1,552 passed, 21 skipped). See
+  spikes/queryable-model/README.md for commands, costs and limitations.
+  Dustline's packing function is shared by the two experimental paths.
+  Lumen is an optional workspace fixture. No production API or MDG changes.
+- Next decision is mesh lifetime. Dustline can discard its terrain buffers
+  once packed. Should a long-lived model keep the mesh for later copies?
+  Determine a memory policy before proposing a production spec. Preserve
+  captureProjectionTargets reachability semantics. Do not feed isolated
+  track lookups into scene selectors. Track queries and attached views
+  remain untested. Local spike only, no release or push.
+
+## Historical handovers
+
 ### npm release 0.6.0 — 2026-12-30
 
 - Synchronized the manifest, both root lockfile entries and exported
@@ -23,7 +44,6 @@
 - Keep geometry buffer emission and generalized anchor capture deferred.
   Consumers handling scalar live parameters should narrow quaternion values.
 
-## Historical handovers
 
 ### Static scene startup — 2026-12-30
 

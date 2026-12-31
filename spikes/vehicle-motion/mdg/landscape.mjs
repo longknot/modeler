@@ -40,13 +40,16 @@ export function landscape(source, inspect = false) {
     heightMaps: { Course: { width: side, height: side, data: heights } },
   });
   if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+  return packLandscape(result, result.projectionTargets.get('LAND')?.positions, inspect);
+}
+
+export function packLandscape(result, land, inspect = false) {
   const {
     anchors,
     geometry: { positions: p, colors, weights },
   } = result;
   const roles = new Set(['checkpoint', 'left', 'right', 'waypoint', 'recovery']);
   const gates = gatePoses(anchors.filter((a) => roles.has(a.name)));
-  const land = result.projectionTargets.get('LAND')?.positions;
   if (!land) throw Error('Course layout requires a LAND projection');
   const { tri, finish } = createTiles(land);
   const point = (i) => [p[i], p[i + 1], p[i + 2]];
