@@ -4,12 +4,18 @@ title: Public API
 status: Verified
 owners: [core]
 created: 2026-11-15
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # SPEC-0100 — Public API
 
 ## Summary
+
+[SPEC-1440](1440-compiled-model.md) specifies a future root compileModel
+factory, borrowed definition handles, detached samples and independently
+attached views. Its API-R080 through API-R095 govern that addition, including
+the camera control helpers accepting AttachedView. Track implementation
+status in SPEC-1440. The existing factories and package subpaths stay unchanged.
 
 SPEC-1430 extends both headless compilers with optional
 `captureProjectionTargets` names and a success-only `projectionTargets`
@@ -958,6 +964,9 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-31 — Cross-reference the planned compiled-model extension under
+  SPEC-1440. Its requirements and verification are tracked separately.
 
 - 2026-12-30 — Specify opt-in reuse of reached projection geometry under SPEC-1430.
 

@@ -5,6 +5,28 @@
 
 ## Handover
 
+### Compiled-model API design — 2026-12-31
+
+- SPEC-1440 is Approved for implementation under ADR-0009 after independent
+  review. ADR-0020 records the ownership decision. SPEC-0100 cross-references
+  the future API. No runtime, package exports, MDG or IR changes. Design
+  only, based on the two experiments through 5820540. Local commits only.
+- An independent design conformance pass checked all 16 test mappings.
+  Proposed declarations, the host example and positive and negative consumer
+  cases type-checked in memory against the current root types. npm run
+  check passed (1,552 tests passed, 21 skipped). The traceability warnings
+  for API-R080 through API-R095 are expected until tagged tests are written.
+  The spike is evidence for design decisions only.
+- Next follow plans/1440-compiled-model.md. Start with failing tests for
+  binding once and snapshot isolation, then extract typed compiler boundaries.
+  Keep scene sampling equivalent to compileGeometry and scope capture
+  reachability to each sample. Do not reuse host track lookups in scene
+  evaluation. Verify failed initial renders and disposal during async
+  acquisition before publishing attached views. No blocking open questions.
+  Cache release helpers and occurrence queries remain separate decisions.
+
+## Historical handovers
+
 ### Track queries and attached views experiment — 2026-12-31
 
 - Tested step four of Alternative E in spikes/queryable-model/phase-two
@@ -27,8 +49,6 @@
   Preserve captureProjectionTargets reachability. If occurrence-specific
   queries are needed, investigate which uses already have anchors.
   Keep bundle instrumentation confined to spikes. Local commits only.
-
-## Historical handovers
 
 ### Queryable compiled model experiment — 2026-12-31
 
