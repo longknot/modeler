@@ -236,7 +236,11 @@ class WebGPUBackend implements DescribedRenderBackend {
     surfaceShader?: string,
     effects?: RasterEffects,
     surfaceInputs = false,
+    stale?: () => boolean,
   ): Promise<void> {
+    const checkActive = () => {
+      if (stale?.()) throw new RenderError('RND-E007', 'Renderer acquisition cancelled');
+    };
     if (effects) this.effects = new WebGPUEffects(this.device, effects, !!surfaceShader);
     const sceneEffects = this.effects?.sceneLayout ? effects : undefined;
     let shader = source;
@@ -304,8 +308,10 @@ class WebGPUBackend implements DescribedRenderBackend {
     }
     const module = device.createShaderModule({ code: shader });
     await checkModule(module);
+    checkActive();
     try {
       await this.effects?.initialize(this.sampleCount > 1);
+      checkActive();
       const scenePipeline = (
         module: GPUShaderModule,
         materials: boolean,
@@ -359,6 +365,7 @@ class WebGPUBackend implements DescribedRenderBackend {
           },
         });
       this.pipeline = await scenePipeline(module, !!this.environment);
+      checkActive();
       // Keep ordinary models on the five-buffer path, including legacy parts
       // in an assembly with explicit materials on other parts.
       if (preview) {
@@ -381,7 +388,9 @@ class WebGPUBackend implements DescribedRenderBackend {
           });
         const studio = studioModule();
         if (surfaceShader || sceneEffects) await checkModule(studio);
+        checkActive();
         this.previewPipeline = await scenePipeline(studio, true);
+        checkActive();
         if (lookup) {
           this.trianglePipeline = await trianglePipeline(device, groups, (layout, group) =>
             scenePipeline(studioModule(group), false, layout),
@@ -401,6 +410,7 @@ class WebGPUBackend implements DescribedRenderBackend {
           primitive: { topology: 'triangle-list' },
           depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'always' },
         });
+      checkActive();
       const present = device.createShaderModule({ code: PRESENT_SHADER });
       this.presentation = await device.createRenderPipelineAsync({
         layout: 'auto',
@@ -411,6 +421,7 @@ class WebGPUBackend implements DescribedRenderBackend {
       if (error instanceof RenderError) throw error;
       throw new RenderError('RND-E002', `WGSL pipeline failed: ${String(error)}`, String(error));
     }
+    checkActive();
     this.boneTable = this.buffer(
       storageBoneCapacity(this.device.limits) * 64,
       BUFFER.STORAGE | BUFFER.COPY_DST,
@@ -419,6 +430,7 @@ class WebGPUBackend implements DescribedRenderBackend {
     this.uniform = this.buffer(this.uniformBytes, BUFFER.UNIFORM | BUFFER.COPY_DST);
     const { uniform, boneTable } = this;
     if (this.shadows) await this.shadows.initialize(boneTable);
+    checkActive();
     const groupFor = (pipeline: GPURenderPipeline, buffer = uniform) =>
       device.createBindGroup({
         layout: pipeline.getBindGroupLayout(0),
@@ -989,6 +1001,7 @@ class WebGPUBackend implements DescribedRenderBackend {
 async function prepareBackend(
   canvas: HTMLCanvasElement,
   options: ReturnType<typeof validateWebGPUOptions>,
+  stale?: () => boolean,
 ): Promise<WebGPUBackend> {
   const { shader, environmentMap, images, sampleCount, preview } = options;
   let device: GPUDevice | null = null;
@@ -997,8 +1010,9 @@ async function prepareBackend(
     const gpu = globalThis.navigator?.gpu;
     if (!gpu) throw new Error('WebGPU unavailable');
     const adapter = await gpu.requestAdapter();
-    if (!adapter) throw new Error('No WebGPU adapter');
+    if (!adapter || stale?.()) throw new Error('No WebGPU adapter');
     device = await adapter.requestDevice();
+    if (stale?.()) throw new Error('Renderer acquisition cancelled');
     device.pushErrorScope('out-of-memory');
     device.pushErrorScope('validation');
     backend = new WebGPUBackend(canvas, device, environmentMap, images, sampleCount, options.cull);
@@ -1011,6 +1025,7 @@ async function prepareBackend(
         options.surfaceShader,
         options.effects,
         options.surfaceInputs,
+        stale,
       );
     } catch (error) {
       initializationError = error;
@@ -1060,8 +1075,13 @@ export async function createWebGPUBackend(
 async function startWebGPUBackend(
   canvas: HTMLCanvasElement,
   options: ReturnType<typeof validateWebGPUOptions>,
+  stale?: () => boolean,
 ) {
-  const backend = await prepareBackend(canvas, options);
+  const backend = await prepareBackend(canvas, options, stale);
+  if (stale?.()) {
+    backend.dispose();
+    throw new RenderError('RND-E007', 'Renderer acquisition cancelled');
+  }
   const ready = await attach(canvas, backend, false);
   if (!ready) throw new RenderError('RND-E007', 'WebGPU canvas unavailable');
   return ready;
@@ -1072,10 +1092,11 @@ export async function tryWebGPUBackend(
   canvas: HTMLCanvasElement,
   options: ReturnType<typeof validateWebGPUOptions>,
   automatic: boolean,
+  stale?: () => boolean,
 ): Promise<DescribedRenderBackend | null> {
-  if (!automatic) return startWebGPUBackend(canvas, options);
+  if (!automatic) return startWebGPUBackend(canvas, options, stale);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const pending = prepareBackend(canvas, options).catch(() => null);
+  const pending = prepareBackend(canvas, options, stale).catch(() => null);
   try {
     const backend = await Promise.race([
       pending,
@@ -1083,7 +1104,7 @@ export async function tryWebGPUBackend(
         timer = setTimeout(() => resolve(null), 10000);
       }),
     ]);
-    if (!backend) {
+    if (!backend || stale?.()) {
       void pending.then((late) => late?.dispose());
       return null;
     }

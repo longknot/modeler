@@ -61,6 +61,23 @@ function maximum(options: ClosestPointOptions) {
   return maxDistance;
 }
 
+export function validateRay(ray: ScreenRay, options: RaycastOptions = {}) {
+  check(ray !== null && typeof ray === 'object' && !Array.isArray(ray), 'Expected a surface ray');
+  const max = maximum(options);
+  const { minDistance = 0 } = options;
+  check(
+    Number.isFinite(minDistance) && minDistance >= 0 && minDistance <= max,
+    'Invalid minimum ray distance',
+  );
+  const origin = vector(ray.origin);
+  const direction = vector(ray.direction, true);
+  return { origin, direction, minDistance, max };
+}
+
+export function validatePoint(point: Vec3, options: ClosestPointOptions = {}) {
+  return { point: vector(point), max: maximum(options) };
+}
+
 /** Index one posed snapshot from compileGeometry or view.getGeometry. */
 export function createSurfaceIndex(geometry: GeometryBuffers): SurfaceIndex {
   const positions = geometry?.positions;
@@ -87,23 +104,13 @@ export function createSurfaceIndex(geometry: GeometryBuffers): SurfaceIndex {
   const nearest = indexTriangles(copy);
   return {
     raycast(ray, options = {}) {
-      check(
-        ray !== null && typeof ray === 'object' && !Array.isArray(ray),
-        'Expected a surface ray',
-      );
-      const max = maximum(options);
-      const { minDistance = 0 } = options;
-      check(
-        Number.isFinite(minDistance) && minDistance >= 0 && minDistance <= max,
-        'Invalid minimum ray distance',
-      );
-      const origin = vector(ray.origin);
-      const direction = vector(ray.direction, true);
+      const { origin, direction, minDistance, max } = validateRay(ray, options);
       const hit = nearest(origin, minDistance, max, direction);
       return hit && { ...hit, frontFacing: dot(hit.geometricNormal, direction) < 0 };
     },
     closestPoint(point, options = {}) {
-      return nearest(vector(point), 0, maximum(options));
+      const checked = validatePoint(point, options);
+      return nearest(checked.point, 0, checked.max);
     },
   };
 }

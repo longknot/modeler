@@ -117,6 +117,7 @@ export function bindRuleExpressions(
   units: readonly UnitStatement[],
   count: (arg: NumberLiteral | ParamReference, sourceId: number) => number,
   fail: Failure,
+  tracks?: Map<string, import('../ir/types.js').RuleIterator>,
 ): {
   units: readonly UnitStatement[];
   profiles: ReadonlyMap<string, string>;
@@ -343,7 +344,21 @@ export function bindRuleExpressions(
       solidAlias(expr.name, expr.track, expr.trackSpan, sourceId);
     else if (profile && !expr.intervals && !expr.component && !expr.inverse && !expr.links)
       profiles.set(expr.name, profile);
-    else resolved.set(expr.name, resolve(expr, sourceId));
+    else {
+      const binding = resolve(expr, sourceId);
+      resolved.set(expr.name, binding);
+      // Capture the qualified operand before aliases disappear from SceneDef.
+      if (tracks) {
+        const { name, component, inverse, intervals } = binding.operand;
+        tracks.set(expr.name, {
+          name,
+          mode: 'attach',
+          ...(component && { component }),
+          ...(inverse && { inverse }),
+          ...(intervals?.kind === 'number' && { intervals: intervals.value }),
+        });
+      }
+    }
   }
 
   function requireRule(name: string | undefined, span: Span, id: number) {

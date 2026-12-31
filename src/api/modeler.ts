@@ -19,7 +19,11 @@ import {
 import type { Vec3 } from '../camera/types.js';
 import { EvalFailure } from '../evaluator/errors.js';
 import { evaluateForAnimation } from '../evaluator/index.js';
-import { type ProjectionCapture, ProjectionTargets } from '../evaluator/projection.js';
+import {
+  type ProjectionCapture,
+  ProjectionTargets,
+  type SurfaceCache,
+} from '../evaluator/projection.js';
 import type { NamedFrame } from '../evaluator/recording.js';
 import { exportPNG as encodePng, exportSTL as encodeStl, exportGLB } from '../export/index.js';
 import { BONE_CAP } from '../geometry/constants.js';
@@ -29,14 +33,15 @@ import type { GeometryBuffers } from '../geometry/index.js';
 import type { ManifoldLoader, SolidKernel } from '../geometry/solids/kernel.js';
 import { initialize, initialized } from '../geometry/solids/manifold.js';
 import type { CommandStream, CameraPose as SceneCameraPose, SceneDef } from '../ir/index.js';
+import type { RuleIterator } from '../ir/types.js';
 import {
   type ModuleResolver,
   type ParamDef,
   type PresetDef,
   bindParams,
-  lowerProgram,
   parse,
 } from '../language/index.js';
+import { type LowerResult, lowerWithBindings } from '../language/lower.js';
 import { normalizeQuat, readQuaternion } from '../math/quaternions.js';
 import { MeshError, type MeshResources, snapshotMeshResources } from '../meshes/index.js';
 import { boneCapacity } from '../render/bones.js';
@@ -208,7 +213,84 @@ function toDiagnostics(
 function kernelFailure(code: string, message: string): CompileResult {
   return { ok: false, diagnostics: [{ code, message }] };
 }
-class ModelerViewImpl implements ModelerView {
+export interface BoundProgram {
+  readonly ok: true;
+  readonly params: Params;
+  readonly lowered: Extract<LowerResult, { ok: true }>;
+  readonly fonts: FontResources;
+  readonly geometryOptions: import('../geometry/index.js').GeometryOptions & {
+    readonly meshes: MeshResources;
+  };
+}
+
+export function bindProgram(
+  source: string,
+  params: Params,
+  resolver: ModuleResolver | undefined,
+  resources: { fonts: FontResources; meshes: MeshResources; heightMaps: HeightMaps | undefined },
+  loader: ManifoldLoader | undefined,
+  tracks?: Map<string, RuleIterator>,
+): BoundProgram | Extract<CompileResult, { ok: false }> {
+  if (typeof source !== 'string') {
+    failure('API-E004', 'compile source must be a string');
+  }
+
+  const parsed = parse(source);
+  if (!parsed.ok) {
+    return { ok: false, diagnostics: toDiagnostics(parsed.diagnostics) };
+  }
+
+  const lowered = lowerWithBindings(
+    parsed.ast,
+    source,
+    {
+      params,
+      ...(resolver === undefined ? {} : { resolver }),
+    },
+    tracks,
+  );
+  if (!lowered.ok) {
+    return { ok: false, diagnostics: toDiagnostics(lowered.diagnostics) };
+  }
+
+  let meshes: MeshResources;
+  let heightMaps: HeightMaps | undefined;
+  try {
+    meshes = snapshotMeshResources(resources.meshes);
+    if (resources.heightMaps !== undefined) heightMaps = snapshotHeightMaps(resources.heightMaps);
+  } catch (error) {
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code:
+            error instanceof MeshError || error instanceof HeightError ? error.code : 'MSH-E002',
+          message: error instanceof Error ? error.message : 'Invalid meshes',
+        },
+      ],
+    };
+  }
+  const fonts = { ...resources.fonts };
+  const geometryOptions = {
+    ...(loader && { loadManifold: loader }),
+    isosurfaces: lowered.document.scene.settings.isosurfaces,
+    meshes,
+    ...(heightMaps && { heightMaps }),
+  };
+  return { ok: true, params, lowered, geometryOptions, fonts };
+}
+
+type Preparation =
+  | CompileResult
+  | { loader: ManifoldLoader; revision: number; finish: () => CompileResult };
+
+export function finishSync(stage: Preparation): CompileResult {
+  return 'finish' in stage
+    ? kernelFailure('API-E008', 'Manifold is cold. Use compileAsync or compileGeometryAsync.')
+    : stage;
+}
+
+export class ModelerViewImpl implements ModelerView {
   private revision = 0;
   private readonly solidOptions: { loadManifold?: ManifoldLoader };
   readonly solidKernel: SolidKernel;
@@ -255,16 +337,16 @@ class ModelerViewImpl implements ModelerView {
   }
 
   compile(source: string): CompileResult {
-    const stage = this.prepare(source);
-    return 'finish' in stage
-      ? kernelFailure('API-E008', 'Manifold is cold. Use compileAsync or compileGeometryAsync.')
-      : stage;
+    return finishSync(this.prepare(source));
   }
 
   async compileAsync(source: string): Promise<CompileResult> {
-    const stage = this.prepare(source);
+    return this.finishAsync(this.prepare(source));
+  }
+
+  async finishAsync(stage: Preparation, invalidated?: () => boolean): Promise<CompileResult> {
     if (!('finish' in stage)) return stage;
-    const stale = () => this.disposed || stage.revision !== this.revision;
+    const stale = () => this.disposed || stage.revision !== this.revision || invalidated?.();
     const superseded = () => kernelFailure('API-E009', 'Compilation superseded or view disposed');
     try {
       await initialize(stage.loader);
@@ -279,56 +361,35 @@ class ModelerViewImpl implements ModelerView {
     return stale() ? superseded() : stage.finish();
   }
 
-  private prepare(
-    source: string,
-  ): CompileResult | { loader: ManifoldLoader; revision: number; finish: () => CompileResult } {
+  private prepare(source: string): Preparation {
     this.assertActive();
     const revision = ++this.revision;
-    if (typeof source !== 'string') {
-      failure('API-E004', 'compile source must be a string');
-    }
-
-    const parsed = parse(source);
-    if (!parsed.ok) {
+    const result = bindProgram(
+      source,
+      this.params,
+      this.resolver,
+      {
+        fonts: this.fonts,
+        meshes: this.meshes,
+        heightMaps: this.heightMaps,
+      },
+      this.solidOptions.loadManifold,
+    );
+    if (!result.ok) {
       this.clearCompiled();
-      return { ok: false, diagnostics: toDiagnostics(parsed.diagnostics) };
+      return result;
     }
+    return this.prepareBound(result, undefined, revision);
+  }
 
-    const lowered = lowerProgram(parsed.ast, source, {
-      params: this.params,
-      ...(this.resolver === undefined ? {} : { resolver: this.resolver }),
-    });
-    if (!lowered.ok) {
-      this.clearCompiled();
-      return { ok: false, diagnostics: toDiagnostics(lowered.diagnostics) };
-    }
-
-    let meshes: MeshResources;
-    let heightMaps: HeightMaps | undefined;
-    try {
-      meshes = snapshotMeshResources(this.meshes);
-      if (this.heightMaps !== undefined) heightMaps = snapshotHeightMaps(this.heightMaps);
-    } catch (error) {
-      this.clearCompiled();
-      return {
-        ok: false,
-        diagnostics: [
-          {
-            code:
-              error instanceof MeshError || error instanceof HeightError ? error.code : 'MSH-E002',
-            message: error instanceof Error ? error.message : 'Invalid meshes',
-          },
-        ],
-      };
-    }
-    const fonts = { ...this.fonts };
-    const geometryOptions = {
-      ...this.solidOptions,
-      isosurfaces: lowered.document.scene.settings.isosurfaces,
-      meshes,
-      ...(heightMaps && { heightMaps }),
-    };
-    const projections = new ProjectionTargets(geometryOptions, this.capture);
+  prepareBound(
+    program: BoundProgram,
+    shared?: SurfaceCache,
+    revision = ++this.revision,
+  ): Preparation {
+    const { lowered, geometryOptions, fonts } = program;
+    const { meshes, heightMaps } = geometryOptions;
+    const projections = new ProjectionTargets(geometryOptions, this.capture, shared);
     const evaluation = { params: this.params, seed: 0, t: 0, rng: this.rng, fonts, projections };
     const evaluate = () => evaluateForAnimation(lowered.document.scene, evaluation);
     const initial = evaluate();
@@ -1056,7 +1117,7 @@ function validateScheduler(value: unknown): asserts value is Scheduler {
   }
 }
 
-function compileOptions(options: CompileGeometryOptions) {
+export function compileOptions(options: CompileGeometryOptions) {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
     failure('API-E004', 'ModelerOptions must be an object');
   }
@@ -1073,8 +1134,14 @@ function compileOptions(options: CompileGeometryOptions) {
   return { params, loader: solidKernel === 'manifold' ? loadManifold : undefined };
 }
 
-function headless(options: CompileGeometryOptions) {
-  const { params, loader } = compileOptions(options);
+function viewInputs(options: CompileGeometryOptions, program?: BoundProgram) {
+  return program
+    ? { params: program.params, loader: program.geometryOptions.loadManifold }
+    : compileOptions(options);
+}
+
+export function headless(options: CompileGeometryOptions, program?: BoundProgram) {
+  const { params, loader } = viewInputs(options, program);
   if (options.time !== undefined && !Number.isFinite(options.time))
     failure('API-E004', 'seek time must be a finite number');
   let capture: ProjectionCapture | undefined;
@@ -1105,7 +1172,7 @@ function headless(options: CompileGeometryOptions) {
   );
 }
 
-function sample(
+export function sample(
   view: ModelerViewImpl,
   result: CompileResult,
   time: number | undefined,
@@ -1212,7 +1279,11 @@ function hostUniforms(input: ModelerOptions | AsyncModelerOptions) {
 }
 
 export function createModeler(input: ModelerOptions): ModelerView {
-  const { params, loader } = compileOptions(input);
+  return createView(input);
+}
+
+export function createView(input: ModelerOptions, program?: BoundProgram) {
+  const { params, loader } = viewInputs(input, program);
   const uniforms = hostUniforms(input);
   if (input.scheduler !== undefined) validateScheduler(input.scheduler);
   const resolver = input.resolver;
@@ -1256,7 +1327,15 @@ export function createModeler(input: ModelerOptions): ModelerView {
 
 /** Prefer WebGPU raster without changing the synchronous WebGL2 entry point. */
 export async function createModelerAsync(input: AsyncModelerOptions): Promise<AsyncModelerView> {
-  const { params, loader } = compileOptions(input);
+  return createViewAsync(input);
+}
+
+export async function createViewAsync(
+  input: AsyncModelerOptions,
+  program?: BoundProgram,
+  stale?: () => boolean,
+) {
+  const { params, loader } = viewInputs(input, program);
   const uniforms = hostUniforms(input);
   const { element, backend = 'auto', scheduler, resolver, fonts = {}, meshes = {} } = input;
   if (scheduler !== undefined) validateScheduler(scheduler);
@@ -1302,7 +1381,13 @@ export async function createModelerAsync(input: AsyncModelerOptions): Promise<As
   const mirror = accepted.effects?.mirror;
   const fallbackMirror = mirror && plane ? { ...mirror, plane: [...plane] as const } : mirror;
   const gpu =
-    backend === 'webgl2' ? null : await tryWebGPUBackend(canvas, accepted, backend === 'auto');
+    backend === 'webgl2'
+      ? null
+      : await tryWebGPUBackend(canvas, accepted, backend === 'auto', stale);
+  if (stale?.()) {
+    gpu?.dispose();
+    failure('API-E009', 'Model disposed during renderer acquisition');
+  }
   const renderer =
     gpu ??
     createCanvasBackend(canvas, {

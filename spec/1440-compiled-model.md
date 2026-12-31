@@ -1,7 +1,7 @@
 ---
 id: SPEC-1440
 title: Queryable compiled models
-status: Approved
+status: Verified
 owners: [core]
 created: 2026-12-31
 updated: 2026-12-31
@@ -12,8 +12,7 @@ updated: 2026-12-31
 ## Summary
 
 Bind an MDG program once, then request named surfaces, named tracks,
-scene snapshots and independently controlled views. This is the contract
-for a future release. See [ADR-0020](../adr/0020-compiled-model-ownership.md).
+scene snapshots and independently controlled views. See [ADR-0020](../adr/0020-compiled-model-ownership.md).
 
 ## Motivation
 
@@ -378,3 +377,10 @@ resource release separately after measuring actual host needs.
   failures, provisional ownership and stale acquisition before approval.
   Type-checked the proposed declarations with strict consumer examples.
   Production implementation and conformance evidence remain pending.
+- 2026-12-31 — Implemented API-R080 through API-R095 in the library.
+  Added binding metadata, isolated definitions, per-sample capture,
+  independent views and guarded async preparation. Added tagged cases in
+  the API suite and a WebGPU cancellation regression in backend.test.ts.
+- 2026-12-31 — Verified all 16 requirements after independent conformance
+  review. The library check and installed-package tests passed, including
+  strict consumer type checks and two independent WebGL2 views in Chromium.

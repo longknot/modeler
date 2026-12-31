@@ -536,6 +536,103 @@ plane to 1 at the far plane. Screen rays start at the eye. Plane hits
 satisfy `dot(normal, point) + offset = 0`. Parallel or backward hits return
 null. Camera queries include pending live poses without drawing.
 
+### Compile once and query the model
+
+Use `compileModel` when several consumers need the same MDG program.
+Compilation binds parameters, resolves imports and snapshots resources.
+You can query a definition even if the start rule never calls it.
+
+```js
+import { compileModel } from '@longknot/modeler';
+
+const source = `startshape WORLD
+duration 2
+rule LAND { VERTEX {x -2 z -2} VERTEX {z 2} VERTEX {x 2 z -2} }
+rule ROUTE fps 1 { FRAME {y 1} FRAME {x 1} }
+rule RIDER : ROUTE { BALL["rider"] {s .15} }
+rule WORLD { RIDER {} }`;
+
+const result = compileModel(source);
+if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+const { model } = result;
+
+try {
+  const land = model.surface('LAND');
+  const route = model.track('ROUTE');
+  if (!land.ok || !route.ok) throw Error('Missing ground or route');
+
+  const pose = route.value.sampleTime(0.5);
+  if (pose) {
+    const hit = land.value.raycast({ origin: pose.position, direction: [0, -1, 0] });
+    console.log(hit?.position); // [0.5, 0, 0]
+  }
+  const scene = model.sample({ time: 0.5 });
+  if (scene.ok) console.log(scene.anchors[0].position); // [0.5, 1, 0]
+} finally {
+  model.dispose();
+}
+```
+
+A definition starts at the origin with fresh selector state. Use qualified
+names such as `Kit.LAND` for aliased imports. For a particular placement,
+read the sample's anchors or a view's `getAnchor()`. A visible invocation
+can have a different transform or selection history from its definition.
+
+- `surface(name)` prepares the isolated time-zero mesh. `getGeometry()`
+  returns a copy. The first spatial query or MDG projection builds an
+  index shared by that model's consumers. `captureProjectionTargets`
+  on a sample still reports only requested targets reached by that sample.
+- `track(name)` accepts procedural rules and named track expressions.
+  `sampleTime(seconds)` uses the track clock and solves connections at
+  that instant. `keys()`, `closestPoint(center)` and
+  `firstIntersection(center, radius)` use the full ordered key polyline.
+  A valid search miss returns `null`. A required connection that cannot
+  be solved throws `ModelerError` with code `ANIM-E008`.
+- `sample({ time })` follows the same seek and snapshot rules as
+  `compileGeometry`. Geometry errors can arise here or during lookup or
+  attachment even after successful binding. Check each result's `ok`.
+
+To display a model on two canvases, use the following helper before
+calling `model.dispose()` in the example above. The caller owns the
+canvases. Each view manages its own backend, camera, playback, live
+parameters and uploads.
+
+```js
+function show(model, canvas) {
+  const result = model.attach({ element: canvas });
+  if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+  return result.value;
+}
+
+function compare(model, canvasA, canvasB) {
+  const views = [];
+  try {
+    views.push(show(model, canvasA));
+    views.push(show(model, canvasB));
+    const [front, side] = views;
+    front.seek(0.5);
+    side.seek(1);
+    side.setCamera({ position: [4, 1, 0], target: [0, 1, 0] });
+    return [front.getAnchor('rider'), side.getAnchor('rider')];
+  } finally {
+    for (const view of views) view.dispose();
+  }
+}
+```
+
+Use `attachAsync` for built-in automatic WebGPU selection or an explicit
+raster backend. `surfaceAsync`, `sampleAsync` and `attachAsync` can
+initialize a requested Manifold kernel on demand. The synchronous calls
+return `API-E008` for a cold kernel.
+
+Close attached views before disposing their model. An early disposal
+throws `API-E004` and leaves the model usable. The model retains cached
+definitions until disposal. Borrowed handles then throw `API-E001`,
+while copied frames, hits, geometry and anchors remain usable. Create a
+new model to change source, resource snapshots or compile-time parameters.
+For a single scene snapshot, `compileGeometry` still manages the temporary
+lifetime for you.
+
 ### Pick a surface or measure clearance
 
 Build a CPU index once for a fixed pose. Use a camera ray for picking,

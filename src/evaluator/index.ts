@@ -221,7 +221,19 @@ function evaluateScene(
   }
 }
 
-function isolatedGeometry(scene: SceneDef, name: string, options: EvalOptions): CommandStream {
+/** Start a private pass. Never populate the track table of a scene evaluation. */
+export function isolatedTrack(scene: SceneDef, clause: RuleIterator, options: EvalOptions): Track {
+  const state = new EvalState(scene, options);
+  const source = state.clauseTrack(clause);
+  validateLiveConnections(source);
+  return clause.inverse ? inverseAttachment(source) : source;
+}
+
+export function isolatedGeometry(
+  scene: SceneDef,
+  name: string,
+  options: EvalOptions,
+): CommandStream {
   const result = evaluateScene(
     {
       ...scene,
@@ -807,7 +819,7 @@ class EvalState {
     return track;
   }
 
-  private clauseTrack(clause: RuleIterator): Track {
+  clauseTrack(clause: RuleIterator): Track {
     const cached = this.clauseTracks.get(clause);
     if (cached) return cached;
     const source = this.iteratorSource(clause);

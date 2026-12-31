@@ -96,15 +96,19 @@ function followLinks(input: Frame, links: readonly Connection[]): Frame {
         : fraction === 1
           ? normalizedFrame(b)
           : interpolateFrame(a, b, fraction);
-    if (
-      !frame.position.every(Number.isFinite) ||
-      !Number.isFinite(frame.scale) ||
-      !frame.color.every(Number.isFinite) ||
-      !frame.weight.every(Number.isFinite)
-    )
-      fail('EVAL-E008', 'Nonfinite connection pose', link.name);
+    validateTrackPose(frame, link.name);
   }
   return frame;
+}
+
+export function validateTrackPose(frame: Frame, name?: string) {
+  if (
+    !frame.position.every(Number.isFinite) ||
+    !Number.isFinite(frame.scale) ||
+    !frame.color.every(Number.isFinite) ||
+    !frame.weight.every(Number.isFinite)
+  )
+    fail('EVAL-E008', 'Nonfinite connection pose', name);
 }
 
 function reciprocal(scale: number): number {
@@ -222,9 +226,9 @@ function framesVary(frames: readonly Frame[], component?: TrackComponent): boole
   );
 }
 
-function normalizedFrame(frame: Frame): Frame;
-function normalizedFrame(frame: Frame | undefined): Frame | null;
-function normalizedFrame(frame: Frame | undefined): Frame | null {
+export function normalizedFrame(frame: Frame): Frame;
+export function normalizedFrame(frame: Frame | undefined): Frame | null;
+export function normalizedFrame(frame: Frame | undefined): Frame | null {
   if (frame === undefined) return null;
   const orientation = normalizeQuat(frame.orientation);
   if (!orientation) fail('ANIM-E004', 'Invalid track orientation');

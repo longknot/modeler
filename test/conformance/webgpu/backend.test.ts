@@ -914,3 +914,32 @@ it('[RND-R253] rolls back partial storage uploads, reuses parts and releases eac
   b.dispose();
   for (const r of e.resources) expect(r.destroy).toHaveBeenCalledOnce();
 });
+
+it('[API-R093] stops renderer preparation before a late auxiliary upload', async () => {
+  const { compileModel } = await import('../../../src/index.js');
+  const result = compileModel('startshape S\nrule S {}');
+  if (!result.ok) throw Error('failed to bind');
+  const e = environment();
+  const element = Object.assign(e.canvas, {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+  const writeTexture = vi.fn();
+  Object.assign(e.device.queue, { writeTexture });
+  Object.assign(e.device, { createSampler: () => ({}) });
+  const getCompilationInfo = vi.fn(async () => {
+    result.model.dispose();
+    return { messages: [] };
+  });
+  e.device.createShaderModule.mockReturnValueOnce({ getCompilationInfo });
+  const pending = result.model.attachAsync({
+    element,
+    postShader: { webgl2: 'glsl', webgpu: 'wgsl' },
+    auxiliaryImages: { mask: { width: 1, height: 1, data: new Uint8Array(4) } },
+  });
+  expect(await pending).toMatchObject({ ok: false, diagnostics: [{ code: 'API-E009' }] });
+  expect(getCompilationInfo).toHaveBeenCalledOnce();
+  expect(writeTexture).not.toHaveBeenCalled();
+  expect(e.device.destroy).toHaveBeenCalledOnce();
+  expect(element.getContext).not.toHaveBeenCalled();
+});

@@ -12,6 +12,7 @@ import type {
   Transform as IrTransform,
   IsoProperty,
   IsosurfaceDef,
+  RuleIterator,
   ScalarTransform,
   SceneDef,
   Settings,
@@ -171,8 +172,19 @@ export function lowerProgram(
   source: string,
   options: LowerOptions = {},
 ): LowerResult {
+  return lowerWithBindings(program, source, options);
+}
+
+// The side table belongs to a compiled model only. Public lowering and IR
+// serialization keep their original result shape.
+export function lowerWithBindings(
+  program: Program,
+  source: string,
+  options: LowerOptions,
+  tracks?: Map<string, RuleIterator>,
+): LowerResult {
   try {
-    const built = buildDocument(program, source, options);
+    const built = buildDocument(program, source, options, tracks);
     const validated = validateDocument(built.document);
     if (!validated.ok) {
       return {
@@ -209,7 +221,12 @@ function toLowerDiagnostic(diagnostic: IrDiagnostic): LowerDiagnostic {
   };
 }
 
-function buildDocument(program: Program, source: string, options: LowerOptions): BuildResult {
+function buildDocument(
+  program: Program,
+  source: string,
+  options: LowerOptions,
+  tracks?: Map<string, RuleIterator>,
+): BuildResult {
   const sources: SceneDef['sources'][number][] = [
     {
       id: 0,
@@ -259,6 +276,7 @@ function buildDocument(program: Program, source: string, options: LowerOptions):
     statements,
     (arg, sourceId) => lowerIntervals(arg, { bindings, sourceId }),
     (message, span, sourceId) => failAt('LANG-E016', message, span, sourceId),
+    tracks,
   );
 
   const rules: IrRule[] = [];

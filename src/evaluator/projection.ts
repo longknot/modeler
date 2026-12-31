@@ -11,32 +11,73 @@ export interface ProjectionCapture {
   readonly targets: Map<string, GeometryBuffers>;
 }
 
-/** One compilation owns these detached, time-zero triangle indices. */
+function buildTarget(target: string, stream: CommandStream, geometry: GeometryOptions) {
+  const loader = geometry.loadManifold;
+  if (loader && stream.solidSources?.length && !initialized(loader))
+    fail('API-E008', 'Projection target requires Manifold initialization', target);
+  const result = buildGeometry(stream, geometry);
+  if (!result.ok) {
+    const error = result.diagnostics[0];
+    fail(error?.code ?? 'GEO-E004', error?.message ?? 'Invalid projection geometry', target);
+  }
+  return result.buffers;
+}
+
+/** Long-lived models retain isolated targets independently of any one
+ * traversal. Indexing and geometry copying are separate demands. */
+export class SurfaceCache {
+  private readonly meshes = new Map<string, GeometryBuffers>();
+  private readonly indices = new Map<string, SurfaceIndex>();
+  constructor(private readonly geometry: GeometryOptions) {}
+
+  mesh(name: string, evaluate: () => CommandStream) {
+    const cached = this.meshes.get(name);
+    if (cached) return cached;
+    const buffers = buildTarget(name, evaluate(), this.geometry);
+    this.meshes.set(name, buffers);
+    return buffers;
+  }
+
+  index(name: string, evaluate: () => CommandStream, beforeBuild?: () => void) {
+    let index = this.indices.get(name);
+    if (!index) {
+      // Reject malformed host queries before paying for the first index.
+      // Subsequent calls validate directly in the existing SurfaceIndex.
+      beforeBuild?.();
+      index = createSurfaceIndex(this.mesh(name, evaluate));
+      this.indices.set(name, index);
+    }
+    return index;
+  }
+}
+
+/** Capture belongs to a single sample, even when its index is shared. */
 export class ProjectionTargets {
   private readonly indices = new Map<string, SurfaceIndex>();
 
   constructor(
     private readonly geometry: GeometryOptions,
     private readonly capture?: ProjectionCapture,
+    private readonly shared?: SurfaceCache,
   ) {}
 
   resolve(target: string, evaluate: () => CommandStream): SurfaceIndex {
     const cached = this.indices.get(target);
     if (cached) return cached;
-    const stream = evaluate();
-    const loader = this.geometry.loadManifold;
-    if (loader && stream.solidSources?.length && !initialized(loader))
-      fail('API-E008', 'Projection target requires Manifold initialization', target);
-    const result = buildGeometry(stream, this.geometry);
-    if (!result.ok) {
-      const error = result.diagnostics[0];
-      fail(error?.code ?? 'GEO-E004', error?.message ?? 'Invalid projection geometry', target);
+    const shared = this.shared;
+    const capture = this.capture?.names.has(target) ? this.capture.targets : undefined;
+    if (shared) {
+      const index = shared.index(target, evaluate);
+      capture?.set(target, structuredClone(shared.mesh(target, evaluate)));
+      this.indices.set(target, index);
+      return index;
     }
-    const index = createSurfaceIndex(result.buffers);
+    // A one-shot compilation can release the mesh after indexing or
+    // transfer it directly to the result when capture was requested.
+    const buffers = buildTarget(target, evaluate(), this.geometry);
+    const index = createSurfaceIndex(buffers);
     this.indices.set(target, index);
-    // The index owns its position copy. Transfer the isolated build to the
-    // headless result only for requested targets, without another mesh build.
-    if (this.capture?.names.has(target)) this.capture.targets.set(target, result.buffers);
+    capture?.set(target, buffers);
     return index;
   }
 }

@@ -1,4 +1,4 @@
-import type { ModelerView, Scheduler } from '../api/types.js';
+import type { AttachedView, Scheduler } from '../api/types.js';
 import { clamp } from './math.js';
 import { CameraError, type Vec3 } from './types.js';
 
@@ -50,7 +50,7 @@ function windowScheduler(win: Window | null): Scheduler {
 
 /** Drive a compiled single-frame camera. Detach before replacing the scene or disposing the view. */
 export function attachFirstPersonControls(
-  view: ModelerView,
+  view: AttachedView,
   canvas: HTMLCanvasElement,
   options: FirstPersonControlsOptions = {},
 ): () => void {

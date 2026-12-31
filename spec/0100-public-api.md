@@ -11,7 +11,7 @@ updated: 2026-12-31
 
 ## Summary
 
-[SPEC-1440](1440-compiled-model.md) specifies a future root compileModel
+[SPEC-1440](1440-compiled-model.md) adds the root compileModel
 factory, borrowed definition handles, detached samples and independently
 attached views. Its API-R080 through API-R095 govern that addition, including
 the camera control helpers accepting AttachedView. Track implementation
@@ -964,6 +964,9 @@ SPEC-0220 extends this profile with intrinsic ideal reflection and metallicity.
 Glossiness and transmission shading remain postponed; factory options are unchanged.
 
 ## Changelog
+
+- 2026-12-31 — Implemented the SPEC-1440 root factory, handles, sample
+  and view types. The control helpers now also accept attached views.
 
 - 2026-12-31 — Cross-reference the planned compiled-model extension under
   SPEC-1440. Its requirements and verification are tracked separately.

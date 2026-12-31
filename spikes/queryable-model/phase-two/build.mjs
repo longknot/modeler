@@ -19,7 +19,7 @@ const adapters = {
   'evaluator/index.ts': [['class EvalState {', 'export class EvalState {']],
   'api/modeler.ts': [
     [
-      'const projections = new ProjectionTargets(geometryOptions, this.capture);',
+      'const projections = new ProjectionTargets(geometryOptions, this.capture, shared);',
       `$&
     return this.attachPrepared(lowered, geometryOptions, projections, revision, fonts);
   }

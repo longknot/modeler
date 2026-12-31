@@ -5,6 +5,33 @@
 
 ## Handover
 
+### Queryable compiled models — 2026-12-31
+
+- SPEC-1440 is Verified. The root compileModel factory binds a program once
+  for isolated named surface and track queries, detached scene samples and
+  independent attached views. See ADR-0020, SPEC-0100 and the README examples.
+  The existing factories, MDG and serialized IR remain compatible.
+- Surface queries and projections share a lazy index within a model.
+  Each sample reports only the requested projection targets it reaches.
+  Use anchors for scene placements. Close views before disposing the model.
+  Model disposal invalidates borrowed handles and releases cached definitions.
+- Independent conformance review covered resource lifetimes, failed renders,
+  cancellation during backend acquisition and finite track poses. All 16
+  requirements (API-R080 through API-R095) have tagged coverage. Added 20
+  cases. npm run check passed (1,572 passed, 21 skipped). npm run test:package
+  passed with strict TypeScript consumers and independent WebGL2 views
+  in Chromium. The phase-two spike build follows the extracted binding
+  function and its six Node checks passed.
+- Compared built outputs with the existing Lumen and Dustline fixtures.
+  Globe geometry and 304 raycasts matched in Lumen. Terrain geometry,
+  packed vertices and 14 gates matched in Dustline. Neither game changed.
+- Local implementation commit only. Version remains 0.6.0, unpublished
+  changes. Next decide release timing. Game refactoring, occurrence queries,
+  cache release helpers and surface alignment remain deferred. No blocking
+  open questions.
+
+## Historical handovers
+
 ### Compiled-model API design — 2026-12-31
 
 - SPEC-1440 is Approved for implementation under ADR-0009 after independent
@@ -24,8 +51,6 @@
   evaluation. Verify failed initial renders and disposal during async
   acquisition before publishing attached views. No blocking open questions.
   Cache release helpers and occurrence queries remain separate decisions.
-
-## Historical handovers
 
 ### Track queries and attached views experiment — 2026-12-31
 

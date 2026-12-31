@@ -1,4 +1,4 @@
-import type { ModelerView } from '../api/types.js';
+import type { AttachedView } from '../api/types.js';
 import { MAX_DISTANCE, MIN_DISTANCE, clamp } from './math.js';
 import { CameraError, type OrbitControlsOptions } from './types.js';
 
@@ -44,7 +44,7 @@ interface NormalizedOptions {
 }
 
 export function attachOrbitControls(
-  view: ModelerView,
+  view: AttachedView,
   canvas: HTMLCanvasElement,
   options: OrbitControlsOptions = {},
 ): () => void {

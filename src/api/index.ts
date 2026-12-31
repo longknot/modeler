@@ -36,3 +36,19 @@ export type {
 } from './types.js';
 
 export type { FontResource, FontResources } from '../fonts/types.js';
+
+export { compileModel } from './compiled-model.js';
+export type {
+  CompileModelOptions,
+  SampleOptions,
+  AttachOptions,
+  AsyncAttachOptions,
+  AttachedView,
+  AsyncAttachedView,
+  CompileModelResult,
+  ModelResult,
+  CompiledModel,
+  ModelSurface,
+  TrackFrame,
+  ModelTrack,
+} from './types.js';

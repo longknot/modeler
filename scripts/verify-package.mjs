@@ -103,7 +103,7 @@ rule A { VERTEX {} VERTEX {x 2} VERTEX {x 2 y 2} VERTEX {y 2} CLOSE CAP }
 rule B { VERTEX {x .5 y .5} VERTEX {x 1.5 y .5} VERTEX {x 1.5 y 1.5} VERTEX {x .5 y 1.5} CLOSE }`;
 const importTest = `
 import assert from 'node:assert/strict';
-import {VERSION, compileGeometry, exportGLB, createModeler, createModelerAsync, attachOrbitControls} from '@longknot/modeler';
+import {VERSION, compileModel, compileGeometry, exportGLB, createModeler, createModelerAsync, attachOrbitControls} from '@longknot/modeler';
 import {parse} from '@longknot/modeler/language';
 import {createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend} from '@longknot/modeler/render';
 import {parseSceneManifest} from '@longknot/modeler/scene';
@@ -112,6 +112,16 @@ assert.equal(VERSION, ${JSON.stringify(pkg.version)});
 for (const fn of [createModeler,createModelerAsync,attachOrbitControls,parse,createWebGL2Backend,createWebGPUBackend,createWebGPUPathTracerBackend,parseSceneManifest,loadFont]) assert.equal(typeof fn,'function');
 assert.equal(parse('startshape S\\nrule S { BALL { s .2 } }').ok,true);
 assert.equal(parse('rule {').ok,false);
+const bound = compileModel('startshape S\\nrule S {}\\nrule T {FRAME {x 1}}\\nrule POINT = position(T)\\nrule LAND {BALL {}}');
+assert.equal(bound.ok,true);
+const {model} = bound;
+assert.equal(model.track('POINT').value.sampleTime(0).position[0],1);
+const terrain = model.surface('LAND').value;
+assert.ok(terrain.raycast({origin:[0,0,3],direction:[0,0,-1]}));
+assert.equal(model.sample().geometry.positions.length,0);
+model.dispose();
+assert.throws(()=>terrain.getGeometry(),{code:'API-E001'});
+console.log('[API-R080] Installed ESM queried unused definitions without a canvas.');
 const clipped = compileGeometry(${JSON.stringify(clippingModel)});
 assert.equal(clipped.ok,true);
 assert.equal(clipped.geometry.positions.length/12,32);
@@ -131,13 +141,39 @@ console.log(
   }).trim(),
 );
 const types = `
-import { VERSION, compileGeometry, exportGLB, type CompileGeometryOptions, type CompileGeometryResult, createModeler, createModelerAsync, type AsyncModelerOptions, type AsyncModelerView, attachOrbitControls, type ModelerView } from '@longknot/modeler';
+import { VERSION, compileModel, type CompiledModel, type AttachedView, type ModelTrack, type ModelSurface, compileGeometry, exportGLB, type CompileGeometryOptions, type CompileGeometryResult, createModeler, createModelerAsync, type AsyncModelerOptions, type AsyncModelerView, attachOrbitControls, type ModelerView } from '@longknot/modeler';
 import { parse } from '@longknot/modeler/language';
 import { createWebGL2Backend, createWebGPUBackend, createWebGPUPathTracerBackend } from '@longknot/modeler/render';
 import { parseSceneManifest } from '@longknot/modeler/scene';
 import { loadFont, type FontResource } from '@longknot/modeler/fonts';
 const version: string = VERSION;
 declare const canvas: HTMLCanvasElement;
+const bound = compileModel('startshape S',{params:{Count:3}});
+if (bound.ok) {
+  const model:CompiledModel = bound.model;
+  const result = model.attach({element:canvas});
+  if (result.ok) {
+    const attached:AttachedView = result.value;
+    attachOrbitControls(attached,canvas);
+    attached.setLiveParams({Lift:1});
+    // @ts-expect-error attached views have no compile operation
+    attached.compile('');
+    // @ts-expect-error compile-time inputs are fixed
+    attached.setParams({});
+    attached.dispose();
+  }
+  // @ts-expect-error sample options cannot override compilation inputs
+  model.sample({params:{}});
+  const track=model.track('ROUTE');
+  const terrain=model.surface('LAND');
+  if(track.ok && terrain.ok){
+    const path:ModelTrack=track.value;
+    const ground:ModelSurface=terrain.value;
+    const frame=path.sampleTime(1);
+    if(frame) ground.closestPoint(frame.position);
+  }
+  model.dispose();
+}
 const view: ModelerView = createModeler({ element: canvas });
 const raster: AsyncModelerOptions = { element: canvas, backend: 'auto', images: { Tile: {width:1,height:1,data:new Uint8Array(4)} } };
 const ready: Promise<AsyncModelerView> = createModelerAsync(raster);
@@ -246,6 +282,51 @@ async function verifyBrowserScript(page, origin, name) {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`${origin}/${name}.html`);
   const result = await page.evaluate(async (model) => {
+    const compiledModel = Modeler.compileModel(`startshape WORLD
+duration 2
+rule DRIVER fps 1 {FRAME {y -.8} FRAME {y 1.6}}
+rule GUIDE {FRAME {x -2} FRAME {x 4}}
+rule SLIDER = connect(DRIVER,GUIDE,1)
+rule WORLD : SLIDER { BALL["slider"] {s .3 R 1 G .5 B .1} }`);
+    if (!compiledModel.ok) throw Error(JSON.stringify(compiledModel.diagnostics));
+    const owner = compiledModel.model;
+    const canvases = [document.createElement('canvas'), document.createElement('canvas')];
+    const views = canvases.map((element) => {
+      const result = owner.attach({ element });
+      if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
+      result.value.setCamera({ position: [0, 0, 4], target: [0, 0, 0] });
+      return result.value;
+    });
+    try {
+      const [left, right] = views;
+      right.seek(0.25);
+      const capture = () =>
+        views.map((v, i) => {
+          v.resize(256, 192);
+          const gl = canvases[i].getContext('webgl2');
+          const pixels = new Uint8Array(256 * 192 * 4);
+          gl.readPixels(0, 0, 256, 192, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          if (gl.getError() !== gl.NO_ERROR || new Set(new Uint32Array(pixels.buffer)).size < 2)
+            throw Error('Empty attached view');
+          return canvases[i].toDataURL();
+        });
+      const first = capture();
+      left.seek(0.5);
+      const next = capture();
+      const position = owner.track('SLIDER').value.sampleTime(0.5).position;
+      if (
+        Math.abs(position[0] + 1) > 1e-5 ||
+        Math.abs(left.getAnchor('slider').position[0] - position[0]) > 1e-5
+      )
+        throw Error('Timed query differs from view pose');
+      if (first[0] === next[0] || first[1] !== next[1])
+        throw Error('Views did not seek independently');
+      left.seek(0);
+      if (capture().some((png, i) => png !== first[i])) throw Error('Nonrepeatable attached view');
+    } finally {
+      for (const v of views) v.dispose();
+      owner.dispose();
+    }
     const layout = await Modeler.compileGeometryAsync(
       'startshape S\nrule S { ANCHOR["spawn"] {z 3} }',
     );

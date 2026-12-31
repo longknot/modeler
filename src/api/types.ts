@@ -9,6 +9,7 @@ import type { ModuleResolver } from '../language/index.js';
 import type { MeshResources } from '../meshes/index.js';
 import type { RenderBackend, ShaderSources } from '../render/index.js';
 import type { RasterEffectOptions } from '../render/types.js';
+import type { SurfaceIndex } from './surface.js';
 
 export type { SolidKernel, ManifoldLoader };
 export type { Scheduler } from '../animation/index.js';
@@ -205,4 +206,60 @@ export interface ModelerView {
   exportSTL(): Uint8Array;
   exportPNG(width: number, height: number): Promise<Blob>;
   dispose(): void;
+}
+
+export type CompileModelOptions = Omit<CompileGeometryOptions, 'time' | 'captureProjectionTargets'>;
+export type SampleOptions = Pick<CompileGeometryOptions, 'time' | 'captureProjectionTargets'>;
+export type AttachOptions = Omit<ModelerOptions, keyof CompileModelOptions>;
+export type AsyncAttachOptions = Omit<AsyncModelerOptions, keyof CompileModelOptions>;
+export type AttachedView = Omit<ModelerView, 'compile' | 'compileAsync' | 'setParams'>;
+export type AsyncAttachedView = AttachedView & Pick<AsyncModelerView, 'technology'>;
+
+export type CompileModelResult =
+  | { readonly ok: true; readonly model: CompiledModel; readonly diagnostics: [] }
+  | { readonly ok: false; readonly diagnostics: Diagnostic[] };
+export type ModelResult<T> =
+  | { readonly ok: true; readonly value: T; readonly diagnostics: [] }
+  | { readonly ok: false; readonly diagnostics: Diagnostic[] };
+
+/** Immutable compilation inputs with model-owned isolated definitions. */
+export interface CompiledModel {
+  readonly solidKernel: SolidKernel;
+  /** Borrow the named time-zero mesh. The first spatial query builds its index. */
+  surface(name: string): ModelResult<ModelSurface>;
+  surfaceAsync(name: string): Promise<ModelResult<ModelSurface>>;
+  /** Collect a rule or track expression with fresh selectors and seed zero. */
+  track(name: string): ModelResult<ModelTrack>;
+  /** Evaluate the start rule using headless compile and seek semantics. */
+  sample(options?: SampleOptions): CompileGeometryResult;
+  sampleAsync(options?: SampleOptions): Promise<CompileGeometryResult>;
+  /** Prepare an independent WebGL2 or injected view, paused at zero. */
+  attach(options: AttachOptions): ModelResult<AttachedView>;
+  /** Select a built-in renderer using createModelerAsync options. */
+  attachAsync(options: AsyncAttachOptions): Promise<ModelResult<AsyncAttachedView>>;
+  /** Close all views first. Disposing invalidates borrowed handles. */
+  dispose(): void;
+}
+
+export interface ModelSurface extends SurfaceIndex {
+  /** Return a detached copy in definition coordinates. */
+  getGeometry(): GeometryBuffers;
+}
+/** Detached pose with unit XYZW orientation. */
+export interface TrackFrame {
+  readonly position: Vec3;
+  readonly orientation: Quat;
+  readonly scale: number;
+  readonly color: readonly [number, number, number, number];
+  readonly weight: readonly [number, number, number, number];
+}
+export interface ModelTrack {
+  /** Full ordered polyline, including a resampled closing key. */
+  keys(): readonly TrackFrame[];
+  /** Sample on the track clock and solve live connections at this time. */
+  sampleTime(seconds: number): TrackFrame | null;
+  /** Earlier segments win distance ties. Empty tracks return null. */
+  closestPoint(center: Vec3): TrackFrame | null;
+  /** First sphere intersection in traversal order, or null on a miss. */
+  firstIntersection(center: Vec3, radius: number): TrackFrame | null;
 }

@@ -75,3 +75,19 @@ export {
   type RaycastOptions,
   type ClosestPointOptions,
 } from './api/surface.js';
+
+export { compileModel } from './api/compiled-model.js';
+export type {
+  CompileModelOptions,
+  SampleOptions,
+  AttachOptions,
+  AsyncAttachOptions,
+  AttachedView,
+  AsyncAttachedView,
+  CompileModelResult,
+  ModelResult,
+  CompiledModel,
+  ModelSurface,
+  TrackFrame,
+  ModelTrack,
+} from './api/types.js';
