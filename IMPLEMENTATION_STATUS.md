@@ -5,6 +5,31 @@
 
 ## Handover
 
+### Track queries and attached views experiment — 2026-12-31
+
+- Tested step four of Alternative E in spikes/queryable-model/phase-two
+  on 0.6.0 (base dcc1e1f). Read README.md there for the offline demo,
+  verification commands and limitations. A guarded local build exposes
+  private lowering, track and view operations only in the probe bundle.
+  No production API, MDG, serialized scene or package changes.
+- The model retains definitions and static surfaces until disposal.
+  Views own animation plans, camera, live values, backend admission and
+  GPU uploads. Close views first. The Dustline CPU memory cost is acceptable
+  for this experiment. Defer separate memory release helpers.
+- Independent spike spec and conformance reviews passed. Six Node and two
+  Chromium checks passed. Across 201 seeks the unit rod length error
+  stayed below 4e-16. A peer redraw was pixel-identical. An unused alias
+  was queryable without reloading the module or changing scene selectors.
+  Seven earlier checks, Lumen and Dustline comparisons and npm run check
+  passed (1,552 passed, 21 skipped).
+- Next decision is whether to specify a typed compiled-model boundary.
+  Keep isolated track collection separate from each evaluation pass.
+  Preserve captureProjectionTargets reachability. If occurrence-specific
+  queries are needed, investigate which uses already have anchors.
+  Keep bundle instrumentation confined to spikes. Local commits only.
+
+## Historical handovers
+
 ### Queryable compiled model experiment — 2026-12-31
 
 - Tested Alternative E in spikes/queryable-model on 0.6.0 (base 34a4558).
@@ -23,8 +48,6 @@
   captureProjectionTargets reachability semantics. Do not feed isolated
   track lookups into scene selectors. Track queries and attached views
   remain untested. Local spike only, no release or push.
-
-## Historical handovers
 
 ### npm release 0.6.0 — 2026-12-30
 

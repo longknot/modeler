@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One linkage, two views · modeler.js</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f2eb;color:#192725;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1040px,93%);margin:clamp(20px,4vw,48px) auto}
+header,section,footer{display:flex;gap:20px}
+header,footer{justify-content:space-between;align-items:baseline}
+small,h2,output,b{font:600 13px ui-monospace,monospace}
+small,h2{letter-spacing:.1em;text-transform:uppercase}
+small{color:#32635f}
+h1{font-size:clamp(28px,4vw,46px);letter-spacing:-.05em;margin:0}
+p{margin:6px 0 24px;color:#425955}
+article{flex:1;min-width:0;background:#fffefa;border:1px solid #d5dad3;border-radius:14px;overflow:hidden;padding-bottom:12px}
+h2{display:flex;justify-content:space-between;margin:16px 20px}
+b{letter-spacing:normal;text-transform:none;color:#37625e}
+figure{position:relative;margin:0 0 16px;aspect-ratio:1.75;background:#102426}
+canvas,svg{display:block;width:100%;height:100%;position:absolute}
+canvas{mix-blend-mode:screen}
+svg{stroke-linecap:round;stroke:#aaccc8;stroke-width:1;fill:none}
+line{opacity:.42;stroke-dasharray:3 5}
+path{stroke:#f3dfad;stroke-width:5}
+circle{fill:#fffefa;stroke:#192725;stroke-width:1.5}
+label{display:grid;grid-template-columns:66px 1fr 78px;align-items:center;margin:10px 20px;font-size:14px}
+input{width:100%;min-width:0;accent-color:#206e67;cursor:pointer}
+output{text-align:right}
+footer{margin-top:20px;font-size:14px;color:#425955}
+@media(max-width:740px){section,header,footer{flex-direction:column;gap:12px}header{flex-direction:column-reverse}article{width:100%}}
+</style>
+<main>
+<header><h1>One linkage, two views</h1><small>modeler.js &nbsp; / &nbsp; query experiment</small></header>
+<p>Move either driver through its two-second cycle. The gold rod joins the driver to a slider on the horizontal guide.</p>
+<section></section>
+<footer><span>Each camera turns around its own linkage. Lift moves the separate ball on the right.</span><small>1 model &nbsp; / &nbsp; 2 WebGL2 views</small></footer>
+</main>
+<template>
+<article>
+<h2><span></span><b></b></h2>
+<figure>
+<canvas></canvas>
+<svg aria-hidden="true"><line/><line/><line/><path/><circle r="4"/><circle r="4"/></svg>
+</figure>
+<label>Time<input aria-label="Time" type="range" min="0" max="2" step=".001"><output></output></label>
+<label>Camera<input aria-label="Camera" type="range" min="-50" max="50" step="1"><output></output></label>
+<label>Lift<input aria-label="Lift" type="range" min="-1" max="1" step=".01"><output></output></label>
+</article>
+</template>
+<script>/* bundle */</script>
+</html>

@@ -10,7 +10,7 @@ import { HeightError, snapshotHeightMaps } from '../../src/geometry/height-map.t
 import { buildGeometry, joinGeometry } from '../../src/geometry/index.ts';
 import { lowerProgram, parse } from '../../src/language/index.ts';
 
-function attempt(run) {
+export function attempt(run) {
   try {
     return run();
   } catch (error) {
@@ -21,7 +21,11 @@ function attempt(run) {
   }
 }
 
-export function compileModel(source, { params = {}, resolver, heightMaps } = {}) {
+export function compileModel(
+  source,
+  { params = {}, resolver, heightMaps } = {},
+  ModelType = Model,
+) {
   return attempt(() => {
     if (typeof source !== 'string') throw new ModelerError('API-E004', 'Expected MDG source');
     const parsed = parse(source);
@@ -31,7 +35,7 @@ export function compileModel(source, { params = {}, resolver, heightMaps } = {})
     const scene = lowered.document.scene;
     const geometry = { isosurfaces: scene.settings.isosurfaces };
     if (heightMaps !== undefined) geometry.heightMaps = snapshotHeightMaps(heightMaps);
-    return { ok: true, model: new Model(scene, geometry) };
+    return { ok: true, model: new ModelType(lowered, geometry) };
   });
 }
 
@@ -56,15 +60,19 @@ function build(stream, geometry) {
   return built.buffers;
 }
 
-class Model {
+export class Model {
   #scene;
   #geometry;
   #targets = new Map();
   #counts = { meshes: 0, indices: 0 };
 
-  constructor(scene, geometry) {
-    this.#scene = scene;
+  constructor(lowered, geometry) {
+    this.#scene = lowered.document.scene;
     this.#geometry = geometry;
+  }
+
+  static resolver(model) {
+    return { resolve: (name, stream) => model.#index(name, stream) };
   }
 
   stats() {
@@ -140,10 +148,9 @@ class Model {
       this.#active();
       if (!Number.isFinite(time) || time < 0)
         throw new ModelerError('API-E004', 'Invalid sample time');
-      const projections = { resolve: (name, stream) => this.#index(name, stream) };
       const { result, recording } = evaluateForAnimation(
         this.#scene,
-        evaluation(time, projections),
+        evaluation(time, Model.resolver(this)),
       );
       if (!result.ok) return { ok: false, diagnostics: result.diagnostics };
       return {

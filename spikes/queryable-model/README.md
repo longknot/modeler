@@ -8,6 +8,10 @@ placement can be first to request a static surface. Both use the same
 isolated mesh and spatial index. The experiment leaves the published API,
 MDG grammar and `captureProjectionTargets` unchanged.
 
+The [follow-up experiment](phase-two/README.md) adds track queries and
+two independently controlled WebGL2 views. Its demo uses a single
+compiled model to drive both canvases.
+
 ## Try it
 
 Run from the library root with dependencies installed. No browser is needed.
@@ -138,24 +142,22 @@ reachable. These are estimates of retained data, not peak memory or RSS.
 
 ### Decision
 
-**Proceed with definition queries, but settle mesh lifetime before
-replacing capture.** The most useful result is that queries work with no
-placement at all. Lumen also avoids rebuilding its index. Median time to
+**Keep definition resources until model disposal for now.** The most
+useful result is that queries work with no placement at all. Lumen also avoids rebuilding its index. Median time to
 query readiness fell by 59 ms here and 41 ms in an earlier five-process
 run. Ray throughput showed no consistent improvement. The prototype
 also bypasses retained-plan preparation, so the timing difference cannot
 be attributed entirely to index reuse.
 
-For Dustline the extra **17 MiB** while terrain queries remain available
-matters more than the small, variable packing-time difference. The
-prototype retains full terrain attributes for future geometry copies,
-whereas capture can discard them after packing. Disposal brought both
-paths back to about 21 MiB. A one-shot renderer can dispose immediately.
-For long-running hosts, next test releasing mesh attributes independently
-of the index, with explicit costs for a later geometry request. Preserve
-the existing one-shot API and its reached-target semantics in the meantime.
+Dustline retained about **17 MiB** of additional CPU memory while
+the terrain remained queryable. The prototype keeps full terrain
+attributes for future geometry copies. Capture can discard them after
+packing. Disposal brought both paths back to about 21 MiB. This cost is
+acceptable for the experiment. Defer finer-grained release helpers until
+a host needs them. Preserve the existing one-shot API and its reached-target
+semantics.
 
-## Scope
+## Scope of the first experiment
 
 This is a spike-local JavaScript adapter to internal TypeScript modules.
 It accepts parameters, a module resolver and height maps. It evaluates
